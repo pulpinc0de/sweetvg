@@ -1,0 +1,32 @@
+# Dependencias
+node_modules/
+
+# Next.js
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Variables de entorno (nunca subir claves)
+.env
+.env.*
+!.env.example
+
+# Java / Maven / Gradle (backend)
+target/
+build/
+.gradle/
+*.class
+*.jar
+*.log
+
+# Editores y sistema operativo
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Material de apoyo que no es parte de la app
+frontend/impeccable-main/
+frontend/impeccable-main.zip

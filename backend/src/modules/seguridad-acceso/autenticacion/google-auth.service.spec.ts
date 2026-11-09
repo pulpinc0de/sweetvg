@@ -42,13 +42,11 @@ describe('GoogleAuthService', () => {
 
   beforeEach(() => {
     google = {
-      validarCredencial: jest
-        .fn()
-        .mockResolvedValue({
-          email: ' Ana@Gmail.com ',
-          nombre: 'Ana',
-          apellido: 'Paz',
-        }),
+      validarCredencial: jest.fn().mockResolvedValue({
+        email: ' Ana@Gmail.com ',
+        nombre: 'Ana',
+        apellido: 'Paz',
+      }),
     };
     personas = {
       buscarPorEmail: jest.fn().mockResolvedValue(null),
@@ -137,6 +135,12 @@ describe('GoogleAuthService', () => {
           servicio.iniciarSesion('cred', superficie),
         ).resolves.toEqual({ token: 'jwt' });
         expect(usuarios.crearCuenta).not.toHaveBeenCalled();
+        // La sesión se marca como abierta con Google: no exige cambiar la contraseña provisoria.
+        expect(sesiones.abrirSesion).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.any(Date),
+          true,
+        );
       },
     );
 

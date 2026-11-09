@@ -54,7 +54,7 @@ export class GoogleAuthService {
       if (!puedeIngresarPor(superficie, cuenta.rol.nombre)) {
         throw cuentaNoHabilitada();
       }
-      return this.sesiones.abrirSesion(cuenta);
+      return this.sesiones.abrirSesion(cuenta, new Date(), true);
     }
 
     // Sin cuenta: solo la tienda online puede crearla.
@@ -95,7 +95,7 @@ export class GoogleAuthService {
         );
       },
     );
-    return this.sesiones.abrirSesion(nueva);
+    return this.sesiones.abrirSesion(nueva, new Date(), true);
   }
 }
 

@@ -68,10 +68,13 @@ export class AutenticacionService {
     await this.usuarios.cerrarSesion(sesionId);
   }
 
-  async obtenerPerfil(usuarioId: string): Promise<PerfilUsuario> {
+  async obtenerPerfil(
+    usuarioId: string,
+    cambioObligatorio: boolean,
+  ): Promise<PerfilUsuario> {
     const usuario = await this.usuarios.buscarPorId(usuarioId);
     if (!usuario) throw credencialesIncorrectas();
-    return this.sesiones.armarPerfil(usuario);
+    return this.sesiones.armarPerfil(usuario, cambioObligatorio);
   }
 
   private async registrarFallo(usuario: Usuario, ahora: Date): Promise<never> {

@@ -112,6 +112,9 @@ export class AutenticacionController {
   obtenerPerfil(
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<PerfilUsuario> {
-    return this.autenticacion.obtenerPerfil(usuario.id);
+    return this.autenticacion.obtenerPerfil(
+      usuario.id,
+      usuario.cambioObligatorio,
+    );
   }
 }

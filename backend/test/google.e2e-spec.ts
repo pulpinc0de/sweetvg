@@ -71,6 +71,7 @@ describe('Ingreso con Google (e2e)', () => {
     email: string,
     nombreRol: 'Empleado' | 'Cliente',
     activo = true,
+    primerLogin = false,
   ) {
     const rol = await dataSource
       .getRepository(Rol)
@@ -81,7 +82,7 @@ describe('Ingreso con Google (e2e)', () => {
     if (nombreRol === 'Empleado') {
       await dataSource
         .getRepository(Empleado)
-        .save({ id: persona.id, fechaAlta: '2026-01-01', primerLogin: false });
+        .save({ id: persona.id, fechaAlta: '2026-01-01', primerLogin });
     } else {
       await dataSource.getRepository(Cliente).save({
         id: persona.id,
@@ -138,12 +139,10 @@ describe('Ingreso con Google (e2e)', () => {
       .getRepository(Persona)
       .findOneByOrFail({ email: EMAIL_CLIENTE });
     expect(persona.telefono).toBeNull();
-    const cuenta = await dataSource
-      .getRepository(Usuario)
-      .findOneOrFail({
-        where: { persona: { id: persona.id } },
-        select: { contrasena: true, origenAuth: true, id: true },
-      });
+    const cuenta = await dataSource.getRepository(Usuario).findOneOrFail({
+      where: { persona: { id: persona.id } },
+      select: { contrasena: true, origenAuth: true, id: true },
+    });
     expect(cuenta.origenAuth).toBe('Google');
     expect(cuenta.contrasena).toBeNull();
     const cliente = await dataSource
@@ -183,6 +182,21 @@ describe('Ingreso con Google (e2e)', () => {
     );
     expect(panel.body.usuario.rol).toBe('Empleado');
     await entrar('tienda', credencialDe(EMAIL_EMPLEADO)).expect(401);
+  });
+
+  it('un empleado con contraseña provisoria que entra con Google no tiene que cambiarla', async () => {
+    await crearCuenta(EMAIL_EMPLEADO, 'Empleado', true, true);
+    const respuesta = await entrar(
+      'panel',
+      credencialDe(EMAIL_EMPLEADO),
+    ).expect(200);
+    expect(respuesta.body.usuario.cambioObligatorio).toBe(false);
+
+    const perfil = await http()
+      .get('/api/auth/yo')
+      .set('Authorization', `Bearer ${respuesta.body.token}`)
+      .expect(200);
+    expect(perfil.body.cambioObligatorio).toBe(false);
   });
 
   it('un cliente no entra al panel con Google', async () => {

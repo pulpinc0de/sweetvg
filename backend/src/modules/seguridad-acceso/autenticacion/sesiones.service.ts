@@ -18,16 +18,21 @@ export class SesionesService {
     private readonly jwt: JwtService,
   ) {}
 
-  /** `usuario` debe traer su persona y su rol cargados. */
+  /**
+   * `usuario` debe traer su persona y su rol cargados. Con `porGoogle`, la sesión no exige cambiar
+   * la contraseña provisoria: el usuario se identificó con su cuenta de Google, no con esa clave.
+   */
   async abrirSesion(
     usuario: Usuario,
     ahora: Date = new Date(),
+    porGoogle = false,
   ): Promise<RespuestaSesion> {
     const sesionId = randomUUID();
     const payload: PayloadToken = {
       sub: usuario.id,
       rol: usuario.rol.nombre,
       sid: sesionId,
+      ...(porGoogle ? { google: true as const } : {}),
     };
     const token = await this.jwt.signAsync(payload);
     await this.usuarios.crearSesion({
@@ -46,11 +51,15 @@ export class SesionesService {
     return {
       token,
       expiraEn: new Date(exp * 1000).toISOString(),
-      usuario: await this.armarPerfil(usuario),
+      usuario: await this.armarPerfil(usuario, porGoogle ? false : undefined),
     };
   }
 
-  async armarPerfil(usuario: Usuario): Promise<PerfilUsuario> {
+  /** `cambioObligatorio` solo se indica cuando la sesión ya sabe la respuesta (por ejemplo, ingreso con Google). */
+  async armarPerfil(
+    usuario: Usuario,
+    cambioObligatorio?: boolean,
+  ): Promise<PerfilUsuario> {
     const { persona } = usuario;
     return {
       id: usuario.id,
@@ -58,7 +67,9 @@ export class SesionesService {
       apellido: persona.apellido,
       email: persona.email,
       rol: usuario.rol.nombre,
-      cambioObligatorio: await this.usuarios.debeCambiarContrasena(persona.id),
+      cambioObligatorio:
+        cambioObligatorio ??
+        (await this.usuarios.debeCambiarContrasena(persona.id)),
     };
   }
 }

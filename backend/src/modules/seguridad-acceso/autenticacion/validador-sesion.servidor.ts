@@ -36,9 +36,9 @@ export class ValidadorSesionServidor extends ValidadorSesion {
       id: sesion.usuario.id,
       rol: sesion.usuario.rol.nombre,
       sesionId: sesion.id,
-      cambioObligatorio: await this.usuarios.debeCambiarContrasena(
-        sesion.usuario.persona.id,
-      ),
+      cambioObligatorio:
+        !payload.google &&
+        (await this.usuarios.debeCambiarContrasena(sesion.usuario.persona.id)),
     };
   }
 }

@@ -7,6 +7,8 @@ export interface PayloadToken {
   rol: NombreRol;
   /** Id de la sesión en el servidor: permite cerrarla o revocarla. */
   sid: string;
+  /** La sesión se abrió con Google: no exige cambiar la contraseña provisoria. */
+  google?: true;
 }
 
 /** Usuario que hace la petición, ya verificado contra el servidor. */

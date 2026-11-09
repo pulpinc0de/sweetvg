@@ -1,13 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { ErrorDeNegocio } from '../../../common/errores/excepciones';
 import {
   contrasenaCoincide,
   hashearContrasena,
 } from '../../../common/utils/contrasena';
 import { normalizarEmail } from '../../../common/utils/email';
-import type { NombreRol } from '../empleados/entities/rol.entity';
 import type { Usuario } from '../empleados/entities/usuario.entity';
 import { UsuariosService } from '../empleados/usuarios.service';
+import {
+  Superficie,
+  credencialesIncorrectas,
+  cuentaBloqueada,
+  errorDeCuentaInactiva,
+  puedeIngresarPor,
+} from './acceso';
 import { SesionesService } from './sesiones.service';
 import type { IniciarSesionDto } from './dto/iniciar-sesion.dto';
 import type {
@@ -15,18 +20,8 @@ import type {
   RespuestaSesion,
 } from './dto/respuesta-sesion.dto';
 
-/** Desde qué pantalla se intenta ingresar: el panel interno o la tienda online. */
-export type Superficie = 'panel' | 'tienda';
-
-const ROLES_POR_SUPERFICIE: Record<Superficie, NombreRol[]> = {
-  panel: ['Administrador', 'Empleado'],
-  tienda: ['Cliente'],
-};
-
 const INTENTOS_MAXIMOS = 5;
 const MINUTOS_DE_BLOQUEO = 15;
-
-const MENSAJE_CREDENCIALES = 'Correo o contraseña incorrectos.';
 
 @Injectable()
 export class AutenticacionService {
@@ -60,22 +55,9 @@ export class AutenticacionService {
       : await this.gastarTiempoDeVerificacion(datos.contrasena);
     if (!coincide) await this.registrarFallo(usuario, ahora);
 
-    if (!usuario.activo) {
-      if (await this.usuarios.estaPendienteDeVerificacion(usuario.id)) {
-        throw new ErrorDeNegocio(
-          'Todavía tenés que confirmar tu correo. Revisá tu bandeja de entrada y abrí el enlace que te enviamos.',
-          403,
-          'SIN_PERMISO',
-        );
-      }
-      throw new ErrorDeNegocio(
-        'Tu acceso está suspendido. Comunicate con la pastelería.',
-        403,
-        'SIN_PERMISO',
-      );
-    }
-    // Un cliente no entra al panel ni un empleado a la tienda: mismo mensaje que una clave incorrecta.
-    if (!ROLES_POR_SUPERFICIE[superficie].includes(usuario.rol.nombre)) {
+    if (!usuario.activo)
+      throw await errorDeCuentaInactiva(this.usuarios, usuario);
+    if (!puedeIngresarPor(superficie, usuario.rol.nombre)) {
       throw credencialesIncorrectas();
     }
 
@@ -112,21 +94,4 @@ export class AutenticacionService {
     await contrasenaCoincide(contrasena, await this.hashDeRelleno);
     return false;
   }
-}
-
-function credencialesIncorrectas(): ErrorDeNegocio {
-  return new ErrorDeNegocio(MENSAJE_CREDENCIALES, 401);
-}
-
-function cuentaBloqueada(bloqueadoHasta: Date, ahora: Date): ErrorDeNegocio {
-  const minutos = Math.max(
-    1,
-    Math.ceil((bloqueadoHasta.getTime() - ahora.getTime()) / 60_000),
-  );
-  const unidad = minutos === 1 ? 'minuto' : 'minutos';
-  return new ErrorDeNegocio(
-    `Por seguridad, el acceso está bloqueado temporalmente. Volvé a intentar en ${minutos} ${unidad}.`,
-    429,
-    'DEMASIADOS_INTENTOS',
-  );
 }

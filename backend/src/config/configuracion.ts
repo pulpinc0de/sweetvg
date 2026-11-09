@@ -20,6 +20,9 @@ export interface Configuracion {
     apiKey?: string;
     remitente: string;
   };
+  google: {
+    clientId?: string;
+  };
 }
 
 export function armarConfiguracion(env: VariablesEntorno): Configuracion {
@@ -41,6 +44,9 @@ export function armarConfiguracion(env: VariablesEntorno): Configuracion {
     correo: {
       apiKey: env.SENDGRID_API_KEY || undefined,
       remitente: env.CORREO_REMITENTE,
+    },
+    google: {
+      clientId: env.GOOGLE_CLIENT_ID || undefined,
     },
   };
 }

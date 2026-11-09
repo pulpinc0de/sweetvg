@@ -5,7 +5,9 @@ import { Publico } from '../../../common/decorators/publico.decorator';
 import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../../../common/guards/usuario-autenticado';
 import { AutenticacionService } from './autenticacion.service';
+import { GoogleAuthService } from './google-auth.service';
 import { IniciarSesionDto } from './dto/iniciar-sesion.dto';
+import { IniciarSesionGoogleDto } from './dto/iniciar-sesion-google.dto';
 import { RegistrarClienteDto } from './dto/registrar-cliente.dto';
 import { ReenviarVerificacionDto } from './dto/reenviar-verificacion.dto';
 import type { RespuestaRegistro } from './dto/respuesta-registro.dto';
@@ -26,6 +28,7 @@ export class AutenticacionController {
   constructor(
     private readonly autenticacion: AutenticacionService,
     private readonly registroCliente: RegistroClienteService,
+    private readonly googleAuth: GoogleAuthService,
   ) {}
 
   @Publico()
@@ -46,6 +49,26 @@ export class AutenticacionController {
     @Body() datos: IniciarSesionDto,
   ): Promise<RespuestaSesion> {
     return this.autenticacion.iniciarSesion(datos, 'tienda');
+  }
+
+  @Publico()
+  @Throttle(LIMITE_INGRESOS)
+  @HttpCode(200)
+  @Post('panel/google')
+  iniciarSesionEnPanelConGoogle(
+    @Body() datos: IniciarSesionGoogleDto,
+  ): Promise<RespuestaSesion> {
+    return this.googleAuth.iniciarSesion(datos.credencial, 'panel');
+  }
+
+  @Publico()
+  @Throttle(LIMITE_INGRESOS)
+  @HttpCode(200)
+  @Post('tienda/google')
+  iniciarSesionEnTiendaConGoogle(
+    @Body() datos: IniciarSesionGoogleDto,
+  ): Promise<RespuestaSesion> {
+    return this.googleAuth.iniciarSesion(datos.credencial, 'tienda');
   }
 
   @Publico()

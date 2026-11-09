@@ -6,11 +6,13 @@ import { AutenticacionGuard } from '../../../common/guards/autenticacion.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { ValidadorSesion } from '../../../common/guards/validador-sesion';
 import type { Configuracion } from '../../../config/configuracion';
+import { GoogleModule } from '../../../integraciones/google/google.module';
 import { CorreoModule } from '../../../integraciones/correo/correo.module';
 import { ClientesModule } from '../../clientes/clientes.module';
 import { EmpleadosModule } from '../empleados/empleados.module';
 import { AutenticacionController } from './autenticacion.controller';
 import { AutenticacionService } from './autenticacion.service';
+import { GoogleAuthService } from './google-auth.service';
 import { RegistroClienteService } from './registro-cliente.service';
 import { SesionesService } from './sesiones.service';
 import { ValidadorSesionServidor } from './validador-sesion.servidor';
@@ -20,6 +22,7 @@ import { ValidadorSesionServidor } from './validador-sesion.servidor';
     EmpleadosModule,
     ClientesModule,
     CorreoModule,
+    GoogleModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<{ app: Configuracion }, true>) => {
@@ -38,6 +41,7 @@ import { ValidadorSesionServidor } from './validador-sesion.servidor';
   controllers: [AutenticacionController],
   providers: [
     AutenticacionService,
+    GoogleAuthService,
     RegistroClienteService,
     SesionesService,
     { provide: ValidadorSesion, useClass: ValidadorSesionServidor },

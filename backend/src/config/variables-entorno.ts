@@ -62,6 +62,11 @@ export class VariablesEntorno {
   @IsString()
   JWT_EXPIRACION: string = '8h';
 
+  /** ID de cliente de Google (OAuth 2.0). Sin él, el ingreso con Google no está disponible. */
+  @IsOptional()
+  @IsString()
+  GOOGLE_CLIENT_ID?: string;
+
   /** Clave de SendGrid. Sin ella (solo fuera de producción) los correos se muestran en la consola. */
   @IsOptional()
   @IsString()

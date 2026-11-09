@@ -10,8 +10,10 @@ import { OrigenAuth, Usuario } from './entities/usuario.entity';
 export interface DatosNuevaCuenta {
   persona: Persona;
   rol: Rol;
-  contrasenaHash: string;
+  /** Nulo si la cuenta solo ingresa con Google. */
+  contrasenaHash: string | null;
   activo: boolean;
+  origenAuth?: OrigenAuth;
   /** Solo si la cuenta queda pendiente de verificar el correo. */
   verificacion?: DatosVerificacion;
 }
@@ -72,7 +74,7 @@ export class UsuariosService {
         rol: datos.rol,
         contrasena: datos.contrasenaHash,
         activo: datos.activo,
-        origenAuth: OrigenAuth.Credenciales,
+        origenAuth: datos.origenAuth ?? OrigenAuth.Credenciales,
         tokenRecuperacion: datos.verificacion?.tokenHash ?? null,
         fechaExpiracionToken: datos.verificacion?.expira ?? null,
       }),

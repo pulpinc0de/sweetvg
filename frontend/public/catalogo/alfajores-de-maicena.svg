@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Alfajores de maicena">
+  <title>Alfajores de maicena</title>
+  <rect width="400" height="300" fill="#fdf3e0"/>
+  <ellipse cx="200" cy="262" rx="120" ry="12" fill="#4a2f22" opacity="0.12"/>
+  
+  
+    <ellipse cx="200" cy="220" rx="82" ry="22" fill="#e8c88a"/>
+    <rect x="118" y="200" width="164" height="20" fill="#e8c88a"/>
+    <ellipse cx="200" cy="200" rx="82" ry="22" fill="#f0d6a0"/>
+  <ellipse cx="200" cy="196" rx="84" ry="14" fill="#9a5a24"/>
+  
+    <ellipse cx="200" cy="186" rx="82" ry="22" fill="#e8c88a"/>
+    <rect x="118" y="166" width="164" height="20" fill="#e8c88a"/>
+    <ellipse cx="200" cy="166" rx="82" ry="22" fill="#f0d6a0"/>
+  <ellipse cx="200" cy="162" rx="84" ry="14" fill="#9a5a24"/>
+  
+    <ellipse cx="200" cy="152" rx="82" ry="22" fill="#e8c88a"/>
+    <rect x="118" y="132" width="164" height="20" fill="#e8c88a"/>
+    <ellipse cx="200" cy="132" rx="82" ry="22" fill="#f0d6a0"/>
+  <ellipse cx="200" cy="132" rx="82" ry="22" fill="#f6e2b8"/>
+  <circle cx="105" cy="197" r="3" fill="#fff"/><circle cx="145" cy="203" r="3" fill="#fff"/><circle cx="180" cy="197" r="3" fill="#fff"/><circle cx="220" cy="203" r="3" fill="#fff"/><circle cx="255" cy="197" r="3" fill="#fff"/><circle cx="295" cy="203" r="3" fill="#fff"/>
+</svg>

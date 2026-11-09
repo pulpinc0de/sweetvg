@@ -1,10 +1,11 @@
 import dataSource from '../data-source';
 import { administradorSeed } from './administrador.seed';
+import { catalogoSeed } from './catalogo.seed';
 import { rolesSeed } from './roles.seed';
 import { Seed } from './seed.interface';
 
 /** Seeds en orden de ejecución. Se agregan acá a medida que cada módulo los necesita. */
-const seeds: Seed[] = [rolesSeed, administradorSeed];
+const seeds: Seed[] = [rolesSeed, administradorSeed, catalogoSeed];
 
 async function ejecutarSeeds(): Promise<void> {
   await dataSource.initialize();

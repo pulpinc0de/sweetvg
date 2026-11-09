@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Tarta de Frutilla">
+  <title>Tarta de Frutilla</title>
+  <rect width="400" height="300" fill="#fbe9ec"/>
+  <ellipse cx="200" cy="262" rx="120" ry="12" fill="#4a2f22" opacity="0.12"/>
+  
+  <ellipse cx="200" cy="190" rx="130" ry="46" fill="#d8a45a"/>
+  <ellipse cx="200" cy="182" rx="130" ry="46" fill="#e9bd78"/>
+  <ellipse cx="200" cy="180" rx="112" ry="36" fill="#fff1c9"/>
+  <path d="M136 158 q14 -16 28 0 q0 22 -14 28 q-14 -6 -14 -28 Z" fill="#d6223f"/><path d="M144 158 l6 -8 l6 8" stroke="#3d6b2f" stroke-width="3" fill="none"/><path d="M171 172 q14 -16 28 0 q0 22 -14 28 q-14 -6 -14 -28 Z" fill="#d6223f"/><path d="M179 172 l6 -8 l6 8" stroke="#3d6b2f" stroke-width="3" fill="none"/><path d="M206 158 q14 -16 28 0 q0 22 -14 28 q-14 -6 -14 -28 Z" fill="#d6223f"/><path d="M214 158 l6 -8 l6 8" stroke="#3d6b2f" stroke-width="3" fill="none"/><path d="M241 172 q14 -16 28 0 q0 22 -14 28 q-14 -6 -14 -28 Z" fill="#d6223f"/><path d="M249 172 l6 -8 l6 8" stroke="#3d6b2f" stroke-width="3" fill="none"/><path d="M186 158 q14 -16 28 0 q0 22 -14 28 q-14 -6 -14 -28 Z" fill="#d6223f"/><path d="M194 158 l6 -8 l6 8" stroke="#3d6b2f" stroke-width="3" fill="none"/>
+</svg>

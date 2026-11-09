@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Tarta de Limón">
+  <title>Tarta de Limón</title>
+  <rect width="400" height="300" fill="#fdf6d8"/>
+  <ellipse cx="200" cy="262" rx="120" ry="12" fill="#4a2f22" opacity="0.12"/>
+  
+  <ellipse cx="200" cy="190" rx="130" ry="46" fill="#d8a45a"/>
+  <ellipse cx="200" cy="182" rx="130" ry="46" fill="#e9bd78"/>
+  <ellipse cx="200" cy="180" rx="112" ry="36" fill="#f7e04a"/>
+  <path d="M136 170 q14 -44 28 0 Z" fill="#fffaf0"/><path d="M166 170 q14 -44 28 0 Z" fill="#fffaf0"/><path d="M196 170 q14 -44 28 0 Z" fill="#fffaf0"/><path d="M226 170 q14 -44 28 0 Z" fill="#fffaf0"/><path d="M251 170 q14 -44 28 0 Z" fill="#fffaf0"/>
+</svg>

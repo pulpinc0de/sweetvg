@@ -1,5 +1,16 @@
 const ZONA_HORARIA = "America/Argentina/Buenos_Aires";
 
+/** Un precio que ya calculó el servidor, para mostrarlo: `24000` -> `$ 24.000`. */
+export function formatearPrecio(monto: number): string {
+  return new Intl.NumberFormat("es-AR", {
+    style: "currency",
+    currency: "ARS",
+    // Sin centavos cuando el precio es redondo; con ellos cuando no.
+    minimumFractionDigits: Number.isInteger(monto) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(monto);
+}
+
 /** `2026-01-31` -> `31/01/2026`. Se arma con el texto para que la zona horaria no corra el día. */
 export function formatearFecha(fecha: string | null | undefined, vacio = "—"): string {
   const partes = /^(\d{4})-(\d{2})-(\d{2})/.exec(fecha ?? "");

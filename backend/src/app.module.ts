@@ -6,6 +6,7 @@ import { FiltroExcepciones } from './common/errores/filtro-excepciones';
 import { crearPipeDeValidacion } from './common/errores/validacion.pipe';
 import { leerConfiguracion } from './config/configuracion';
 import { DatabaseModule } from './database/database.module';
+import { CarritoModule } from './modules/tienda-online/carrito/carrito.module';
 import { CatalogoPublicoModule } from './modules/tienda-online/catalogo-publico/catalogo-publico.module';
 import { AutenticacionModule } from './modules/seguridad-acceso/autenticacion/autenticacion.module';
 import { SaludModule } from './salud/salud.module';
@@ -21,6 +22,7 @@ import { SaludModule } from './salud/salud.module';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     DatabaseModule,
     AutenticacionModule,
+    CarritoModule,
     CatalogoPublicoModule,
     SaludModule,
   ],

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, IsNull, Not, Repository } from 'typeorm';
+import { EntityManager, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { Empleado } from './entities/empleado.entity';
 import type { Persona } from './entities/persona.entity';
 import { NombreRol, Rol } from './entities/rol.entity';
@@ -94,10 +94,10 @@ export class UsuariosService {
   }
 
   /**
-   * Guarda un token de verificación nuevo en una cuenta pendiente (el enlace anterior deja de servir).
+   * Guarda un token de un solo uso (verificar el correo o recuperar la contraseña); el anterior deja de servir.
    * Si se indica `contrasenaHash`, también reemplaza la contraseña.
    */
-  async reiniciarVerificacion(
+  async guardarTokenDeUnSoloUso(
     usuarioId: string,
     verificacion: DatosVerificacion,
     contrasenaHash?: string,
@@ -133,6 +133,90 @@ export class UsuariosService {
       .andWhere('"fechaExpiracionToken" > now()')
       .execute();
     return (resultado.affected ?? 0) > 0;
+  }
+
+  /** Indica si el token de recuperación sigue sirviendo (misma cuenta activa, sin usar y sin vencer). */
+  enlaceDeRecuperacionVigente(
+    usuarioId: string,
+    tokenHash: string,
+  ): Promise<boolean> {
+    return this.usuarios.existsBy({
+      id: usuarioId,
+      activo: true,
+      tokenRecuperacion: tokenHash,
+      fechaExpiracionToken: MoreThan(new Date()),
+    });
+  }
+
+  /**
+   * Cambia la contraseña si el token de recuperación coincide, no venció y la cuenta está activa.
+   * Es atómico, así que un mismo enlace no puede usarse dos veces. Además levanta el bloqueo por
+   * intentos fallidos. Devuelve si se cambió.
+   */
+  async cambiarContrasenaConToken(
+    usuarioId: string,
+    tokenHash: string,
+    contrasenaHash: string,
+  ): Promise<boolean> {
+    const resultado = await this.usuarios
+      .createQueryBuilder()
+      .update(Usuario)
+      .set({
+        contrasena: contrasenaHash,
+        tokenRecuperacion: null,
+        fechaExpiracionToken: null,
+        intentosFallidos: 0,
+        bloqueadoHasta: null,
+      })
+      .where('id = :usuarioId', { usuarioId })
+      .andWhere('activo = true')
+      .andWhere('"tokenRecuperacion" = :tokenHash', { tokenHash })
+      .andWhere('"fechaExpiracionToken" > now()')
+      .execute();
+    return (resultado.affected ?? 0) > 0;
+  }
+
+  /** Cambia la contraseña y anula cualquier enlace de recuperación pendiente. */
+  async actualizarContrasena(
+    usuarioId: string,
+    contrasenaHash: string,
+  ): Promise<void> {
+    await this.usuarios.update(usuarioId, {
+      contrasena: contrasenaHash,
+      tokenRecuperacion: null,
+      fechaExpiracionToken: null,
+    });
+  }
+
+  /** El empleado ya eligió su propia contraseña: deja de tener la provisoria. */
+  async completarPrimerLogin(personaId: string): Promise<void> {
+    await this.empleados.update(personaId, { primerLogin: false });
+  }
+
+  /** Cierra las sesiones activas de una cuenta, salvo `exceptoSesionId` si se indica. */
+  async cerrarSesionesDeUsuario(
+    usuarioId: string,
+    exceptoSesionId?: string,
+  ): Promise<void> {
+    await this.sesiones.update(
+      {
+        usuario: { id: usuarioId },
+        estado: EstadoSesion.Activa,
+        ...(exceptoSesionId ? { id: Not(exceptoSesionId) } : {}),
+      },
+      { estado: EstadoSesion.Cerrada, fechaCierre: new Date() },
+    );
+  }
+
+  /** Igual que `buscarPorId`, pero incluye el hash de la contraseña. */
+  buscarPorIdConCredenciales(id: string): Promise<Usuario | null> {
+    return this.usuarios
+      .createQueryBuilder('usuario')
+      .addSelect('usuario.contrasena')
+      .innerJoinAndSelect('usuario.persona', 'persona')
+      .innerJoinAndSelect('usuario.rol', 'rol')
+      .where('usuario.id = :id', { id })
+      .getOne();
   }
 
   /** Busca por correo e incluye el hash de la contraseña, que normalmente no se lee. */

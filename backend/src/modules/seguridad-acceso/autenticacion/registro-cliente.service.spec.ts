@@ -60,7 +60,7 @@ describe('RegistroClienteService', () => {
       | 'buscarRol'
       | 'crearCuenta'
       | 'estaPendienteDeVerificacion'
-      | 'reiniciarVerificacion'
+      | 'guardarTokenDeUnSoloUso'
       | 'activarConToken'
     >
   >;
@@ -84,7 +84,7 @@ describe('RegistroClienteService', () => {
       buscarRol: jest.fn().mockResolvedValue(rolCliente),
       crearCuenta: jest.fn().mockResolvedValue(cuenta),
       estaPendienteDeVerificacion: jest.fn().mockResolvedValue(false),
-      reiniciarVerificacion: jest.fn().mockResolvedValue(undefined),
+      guardarTokenDeUnSoloUso: jest.fn().mockResolvedValue(undefined),
       activarConToken: jest.fn().mockResolvedValue(true),
     };
     clientes = {
@@ -205,7 +205,7 @@ describe('RegistroClienteService', () => {
 
       const texto = correo.enviar.mock.calls[0][0].texto;
       const token = decodeURIComponent(texto.match(/token=([^\s]+)/)![1]);
-      const [, verificacion] = usuarios.reiniciarVerificacion.mock.calls[0];
+      const [, verificacion] = usuarios.guardarTokenDeUnSoloUso.mock.calls[0];
       expect(verificacion.tokenHash).toBe(hashearToken(token));
       expect(verificacion.tokenHash).not.toBe(token);
       const minutos = (verificacion.expira.getTime() - Date.now()) / 60_000;
@@ -247,7 +247,7 @@ describe('RegistroClienteService', () => {
       expect(respuesta.verificacionPendiente).toBe(true);
       expect(usuarios.crearCuenta).not.toHaveBeenCalled();
       const [id, , contrasenaHash] =
-        usuarios.reiniciarVerificacion.mock.calls[0];
+        usuarios.guardarTokenDeUnSoloUso.mock.calls[0];
       expect(id).toBe('u1');
       expect(contrasenaHash).toBeDefined();
       expect(correo.enviar).toHaveBeenCalledTimes(1);
@@ -320,7 +320,7 @@ describe('RegistroClienteService', () => {
       ).resolves.toEqual({ mensaje: MENSAJE });
 
       expect(correo.enviar).toHaveBeenCalledTimes(1);
-      expect(usuarios.reiniciarVerificacion.mock.calls[0]).toHaveLength(2);
+      expect(usuarios.guardarTokenDeUnSoloUso.mock.calls[0]).toHaveLength(2);
     });
 
     it('responde lo mismo, sin enviar nada, si el correo no tiene un registro pendiente', async () => {

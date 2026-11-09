@@ -12,6 +12,7 @@ import { ClientesModule } from '../../clientes/clientes.module';
 import { EmpleadosModule } from '../empleados/empleados.module';
 import { AutenticacionController } from './autenticacion.controller';
 import { AutenticacionService } from './autenticacion.service';
+import { ContrasenaService } from './contrasena.service';
 import { GoogleAuthService } from './google-auth.service';
 import { RegistroClienteService } from './registro-cliente.service';
 import { SesionesService } from './sesiones.service';
@@ -41,6 +42,7 @@ import { ValidadorSesionServidor } from './validador-sesion.servidor';
   controllers: [AutenticacionController],
   providers: [
     AutenticacionService,
+    ContrasenaService,
     GoogleAuthService,
     RegistroClienteService,
     SesionesService,

@@ -136,7 +136,7 @@ export class RegistroClienteService {
     ) {
       try {
         const { token, verificacion } = await this.emitirToken(cuenta.id);
-        await this.usuarios.reiniciarVerificacion(cuenta.id, verificacion);
+        await this.usuarios.guardarTokenDeUnSoloUso(cuenta.id, verificacion);
         await this.enviarEnlace(persona, token);
       } catch (error) {
         // Se responde igual para no revelar qué correos tienen un registro pendiente.
@@ -188,7 +188,7 @@ export class RegistroClienteService {
     let token: string;
     if (cuentaPendiente) {
       const emitido = await this.emitirToken(cuentaPendiente.id);
-      await this.usuarios.reiniciarVerificacion(
+      await this.usuarios.guardarTokenDeUnSoloUso(
         cuentaPendiente.id,
         emitido.verificacion,
         contrasenaHash,
@@ -211,7 +211,7 @@ export class RegistroClienteService {
           manager,
         );
         const emitido = await this.emitirToken(cuenta.id);
-        await this.usuarios.reiniciarVerificacion(
+        await this.usuarios.guardarTokenDeUnSoloUso(
           cuenta.id,
           emitido.verificacion,
           undefined,

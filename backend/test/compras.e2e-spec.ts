@@ -259,22 +259,18 @@ describe('Compra online (e2e)', () => {
       vendeEnVidriera: true,
       categoria,
     });
-    porcion = await dataSource
-      .getRepository(ModalidadProducto)
-      .save({
-        nombre: 'Porción',
-        unidadesBase: 1,
-        precioVenta: 3000,
-        producto,
-      });
-    entera = await dataSource
-      .getRepository(ModalidadProducto)
-      .save({
-        nombre: 'Entera',
-        unidadesBase: 8,
-        precioVenta: 24000,
-        producto,
-      });
+    porcion = await dataSource.getRepository(ModalidadProducto).save({
+      nombre: 'Porción',
+      unidadesBase: 1,
+      precioVenta: 3000,
+      producto,
+    });
+    entera = await dataSource.getRepository(ModalidadProducto).save({
+      nombre: 'Entera',
+      unidadesBase: 8,
+      precioVenta: 24000,
+      producto,
+    });
     await dataSource.getRepository(StockVidriera).save({
       cantidadDisponible: 20,
       fechaUltimaActualizacion: new Date(),
@@ -403,6 +399,7 @@ describe('Compra online (e2e)', () => {
       expect(
         new Date(body.confirmacionPendienteHasta).getTime(),
       ).toBeGreaterThan(Date.now());
+      expect(body.esperandoConfirmacion).toBe(true);
       expect(referencia).toMatch(/^[0-9a-f-]{36}$/);
       // El stock se descuenta recién cuando se confirma el pago.
       expect(await stockActual()).toBe(20);
@@ -498,6 +495,7 @@ describe('Compra online (e2e)', () => {
         estado: 'PagadoPendienteDeRetiro',
         pago: { estado: 'Completado' },
         confirmacionPendienteHasta: null,
+        esperandoConfirmacion: false,
       });
       expect(await stockActual()).toBe(18);
 

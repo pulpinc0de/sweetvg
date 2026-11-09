@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatearFecha, formatearMomento, formatearPrecio } from "./formatos";
+import { formatearDiaConSemana, formatearFecha, formatearMomento, formatearPrecio } from "./formatos";
 
 describe("formatearFecha", () => {
   it("da vuelta el orden sin depender de la zona horaria", () => {
@@ -43,5 +43,16 @@ describe("formatearPrecio", () => {
 
   it("muestra los centavos cuando el precio los tiene", () => {
     expect(texto(1250.5)).toBe("$ 1.250,50");
+  });
+});
+
+describe("formatearDiaConSemana", () => {
+  it("agrega el día de la semana a la fecha, sin correrla por la zona horaria", () => {
+    expect(formatearDiaConSemana("2026-11-02")).toBe("lun 02/11");
+    expect(formatearDiaConSemana("2026-11-07")).toBe("sáb 07/11");
+  });
+
+  it("si no es una fecha válida la devuelve tal cual", () => {
+    expect(formatearDiaConSemana("mañana")).toBe("mañana");
   });
 });

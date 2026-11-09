@@ -32,8 +32,13 @@ export interface CompraVista {
   items: ItemCompra[];
   pago: { estado: string; medio: string } | null;
   /**
-   * Mientras el pago espera su confirmación, hasta cuándo se la espera. Pasado ese momento sin
-   * novedades, se ofrece verificar el estado o reintentar.
+   * Mientras el pago espera su confirmación, hasta cuándo se la espera (según los minutos de
+   * espera de la configuración).
    */
   confirmacionPendienteHasta: Date | null;
+  /**
+   * Verdadero mientras se espera la confirmación del pago dentro del plazo. Pasado el plazo sin
+   * novedades es falso y se ofrece verificar el estado o reintentar.
+   */
+  esperandoConfirmacion: boolean;
 }

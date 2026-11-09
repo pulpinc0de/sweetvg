@@ -4,6 +4,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
 import { PantallaCarrito } from "./PantallaCarrito";
 
+// El retiro y el pago tienen sus propias pruebas: acá solo interesa que el carrito lo muestre
+// y le avise si hay productos con problemas.
+vi.mock("@/components/compras/RetiroYPago", () => ({
+  RetiroYPago: ({ hayAvisos }: { hayAvisos: boolean }) => (
+    <div data-testid="retiro-y-pago" data-avisos={String(hayAvisos)} />
+  ),
+}));
+
 const item = (cambios = {}) => ({
   id: "i1",
   productoId: "p1",
@@ -202,5 +210,23 @@ describe("PantallaCarrito", () => {
 
     expect(within(chocotorta).getByText("No hay stock suficiente. Podés llevar hasta 1.")).toBeInTheDocument();
     expect(screen.getByText(/Revisá los productos marcados/)).toBeInTheDocument();
+  });
+
+  it("debajo de los productos ofrece elegir el retiro y pagar, y le avisa si hay productos con problemas", async () => {
+    simularRespuestas(carrito([item({ aviso: "Sin stock disponible." })], 6400));
+    renderConProveedores(<PantallaCarrito />);
+
+    const retiro = await screen.findByTestId("retiro-y-pago");
+
+    expect(retiro).toHaveAttribute("data-avisos", "true");
+  });
+
+  it("con el carrito vacío no ofrece pagar", async () => {
+    simularRespuestas(carrito([], 0));
+    renderConProveedores(<PantallaCarrito />);
+
+    await screen.findByText("Tu carrito está vacío");
+
+    expect(screen.queryByTestId("retiro-y-pago")).not.toBeInTheDocument();
   });
 });

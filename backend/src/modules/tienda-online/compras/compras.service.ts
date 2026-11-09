@@ -141,6 +141,10 @@ export class ComprasService {
   private armarVista(venta: Venta, minutosEsperaPago: number): CompraVista {
     const pago = venta.pago;
     const esperando = pago?.estado === EstadoPago.PendienteConfirmacion;
+    const limite =
+      esperando && pago
+        ? new Date(pago.fechaHora.getTime() + minutosEsperaPago * 60_000)
+        : null;
     return {
       id: venta.id,
       numeroVenta: venta.numeroVenta,
@@ -156,10 +160,8 @@ export class ComprasService {
         subtotal: multiplicarMonto(d.precioUnitario, d.cantidad),
       })),
       pago: pago ? { estado: pago.estado, medio: pago.medioPago.nombre } : null,
-      confirmacionPendienteHasta:
-        esperando && pago
-          ? new Date(pago.fechaHora.getTime() + minutosEsperaPago * 60_000)
-          : null,
+      confirmacionPendienteHasta: limite,
+      esperandoConfirmacion: limite !== null && Date.now() < limite.getTime(),
     };
   }
 }

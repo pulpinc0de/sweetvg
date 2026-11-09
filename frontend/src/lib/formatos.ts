@@ -11,6 +11,18 @@ export function formatearPrecio(monto: number): string {
   }).format(monto);
 }
 
+/** `2026-11-02` -> `lun 02/11`: el día de la semana ayuda a elegir cuándo retirar. */
+export function formatearDiaConSemana(fecha: string): string {
+  const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha);
+  if (!partes) return fecha;
+  // Mediodía en UTC: así la zona horaria no puede correr el día.
+  const instante = new Date(`${fecha}T12:00:00Z`);
+  const dia = new Intl.DateTimeFormat("es-AR", { weekday: "short", timeZone: "UTC" })
+    .format(instante)
+    .replace(".", "");
+  return `${dia} ${partes[3]}/${partes[2]}`;
+}
+
 /** `2026-01-31` -> `31/01/2026`. Se arma con el texto para que la zona horaria no corra el día. */
 export function formatearFecha(fecha: string | null | undefined, vacio = "—"): string {
   const partes = /^(\d{4})-(\d{2})-(\d{2})/.exec(fecha ?? "");

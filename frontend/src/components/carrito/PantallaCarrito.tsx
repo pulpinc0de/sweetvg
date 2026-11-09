@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { SelectorCantidad } from "@/components/carrito/SelectorCantidad";
+import { RetiroYPago } from "@/components/compras/RetiroYPago";
 import { Boton } from "@/components/ui/Boton";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
@@ -97,6 +98,7 @@ export function PantallaCarrito() {
               Revisá los productos marcados: hay que ajustarlos o sacarlos para poder comprar.
             </p>
           )}
+          <RetiroYPago hayAvisos={carrito.items.some((item) => item.aviso)} />
         </>
       )}
 

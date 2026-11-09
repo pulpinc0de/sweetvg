@@ -1,0 +1,55 @@
+/** Lo que devuelve la API de compras. Todo lo calcula y decide el servidor. */
+
+export interface DiaDeRetiro {
+  /** Fecha `AAAA-MM-DD`. */
+  fecha: string;
+  /** Horas disponibles, `HH:mm`. */
+  horas: string[];
+}
+
+export interface HorariosDeRetiro {
+  dias: DiaDeRetiro[];
+}
+
+export interface CompraIniciada {
+  ventaId: string;
+  numeroVenta: number;
+  /** Dirección del checkout de la billetera virtual. */
+  urlPago: string;
+}
+
+export interface ItemCompra {
+  nombre: string;
+  presentacion: string;
+  cantidad: number;
+  precioUnitario: number;
+  subtotal: number;
+}
+
+export type EstadoVenta =
+  | "PendienteDePago"
+  | "PagadoPendienteDeRetiro"
+  | "Activa"
+  | "Anulada";
+
+export type EstadoPago = "PendienteConfirmacion" | "Completado" | "Rechazado";
+
+export interface Compra {
+  id: string;
+  numeroVenta: number;
+  estado: EstadoVenta;
+  montoTotal: number;
+  /** Momento `ISO`. */
+  fechaHora: string;
+  fechaHoraRetiro: string | null;
+  items: ItemCompra[];
+  pago: { estado: EstadoPago; medio: string } | null;
+  confirmacionPendienteHasta: string | null;
+  /** Se sigue esperando la confirmación del pago, dentro del plazo. */
+  esperandoConfirmacion: boolean;
+}
+
+export interface DatosDeRetiro {
+  fecha: string;
+  hora: string;
+}

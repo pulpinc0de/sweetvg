@@ -7,8 +7,6 @@ export interface PayloadToken {
   rol: NombreRol;
   /** Id de la sesión en el servidor: permite cerrarla o revocarla. */
   sid: string;
-  /** Si es verdadero, el token solo sirve para cambiar la contraseña provisoria. */
-  cambioObligatorio?: boolean;
 }
 
 /** Usuario que hace la petición, ya verificado contra el servidor. */

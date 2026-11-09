@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { formatearFecha, formatearMomento } from "./formatos";
+
+describe("formatearFecha", () => {
+  it("da vuelta el orden sin depender de la zona horaria", () => {
+    expect(formatearFecha("2026-01-31")).toBe("31/01/2026");
+    expect(formatearFecha("2026-12-01")).toBe("01/12/2026");
+  });
+
+  it("muestra un guion cuando no hay fecha", () => {
+    expect(formatearFecha(null)).toBe("—");
+    expect(formatearFecha(undefined)).toBe("—");
+    expect(formatearFecha("no es una fecha")).toBe("—");
+  });
+
+  it("permite elegir el texto cuando no hay fecha", () => {
+    expect(formatearFecha(null, "Sin baja")).toBe("Sin baja");
+  });
+});
+
+describe("formatearMomento", () => {
+  it("muestra el momento en hora de Argentina (UTC-3)", () => {
+    expect(formatearMomento("2026-01-31T21:30:00.000Z")).toBe("31/01/2026 18:30");
+  });
+
+  it("cruza el día correctamente", () => {
+    expect(formatearMomento("2026-02-01T02:15:00.000Z")).toBe("31/01/2026 23:15");
+  });
+
+  it("muestra un guion si no hay momento o es inválido", () => {
+    expect(formatearMomento(null)).toBe("—");
+    expect(formatearMomento("ayer")).toBe("—");
+  });
+});

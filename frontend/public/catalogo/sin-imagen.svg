@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Sin imagen disponible">
+  <title>Sin imagen disponible</title>
+  <rect width="400" height="300" fill="#fffaf3"/>
+  <ellipse cx="200" cy="262" rx="120" ry="12" fill="#4a2f22" opacity="0.12"/>
+  <rect x="140" y="110" width="120" height="90" rx="10" fill="none" stroke="#d9c3a4" stroke-width="6"/><circle cx="175" cy="140" r="10" fill="#d9c3a4"/><path d="M148 192 l34 -34 l24 24 l18 -16 l28 26 Z" fill="#d9c3a4"/>
+</svg>

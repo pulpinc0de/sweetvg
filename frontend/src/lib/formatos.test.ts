@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatearFecha, formatearMomento } from "./formatos";
+import { formatearFecha, formatearMomento, formatearPrecio } from "./formatos";
 
 describe("formatearFecha", () => {
   it("da vuelta el orden sin depender de la zona horaria", () => {
@@ -30,5 +30,18 @@ describe("formatearMomento", () => {
   it("muestra un guion si no hay momento o es inválido", () => {
     expect(formatearMomento(null)).toBe("—");
     expect(formatearMomento("ayer")).toBe("—");
+  });
+});
+
+describe("formatearPrecio", () => {
+  // Intl separa el signo con un espacio de no separación: se normaliza para comparar.
+  const texto = (monto: number) => formatearPrecio(monto).replace(/\s/g, " ");
+
+  it("usa punto para los miles y no muestra centavos cuando el precio es redondo", () => {
+    expect(texto(24000)).toBe("$ 24.000");
+  });
+
+  it("muestra los centavos cuando el precio los tiene", () => {
+    expect(texto(1250.5)).toBe("$ 1.250,50");
   });
 });

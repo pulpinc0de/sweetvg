@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Chocotorta">
+  <title>Chocotorta</title>
+  <rect width="400" height="300" fill="#f6e8d6"/>
+  <ellipse cx="200" cy="262" rx="120" ry="12" fill="#4a2f22" opacity="0.12"/>
+  
+  <rect x="105" y="150" width="190" height="32" rx="6" fill="#7a4a32"/>
+  <rect x="105" y="179" width="190" height="6" fill="#f3d9b1"/>
+  <rect x="105" y="186" width="190" height="32" rx="6" fill="#7a4a32"/>
+  <rect x="105" y="215" width="190" height="6" fill="#f3d9b1"/>
+  <rect x="105" y="222" width="190" height="32" rx="6" fill="#7a4a32"/>
+  <rect x="105" y="251" width="190" height="6" fill="#f3d9b1"/>
+  <path d="M100 150 q0 -22 22 -22 h156 q22 0 22 22 q-14 14 -28 4 q-14 18 -30 2 q-14 16 -30 0 q-14 16 -30 0 q-14 16 -30 -2 q-14 10 -28 -4 Z" fill="#4b2b1c"/>
+  <circle cx="165" cy="128" r="6" fill="#f3d9b1"/><circle cx="200" cy="124" r="6" fill="#f3d9b1"/><circle cx="235" cy="128" r="6" fill="#f3d9b1"/>
+</svg>

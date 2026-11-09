@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Torta Selva Negra">
+  <title>Torta Selva Negra</title>
+  <rect width="400" height="300" fill="#f1e6e2"/>
+  <ellipse cx="200" cy="262" rx="120" ry="12" fill="#4a2f22" opacity="0.12"/>
+  
+  <rect x="105" y="150" width="190" height="32" rx="6" fill="#4a2a22"/>
+  <rect x="105" y="179" width="190" height="6" fill="#c0213f"/>
+  <rect x="105" y="186" width="190" height="32" rx="6" fill="#4a2a22"/>
+  <rect x="105" y="215" width="190" height="6" fill="#c0213f"/>
+  <rect x="105" y="222" width="190" height="32" rx="6" fill="#4a2a22"/>
+  <rect x="105" y="251" width="190" height="6" fill="#c0213f"/>
+  <path d="M100 150 q0 -22 22 -22 h156 q22 0 22 22 q-14 14 -28 4 q-14 18 -30 2 q-14 16 -30 0 q-14 16 -30 0 q-14 16 -30 -2 q-14 10 -28 -4 Z" fill="#fffaf5"/>
+  <circle cx="165" cy="124" r="10" fill="#9c1a2e"/><path d="M165 114 q6 -14 16 -16" stroke="#3d6b2f" stroke-width="3" fill="none"/><circle cx="200" cy="124" r="10" fill="#9c1a2e"/><path d="M200 114 q6 -14 16 -16" stroke="#3d6b2f" stroke-width="3" fill="none"/><circle cx="235" cy="124" r="10" fill="#9c1a2e"/><path d="M235 114 q6 -14 16 -16" stroke="#3d6b2f" stroke-width="3" fill="none"/>
+</svg>

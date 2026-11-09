@@ -61,6 +61,16 @@ export class VariablesEntorno {
   @IsOptional()
   @IsString()
   JWT_EXPIRACION: string = '8h';
+
+  /** Clave de SendGrid. Sin ella (solo fuera de producción) los correos se muestran en la consola. */
+  @IsOptional()
+  @IsString()
+  SENDGRID_API_KEY?: string;
+
+  /** Dirección que figura como remitente; debe estar verificada en SendGrid. */
+  @IsOptional()
+  @IsString()
+  CORREO_REMITENTE: string = 'no-responder@sweetvg.local';
 }
 
 export function validarEntorno(

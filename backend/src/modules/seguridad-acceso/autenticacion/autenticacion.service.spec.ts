@@ -4,6 +4,7 @@ import { hashearToken } from '../../../common/utils/hash-token';
 import type { Usuario } from '../empleados/entities/usuario.entity';
 import type { UsuariosService } from '../empleados/usuarios.service';
 import { AutenticacionService } from './autenticacion.service';
+import { SesionesService } from './sesiones.service';
 
 const CONTRASENA = 'Clave2026';
 
@@ -43,6 +44,7 @@ describe('AutenticacionService', () => {
       | 'actualizarAcceso'
       | 'sumarIntentoFallido'
       | 'debeCambiarContrasena'
+      | 'estaPendienteDeVerificacion'
       | 'crearSesion'
       | 'cerrarSesion'
     >
@@ -56,12 +58,14 @@ describe('AutenticacionService', () => {
       actualizarAcceso: jest.fn().mockResolvedValue(undefined),
       sumarIntentoFallido: jest.fn(),
       debeCambiarContrasena: jest.fn().mockResolvedValue(false),
+      estaPendienteDeVerificacion: jest.fn().mockResolvedValue(false),
       crearSesion: jest.fn().mockResolvedValue(undefined),
       cerrarSesion: jest.fn().mockResolvedValue(undefined),
     };
+    const repositorio = usuarios as unknown as UsuariosService;
     servicio = new AutenticacionService(
-      usuarios as unknown as UsuariosService,
-      jwt,
+      repositorio,
+      new SesionesService(repositorio, jwt),
     );
   });
 
@@ -170,6 +174,19 @@ describe('AutenticacionService', () => {
       ).rejects.toMatchObject({
         codigo: 'SIN_PERMISO',
         mensaje: expect.stringContaining('suspendido'),
+      });
+    });
+
+    it('una cuenta que espera la confirmación del correo recibe el aviso para confirmarlo', async () => {
+      usuarios.buscarPorEmailConCredenciales.mockResolvedValue(
+        crearUsuario({ activo: false }),
+      );
+      usuarios.estaPendienteDeVerificacion.mockResolvedValue(true);
+      await expect(
+        servicio.iniciarSesion(datos(), 'tienda'),
+      ).rejects.toMatchObject({
+        codigo: 'SIN_PERMISO',
+        mensaje: expect.stringContaining('confirmar tu correo'),
       });
     });
 

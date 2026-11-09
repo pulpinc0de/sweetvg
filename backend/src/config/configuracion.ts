@@ -16,6 +16,10 @@ export interface Configuracion {
     secreto: string;
     expiracion: string;
   };
+  correo: {
+    apiKey?: string;
+    remitente: string;
+  };
 }
 
 export function armarConfiguracion(env: VariablesEntorno): Configuracion {
@@ -33,6 +37,10 @@ export function armarConfiguracion(env: VariablesEntorno): Configuracion {
     jwt: {
       secreto: env.JWT_SECRET,
       expiracion: env.JWT_EXPIRACION,
+    },
+    correo: {
+      apiKey: env.SENDGRID_API_KEY || undefined,
+      remitente: env.CORREO_REMITENTE,
     },
   };
 }

@@ -4,6 +4,7 @@ import {
   REGLA_CONTRASENA,
   hashearContrasena,
 } from '../../common/utils/contrasena';
+import { fechaLocalISO } from '../../common/utils/fechas';
 import { Empleado } from '../../modules/seguridad-acceso/empleados/entities/empleado.entity';
 import { Persona } from '../../modules/seguridad-acceso/empleados/entities/persona.entity';
 import {
@@ -67,7 +68,7 @@ export const administradorSeed: Seed = {
         manager.create(Empleado, {
           id: persona.id,
           persona,
-          fechaAlta: new Date().toISOString().slice(0, 10),
+          fechaAlta: fechaLocalISO(),
         }),
       );
     });

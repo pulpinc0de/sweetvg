@@ -6,14 +6,20 @@ import { AutenticacionGuard } from '../../../common/guards/autenticacion.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { ValidadorSesion } from '../../../common/guards/validador-sesion';
 import type { Configuracion } from '../../../config/configuracion';
+import { CorreoModule } from '../../../integraciones/correo/correo.module';
+import { ClientesModule } from '../../clientes/clientes.module';
 import { EmpleadosModule } from '../empleados/empleados.module';
 import { AutenticacionController } from './autenticacion.controller';
 import { AutenticacionService } from './autenticacion.service';
+import { RegistroClienteService } from './registro-cliente.service';
+import { SesionesService } from './sesiones.service';
 import { ValidadorSesionServidor } from './validador-sesion.servidor';
 
 @Module({
   imports: [
     EmpleadosModule,
+    ClientesModule,
+    CorreoModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<{ app: Configuracion }, true>) => {
@@ -32,6 +38,8 @@ import { ValidadorSesionServidor } from './validador-sesion.servidor';
   controllers: [AutenticacionController],
   providers: [
     AutenticacionService,
+    RegistroClienteService,
+    SesionesService,
     { provide: ValidadorSesion, useClass: ValidadorSesionServidor },
     // Toda ruta exige sesión salvo las marcadas con @Publico(); después se aplican los @Roles.
     { provide: APP_GUARD, useClass: AutenticacionGuard },

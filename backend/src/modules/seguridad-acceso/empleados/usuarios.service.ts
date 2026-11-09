@@ -1,9 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, IsNull, Not, Repository } from 'typeorm';
 import { Empleado } from './entities/empleado.entity';
+import type { Persona } from './entities/persona.entity';
+import { NombreRol, Rol } from './entities/rol.entity';
 import { EstadoSesion, Sesion } from './entities/sesion.entity';
-import { Usuario } from './entities/usuario.entity';
+import { OrigenAuth, Usuario } from './entities/usuario.entity';
+
+export interface DatosNuevaCuenta {
+  persona: Persona;
+  rol: Rol;
+  contrasenaHash: string;
+  activo: boolean;
+  /** Solo si la cuenta queda pendiente de verificar el correo. */
+  verificacion?: DatosVerificacion;
+}
+
+export interface DatosVerificacion {
+  tokenHash: string;
+  expira: Date;
+}
 
 export interface DatosNuevaSesion {
   id: string;
@@ -30,7 +46,92 @@ export class UsuariosService {
     @InjectRepository(Sesion) private readonly sesiones: Repository<Sesion>,
     @InjectRepository(Empleado)
     private readonly empleados: Repository<Empleado>,
+    @InjectRepository(Rol) private readonly roles: Repository<Rol>,
   ) {}
+
+  buscarRol(nombre: NombreRol): Promise<Rol> {
+    return this.roles.findOneByOrFail({ nombre });
+  }
+
+  buscarPorPersonaId(personaId: string): Promise<Usuario | null> {
+    return this.usuarios.findOne({
+      where: { persona: { id: personaId } },
+      relations: { persona: true },
+    });
+  }
+
+  /** Con `manager` participa de una transacción en curso. */
+  crearCuenta(
+    datos: DatosNuevaCuenta,
+    manager?: EntityManager,
+  ): Promise<Usuario> {
+    const repositorio = manager?.getRepository(Usuario) ?? this.usuarios;
+    return repositorio.save(
+      repositorio.create({
+        persona: datos.persona,
+        rol: datos.rol,
+        contrasena: datos.contrasenaHash,
+        activo: datos.activo,
+        origenAuth: OrigenAuth.Credenciales,
+        tokenRecuperacion: datos.verificacion?.tokenHash ?? null,
+        fechaExpiracionToken: datos.verificacion?.expira ?? null,
+      }),
+    );
+  }
+
+  /**
+   * Una cuenta creada al vincular un perfil presencial queda inactiva hasta que su dueño
+   * confirme el correo: es inactiva y conserva un token de verificación.
+   */
+  estaPendienteDeVerificacion(usuarioId: string): Promise<boolean> {
+    return this.usuarios.existsBy({
+      id: usuarioId,
+      activo: false,
+      tokenRecuperacion: Not(IsNull()),
+    });
+  }
+
+  /**
+   * Guarda un token de verificación nuevo en una cuenta pendiente (el enlace anterior deja de servir).
+   * Si se indica `contrasenaHash`, también reemplaza la contraseña.
+   */
+  async reiniciarVerificacion(
+    usuarioId: string,
+    verificacion: DatosVerificacion,
+    contrasenaHash?: string,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const repositorio = manager?.getRepository(Usuario) ?? this.usuarios;
+    await repositorio.update(usuarioId, {
+      ...(contrasenaHash ? { contrasena: contrasenaHash } : {}),
+      tokenRecuperacion: verificacion.tokenHash,
+      fechaExpiracionToken: verificacion.expira,
+    });
+  }
+
+  /**
+   * Activa la cuenta si el token coincide, no venció y sigue pendiente. Es atómico, así que
+   * un mismo enlace no puede usarse dos veces. Devuelve si se activó.
+   */
+  async activarConToken(
+    usuarioId: string,
+    tokenHash: string,
+  ): Promise<boolean> {
+    const resultado = await this.usuarios
+      .createQueryBuilder()
+      .update(Usuario)
+      .set({
+        activo: true,
+        tokenRecuperacion: null,
+        fechaExpiracionToken: null,
+      })
+      .where('id = :usuarioId', { usuarioId })
+      .andWhere('activo = false')
+      .andWhere('"tokenRecuperacion" = :tokenHash', { tokenHash })
+      .andWhere('"fechaExpiracionToken" > now()')
+      .execute();
+    return (resultado.affected ?? 0) > 0;
+  }
 
   /** Busca por correo e incluye el hash de la contraseña, que normalmente no se lee. */
   buscarPorEmailConCredenciales(email: string): Promise<Usuario | null> {

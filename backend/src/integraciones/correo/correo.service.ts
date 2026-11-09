@@ -1,0 +1,68 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { MailService } from '@sendgrid/mail';
+import { ErrorDeNegocio } from '../../common/errores/excepciones';
+import type { Configuracion } from '../../config/configuracion';
+
+export interface MensajeCorreo {
+  para: string;
+  asunto: string;
+  texto: string;
+  html: string;
+}
+
+/**
+ * Único punto de salida de correos del sistema. Ningún módulo habla directo con SendGrid.
+ * Sin `SENDGRID_API_KEY` y fuera de producción, el correo se muestra en la consola.
+ */
+@Injectable()
+export class CorreoService {
+  private readonly logger = new Logger(CorreoService.name);
+  private readonly cliente?: MailService;
+  private readonly remitente: string;
+  private readonly esProduccion: boolean;
+
+  constructor(config: ConfigService<{ app: Configuracion }, true>) {
+    const app = config.get('app', { infer: true });
+    this.remitente = app.correo.remitente;
+    this.esProduccion = app.entorno === 'production';
+    if (app.correo.apiKey) {
+      this.cliente = new MailService();
+      this.cliente.setApiKey(app.correo.apiKey);
+    }
+  }
+
+  async enviar(mensaje: MensajeCorreo): Promise<void> {
+    if (!this.cliente) {
+      if (this.esProduccion) throw servicioNoDisponible();
+      this.logger.warn(
+        `Sin SENDGRID_API_KEY: el correo no se envía, se muestra acá.\n` +
+          `Para: ${mensaje.para}\nAsunto: ${mensaje.asunto}\n${mensaje.texto}`,
+      );
+      return;
+    }
+    try {
+      await this.cliente.send({
+        to: mensaje.para,
+        from: this.remitente,
+        subject: mensaje.asunto,
+        text: mensaje.texto,
+        html: mensaje.html,
+      });
+    } catch (error) {
+      // El detalle puede traer datos del mensaje: se registra solo el motivo, sin el contenido.
+      this.logger.error(
+        `No se pudo enviar un correo: ${error instanceof Error ? error.message : 'error desconocido'}`,
+      );
+      throw servicioNoDisponible();
+    }
+  }
+}
+
+function servicioNoDisponible(): ErrorDeNegocio {
+  return new ErrorDeNegocio(
+    'No pudimos enviar el correo en este momento. Intentá de nuevo en unos minutos.',
+    503,
+    'SERVICIO_NO_DISPONIBLE',
+  );
+}

@@ -1,16 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import { randomUUID } from 'node:crypto';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
-import type { PayloadToken } from '../../../common/guards/usuario-autenticado';
 import {
   contrasenaCoincide,
   hashearContrasena,
 } from '../../../common/utils/contrasena';
-import { hashearToken } from '../../../common/utils/hash-token';
+import { normalizarEmail } from '../../../common/utils/email';
 import type { NombreRol } from '../empleados/entities/rol.entity';
 import type { Usuario } from '../empleados/entities/usuario.entity';
 import { UsuariosService } from '../empleados/usuarios.service';
+import { SesionesService } from './sesiones.service';
 import type { IniciarSesionDto } from './dto/iniciar-sesion.dto';
 import type {
   PerfilUsuario,
@@ -37,7 +35,7 @@ export class AutenticacionService {
 
   constructor(
     private readonly usuarios: UsuariosService,
-    private readonly jwt: JwtService,
+    private readonly sesiones: SesionesService,
   ) {}
 
   async iniciarSesion(
@@ -46,7 +44,7 @@ export class AutenticacionService {
   ): Promise<RespuestaSesion> {
     const ahora = new Date();
     const usuario = await this.usuarios.buscarPorEmailConCredenciales(
-      datos.email.trim().toLowerCase(),
+      normalizarEmail(datos.email),
     );
     if (!usuario) {
       await this.gastarTiempoDeVerificacion(datos.contrasena);
@@ -63,6 +61,13 @@ export class AutenticacionService {
     if (!coincide) await this.registrarFallo(usuario, ahora);
 
     if (!usuario.activo) {
+      if (await this.usuarios.estaPendienteDeVerificacion(usuario.id)) {
+        throw new ErrorDeNegocio(
+          'Todavía tenés que confirmar tu correo. Revisá tu bandeja de entrada y abrí el enlace que te enviamos.',
+          403,
+          'SIN_PERMISO',
+        );
+      }
       throw new ErrorDeNegocio(
         'Tu acceso está suspendido. Comunicate con la pastelería.',
         403,
@@ -74,7 +79,7 @@ export class AutenticacionService {
       throw credencialesIncorrectas();
     }
 
-    return this.abrirSesion(usuario, ahora);
+    return this.sesiones.abrirSesion(usuario, ahora);
   }
 
   async cerrarSesion(sesionId: string): Promise<void> {
@@ -84,7 +89,7 @@ export class AutenticacionService {
   async obtenerPerfil(usuarioId: string): Promise<PerfilUsuario> {
     const usuario = await this.usuarios.buscarPorId(usuarioId);
     if (!usuario) throw credencialesIncorrectas();
-    return this.armarPerfil(usuario);
+    return this.sesiones.armarPerfil(usuario);
   }
 
   private async registrarFallo(usuario: Usuario, ahora: Date): Promise<never> {
@@ -100,49 +105,6 @@ export class AutenticacionService {
       throw cuentaBloqueada(bloqueadoHasta, ahora);
     }
     throw credencialesIncorrectas();
-  }
-
-  private async abrirSesion(
-    usuario: Usuario,
-    ahora: Date,
-  ): Promise<RespuestaSesion> {
-    const sesionId = randomUUID();
-    const payload: PayloadToken = {
-      sub: usuario.id,
-      rol: usuario.rol.nombre,
-      sid: sesionId,
-    };
-    const token = await this.jwt.signAsync(payload);
-    await this.usuarios.crearSesion({
-      id: sesionId,
-      usuarioId: usuario.id,
-      tokenHash: hashearToken(token),
-      fechaInicio: ahora,
-    });
-    await this.usuarios.actualizarAcceso(usuario.id, {
-      intentosFallidos: 0,
-      bloqueadoHasta: null,
-      ultimoAcceso: ahora,
-    });
-
-    const { exp } = this.jwt.decode<{ exp: number }>(token);
-    return {
-      token,
-      expiraEn: new Date(exp * 1000).toISOString(),
-      usuario: await this.armarPerfil(usuario),
-    };
-  }
-
-  private async armarPerfil(usuario: Usuario): Promise<PerfilUsuario> {
-    const { persona } = usuario;
-    return {
-      id: usuario.id,
-      nombre: persona.nombre,
-      apellido: persona.apellido,
-      email: persona.email,
-      rol: usuario.rol.nombre,
-      cambioObligatorio: await this.usuarios.debeCambiarContrasena(persona.id),
-    };
   }
 
   private async gastarTiempoDeVerificacion(contrasena: string): Promise<false> {

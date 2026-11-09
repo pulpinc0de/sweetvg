@@ -37,14 +37,12 @@ describe('Autenticación (e2e)', () => {
     const rol = await dataSource
       .getRepository(Rol)
       .findOneByOrFail({ nombre: 'Empleado' });
-    const persona = await dataSource
-      .getRepository(Persona)
-      .save({
-        nombre: 'Prueba',
-        apellido: 'Automática',
-        telefono: null,
-        email: EMAIL,
-      });
+    const persona = await dataSource.getRepository(Persona).save({
+      nombre: 'Prueba',
+      apellido: 'Automática',
+      telefono: null,
+      email: EMAIL,
+    });
     await dataSource.getRepository(Usuario).save({
       persona,
       rol,

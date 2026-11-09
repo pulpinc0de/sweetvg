@@ -6,17 +6,27 @@ import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorat
 import type { UsuarioAutenticado } from '../../../common/guards/usuario-autenticado';
 import { AutenticacionService } from './autenticacion.service';
 import { IniciarSesionDto } from './dto/iniciar-sesion.dto';
+import { RegistrarClienteDto } from './dto/registrar-cliente.dto';
+import { ReenviarVerificacionDto } from './dto/reenviar-verificacion.dto';
+import type { RespuestaRegistro } from './dto/respuesta-registro.dto';
 import type {
   PerfilUsuario,
   RespuestaSesion,
 } from './dto/respuesta-sesion.dto';
+import { VerificarCorreoDto } from './dto/verificar-correo.dto';
+import { RegistroClienteService } from './registro-cliente.service';
 
 /** Máximo de intentos de ingreso por minuto desde una misma dirección. */
 const LIMITE_INGRESOS = { default: { limit: 20, ttl: 60_000 } };
+/** Registro y verificación de correo: más estricto, porque envían correos. */
+const LIMITE_REGISTROS = { default: { limit: 10, ttl: 60_000 } };
 
 @Controller('auth')
 export class AutenticacionController {
-  constructor(private readonly autenticacion: AutenticacionService) {}
+  constructor(
+    private readonly autenticacion: AutenticacionService,
+    private readonly registroCliente: RegistroClienteService,
+  ) {}
 
   @Publico()
   @Throttle(LIMITE_INGRESOS)
@@ -36,6 +46,33 @@ export class AutenticacionController {
     @Body() datos: IniciarSesionDto,
   ): Promise<RespuestaSesion> {
     return this.autenticacion.iniciarSesion(datos, 'tienda');
+  }
+
+  @Publico()
+  @Throttle(LIMITE_REGISTROS)
+  @Post('tienda/registro')
+  registrarCliente(
+    @Body() datos: RegistrarClienteDto,
+  ): Promise<RespuestaRegistro> {
+    return this.registroCliente.registrar(datos);
+  }
+
+  @Publico()
+  @Throttle(LIMITE_REGISTROS)
+  @HttpCode(200)
+  @Post('tienda/verificar-correo')
+  verificarCorreo(@Body() datos: VerificarCorreoDto): Promise<RespuestaSesion> {
+    return this.registroCliente.verificarCorreo(datos.token);
+  }
+
+  @Publico()
+  @Throttle(LIMITE_REGISTROS)
+  @HttpCode(200)
+  @Post('tienda/reenviar-verificacion')
+  reenviarVerificacion(
+    @Body() datos: ReenviarVerificacionDto,
+  ): Promise<{ mensaje: string }> {
+    return this.registroCliente.reenviarVerificacion(datos.email);
   }
 
   @PermiteContrasenaProvisoria()

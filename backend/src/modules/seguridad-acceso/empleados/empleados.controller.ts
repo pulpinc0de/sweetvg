@@ -61,4 +61,10 @@ export class EmpleadosController {
   ): Promise<EmpleadoFicha> {
     return this.empleados.desactivar(id);
   }
+
+  @HttpCode(200)
+  @Post(':id/reactivar')
+  reactivar(@Param('id', ParseUUIDPipe) id: string): Promise<EmpleadoFicha> {
+    return this.empleados.reactivar(id);
+  }
 }

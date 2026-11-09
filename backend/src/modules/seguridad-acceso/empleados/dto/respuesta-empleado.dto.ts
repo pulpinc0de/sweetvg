@@ -25,5 +25,6 @@ export interface EmpleadoFicha extends EmpleadoResumen {
   restricciones: {
     desactivar: string | null;
     cambiarRol: string | null;
+    reactivar: string | null;
   };
 }

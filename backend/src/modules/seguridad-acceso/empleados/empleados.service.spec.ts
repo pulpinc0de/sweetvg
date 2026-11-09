@@ -343,6 +343,76 @@ describe('EmpleadosService', () => {
     });
   });
 
+  describe('reactivar', () => {
+    it('reactiva la cuenta con una contraseña provisoria nueva, la envía por correo y exige cambiarla', async () => {
+      dadaLaCuenta(crearCuenta(NombreRol.Empleado, false), 1);
+      repo(Usuario).update.mockResolvedValue({ affected: 1 });
+
+      await servicio.reactivar('p1');
+
+      const [condicion, cambios] = repo(Usuario).update.mock.calls[0] as [
+        object,
+        {
+          contrasena: string;
+          activo: boolean;
+          intentosFallidos: number;
+          bloqueadoHasta: null;
+        },
+      ];
+      expect(condicion).toEqual({ id: 'u1', activo: false });
+      expect(cambios).toMatchObject({
+        activo: true,
+        intentosFallidos: 0,
+        bloqueadoHasta: null,
+      });
+      expect(cambios.contrasena).toMatch(/^\$2[aby]\$/);
+      expect(repo(Empleado).update).toHaveBeenCalledWith('p1', {
+        estado: 'Activo',
+        fechaBaja: null,
+        primerLogin: true,
+      });
+
+      const mensaje = correo.enviar.mock.calls[0][0];
+      expect(mensaje.para).toBe('ana@correo.com');
+      const provisoria = mensaje.texto.match(/\n\n([A-Za-z0-9]{12})\n\n/)![1];
+      expect(provisoria).toMatch(REGLA_CONTRASENA);
+      expect(cambios.contrasena).not.toContain(provisoria);
+    });
+
+    it('no reactiva una cuenta que ya está activa', async () => {
+      dadaLaCuenta(crearCuenta(NombreRol.Empleado, true), 1);
+      await expect(servicio.reactivar('p1')).rejects.toMatchObject({
+        mensaje: 'La cuenta ya está activa.',
+      });
+      expect(repo(Usuario).update).not.toHaveBeenCalled();
+      expect(correo.enviar).not.toHaveBeenCalled();
+    });
+
+    it('si otro pedido la reactivó justo antes, no pisa su contraseña ni envía otro correo', async () => {
+      dadaLaCuenta(crearCuenta(NombreRol.Empleado, false), 1);
+      repo(Usuario).update.mockResolvedValue({ affected: 0 });
+      await expect(servicio.reactivar('p1')).rejects.toMatchObject({
+        mensaje: 'La cuenta ya está activa.',
+      });
+      expect(repo(Empleado).update).not.toHaveBeenCalled();
+      expect(correo.enviar).not.toHaveBeenCalled();
+    });
+
+    it('si el correo no se puede enviar, el error corta la operación para que se revierta', async () => {
+      dadaLaCuenta(crearCuenta(NombreRol.Empleado, false), 1);
+      repo(Usuario).update.mockResolvedValue({ affected: 1 });
+      correo.enviar.mockRejectedValue(new Error('sin servicio'));
+      await expect(servicio.reactivar('p1')).rejects.toThrow('sin servicio');
+    });
+
+    it('un empleado que no existe da 404', async () => {
+      repo(Empleado).findOne.mockResolvedValue(null);
+      await expect(servicio.reactivar('p1')).rejects.toMatchObject({
+        codigo: 'NO_ENCONTRADO',
+      });
+    });
+  });
+
   describe('ficha', () => {
     it('informa con el mensaje listo que no se puede desactivar ni cambiar el rol del único Administrador', async () => {
       dadaLaCuenta(crearCuenta(NombreRol.Administrador), 0);
@@ -350,6 +420,7 @@ describe('EmpleadosService', () => {
       expect(ficha.restricciones).toEqual({
         desactivar: MENSAJE_BAJA,
         cambiarRol: MENSAJE_ROL,
+        reactivar: 'La cuenta ya está activa.',
       });
     });
 
@@ -358,11 +429,13 @@ describe('EmpleadosService', () => {
       expect((await servicio.obtener('p1')).restricciones).toEqual({
         desactivar: null,
         cambiarRol: null,
+        reactivar: 'La cuenta ya está activa.',
       });
       dadaLaCuenta(crearCuenta(NombreRol.Empleado), 0);
       expect((await servicio.obtener('p1')).restricciones).toEqual({
         desactivar: null,
         cambiarRol: null,
+        reactivar: 'La cuenta ya está activa.',
       });
     });
 
@@ -372,6 +445,7 @@ describe('EmpleadosService', () => {
       expect(ficha.restricciones.desactivar).toBe(
         'La cuenta ya está desactivada.',
       );
+      expect(ficha.restricciones.reactivar).toBeNull();
     });
   });
 });

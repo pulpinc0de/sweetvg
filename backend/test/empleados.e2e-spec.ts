@@ -350,7 +350,11 @@ describe('Gestión de empleados (e2e)', () => {
         estado: 'Activo',
         fechaAlta: '2026-01-01',
         debeCambiarContrasena: false,
-        restricciones: { desactivar: null, cambiarRol: null },
+        restricciones: {
+          desactivar: null,
+          cambiarRol: null,
+          reactivar: 'La cuenta ya está activa.',
+        },
       });
     });
 
@@ -595,6 +599,122 @@ describe('Gestión de empleados (e2e)', () => {
     });
   });
 
+  describe('reactivar', () => {
+    it('devuelve el acceso con una contraseña provisoria nueva, enviada por correo', async () => {
+      const admin = await crearCuenta('Admin', 'Administrador');
+      const ana = await crearCuenta('Ana', 'Empleado');
+      const tokenAdmin = await ingresar(admin.email!);
+      await como(tokenAdmin)
+        .post(`/api/empleados/${ana.id}/desactivar`, { confirmar: true })
+        .expect(200);
+      correos = [];
+
+      const { body } = await como(tokenAdmin)
+        .post(`/api/empleados/${ana.id}/reactivar`)
+        .expect(200);
+
+      expect(body).toMatchObject({
+        estado: 'Activo',
+        fechaBaja: null,
+        rol: 'Empleado',
+        debeCambiarContrasena: true,
+      });
+      expect(body.restricciones).toEqual({
+        desactivar: null,
+        cambiarRol: null,
+        reactivar: 'La cuenta ya está activa.',
+      });
+      expect(correos).toHaveLength(1);
+      expect(correos[0].para).toBe(ana.email);
+      const provisoria = correos[0].texto.match(
+        /\n\n([A-Za-z0-9]{12})\n\n/,
+      )![1];
+      expect(JSON.stringify(body)).not.toContain(provisoria);
+
+      // La clave de antes ya no sirve; la provisoria sí, y obliga a cambiarla.
+      await http()
+        .post('/api/auth/panel/login')
+        .send({ email: ana.email, contrasena: CLAVE })
+        .expect(401);
+      const login = await http()
+        .post('/api/auth/panel/login')
+        .send({ email: ana.email, contrasena: provisoria })
+        .expect(200);
+      expect(login.body.usuario).toMatchObject({
+        rol: 'Empleado',
+        cambioObligatorio: true,
+      });
+    });
+
+    it('conserva el rol que tenía y se puede volver a dar de baja', async () => {
+      const admin = await crearCuenta('Admin', 'Administrador');
+      const otro = await crearCuenta('Otro', 'Administrador');
+      const token = await ingresar(admin.email!);
+      await como(token)
+        .post(`/api/empleados/${otro.id}/desactivar`, { confirmar: true })
+        .expect(200);
+      const { body } = await como(token)
+        .post(`/api/empleados/${otro.id}/reactivar`)
+        .expect(200);
+      expect(body.rol).toBe('Administrador');
+      await como(token)
+        .post(`/api/empleados/${otro.id}/desactivar`, { confirmar: true })
+        .expect(200);
+    });
+
+    it('levanta el bloqueo por intentos fallidos que tuviera', async () => {
+      const admin = await crearCuenta('Admin', 'Administrador');
+      const ana = await crearCuenta('Ana', 'Empleado');
+      const token = await ingresar(admin.email!);
+      await dataSource.query(
+        `UPDATE usuario SET "bloqueadoHasta" = now() + interval '15 minutes', activo = false
+         WHERE "personaId" = $1`,
+        [ana.id],
+      );
+      await dataSource.query(
+        `UPDATE empleado SET estado = 'Inactivo' WHERE id = $1`,
+        [ana.id],
+      );
+      await como(token).post(`/api/empleados/${ana.id}/reactivar`).expect(200);
+      const [{ bloqueadoHasta }] = await dataSource.query(
+        `SELECT "bloqueadoHasta" FROM usuario WHERE "personaId" = $1`,
+        [ana.id],
+      );
+      expect(bloqueadoHasta).toBeNull();
+    });
+
+    it('no reactiva una cuenta que ya está activa y no envía nada', async () => {
+      const admin = await crearCuenta('Admin', 'Administrador');
+      const ana = await crearCuenta('Ana', 'Empleado');
+      const token = await ingresar(admin.email!);
+      const respuesta = await como(token)
+        .post(`/api/empleados/${ana.id}/reactivar`)
+        .expect(409);
+      expect(respuesta.body.erroresGenerales).toEqual([
+        'La cuenta ya está activa.',
+      ]);
+      expect(correos).toHaveLength(0);
+      await ingresar(ana.email!);
+    });
+
+    it('solo el Administrador puede reactivar', async () => {
+      const comun = await crearCuenta('Comun', 'Empleado');
+      const token = await ingresar(comun.email!);
+      const respuesta = await como(token)
+        .post(`/api/empleados/${comun.id}/reactivar`)
+        .expect(403);
+      expect(respuesta.body.codigo).toBe('SIN_PERMISO');
+    });
+
+    it('un empleado que no existe da 404', async () => {
+      const admin = await crearCuenta('Admin', 'Administrador');
+      const token = await ingresar(admin.email!);
+      await como(token)
+        .post('/api/empleados/00000000-0000-4000-8000-000000000000/reactivar')
+        .expect(404);
+    });
+  });
+
   describe('el sistema siempre conserva un Administrador activo', () => {
     it('con varios Administradores activos ninguna cuenta aparece como única', async () => {
       const admin = await crearCuenta('Admin', 'Administrador');
@@ -607,6 +727,7 @@ describe('Gestión de empleados (e2e)', () => {
         expect(body.restricciones).toEqual({
           desactivar: null,
           cambiarRol: null,
+          reactivar: 'La cuenta ya está activa.',
         });
       }
     });

@@ -25,6 +25,7 @@ import {
   registrosASaltear,
 } from '../../../common/utils/paginacion';
 import { CorreoService } from '../../../integraciones/correo/correo.service';
+import { plantillaCuentaReactivada } from '../../../integraciones/correo/plantillas/cuenta-reactivada.plantilla';
 import { plantillaContrasenaProvisoria } from '../../../integraciones/correo/plantillas/contrasena-provisoria.plantilla';
 import type { BuscarEmpleadosDto } from './dto/buscar-empleados.dto';
 import type { CrearEmpleadoDto } from './dto/crear-empleado.dto';
@@ -45,6 +46,7 @@ const MENSAJE_UNICO_ADMINISTRADOR_ROL =
 const MENSAJE_UNICO_ADMINISTRADOR_BAJA =
   'No es posible desactivar la única cuenta con rol Administrador. Asigne ese rol a otro usuario antes de continuar.';
 const MENSAJE_YA_DESACTIVADA = 'La cuenta ya está desactivada.';
+const MENSAJE_YA_ACTIVA = 'La cuenta ya está activa.';
 
 interface EmpleadoConCuenta {
   empleado: Empleado;
@@ -283,6 +285,50 @@ export class EmpleadosService {
     return this.obtener(id);
   }
 
+  /**
+   * Devuelve el acceso a una cuenta dada de baja. Como estuvo un tiempo fuera de uso, la contraseña
+   * anterior deja de servir: se genera una provisoria nueva, se envía por correo y se exige cambiarla.
+   */
+  async reactivar(id: string): Promise<EmpleadoFicha> {
+    const contrasenaProvisoria = generarContrasenaProvisoria();
+    const contrasenaHash = await hashearContrasena(contrasenaProvisoria);
+
+    await this.dataSource.transaction(async (manager) => {
+      const { usuario } = await this.cargar(id, manager);
+      if (usuario.activo) throw new ErrorDeNegocio(MENSAJE_YA_ACTIVA, 409);
+
+      // La condición `activo = false` evita que dos pedidos simultáneos pisen la contraseña del otro.
+      const reactivada = await manager.getRepository(Usuario).update(
+        { id: usuario.id, activo: false },
+        {
+          activo: true,
+          contrasena: contrasenaHash,
+          tokenRecuperacion: null,
+          fechaExpiracionToken: null,
+          intentosFallidos: 0,
+          bloqueadoHasta: null,
+        },
+      );
+      if (!reactivada.affected) {
+        throw new ErrorDeNegocio(MENSAJE_YA_ACTIVA, 409);
+      }
+      await manager.getRepository(Empleado).update(id, {
+        estado: EstadoEmpleado.Activo,
+        fechaBaja: null,
+        primerLogin: true,
+      });
+      // Se envía antes de confirmar: si el correo falla, no queda una contraseña que nadie conoce.
+      await this.correo.enviar(
+        plantillaCuentaReactivada({
+          para: usuario.persona.email as string,
+          nombre: usuario.persona.nombre,
+          contrasena: contrasenaProvisoria,
+        }),
+      );
+    });
+    return this.obtener(id);
+  }
+
   private async cargar(
     id: string,
     manager: EntityManager = this.dataSource.manager,
@@ -373,6 +419,7 @@ export class EmpleadosService {
             ? null
             : MENSAJE_YA_DESACTIVADA,
         cambiarRol: esUnico ? MENSAJE_UNICO_ADMINISTRADOR_ROL : null,
+        reactivar: usuario.activo ? MENSAJE_YA_ACTIVA : null,
       },
     };
   }

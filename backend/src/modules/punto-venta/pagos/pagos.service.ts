@@ -44,6 +44,14 @@ export class PagosService {
     return repositorio.save(pago);
   }
 
+  /** Anota la orden de la billetera virtual con la que se está cobrando este pago. */
+  async registrarOrdenExterna(
+    pagoId: string,
+    idOperacionExterno: string,
+  ): Promise<void> {
+    await this.pagos.update(pagoId, { idOperacionExterno });
+  }
+
   /** El pago con su venta, bloqueado hasta que termine la transacción (evita confirmarlo dos veces). */
   buscarBloqueado(manager: EntityManager, id: string): Promise<Pago | null> {
     return manager
@@ -64,7 +72,7 @@ export class PagosService {
       estado: EstadoPago.Completado,
       fechaHora: new Date(),
       idOperacionExterno,
-      comprobante: `MercadoPago N° ${idOperacionExterno}`,
+      comprobante: `Orden de MercadoPago N° ${idOperacionExterno}`,
     });
   }
 

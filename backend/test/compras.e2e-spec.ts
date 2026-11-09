@@ -12,8 +12,9 @@ import { configuracionSeed } from '../src/database/seeds/configuracion.seed';
 import { mediosPagoSeed } from '../src/database/seeds/medios-pago.seed';
 import {
   MercadoPagoService,
+  type CobroCreado,
   type DatosDeCobro,
-  type PagoExterno,
+  type OrdenExterna,
 } from '../src/integraciones/mercadopago/mercadopago.service';
 import { Cliente } from '../src/modules/clientes/entities/cliente.entity';
 import { CategoriaProducto } from '../src/modules/inventario-catalogo/productos/entities/categoria-producto.entity';
@@ -39,10 +40,11 @@ const SECRETO = 'secreto-de-prueba-del-webhook';
  */
 class MercadoPagoDePrueba extends MercadoPagoService {
   cobros: DatosDeCobro[] = [];
-  /** Lo que MercadoPago "contestaría" al consultar un pago, por su id. */
-  pagos = new Map<string, PagoExterno>();
-  /** Los pagos que encontraría al buscar por referencia. */
-  porReferencia: PagoExterno[] = [];
+  /** Lo que MercadoPago "contestaría" al consultar una orden, por su id. */
+  ordenes = new Map<string, OrdenExterna>();
+  canceladas: string[] = [];
+  /** La orden más reciente que se creó. */
+  ultimaOrden = '';
   caido = false;
 
   constructor() {
@@ -53,7 +55,7 @@ class MercadoPagoDePrueba extends MercadoPagoService {
     } as unknown as ConfigService<{ app: Configuracion }, true>);
   }
 
-  override crearCobro(datos: DatosDeCobro): Promise<{ urlPago: string }> {
+  override crearCobro(datos: DatosDeCobro): Promise<CobroCreado> {
     if (this.caido) {
       return Promise.reject(
         new ErrorDeNegocio(
@@ -64,19 +66,23 @@ class MercadoPagoDePrueba extends MercadoPagoService {
       );
     }
     this.cobros.push(datos);
+    // Los identificadores van en minúsculas: así se firman las notificaciones.
+    this.ultimaOrden = `ord-${datos.referenciaExterna}-${this.cobros.length}`;
     return Promise.resolve({
-      urlPago: `https://mercadopago.example/checkout/${datos.referenciaExterna}`,
+      idOrden: this.ultimaOrden,
+      urlPago: `https://mercadopago.example/checkout?order_id=${this.ultimaOrden}`,
     });
   }
 
-  override obtenerPago(id: string): Promise<PagoExterno> {
-    const pago = this.pagos.get(id);
-    if (!pago) return Promise.reject(new Error(`pago ${id} desconocido`));
-    return Promise.resolve(pago);
+  override obtenerOrden(id: string): Promise<OrdenExterna> {
+    const orden = this.ordenes.get(id);
+    if (!orden) return Promise.reject(new Error(`orden ${id} desconocida`));
+    return Promise.resolve(orden);
   }
 
-  override buscarPagosPorReferencia(): Promise<PagoExterno[]> {
-    return Promise.resolve(this.porReferencia);
+  override cancelarOrden(id: string): Promise<void> {
+    this.canceladas.push(id);
+    return Promise.resolve();
   }
 }
 
@@ -182,35 +188,34 @@ describe('Compra online (e2e)', () => {
       .set(como(token))
       .send(await primerRetiro());
 
-  /** Una notificación de MercadoPago, firmada como lo hace MercadoPago. */
+  /** Una notificación de MercadoPago sobre una orden, firmada como lo hace MercadoPago. */
   function notificar(
-    idPago: string,
-    { tipo = 'payment', secreto = SECRETO, firmar = true } = {},
+    idOrden: string,
+    { tipo = 'order', secreto = SECRETO, firmar = true } = {},
   ) {
     const ts = String(Date.now());
     const idPedido = randomUUID();
     const firma = createHmac('sha256', secreto)
-      .update(`id:${idPago};request-id:${idPedido};ts:${ts};`)
+      .update(`id:${idOrden};request-id:${idPedido};ts:${ts};`)
       .digest('hex');
     const pedido = http()
       .post('/api/pagos-online/webhook')
-      .query({ 'data.id': idPago, type: tipo })
+      .query({ 'data.id': idOrden, type: tipo })
       .set('x-request-id', idPedido)
-      .send({ type: tipo, data: { id: idPago } });
+      .send({ type: tipo, action: 'order.processed', data: { id: idOrden } });
     return firmar ? pedido.set('x-signature', `ts=${ts},v1=${firma}`) : pedido;
   }
 
   /** Inicia una compra de 2 porciones ($6.000) y devuelve sus datos. */
   async function compraPendiente() {
     await agregar(tokenA, porcion.id, 2);
-    const { body } = await comprar().then((r) => {
-      expect(r.status).toBe(200);
-      return r;
-    });
+    const { body, status } = await comprar();
+    expect(status).toBe(200);
     const cobro = mercadoPago.cobros.at(-1) as DatosDeCobro;
     return {
       ventaId: body.ventaId as string,
       referencia: cobro.referenciaExterna,
+      idOrden: mercadoPago.ultimaOrden,
       cobro,
     };
   }
@@ -222,16 +227,23 @@ describe('Compra online (e2e)', () => {
         .findOneByOrFail({ productoId: producto.id })
     ).cantidadDisponible;
 
-  const aprobado = (referencia: string, monto = 6000): PagoExterno => ({
-    id: '',
+  const verCompra = (ventaId: string, token = tokenA) =>
+    http().get(`/api/compras/${ventaId}`).set(como(token));
+
+  /** Lo que MercadoPago informaría de una orden pagada. */
+  const pagada = (
+    idOrden: string,
+    referencia: string,
+    montoPagado = 6000,
+  ): OrdenExterna => ({
+    id: idOrden,
     estado: 'aprobado',
-    monto,
+    montoPagado,
     referenciaExterna: referencia,
   });
 
-  function mercadoPagoInforma(idPago: string, pago: Omit<PagoExterno, 'id'>) {
-    mercadoPago.pagos.set(idPago, { ...pago, id: idPago });
-  }
+  const mercadoPagoInforma = (orden: OrdenExterna) =>
+    mercadoPago.ordenes.set(orden.id, orden);
 
   beforeAll(async () => {
     mercadoPago = new MercadoPagoDePrueba();
@@ -291,8 +303,8 @@ describe('Compra online (e2e)', () => {
   beforeEach(async () => {
     await limpiarCompras();
     mercadoPago.cobros = [];
-    mercadoPago.pagos.clear();
-    mercadoPago.porReferencia = [];
+    mercadoPago.ordenes.clear();
+    mercadoPago.canceladas = [];
     mercadoPago.caido = false;
     await dataSource
       .getRepository(StockVidriera)
@@ -329,10 +341,8 @@ describe('Compra online (e2e)', () => {
 
   describe('iniciar la compra', () => {
     it('con el carrito vacío no deja avanzar', async () => {
-      const { body } = await comprar().then((r) => {
-        expect(r.status).toBe(409);
-        return r;
-      });
+      const { status, body } = await comprar();
+      expect(status).toBe(409);
       expect(body.erroresGenerales[0]).toBe('Tu carrito está vacío.');
     });
 
@@ -364,9 +374,9 @@ describe('Compra online (e2e)', () => {
     });
 
     it('crea la venta pendiente de pago, pide el cobro y no toca el stock todavía', async () => {
-      const { ventaId, referencia, cobro } = await compraPendiente();
+      const { ventaId, referencia, idOrden, cobro } = await compraPendiente();
 
-      // Lo que se manda a la billetera virtual: los productos con su precio.
+      // Lo que se manda a la billetera virtual: los productos con su precio y el correo del cliente.
       expect(cobro.items).toEqual([
         {
           titulo: `${PREFIJO} Torta (Porción)`,
@@ -374,12 +384,10 @@ describe('Compra online (e2e)', () => {
           precioUnitario: 3000,
         },
       ]);
+      expect(cobro.emailComprador).toBe(CORREO_A);
       expect(cobro.urlRetorno).toMatch(new RegExp(`/compra/${ventaId}$`));
 
-      const { body } = await http()
-        .get(`/api/compras/${ventaId}`)
-        .set(como(tokenA))
-        .expect(200);
+      const { body } = await verCompra(ventaId).expect(200);
       expect(body).toMatchObject({
         id: ventaId,
         estado: 'PendienteDePago',
@@ -401,6 +409,13 @@ describe('Compra online (e2e)', () => {
       ).toBeGreaterThan(Date.now());
       expect(body.esperandoConfirmacion).toBe(true);
       expect(referencia).toMatch(/^[0-9a-f-]{36}$/);
+
+      // La orden de MercadoPago queda anotada en el pago.
+      const [pago] = await dataSource.query(
+        `SELECT "idOperacionExterno" FROM "pago" WHERE "ventaId" = $1`,
+        [ventaId],
+      );
+      expect(pago.idOperacionExterno).toBe(idOrden);
       // El stock se descuenta recién cuando se confirma el pago.
       expect(await stockActual()).toBe(20);
     });
@@ -411,7 +426,7 @@ describe('Compra online (e2e)', () => {
         .getRepository(ModalidadProducto)
         .update(porcion.id, { precioVenta: 3500 });
 
-      const rechazo = await comprar().then((r) => r);
+      const rechazo = await comprar();
       expect(rechazo.status).toBe(409);
       expect(rechazo.body.erroresGenerales[0]).toMatch(
         /Cambió el precio de: .*Porción/,
@@ -425,7 +440,7 @@ describe('Compra online (e2e)', () => {
       expect(carrito.body.items[0].precioUnitario).toBe(3500);
       expect(carrito.body.total).toBe(7000);
 
-      await comprar().then((r) => expect(r.status).toBe(200));
+      expect((await comprar()).status).toBe(200);
       expect(mercadoPago.cobros[0].items[0].precioUnitario).toBe(3500);
     });
 
@@ -467,30 +482,24 @@ describe('Compra online (e2e)', () => {
 
   describe('confirmación del pago (webhook)', () => {
     it('sin firma o con una firma falsa se rechaza y no confirma nada', async () => {
-      const { ventaId, referencia } = await compraPendiente();
-      mercadoPagoInforma('900', aprobado(referencia));
+      const { ventaId, referencia, idOrden } = await compraPendiente();
+      mercadoPagoInforma(pagada(idOrden, referencia));
 
-      await notificar('900', { firmar: false }).expect(401);
-      await notificar('900', { secreto: 'otra-clave' }).expect(401);
+      await notificar(idOrden, { firmar: false }).expect(401);
+      await notificar(idOrden, { secreto: 'otra-clave' }).expect(401);
 
-      const { body } = await http()
-        .get(`/api/compras/${ventaId}`)
-        .set(como(tokenA))
-        .expect(200);
+      const { body } = await verCompra(ventaId).expect(200);
       expect(body.estado).toBe('PendienteDePago');
       expect(await stockActual()).toBe(20);
     });
 
-    it('un pago aprobado confirma la compra: descuenta el stock y cierra el carrito', async () => {
-      const { ventaId, referencia } = await compraPendiente();
-      mercadoPagoInforma('901', aprobado(referencia));
+    it('una orden pagada confirma la compra: descuenta el stock y cierra el carrito', async () => {
+      const { ventaId, referencia, idOrden } = await compraPendiente();
+      mercadoPagoInforma(pagada(idOrden, referencia));
 
-      await notificar('901').expect(200);
+      await notificar(idOrden).expect(200);
 
-      const { body } = await http()
-        .get(`/api/compras/${ventaId}`)
-        .set(como(tokenA))
-        .expect(200);
+      const { body } = await verCompra(ventaId).expect(200);
       expect(body).toMatchObject({
         estado: 'PagadoPendienteDeRetiro',
         pago: { estado: 'Completado' },
@@ -515,120 +524,136 @@ describe('Compra online (e2e)', () => {
         `SELECT "idOperacionExterno", "comprobante" FROM "pago" WHERE "ventaId" = $1`,
         [ventaId],
       );
-      expect(pago.idOperacionExterno).toBe('901');
-      expect(pago.comprobante).toContain('901');
+      expect(pago.idOperacionExterno).toBe(idOrden);
+      expect(pago.comprobante).toContain(idOrden);
     });
 
     it('una notificación repetida no vuelve a descontar el stock', async () => {
-      const { referencia } = await compraPendiente();
-      mercadoPagoInforma('902', aprobado(referencia));
+      const { referencia, idOrden } = await compraPendiente();
+      mercadoPagoInforma(pagada(idOrden, referencia));
 
-      await notificar('902').expect(200);
-      await notificar('902').expect(200);
+      await notificar(idOrden).expect(200);
+      await notificar(idOrden).expect(200);
 
       expect(await stockActual()).toBe(18);
     });
 
     it('si el monto acreditado no es el esperado, no confirma la compra', async () => {
-      const { ventaId, referencia } = await compraPendiente();
-      mercadoPagoInforma('903', aprobado(referencia, 1));
+      const { ventaId, referencia, idOrden } = await compraPendiente();
+      mercadoPagoInforma(pagada(idOrden, referencia, 1));
 
-      await notificar('903').expect(200);
+      await notificar(idOrden).expect(200);
 
-      const { body } = await http()
-        .get(`/api/compras/${ventaId}`)
-        .set(como(tokenA))
-        .expect(200);
+      const { body } = await verCompra(ventaId).expect(200);
       expect(body.estado).toBe('PendienteDePago');
       expect(body.pago.estado).toBe('PendienteConfirmacion');
       expect(await stockActual()).toBe(20);
     });
 
-    it('un pago rechazado deja la compra pendiente y permite reintentar con la misma venta', async () => {
-      const { ventaId, referencia } = await compraPendiente();
-      mercadoPagoInforma('904', {
+    it('una orden fallida deja la compra pendiente; al reintentar se cancela la orden anterior y se usa la misma venta', async () => {
+      const { ventaId, referencia, idOrden } = await compraPendiente();
+      mercadoPagoInforma({
+        id: idOrden,
         estado: 'rechazado',
-        monto: 6000,
+        montoPagado: 0,
         referenciaExterna: referencia,
       });
 
-      await notificar('904').expect(200);
+      await notificar(idOrden).expect(200);
 
-      const rechazada = await http()
-        .get(`/api/compras/${ventaId}`)
-        .set(como(tokenA))
-        .expect(200);
+      const rechazada = await verCompra(ventaId).expect(200);
       expect(rechazada.body.estado).toBe('PendienteDePago');
       expect(rechazada.body.pago.estado).toBe('Rechazado');
       expect(await stockActual()).toBe(20);
 
-      // El cliente vuelve a intentar: es la misma venta, con el pago otra vez pendiente.
+      // El cliente vuelve a intentar: es la misma venta, con el pago otra vez pendiente y una orden nueva.
       const reintento = await comprar();
       expect(reintento.body.ventaId).toBe(ventaId);
-      const reabierta = await http()
-        .get(`/api/compras/${ventaId}`)
-        .set(como(tokenA))
-        .expect(200);
+      const ordenNueva = mercadoPago.ultimaOrden;
+      expect(ordenNueva).not.toBe(idOrden);
+      expect(mercadoPago.canceladas).toEqual([idOrden]);
+      const reabierta = await verCompra(ventaId).expect(200);
       expect(reabierta.body.pago.estado).toBe('PendienteConfirmacion');
 
-      mercadoPagoInforma(
-        '905',
-        aprobado(mercadoPago.cobros.at(-1)!.referenciaExterna),
-      );
-      await notificar('905').expect(200);
-      const pagada = await http()
-        .get(`/api/compras/${ventaId}`)
-        .set(como(tokenA))
-        .expect(200);
-      expect(pagada.body.estado).toBe('PagadoPendienteDeRetiro');
+      mercadoPagoInforma(pagada(ordenNueva, referencia));
+      await notificar(ordenNueva).expect(200);
+      const confirmada = await verCompra(ventaId).expect(200);
+      expect(confirmada.body.estado).toBe('PagadoPendienteDeRetiro');
     });
 
-    it('los eventos que no son pagos se reconocen y se ignoran', async () => {
+    it('el aviso tardío de una orden anterior (ya reemplazada) no confirma nada', async () => {
+      const { ventaId, referencia, idOrden } = await compraPendiente();
+      await comprar(); // el cliente reintenta: la orden anterior queda reemplazada
+      mercadoPagoInforma(pagada(idOrden, referencia));
+
+      await notificar(idOrden).expect(200);
+
+      const { body } = await verCompra(ventaId).expect(200);
+      expect(body.estado).toBe('PendienteDePago');
+      expect(await stockActual()).toBe(20);
+    });
+
+    it('si una orden marcada como fallida se termina pagando, la compra se confirma igual', async () => {
+      const { ventaId, referencia, idOrden } = await compraPendiente();
+      mercadoPagoInforma({
+        id: idOrden,
+        estado: 'rechazado',
+        montoPagado: 0,
+        referenciaExterna: referencia,
+      });
+      await notificar(idOrden).expect(200);
+
+      // El cliente reintenta dentro de la misma orden de MercadoPago y esta vez se aprueba.
+      mercadoPagoInforma(pagada(idOrden, referencia));
+      await notificar(idOrden).expect(200);
+
+      const { body } = await verCompra(ventaId).expect(200);
+      expect(body.estado).toBe('PagadoPendienteDeRetiro');
+      expect(await stockActual()).toBe(18);
+    });
+
+    it('los eventos que no son de órdenes se reconocen y se ignoran', async () => {
       const { ventaId } = await compraPendiente();
 
-      await notificar('906', { tipo: 'merchant_order' }).expect(200);
+      await notificar('999', { tipo: 'payment' }).expect(200);
+      await notificar('999', { tipo: 'merchant_order' }).expect(200);
 
-      const { body } = await http()
-        .get(`/api/compras/${ventaId}`)
-        .set(como(tokenA))
-        .expect(200);
+      const { body } = await verCompra(ventaId).expect(200);
       expect(body.estado).toBe('PendienteDePago');
     });
 
-    it('un pago sin cobro en el sistema se ignora sin fallar', async () => {
-      mercadoPagoInforma('907', aprobado(randomUUID()));
-      await notificar('907').expect(200);
+    it('una orden sin cobro en el sistema se ignora sin fallar', async () => {
+      mercadoPagoInforma(pagada('ord-desconocida', randomUUID()));
+      await notificar('ord-desconocida').expect(200);
 
-      mercadoPagoInforma('908', {
+      mercadoPagoInforma({
+        id: 'ord-sin-referencia',
         estado: 'aprobado',
-        monto: 5,
+        montoPagado: 5,
         referenciaExterna: 'cualquiera',
       });
-      await notificar('908').expect(200);
+      await notificar('ord-sin-referencia').expect(200);
     });
 
     it('si la venta se paga sin stock (alguien compró en el mostrador), el pago igual se registra y el stock no queda negativo', async () => {
-      const { ventaId, referencia } = await compraPendiente();
+      const { ventaId, referencia, idOrden } = await compraPendiente();
       await dataSource
         .getRepository(StockVidriera)
         .update({ productoId: producto.id }, { cantidadDisponible: 1 });
-      mercadoPagoInforma('909', aprobado(referencia));
+      mercadoPagoInforma(pagada(idOrden, referencia));
 
-      await notificar('909').expect(200);
+      await notificar(idOrden).expect(200);
 
-      const { body } = await http()
-        .get(`/api/compras/${ventaId}`)
-        .set(como(tokenA))
-        .expect(200);
+      const { body } = await verCompra(ventaId).expect(200);
       expect(body.estado).toBe('PagadoPendienteDeRetiro');
       expect(await stockActual()).toBe(0);
     });
   });
 
   describe('verificar el pago a mano', () => {
-    it('si la notificación no llegó, consulta a MercadoPago y confirma la compra', async () => {
-      const { ventaId, referencia } = await compraPendiente();
-      mercadoPago.porReferencia = [{ ...aprobado(referencia), id: '950' }];
+    it('si la notificación no llegó, consulta la orden a MercadoPago y confirma la compra', async () => {
+      const { ventaId, referencia, idOrden } = await compraPendiente();
+      mercadoPagoInforma(pagada(idOrden, referencia));
 
       const { body } = await http()
         .post(`/api/compras/${ventaId}/verificar-pago`)
@@ -640,7 +665,13 @@ describe('Compra online (e2e)', () => {
     });
 
     it('si todavía no hay pago, la compra sigue pendiente', async () => {
-      const { ventaId } = await compraPendiente();
+      const { ventaId, referencia, idOrden } = await compraPendiente();
+      mercadoPagoInforma({
+        id: idOrden,
+        estado: 'pendiente',
+        montoPagado: 0,
+        referenciaExterna: referencia,
+      });
 
       const { body } = await http()
         .post(`/api/compras/${ventaId}/verificar-pago`)
@@ -655,7 +686,7 @@ describe('Compra online (e2e)', () => {
     it('un cliente no puede ver ni verificar la compra de otro', async () => {
       const { ventaId } = await compraPendiente();
 
-      await http().get(`/api/compras/${ventaId}`).set(como(tokenB)).expect(404);
+      await verCompra(ventaId, tokenB).expect(404);
       await http()
         .post(`/api/compras/${ventaId}/verificar-pago`)
         .set(como(tokenB))
@@ -664,10 +695,7 @@ describe('Compra online (e2e)', () => {
     });
 
     it('una compra que no existe responde "no encontrada"', async () => {
-      const { body } = await http()
-        .get(`/api/compras/${randomUUID()}`)
-        .set(como(tokenA))
-        .expect(404);
+      const { body } = await verCompra(randomUUID()).expect(404);
       expect(body.erroresGenerales[0]).toBe('No encontramos esa compra.');
     });
   });
@@ -678,18 +706,16 @@ describe('Compra online (e2e)', () => {
 
     const { body } = await comprar();
     const cobro = mercadoPago.cobros.at(-1) as DatosDeCobro;
+    const idOrden = mercadoPago.ultimaOrden;
 
     expect(cobro.items.map((i) => i.titulo).sort()).toEqual(
       [`${PREFIJO} Torta (Entera)`, `${PREFIJO} Torta (Porción)`].sort(),
     );
-    const compra = await http()
-      .get(`/api/compras/${body.ventaId}`)
-      .set(como(tokenA))
-      .expect(200);
+    const compra = await verCompra(body.ventaId).expect(200);
     expect(compra.body.montoTotal).toBe(30000);
     // Se descuentan las unidades base: 2 porciones + 1 entera (8) = 10.
-    mercadoPagoInforma('960', aprobado(cobro.referenciaExterna, 30000));
-    await notificar('960').expect(200);
+    mercadoPagoInforma(pagada(idOrden, cobro.referenciaExterna, 30000));
+    await notificar(idOrden).expect(200);
     expect(await stockActual()).toBe(10);
   });
 });

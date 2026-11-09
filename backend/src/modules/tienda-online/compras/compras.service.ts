@@ -77,6 +77,7 @@ export class ComprasService {
         cantidad: l.cantidad,
         precioUnitario: l.precioUnitario,
       })),
+      cliente.persona?.email ?? null,
     );
     return { ventaId: venta.id, numeroVenta: venta.numeroVenta, urlPago };
   }

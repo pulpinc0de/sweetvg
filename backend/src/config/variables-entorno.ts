@@ -82,14 +82,6 @@ export class VariablesEntorno {
   @IsString()
   MERCADOPAGO_WEBHOOK_SECRET?: string;
 
-  /**
-   * Dirección pública (https) de este backend, a la que MercadoPago envía las notificaciones.
-   * En desarrollo es la del túnel (por ejemplo, de cloudflared o ngrok).
-   */
-  @IsOptional()
-  @IsString()
-  URL_PUBLICA_API?: string;
-
   /** Dirección que figura como remitente; debe estar verificada en SendGrid. */
   @IsOptional()
   @IsString()

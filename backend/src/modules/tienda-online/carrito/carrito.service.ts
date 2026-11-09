@@ -274,7 +274,7 @@ export class CarritoService {
     const cliente = usuario
       ? await this.clientes.buscarPorPersonaId(usuario.persona.id)
       : null;
-    if (!cliente) {
+    if (!usuario || !cliente) {
       throw new ErrorDeNegocio(
         'Solo los clientes pueden usar el carrito.',
         403,
@@ -284,6 +284,8 @@ export class CarritoService {
     if (cliente.estado !== EstadoCliente.Activo) {
       throw new ErrorDeNegocio('Tu cuenta no está activa.', 403, 'SIN_PERMISO');
     }
+    // Quien llama puede necesitar sus datos de contacto (por ejemplo, el correo).
+    cliente.persona = usuario.persona;
     return cliente;
   }
 

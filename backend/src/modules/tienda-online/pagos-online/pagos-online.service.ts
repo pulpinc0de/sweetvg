@@ -7,7 +7,7 @@ import type { Configuracion } from '../../../config/configuracion';
 import {
   MercadoPagoService,
   type DatosDeNotificacion,
-  type PagoExterno,
+  type OrdenExterna,
 } from '../../../integraciones/mercadopago/mercadopago.service';
 import { ClientesService } from '../../clientes/clientes.service';
 import { StockVidrieraService } from '../../inventario-catalogo/stock-vidriera/stock-vidriera.service';
@@ -15,8 +15,8 @@ import {
   EstadoPago,
   type Pago,
 } from '../../punto-venta/pagos/entities/pago.entity';
-import type { Venta } from '../../punto-venta/ventas/entities/venta.entity';
 import { PagosService } from '../../punto-venta/pagos/pagos.service';
+import type { Venta } from '../../punto-venta/ventas/entities/venta.entity';
 import { VentasService } from '../../punto-venta/ventas/ventas.service';
 import { CarritoService } from '../carrito/carrito.service';
 
@@ -30,14 +30,14 @@ export interface LineaDeCobro {
 }
 
 export interface Notificacion extends DatosDeNotificacion {
-  /** Tipo de evento (`payment`, `merchant_order`, …). */
+  /** Tipo de evento (`order`, `payment`, …). */
   tipo?: string;
 }
 
 /**
- * Pago online con billetera virtual: inicia el cobro y confirma la compra cuando MercadoPago
- * avisa que se acreditó. La confirmación llega por una notificación (webhook) que puede
- * repetirse o llegar desordenada, así que confirmar es idempotente.
+ * Pago online con billetera virtual: inicia el cobro (una orden en MercadoPago) y confirma la
+ * compra cuando MercadoPago avisa que se acreditó. La confirmación llega por una notificación
+ * (webhook) que puede repetirse o llegar desordenada, así que confirmar es idempotente.
  */
 @Injectable()
 export class PagosOnlineService {
@@ -57,24 +57,34 @@ export class PagosOnlineService {
     this.urlFrontend = config.get('app', { infer: true }).urlFrontend;
   }
 
-  /** Genera el cobro en MercadoPago y devuelve la dirección del checkout. */
+  /**
+   * Genera el cobro en MercadoPago y devuelve la dirección del checkout. La orden queda anotada
+   * en el pago: es la única que se acepta como válida para confirmarlo. Si el cliente reintenta,
+   * la orden anterior se cancela para que no se pueda pagar dos veces.
+   */
   async iniciarCobro(
     venta: Venta,
     pago: Pago,
     lineas: LineaDeCobro[],
+    emailComprador: string | null,
   ): Promise<string> {
-    const { urlPago } = await this.mercadoPago.crearCobro({
-      // MercadoPago devuelve esta referencia en cada notificación del pago.
+    if (pago.idOperacionExterno) {
+      await this.mercadoPago.cancelarOrden(pago.idOperacionExterno);
+    }
+    const { idOrden, urlPago } = await this.mercadoPago.crearCobro({
+      // MercadoPago devuelve esta referencia con la orden.
       referenciaExterna: pago.id,
       items: lineas,
       urlRetorno: `${this.urlFrontend}/compra/${venta.id}`,
+      emailComprador,
     });
+    await this.pagos.registrarOrdenExterna(pago.id, idOrden);
     return urlPago;
   }
 
   /**
-   * Procesa una notificación de MercadoPago. Primero verifica la firma; después consulta el pago
-   * directamente a MercadoPago (lo que diga la notificación no se toma como cierto).
+   * Procesa una notificación de MercadoPago. Primero verifica la firma; después consulta la
+   * orden directamente a MercadoPago (lo que diga la notificación no se toma como cierto).
    */
   async recibirNotificacion(notificacion: Notificacion): Promise<void> {
     if (!this.mercadoPago.verificarFirma(notificacion)) {
@@ -84,28 +94,27 @@ export class PagosOnlineService {
         'SIN_PERMISO',
       );
     }
-    // Solo interesan los avisos de pagos; los demás eventos se reconocen y se ignoran.
-    if (notificacion.tipo !== 'payment' || !notificacion.idDato) return;
+    // Solo interesan los avisos de órdenes; los demás eventos se reconocen y se ignoran.
+    if (notificacion.tipo !== 'order' || !notificacion.idDato) return;
 
     await this.procesar(
-      await this.mercadoPago.obtenerPago(notificacion.idDato),
+      await this.mercadoPago.obtenerOrden(notificacion.idDato),
     );
   }
 
-  /** Para cuando la notificación no llega: consulta a MercadoPago cómo quedó el pago. */
+  /** Para cuando la notificación no llega: consulta a MercadoPago cómo quedó la orden. */
   async verificarEstado(pago: Pago): Promise<void> {
-    const externos = await this.mercadoPago.buscarPagosPorReferencia(pago.id);
-    // Si alguno de los intentos fue aprobado, ese es el que vale.
-    const elegido =
-      externos.find((e) => e.estado === 'aprobado') ?? externos.at(-1);
-    if (elegido) await this.procesar(elegido);
+    if (!pago.idOperacionExterno) return;
+    await this.procesar(
+      await this.mercadoPago.obtenerOrden(pago.idOperacionExterno),
+    );
   }
 
-  private async procesar(externo: PagoExterno): Promise<void> {
-    const referencia = externo.referenciaExterna;
+  private async procesar(orden: OrdenExterna): Promise<void> {
+    const referencia = orden.referenciaExterna;
     if (!referencia || !UUID.test(referencia)) {
       this.logger.warn(
-        `Pago ${externo.id} de MercadoPago sin referencia conocida: se ignora.`,
+        `Orden ${orden.id} de MercadoPago sin referencia conocida: se ignora.`,
       );
       return;
     }
@@ -114,7 +123,7 @@ export class PagosOnlineService {
       const pago = await this.pagos.buscarBloqueado(manager, referencia);
       if (!pago) {
         this.logger.warn(
-          `Pago ${externo.id} de MercadoPago sin cobro en el sistema: se ignora.`,
+          `Orden ${orden.id} de MercadoPago sin cobro en el sistema: se ignora.`,
         );
         return;
       }
@@ -126,20 +135,28 @@ export class PagosOnlineService {
         );
         return;
       }
+      // Solo vale la orden con la que se está cobrando ahora; las de intentos anteriores ya
+      // se cancelaron y sus avisos tardíos no deben cambiar nada.
+      if (pago.idOperacionExterno !== orden.id) {
+        this.logger.warn(
+          `La orden ${orden.id} no es la vigente del cobro ${pago.id}: se ignora.`,
+        );
+        return;
+      }
 
-      if (externo.estado === 'aprobado') {
+      if (orden.estado === 'aprobado') {
         const mismoMonto =
-          Math.round(externo.monto * 100) === Math.round(pago.monto * 100);
+          Math.round(orden.montoPagado * 100) === Math.round(pago.monto * 100);
         if (!mismoMonto) {
           // No se confirma una compra por un monto distinto al esperado: queda para revisión manual.
           this.logger.error(
-            `El pago ${externo.id} de MercadoPago informa un monto distinto al esperado (esperado ${pago.monto}, recibido ${externo.monto}). No se confirmó la compra.`,
+            `La orden ${orden.id} de MercadoPago acredita un monto distinto al esperado (esperado ${pago.monto}, acreditado ${orden.montoPagado}). No se confirmó la compra.`,
           );
           return;
         }
-        await this.confirmar(manager, pago, pago.venta.id, externo.id);
+        await this.confirmar(manager, pago, pago.venta.id, orden.id);
       } else if (
-        externo.estado === 'rechazado' &&
+        orden.estado === 'rechazado' &&
         pago.estado === EstadoPago.PendienteConfirmacion
       ) {
         await this.pagos.rechazar(manager, pago);
@@ -152,11 +169,11 @@ export class PagosOnlineService {
     manager: EntityManager,
     pago: Pago,
     ventaId: string,
-    idExterno: string,
+    idOrden: string,
   ): Promise<void> {
     const venta = await this.ventas.cargarParaConfirmar(manager, ventaId);
 
-    await this.pagos.completar(manager, pago, idExterno);
+    await this.pagos.completar(manager, pago, idOrden);
     await this.ventas.marcarPagada(manager, venta);
 
     const faltantes = await this.stockVidriera.descontar(

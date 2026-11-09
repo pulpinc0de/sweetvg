@@ -26,7 +26,6 @@ export interface Configuracion {
   mercadoPago: {
     accessToken?: string;
     webhookSecret?: string;
-    urlPublicaApi?: string;
   };
 }
 
@@ -56,7 +55,6 @@ export function armarConfiguracion(env: VariablesEntorno): Configuracion {
     mercadoPago: {
       accessToken: env.MERCADOPAGO_ACCESS_TOKEN || undefined,
       webhookSecret: env.MERCADOPAGO_WEBHOOK_SECRET || undefined,
-      urlPublicaApi: env.URL_PUBLICA_API?.replace(/\/+$/, '') || undefined,
     },
   };
 }

@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-cream: #ffffff;
+  --color-paper: #fffaf3;
+  --color-ink: #4a2f22;
+  --color-ink-soft: #6a4e40;
+  --color-line: #ecd9c6;
+  --color-line-strong: #d9c3a4;
+  --color-terracotta: #b5532f;
+  --color-terracotta-dark: #9c4a2a;
+  --color-terracotta-text: #8a3b1e;
+  --color-blush: #f6dcd5;
+  --color-rose: #f7dcd4;
+  --color-butter: #f9e8c4;
+  --color-amber-text: #7a4b00;
+  --color-error: #a3261b;
+  --color-error-bg: #fdecea;
+  --color-ok: #2f6b3a;
+  --color-ok-bg: #e8f4ea;
+  --font-sans: var(--font-figtree), sans-serif;
+  --font-serif: var(--font-young-serif), serif;
+}
+
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-terracotta);
+  outline-offset: 2px;
+}
+
+/* El fondo detrás de un diálogo modal. */
+dialog::backdrop {
+  background: rgb(74 47 34 / 0.45);
+}

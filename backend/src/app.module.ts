@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { FiltroExcepciones } from './common/errores/filtro-excepciones';
 import { crearPipeDeValidacion } from './common/errores/validacion.pipe';
 import { leerConfiguracion } from './config/configuracion';
 import { DatabaseModule } from './database/database.module';
+import { AutenticacionModule } from './modules/seguridad-acceso/autenticacion/autenticacion.module';
 import { SaludModule } from './salud/salud.module';
 
 @Module({
@@ -14,12 +16,16 @@ import { SaludModule } from './salud/salud.module';
       // Si falta una variable o es inválida, `leerConfiguracion` corta el arranque con un mensaje claro.
       load: [() => ({ app: leerConfiguracion() })],
     }),
+    // Límite general por dirección; las rutas de ingreso tienen uno propio.
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     DatabaseModule,
+    AutenticacionModule,
     SaludModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: FiltroExcepciones },
     { provide: APP_PIPE, useFactory: crearPipeDeValidacion },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })
 export class AppModule {}

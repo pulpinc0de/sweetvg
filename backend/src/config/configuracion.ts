@@ -12,6 +12,17 @@ export interface Configuracion {
     usuario: string;
     contrasena: string;
   };
+  jwt: {
+    secreto: string;
+    expiracion: string;
+  };
+  correo: {
+    apiKey?: string;
+    remitente: string;
+  };
+  google: {
+    clientId?: string;
+  };
 }
 
 export function armarConfiguracion(env: VariablesEntorno): Configuracion {
@@ -25,6 +36,17 @@ export function armarConfiguracion(env: VariablesEntorno): Configuracion {
       nombre: env.DB_NAME,
       usuario: env.DB_USER,
       contrasena: env.DB_PASSWORD,
+    },
+    jwt: {
+      secreto: env.JWT_SECRET,
+      expiracion: env.JWT_EXPIRACION,
+    },
+    correo: {
+      apiKey: env.SENDGRID_API_KEY || undefined,
+      remitente: env.CORREO_REMITENTE,
+    },
+    google: {
+      clientId: env.GOOGLE_CLIENT_ID || undefined,
     },
   };
 }

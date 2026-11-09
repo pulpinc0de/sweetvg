@@ -1,0 +1,24 @@
+const ZONA_HORARIA = "America/Argentina/Buenos_Aires";
+
+/** `2026-01-31` -> `31/01/2026`. Se arma con el texto para que la zona horaria no corra el día. */
+export function formatearFecha(fecha: string | null | undefined, vacio = "—"): string {
+  const partes = /^(\d{4})-(\d{2})-(\d{2})/.exec(fecha ?? "");
+  return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : vacio;
+}
+
+/** Momento en hora de Argentina: `31/01/2026 18:30`. */
+export function formatearMomento(momento: string | null | undefined, vacio = "—"): string {
+  if (!momento) return vacio;
+  const fecha = new Date(momento);
+  if (Number.isNaN(fecha.getTime())) return vacio;
+  const texto = new Intl.DateTimeFormat("es-AR", {
+    timeZone: ZONA_HORARIA,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(fecha);
+  return texto.replace(",", "");
+}

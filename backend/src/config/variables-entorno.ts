@@ -7,6 +7,7 @@ import {
   IsString,
   Max,
   Min,
+  MinLength,
   validateSync,
 } from 'class-validator';
 
@@ -50,6 +51,31 @@ export class VariablesEntorno {
   @IsString()
   @IsNotEmpty()
   DB_PASSWORD!: string;
+
+  /** Clave con la que se firman los tokens de sesión. Mínimo 32 caracteres. */
+  @IsString()
+  @MinLength(32)
+  JWT_SECRET!: string;
+
+  /** Duración de la sesión (por ejemplo `8h`, `30m`). */
+  @IsOptional()
+  @IsString()
+  JWT_EXPIRACION: string = '8h';
+
+  /** ID de cliente de Google (OAuth 2.0). Sin él, el ingreso con Google no está disponible. */
+  @IsOptional()
+  @IsString()
+  GOOGLE_CLIENT_ID?: string;
+
+  /** Clave de SendGrid. Sin ella (solo fuera de producción) los correos se muestran en la consola. */
+  @IsOptional()
+  @IsString()
+  SENDGRID_API_KEY?: string;
+
+  /** Dirección que figura como remitente; debe estar verificada en SendGrid. */
+  @IsOptional()
+  @IsString()
+  CORREO_REMITENTE: string = 'no-responder@sweetvg.local';
 }
 
 export function validarEntorno(

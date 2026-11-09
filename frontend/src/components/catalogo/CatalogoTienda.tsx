@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { TarjetaProducto } from "@/components/catalogo/TarjetaProducto";
 import { Boton } from "@/components/ui/Boton";
 import { CampoTexto } from "@/components/ui/Campo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { useCatalogo } from "@/hooks/useCatalogo";
+import { useSesion } from "@/hooks/useSesion";
 import { comoErrorDeApi } from "@/lib/errores";
 import type { FiltrosCatalogo } from "@/types/catalogo";
 
@@ -32,6 +34,10 @@ export function CatalogoTienda() {
   }, [escrito]);
 
   const consulta = useCatalogo(filtros);
+  const sesion = useSesion();
+  // Solo un cliente con sesión compra; el servidor lo vuelve a controlar en cada pedido.
+  const puedeComprar = sesion.data?.rol === "Cliente";
+  const esVisitante = !sesion.isPending && sesion.data === null;
   const hayFiltros = filtros.busqueda.trim() !== "" || filtros.categoriaId !== "";
 
   function quitarFiltros() {
@@ -62,6 +68,20 @@ export function CatalogoTienda() {
       <h2 id="titulo-catalogo" className="font-serif text-3xl">
         Nuestros productos
       </h2>
+
+      {esVisitante && (
+        <p className="text-ink-soft">
+          Para comprar,{" "}
+          <Link href="/ingresar" className="font-semibold text-terracotta-text underline">
+            ingresá
+          </Link>{" "}
+          o{" "}
+          <Link href="/registro" className="font-semibold text-terracotta-text underline">
+            creá tu cuenta
+          </Link>
+          .
+        </p>
+      )}
 
       <CampoTexto
         etiqueta="Buscar un producto"
@@ -123,7 +143,7 @@ export function CatalogoTienda() {
               </header>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {categoria.productos.map((producto) => (
-                  <TarjetaProducto key={producto.id} producto={producto} />
+                  <TarjetaProducto key={producto.id} producto={producto} puedeComprar={puedeComprar} />
                 ))}
               </div>
             </section>

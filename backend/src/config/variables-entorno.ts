@@ -1,0 +1,71 @@
+import { plainToInstance } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  validateSync,
+} from 'class-validator';
+
+/**
+ * Variables de entorno que necesita el backend para arrancar.
+ * Si falta alguna o tiene un valor inválido, la aplicación no inicia
+ * y avisa cuál es el problema.
+ */
+export class VariablesEntorno {
+  @IsOptional()
+  @IsIn(['development', 'production', 'test'])
+  NODE_ENV: string = 'development';
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  PORT: number = 3000;
+
+  @IsOptional()
+  @IsString()
+  FRONTEND_URL: string = 'http://localhost:3001';
+
+  @IsString()
+  @IsNotEmpty()
+  DB_HOST!: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  DB_PORT!: number;
+
+  @IsString()
+  @IsNotEmpty()
+  DB_NAME!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  DB_USER!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  DB_PASSWORD!: string;
+}
+
+export function validarEntorno(
+  entorno: Record<string, unknown>,
+): VariablesEntorno {
+  const variables = plainToInstance(VariablesEntorno, entorno, {
+    enableImplicitConversion: true,
+  });
+  const errores = validateSync(variables, { skipMissingProperties: false });
+  if (errores.length > 0) {
+    const detalle = errores
+      .map((e) => `- ${e.property}: falta o no es válida`)
+      .join('\n');
+    throw new Error(
+      `Faltan variables de entorno o tienen un valor inválido (revisá tu archivo .env):\n${detalle}`,
+    );
+  }
+  return variables;
+}

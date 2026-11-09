@@ -1,0 +1,37 @@
+import { validarEntorno, VariablesEntorno } from './variables-entorno';
+
+/** Configuración tipada de la aplicación, leída de las variables de entorno. */
+export interface Configuracion {
+  entorno: string;
+  puerto: number;
+  urlFrontend: string;
+  baseDeDatos: {
+    host: string;
+    puerto: number;
+    nombre: string;
+    usuario: string;
+    contrasena: string;
+  };
+}
+
+export function armarConfiguracion(env: VariablesEntorno): Configuracion {
+  return {
+    entorno: env.NODE_ENV,
+    puerto: env.PORT,
+    urlFrontend: env.FRONTEND_URL,
+    baseDeDatos: {
+      host: env.DB_HOST,
+      puerto: env.DB_PORT,
+      nombre: env.DB_NAME,
+      usuario: env.DB_USER,
+      contrasena: env.DB_PASSWORD,
+    },
+  };
+}
+
+/** Lee y valida `process.env` (usado también por los comandos de migración). */
+export function leerConfiguracion(
+  entorno: Record<string, unknown> = process.env,
+): Configuracion {
+  return armarConfiguracion(validarEntorno(entorno));
+}

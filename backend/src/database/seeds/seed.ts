@@ -1,0 +1,27 @@
+import dataSource from '../data-source';
+import { Seed } from './seed.interface';
+
+/** Seeds en orden de ejecución. Se agregan acá a medida que cada módulo los necesita. */
+const seeds: Seed[] = [];
+
+async function ejecutarSeeds(): Promise<void> {
+  await dataSource.initialize();
+  try {
+    if (seeds.length === 0) {
+      console.log('No hay seeds registrados todavía.');
+      return;
+    }
+    for (const seed of seeds) {
+      console.log(`Ejecutando seed: ${seed.nombre}`);
+      await seed.ejecutar(dataSource);
+    }
+    console.log('Seeds finalizados.');
+  } finally {
+    await dataSource.destroy();
+  }
+}
+
+ejecutarSeeds().catch((error: unknown) => {
+  console.error('Falló la carga de datos iniciales:', error);
+  process.exit(1);
+});

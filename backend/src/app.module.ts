@@ -7,6 +7,8 @@ import { crearPipeDeValidacion } from './common/errores/validacion.pipe';
 import { leerConfiguracion } from './config/configuracion';
 import { DatabaseModule } from './database/database.module';
 import { CarritoModule } from './modules/tienda-online/carrito/carrito.module';
+import { ComprasModule } from './modules/tienda-online/compras/compras.module';
+import { PagosOnlineModule } from './modules/tienda-online/pagos-online/pagos-online.module';
 import { CatalogoPublicoModule } from './modules/tienda-online/catalogo-publico/catalogo-publico.module';
 import { AutenticacionModule } from './modules/seguridad-acceso/autenticacion/autenticacion.module';
 import { SaludModule } from './salud/salud.module';
@@ -24,6 +26,8 @@ import { SaludModule } from './salud/salud.module';
     AutenticacionModule,
     CarritoModule,
     CatalogoPublicoModule,
+    ComprasModule,
+    PagosOnlineModule,
     SaludModule,
   ],
   providers: [

@@ -13,7 +13,7 @@ import {
 import { StockVidriera } from '../src/modules/inventario-catalogo/stock-vidriera/entities/stock-vidriera.entity';
 
 /** Todo lo que crea esta prueba lleva este prefijo, para no mezclarse con el catálogo de ejemplo. */
-const PREFIJO = 'Prueba E2E';
+const PREFIJO = 'Prueba E2E Catalogo';
 
 describe('Catálogo público (e2e)', () => {
   let app: INestApplication;

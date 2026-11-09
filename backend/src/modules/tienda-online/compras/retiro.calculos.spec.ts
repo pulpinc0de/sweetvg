@@ -1,0 +1,136 @@
+import {
+  diaDeLaSemana,
+  instanteLocal,
+  sumarDias,
+} from '../../../common/utils/fechas';
+import { calcularDiasDeRetiro, DIAS_A_OFRECER } from './retiro.calculos';
+
+// Lunes a viernes de 08:00 a 12:00 y de 16:00 a 20:00; sábados de 08:00 a 12:00.
+const HORARIO = [
+  ...[1, 2, 3, 4, 5].flatMap((diaSemana) => [
+    { diaSemana, horaDesde: '08:00:00', horaHasta: '12:00:00' },
+    { diaSemana, horaDesde: '16:00:00', horaHasta: '20:00:00' },
+  ]),
+  { diaSemana: 6, horaDesde: '08:00:00', horaHasta: '12:00:00' },
+];
+
+// Lunes 2 de noviembre de 2026, 06:00 (antes de abrir).
+const LUNES_TEMPRANO = instanteLocal('2026-11-02', '06:00');
+
+describe('fechas auxiliares', () => {
+  it('calcula el día de la semana (1 = lunes … 7 = domingo)', () => {
+    expect(diaDeLaSemana('2026-11-02')).toBe(1);
+    expect(diaDeLaSemana('2026-11-07')).toBe(6);
+    expect(diaDeLaSemana('2026-11-08')).toBe(7);
+  });
+
+  it('suma días cruzando el fin de mes y de año', () => {
+    expect(sumarDias('2026-11-30', 1)).toBe('2026-12-01');
+    expect(sumarDias('2026-12-31', 1)).toBe('2027-01-01');
+    expect(sumarDias('2026-11-02', -2)).toBe('2026-10-31');
+  });
+
+  it('interpreta la hora como hora de Argentina (UTC-3)', () => {
+    expect(instanteLocal('2026-11-02', '08:30').toISOString()).toBe(
+      '2026-11-02T11:30:00.000Z',
+    );
+  });
+});
+
+describe('calcularDiasDeRetiro', () => {
+  it('ofrece horas cada 30 minutos dentro de cada tramo, hasta media hora antes de cerrar', () => {
+    const [lunes] = calcularDiasDeRetiro(HORARIO, [], LUNES_TEMPRANO);
+
+    expect(lunes.fecha).toBe('2026-11-02');
+    expect(lunes.horas).toEqual([
+      '08:00',
+      '08:30',
+      '09:00',
+      '09:30',
+      '10:00',
+      '10:30',
+      '11:00',
+      '11:30',
+      '16:00',
+      '16:30',
+      '17:00',
+      '17:30',
+      '18:00',
+      '18:30',
+      '19:00',
+      '19:30',
+    ]);
+    // Nada en el horario de mediodía ni después de cerrar.
+    expect(lunes.horas).not.toContain('12:00');
+    expect(lunes.horas).not.toContain('14:00');
+    expect(lunes.horas).not.toContain('20:00');
+  });
+
+  it('los sábados solo hay mañana y los domingos no se atiende', () => {
+    const dias = calcularDiasDeRetiro(HORARIO, [], LUNES_TEMPRANO);
+
+    const sabado = dias.find((d) => d.fecha === '2026-11-07');
+    expect(sabado?.horas[0]).toBe('08:00');
+    expect(sabado?.horas.at(-1)).toBe('11:30');
+    expect(dias.find((d) => d.fecha === '2026-11-08')).toBeUndefined();
+  });
+
+  it('hoy solo quedan las horas que todavía no pasaron', () => {
+    const [hoy] = calcularDiasDeRetiro(
+      HORARIO,
+      [],
+      instanteLocal('2026-11-02', '10:15'),
+    );
+
+    expect(hoy.horas[0]).toBe('10:30');
+    expect(hoy.horas).not.toContain('10:00');
+    expect(hoy.horas).toContain('16:00');
+  });
+
+  it('una hora que justo es la de ahora ya no se ofrece', () => {
+    const [hoy] = calcularDiasDeRetiro(
+      HORARIO,
+      [],
+      instanteLocal('2026-11-02', '10:00'),
+    );
+    expect(hoy.horas).not.toContain('10:00');
+    expect(hoy.horas[0]).toBe('10:30');
+  });
+
+  it('si ya cerró por hoy, el primer día ofrecido es otro', () => {
+    const dias = calcularDiasDeRetiro(
+      HORARIO,
+      [],
+      instanteLocal('2026-11-02', '21:00'),
+    );
+
+    expect(dias[0].fecha).toBe('2026-11-03');
+  });
+
+  it('no ofrece los días de un período no laborable (incluyendo ambos extremos)', () => {
+    const dias = calcularDiasDeRetiro(
+      HORARIO,
+      [{ fechaDesde: '2026-11-03', fechaHasta: '2026-11-05' }],
+      LUNES_TEMPRANO,
+    );
+
+    const fechas = dias.map((d) => d.fecha);
+    expect(fechas).toContain('2026-11-02');
+    expect(fechas).not.toContain('2026-11-03');
+    expect(fechas).not.toContain('2026-11-04');
+    expect(fechas).not.toContain('2026-11-05');
+    expect(fechas).toContain('2026-11-06');
+  });
+
+  it('mira solo los próximos días', () => {
+    const dias = calcularDiasDeRetiro(HORARIO, [], LUNES_TEMPRANO);
+
+    // 14 días corridos desde el lunes, sin los dos domingos: 12 días con atención.
+    expect(dias).toHaveLength(DIAS_A_OFRECER - 2);
+    expect(dias.at(-1)?.fecha).toBe('2026-11-14');
+  });
+
+  it('sin horarios cargados no ofrece nada', () => {
+    expect(calcularDiasDeRetiro([], [], LUNES_TEMPRANO)).toEqual([]);
+  });
+});

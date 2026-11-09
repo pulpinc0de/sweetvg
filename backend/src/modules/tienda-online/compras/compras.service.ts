@@ -1,0 +1,165 @@
+import { Injectable } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import {
+  ErrorDeCampo,
+  ErrorDeNegocio,
+} from '../../../common/errores/excepciones';
+import { fechaLocalISO, instanteLocal } from '../../../common/utils/fechas';
+import { multiplicarMonto } from '../../../common/utils/dinero';
+import { EstadoPago } from '../../punto-venta/pagos/entities/pago.entity';
+import type { Venta } from '../../punto-venta/ventas/entities/venta.entity';
+import { PagosService } from '../../punto-venta/pagos/pagos.service';
+import { VentasService } from '../../punto-venta/ventas/ventas.service';
+import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
+import { CarritoService } from '../carrito/carrito.service';
+import { PagosOnlineService } from '../pagos-online/pagos-online.service';
+import type { IniciarCompraDto } from './dto/iniciar-compra.dto';
+import type {
+  CompraIniciada,
+  CompraVista,
+  HorariosDeRetiro,
+} from './dto/respuesta-compra.dto';
+import { calcularDiasDeRetiro } from './retiro.calculos';
+
+const compraNoEncontrada = () =>
+  new ErrorDeNegocio('No encontramos esa compra.', 404, 'NO_ENCONTRADO');
+
+/** Cierre de la compra de productos estándar: del carrito al pago online. */
+@Injectable()
+export class ComprasService {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly carrito: CarritoService,
+    private readonly ventas: VentasService,
+    private readonly pagos: PagosService,
+    private readonly pagosOnline: PagosOnlineService,
+    private readonly configuracion: ConfiguracionService,
+  ) {}
+
+  /** Los días y horas en que se puede retirar, según el horario de atención y los días no laborables. */
+  async horariosDeRetiro(): Promise<HorariosDeRetiro> {
+    return { dias: await this.diasDeRetiro() };
+  }
+
+  /**
+   * Cierra la compra: revisa el carrito (stock y precios), valida el día y la hora de retiro,
+   * deja lista la venta pendiente de pago y pide el cobro a la billetera virtual. El stock se
+   * descuenta recién cuando se confirma el pago.
+   */
+  async iniciarCompra(
+    usuarioId: string,
+    datos: IniciarCompraDto,
+  ): Promise<CompraIniciada> {
+    const { cliente, carrito, lineas, total } =
+      await this.carrito.revisarParaComprar(usuarioId);
+    const fechaHoraRetiro = await this.validarRetiro(datos);
+
+    const { venta, pago } = await this.dataSource.transaction(
+      async (manager) => {
+        const venta = await this.ventas.prepararVentaOnline(manager, {
+          clienteId: cliente.id,
+          carritoId: carrito.id,
+          montoTotal: total,
+          fechaHoraRetiro,
+          lineas,
+        });
+        const pago = await this.pagos.prepararPagoOnline(manager, venta);
+        return { venta, pago };
+      },
+    );
+
+    // Si MercadoPago no responde, la venta queda pendiente y el cliente puede reintentar.
+    const urlPago = await this.pagosOnline.iniciarCobro(
+      venta,
+      pago,
+      lineas.map((l) => ({
+        titulo: l.titulo,
+        cantidad: l.cantidad,
+        precioUnitario: l.precioUnitario,
+      })),
+    );
+    return { ventaId: venta.id, numeroVenta: venta.numeroVenta, urlPago };
+  }
+
+  /** El estado y el comprobante de una compra propia. */
+  async verCompra(usuarioId: string, ventaId: string): Promise<CompraVista> {
+    const venta = await this.buscarCompraPropia(usuarioId, ventaId);
+    const { minutosEsperaPago } = await this.configuracion.obtener();
+    return this.armarVista(venta, minutosEsperaPago);
+  }
+
+  /** Cuando la confirmación del pago no llegó: consulta a la billetera virtual cómo quedó. */
+  async verificarPago(
+    usuarioId: string,
+    ventaId: string,
+  ): Promise<CompraVista> {
+    const venta = await this.buscarCompraPropia(usuarioId, ventaId);
+    if (venta.pago?.estado === EstadoPago.PendienteConfirmacion) {
+      await this.pagosOnline.verificarEstado(venta.pago);
+    }
+    return this.verCompra(usuarioId, ventaId);
+  }
+
+  private async buscarCompraPropia(
+    usuarioId: string,
+    ventaId: string,
+  ): Promise<Venta> {
+    const cliente = await this.carrito.clienteActivo(usuarioId);
+    const venta = await this.ventas.buscarDelCliente(ventaId, cliente.id);
+    if (!venta) throw compraNoEncontrada();
+    return venta;
+  }
+
+  private async diasDeRetiro() {
+    const ahora = new Date();
+    const [tramos, periodos] = await Promise.all([
+      this.configuracion.horariosDeAtencion(),
+      this.configuracion.periodosNoLaborablesDesde(fechaLocalISO(ahora)),
+    ]);
+    return calcularDiasDeRetiro(tramos, periodos, ahora);
+  }
+
+  /** El día y la hora elegidos tienen que ser de los que se ofrecen: se vuelve a calcular acá. */
+  private async validarRetiro(datos: IniciarCompraDto): Promise<Date> {
+    const dias = await this.diasDeRetiro();
+    const dia = dias.find((d) => d.fecha === datos.fecha);
+    if (!dia) {
+      throw new ErrorDeCampo(
+        'fecha',
+        'Elegí un día en que atendemos, dentro de los próximos días.',
+      );
+    }
+    if (!dia.horas.includes(datos.hora)) {
+      throw new ErrorDeCampo(
+        'hora',
+        'Elegí una hora dentro de nuestro horario de atención.',
+      );
+    }
+    return instanteLocal(datos.fecha, datos.hora);
+  }
+
+  private armarVista(venta: Venta, minutosEsperaPago: number): CompraVista {
+    const pago = venta.pago;
+    const esperando = pago?.estado === EstadoPago.PendienteConfirmacion;
+    return {
+      id: venta.id,
+      numeroVenta: venta.numeroVenta,
+      estado: venta.estado,
+      montoTotal: venta.montoTotal,
+      fechaHora: venta.fechaHora,
+      fechaHoraRetiro: venta.fechaHoraRetiro,
+      items: venta.detalles.map((d) => ({
+        nombre: d.producto.nombre,
+        presentacion: d.modalidad.nombre,
+        cantidad: d.cantidad,
+        precioUnitario: d.precioUnitario,
+        subtotal: multiplicarMonto(d.precioUnitario, d.cantidad),
+      })),
+      pago: pago ? { estado: pago.estado, medio: pago.medioPago.nombre } : null,
+      confirmacionPendienteHasta:
+        esperando && pago
+          ? new Date(pago.fechaHora.getTime() + minutosEsperaPago * 60_000)
+          : null,
+    };
+  }
+}

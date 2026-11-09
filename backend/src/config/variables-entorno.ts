@@ -72,6 +72,24 @@ export class VariablesEntorno {
   @IsString()
   SENDGRID_API_KEY?: string;
 
+  /** Access Token de MercadoPago. Sin él, el pago online no está disponible. */
+  @IsOptional()
+  @IsString()
+  MERCADOPAGO_ACCESS_TOKEN?: string;
+
+  /** Clave secreta con la que MercadoPago firma sus notificaciones (webhook). */
+  @IsOptional()
+  @IsString()
+  MERCADOPAGO_WEBHOOK_SECRET?: string;
+
+  /**
+   * Dirección pública (https) de este backend, a la que MercadoPago envía las notificaciones.
+   * En desarrollo es la del túnel (por ejemplo, de cloudflared o ngrok).
+   */
+  @IsOptional()
+  @IsString()
+  URL_PUBLICA_API?: string;
+
   /** Dirección que figura como remitente; debe estar verificada en SendGrid. */
   @IsOptional()
   @IsString()

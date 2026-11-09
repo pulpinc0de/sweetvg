@@ -1,0 +1,109 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { ErrorDeNegocio } from '../../../common/errores/excepciones';
+import type { Cliente } from '../../clientes/entities/cliente.entity';
+import type { CarritoOnline } from '../../tienda-online/carrito/entities/carrito-online.entity';
+import { DetalleVenta } from './entities/detalle-venta.entity';
+import { CanalOrigenVenta, EstadoVenta, Venta } from './entities/venta.entity';
+
+/** Lo que hace falta para preparar la venta de una compra online. */
+export interface DatosVentaOnline {
+  clienteId: string;
+  carritoId: string;
+  montoTotal: number;
+  fechaHoraRetiro: Date;
+  lineas: {
+    productoId: string;
+    modalidadId: string;
+    cantidad: number;
+    precioUnitario: number;
+  }[];
+}
+
+@Injectable()
+export class VentasService {
+  constructor(
+    @InjectRepository(Venta) private readonly ventas: Repository<Venta>,
+  ) {}
+
+  /**
+   * Deja lista la venta de una compra online, pendiente de pago. Cada carrito tiene a lo sumo
+   * una venta: si el cliente vuelve a intentar pagar, se actualiza la misma en vez de crear otra.
+   */
+  async prepararVentaOnline(
+    manager: EntityManager,
+    datos: DatosVentaOnline,
+  ): Promise<Venta> {
+    const repositorio = manager.getRepository(Venta);
+    const existente = await repositorio.findOne({
+      where: { carrito: { id: datos.carritoId } },
+    });
+    if (existente && existente.estado !== EstadoVenta.PendienteDePago) {
+      throw new ErrorDeNegocio('Esta compra ya fue pagada.', 409);
+    }
+
+    const venta =
+      existente ??
+      repositorio.create({
+        canalOrigen: CanalOrigenVenta.Online,
+        cliente: { id: datos.clienteId } as Cliente,
+        carrito: { id: datos.carritoId } as CarritoOnline,
+        empleado: null,
+      });
+    venta.estado = EstadoVenta.PendienteDePago;
+    venta.fechaHora = new Date();
+    venta.montoTotal = datos.montoTotal;
+    venta.fechaHoraRetiro = datos.fechaHoraRetiro;
+    const guardada = await repositorio.save(venta);
+
+    const detalles = manager.getRepository(DetalleVenta);
+    await detalles.delete({ venta: { id: guardada.id } });
+    await detalles.insert(
+      datos.lineas.map((linea) => ({
+        cantidad: linea.cantidad,
+        precioUnitario: linea.precioUnitario,
+        venta: { id: guardada.id },
+        producto: { id: linea.productoId },
+        modalidad: { id: linea.modalidadId },
+      })),
+    );
+    return guardada;
+  }
+
+  /** Una venta del cliente, con sus productos y su pago. Las de otros clientes no se encuentran. */
+  buscarDelCliente(ventaId: string, clienteId: string): Promise<Venta | null> {
+    return this.ventas.findOne({
+      where: { id: ventaId, cliente: { id: clienteId } },
+      relations: {
+        detalles: { producto: true, modalidad: true },
+        pago: { medioPago: true },
+      },
+      order: { detalles: { producto: { nombre: 'ASC' } } },
+    });
+  }
+
+  /**
+   * La venta lista para confirmar su pago: con sus productos (y los componentes de cajas y
+   * packs, para descontar el stock), su carrito y su cliente.
+   */
+  cargarParaConfirmar(manager: EntityManager, ventaId: string): Promise<Venta> {
+    return manager.getRepository(Venta).findOneOrFail({
+      where: { id: ventaId },
+      relations: {
+        detalles: {
+          producto: { componentes: { componente: true } },
+          modalidad: true,
+        },
+        carrito: true,
+        cliente: true,
+      },
+    });
+  }
+
+  async marcarPagada(manager: EntityManager, venta: Venta): Promise<void> {
+    await manager
+      .getRepository(Venta)
+      .update(venta.id, { estado: EstadoVenta.PagadoPendienteDeRetiro });
+  }
+}

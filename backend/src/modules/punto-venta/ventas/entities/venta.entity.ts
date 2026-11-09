@@ -1,0 +1,87 @@
+import {
+  Check,
+  Column,
+  Entity,
+  Generated,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  OneToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+import { transformadorNumerico } from '../../../../common/utils/dinero';
+import { Cliente } from '../../../clientes/entities/cliente.entity';
+import { Empleado } from '../../../seguridad-acceso/empleados/entities/empleado.entity';
+import { CarritoOnline } from '../../../tienda-online/carrito/entities/carrito-online.entity';
+import { Pago } from '../../pagos/entities/pago.entity';
+import { DetalleVenta } from './detalle-venta.entity';
+
+export const CanalOrigenVenta = {
+  Online: 'Online',
+  Presencial: 'Presencial',
+} as const;
+export type CanalOrigenVenta =
+  (typeof CanalOrigenVenta)[keyof typeof CanalOrigenVenta];
+
+export const EstadoVenta = {
+  /** Compra online que espera la confirmación del pago. */
+  PendienteDePago: 'PendienteDePago',
+  /** Compra online pagada, a la espera de que el cliente la retire. */
+  PagadoPendienteDeRetiro: 'PagadoPendienteDeRetiro',
+  /** Venta de mostrador registrada. */
+  Activa: 'Activa',
+  Anulada: 'Anulada',
+} as const;
+export type EstadoVenta = (typeof EstadoVenta)[keyof typeof EstadoVenta];
+
+@Entity('venta')
+@Check('"montoTotal" > 0')
+export class Venta {
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
+  /** Número correlativo que se muestra al cliente (1, 2, 3…). */
+  @Column({ type: 'integer', unique: true })
+  @Generated('increment')
+  numeroVenta!: number;
+
+  @Column({ type: 'timestamptz' })
+  fechaHora!: Date;
+
+  @Column({
+    type: 'numeric',
+    precision: 12,
+    scale: 2,
+    transformer: transformadorNumerico,
+  })
+  montoTotal!: number;
+
+  @Column({ type: 'varchar', length: 20 })
+  canalOrigen!: CanalOrigenVenta;
+
+  @Column({ type: 'varchar', length: 30 })
+  estado!: EstadoVenta;
+
+  /** Cuándo pasa el cliente a retirar la compra online. */
+  @Column({ type: 'timestamptz', nullable: true })
+  fechaHoraRetiro!: Date | null;
+
+  /** Sin cliente es una venta a "Consumidor final". */
+  @ManyToOne(() => Cliente, { nullable: true, onDelete: 'RESTRICT' })
+  cliente!: Cliente | null;
+
+  /** Quien registró la venta en el mostrador. Una compra online no tiene empleado. */
+  @ManyToOne(() => Empleado, { nullable: true, onDelete: 'RESTRICT' })
+  empleado!: Empleado | null;
+
+  /** El carrito del que salió la compra online. */
+  @OneToOne(() => CarritoOnline, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'carritoId' })
+  carrito!: CarritoOnline | null;
+
+  @OneToMany(() => DetalleVenta, (detalle) => detalle.venta)
+  detalles!: DetalleVenta[];
+
+  @OneToOne(() => Pago, (pago) => pago.venta)
+  pago!: Pago | null;
+}

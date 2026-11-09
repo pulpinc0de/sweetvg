@@ -114,4 +114,104 @@ describe('StockVidrieraService', () => {
     expect(unidades.size).toBe(0);
     expect(repositorio.find).not.toHaveBeenCalled();
   });
+
+  describe('descontar', () => {
+    let filas: {
+      productoId: string;
+      cantidadDisponible: number;
+      fechaUltimaActualizacion?: Date;
+    }[];
+    let guardar: jest.Mock;
+    let manager: { getRepository: jest.Mock };
+
+    beforeEach(() => {
+      filas = [];
+      guardar = jest.fn((fila: unknown) => Promise.resolve(fila));
+      manager = {
+        getRepository: jest.fn().mockReturnValue({
+          find: jest.fn(() => Promise.resolve(filas)),
+          save: guardar,
+        }),
+      };
+    });
+
+    const descontar = (
+      consumos: Parameters<StockVidrieraService['descontar']>[1],
+    ) => servicio.descontar(manager as never, consumos);
+
+    it('resta lo vendido del stock del producto', async () => {
+      filas = [{ productoId: 'oreo', cantidadDisponible: 20 }];
+
+      const faltantes = await descontar([
+        { producto: elaborado('oreo'), unidades: 8 },
+      ]);
+
+      expect(faltantes).toEqual([]);
+      expect(filas[0].cantidadDisponible).toBe(12);
+      expect(filas[0].fechaUltimaActualizacion).toBeInstanceOf(Date);
+      expect(guardar).toHaveBeenCalledTimes(1);
+    });
+
+    it('suma lo vendido en varias presentaciones del mismo producto', async () => {
+      filas = [{ productoId: 'oreo', cantidadDisponible: 20 }];
+
+      await descontar([
+        { producto: elaborado('oreo'), unidades: 8 },
+        { producto: elaborado('oreo'), unidades: 3 },
+      ]);
+
+      expect(filas[0].cantidadDisponible).toBe(9);
+    });
+
+    it('una caja descuenta el stock de sus componentes, no el suyo', async () => {
+      const alfajores = elaborado('alf');
+      const cupcakes = elaborado('cup');
+      const caja = compuesto('caja', [
+        { producto: alfajores, cantidad: 6 },
+        { producto: cupcakes, cantidad: 2 },
+      ]);
+      filas = [
+        { productoId: 'alf', cantidadDisponible: 60 },
+        { productoId: 'cup', cantidadDisponible: 12 },
+      ];
+
+      await descontar([{ producto: caja, unidades: 3 }]); // 3 cajas
+
+      expect(
+        filas.find((f) => f.productoId === 'alf')?.cantidadDisponible,
+      ).toBe(42);
+      expect(
+        filas.find((f) => f.productoId === 'cup')?.cantidadDisponible,
+      ).toBe(6);
+    });
+
+    it('no deja el stock en negativo y avisa lo que faltó', async () => {
+      filas = [{ productoId: 'rogel', cantidadDisponible: 2 }];
+
+      const faltantes = await descontar([
+        { producto: elaborado('rogel'), unidades: 5 },
+      ]);
+
+      expect(filas[0].cantidadDisponible).toBe(0);
+      expect(faltantes).toEqual([
+        { productoId: 'rogel', necesarias: 5, disponibles: 2 },
+      ]);
+    });
+
+    it('un producto sin stock registrado figura como faltante, sin romper', async () => {
+      const faltantes = await descontar([
+        { producto: elaborado('nuevo'), unidades: 1 },
+      ]);
+
+      expect(faltantes).toEqual([
+        { productoId: 'nuevo', necesarias: 1, disponibles: 0 },
+      ]);
+      expect(guardar).not.toHaveBeenCalled();
+    });
+
+    it('sin consumos no consulta nada', async () => {
+      expect(await descontar([])).toEqual([]);
+      expect(manager.getRepository).not.toHaveBeenCalled();
+    });
+  });
 });

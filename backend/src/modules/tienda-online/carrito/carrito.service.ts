@@ -27,6 +27,21 @@ import type {
 import { CarritoOnline, EstadoCarrito } from './entities/carrito-online.entity';
 import { ItemCarrito } from './entities/item-carrito.entity';
 
+/** Lo que hay que cobrar de un carrito ya revisado. */
+export interface CarritoParaComprar {
+  cliente: Cliente;
+  carrito: CarritoOnline;
+  lineas: {
+    productoId: string;
+    modalidadId: string;
+    /** Producto y presentación, para mostrar en el cobro (por ejemplo, "Chocotorta (Porción)"). */
+    titulo: string;
+    cantidad: number;
+    precioUnitario: number;
+  }[];
+  total: number;
+}
+
 const noDisponible = () =>
   new ErrorDeNegocio('Este producto ya no está disponible.', 409);
 
@@ -122,6 +137,85 @@ export class CarritoService {
     return this.armarVista(carritoId);
   }
 
+  /**
+   * Revisa el carrito antes de pagar y devuelve lo que hay que cobrar. No deja avanzar si está
+   * vacío, si algún producto ya no se puede comprar tal cual (stock o baja del producto) o si
+   * algún precio cambió desde que se agregó: en ese caso actualiza los precios del carrito
+   * para que el cliente los revise y vuelva a intentar.
+   */
+  async revisarParaComprar(usuarioId: string): Promise<CarritoParaComprar> {
+    const cliente = await this.clienteActivo(usuarioId);
+    const carrito = await this.carritos.findOne({
+      where: { cliente: { id: cliente.id }, estado: EstadoCarrito.Activo },
+    });
+    const items = carrito
+      ? await this.items.find({
+          where: { carrito: { id: carrito.id } },
+          relations: { producto: true, modalidad: true },
+          order: {
+            producto: { nombre: 'ASC' },
+            modalidad: { unidadesBase: 'ASC' },
+          },
+        })
+      : [];
+    if (!carrito || items.length === 0) {
+      throw new ErrorDeNegocio('Tu carrito está vacío.', 409);
+    }
+
+    const vista = await this.armarVista(carrito.id);
+    if (vista.items.some((i) => i.aviso)) {
+      throw new ErrorDeNegocio(
+        'Uno o más productos de tu carrito ya no tienen stock disponible. Revisá tu carrito.',
+        409,
+      );
+    }
+
+    const conPrecioNuevo = items.filter(
+      (i) => i.modalidad.precioVenta !== i.precioUnitarioVigente,
+    );
+    if (conPrecioNuevo.length > 0) {
+      await this.items.manager.transaction(async (manager) => {
+        for (const item of conPrecioNuevo) {
+          await manager.getRepository(ItemCarrito).update(item.id, {
+            precioUnitarioVigente: item.modalidad.precioVenta,
+          });
+        }
+      });
+      const nombres = conPrecioNuevo
+        .map((i) => `${i.producto.nombre} (${i.modalidad.nombre})`)
+        .join(', ');
+      throw new ErrorDeNegocio(
+        `Cambió el precio de: ${nombres}. Revisá tu carrito antes de pagar.`,
+        409,
+      );
+    }
+
+    return {
+      cliente,
+      carrito,
+      lineas: items.map((i) => ({
+        productoId: i.producto.id,
+        modalidadId: i.modalidad.id,
+        titulo: `${i.producto.nombre} (${i.modalidad.nombre})`,
+        cantidad: i.cantidad,
+        precioUnitario: i.precioUnitarioVigente,
+      })),
+      total: sumarMontos(
+        items.map((i) => multiplicarMonto(i.precioUnitarioVigente, i.cantidad)),
+      ),
+    };
+  }
+
+  /** El carrito pasó a ser una compra paga: deja de ser el activo del cliente. */
+  async marcarConvertido(
+    manager: EntityManager,
+    carritoId: string,
+  ): Promise<void> {
+    await manager
+      .getRepository(CarritoOnline)
+      .update(carritoId, { estado: EstadoCarrito.Convertido });
+  }
+
   /** Cambia la cantidad de un ítem por una nueva (no por una diferencia). */
   async modificarCantidad(
     usuarioId: string,
@@ -174,7 +268,8 @@ export class CarritoService {
     return this.armarVista(carritoId);
   }
 
-  private async clienteActivo(usuarioId: string): Promise<Cliente> {
+  /** El cliente que hace la petición, verificando que su cuenta esté activa. */
+  async clienteActivo(usuarioId: string): Promise<Cliente> {
     const usuario = await this.usuarios.buscarPorId(usuarioId);
     const cliente = usuario
       ? await this.clientes.buscarPorPersonaId(usuario.persona.id)

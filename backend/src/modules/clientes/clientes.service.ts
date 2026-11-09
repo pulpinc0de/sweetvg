@@ -18,6 +18,17 @@ export class ClientesService {
     return this.clientes.findOneBy({ id: personaId });
   }
 
+  /** Anota la fecha (`AAAA-MM-DD`) de la última compra, dentro de la transacción en curso. */
+  async registrarUltimaCompra(
+    clienteId: string,
+    fecha: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager
+      .getRepository(Cliente)
+      .update(clienteId, { fechaUltimaCompra: fecha });
+  }
+
   /** Con `manager` participa de una transacción en curso. */
   crearDesdeTiendaOnline(
     personaId: string,

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { Producto, TipoProducto } from '../productos/entities/producto.entity';
 import { StockVidriera } from './entities/stock-vidriera.entity';
 
@@ -37,6 +37,20 @@ function idsConStock(productos: Producto[]): string[] {
   return [...ids];
 }
 
+/** Lo que se vendió de un producto, en su unidad base. */
+export interface Consumo {
+  /** Los productos compuestos deben venir con sus componentes cargados. */
+  producto: Producto;
+  unidades: number;
+}
+
+/** Un producto cuyo stock no alcanzó para lo que se vendió. */
+export interface Faltante {
+  productoId: string;
+  necesarias: number;
+  disponibles: number;
+}
+
 @Injectable()
 export class StockVidrieraService {
   constructor(
@@ -53,6 +67,51 @@ export class StockVidrieraService {
   ): Promise<Map<string, number>> {
     const stock = await this.cantidadesPorProducto(idsConStock(productos));
     return new Map(productos.map((p) => [p.id, existencias(p, stock)]));
+  }
+
+  /**
+   * Descuenta lo vendido dentro de la transacción en curso. Una caja o un pack descuenta el stock
+   * de sus componentes. El stock nunca queda en negativo: si no alcanza, queda en cero y el
+   * faltante se devuelve para que quien llama lo informe.
+   */
+  async descontar(
+    manager: EntityManager,
+    consumos: Consumo[],
+  ): Promise<Faltante[]> {
+    const necesarias = new Map<string, number>();
+    const sumar = (id: string, unidades: number) =>
+      necesarias.set(id, (necesarias.get(id) ?? 0) + unidades);
+    for (const { producto, unidades } of consumos) {
+      if (producto.tipoProducto === TipoProducto.Elaborado) {
+        sumar(producto.id, unidades);
+      } else {
+        producto.componentes.forEach((c) =>
+          sumar(c.componente.id, unidades * c.cantidad),
+        );
+      }
+    }
+    if (necesarias.size === 0) return [];
+
+    const repositorio = manager.getRepository(StockVidriera);
+    const filas = await repositorio.find({
+      where: { productoId: In([...necesarias.keys()]) },
+      lock: { mode: 'pessimistic_write' },
+    });
+    const faltantes: Faltante[] = [];
+    const ahora = new Date();
+    for (const [productoId, cantidad] of necesarias) {
+      const fila = filas.find((f) => f.productoId === productoId);
+      const disponibles = fila?.cantidadDisponible ?? 0;
+      if (disponibles < cantidad) {
+        faltantes.push({ productoId, necesarias: cantidad, disponibles });
+      }
+      if (fila) {
+        fila.cantidadDisponible = Math.max(0, disponibles - cantidad);
+        fila.fechaUltimaActualizacion = ahora;
+        await repositorio.save(fila);
+      }
+    }
+    return faltantes;
   }
 
   /** Los productos que nunca tuvieron stock registrado no figuran en el resultado. */

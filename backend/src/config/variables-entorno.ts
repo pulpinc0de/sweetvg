@@ -7,6 +7,7 @@ import {
   IsString,
   Max,
   Min,
+  MinLength,
   validateSync,
 } from 'class-validator';
 
@@ -50,6 +51,16 @@ export class VariablesEntorno {
   @IsString()
   @IsNotEmpty()
   DB_PASSWORD!: string;
+
+  /** Clave con la que se firman los tokens de sesión. Mínimo 32 caracteres. */
+  @IsString()
+  @MinLength(32)
+  JWT_SECRET!: string;
+
+  /** Duración de la sesión (por ejemplo `8h`, `30m`). */
+  @IsOptional()
+  @IsString()
+  JWT_EXPIRACION: string = '8h';
 }
 
 export function validarEntorno(

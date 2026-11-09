@@ -20,6 +20,9 @@ export function crearOpcionesDeConexion(
       join(__dirname, '..', 'modules', '**', 'entities', '*.entity.{ts,js}'),
     ],
     migrations: [join(__dirname, 'migrations', '*.{ts,js}')],
+    // PostgreSQL 13+ trae gen_random_uuid() de fábrica: no hace falta instalar extensiones.
+    uuidExtension: 'pgcrypto',
+    installExtensions: false,
     synchronize: false,
   };
 }

@@ -10,7 +10,14 @@ npm install
 npm run dev                  # http://localhost:3001  (el backend va en el 3000)
 ```
 
-Otros comandos: `npm test` (pruebas), `npm run lint`, `npm run build`.
+Otros comandos: `npm test` (pruebas de componentes y utilidades), `npm run lint`, `npm run build`.
+
+## Pruebas de navegador (de punta a punta)
+
+`npm run test:e2e` abre el Chrome instalado y recorre las pantallas contra el backend real. Si el backend
+(puerto 3000) y el frontend (3001) ya están corriendo los reutiliza; si no, los levanta. Necesita el backend
+compilado (`npm run build` dentro de `backend/`) y su base de datos. Cargan sus propios datos
+(`e2e.*@sweetvg.test`) y los borran al terminar.
 
 ## Cómo está armado
 

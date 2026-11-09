@@ -42,3 +42,7 @@ next-env.d.ts
 
 # el ejemplo de variables sí se versiona
 !.env.example
+
+# resultados de las pruebas de navegador
+/test-results/
+/playwright-report/

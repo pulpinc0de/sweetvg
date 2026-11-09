@@ -169,6 +169,17 @@ describe("proxy hacia el backend", () => {
     expect(respuesta.headers.get("set-cookie")).toMatch(new RegExp(`${COOKIE_SESION}=;`));
   });
 
+  it("cerrar sesión con éxito (sin contenido) también borra la cookie", async () => {
+    const simulado = backendResponde(204);
+    const respuesta = await POST(
+      pedido("auth/cerrar-sesion", { metodo: "POST", cuerpo: {}, cookie: "jwt" }),
+      contexto("auth/cerrar-sesion"),
+    );
+    expect(respuesta.status).toBe(204);
+    expect(respuesta.headers.get("set-cookie")).toMatch(new RegExp(`${COOKIE_SESION}=;`));
+    expect((simulado.mock.calls[0][1].headers as Headers).get("authorization")).toBe("Bearer jwt");
+  });
+
   it("deja pasar una respuesta sin contenido", async () => {
     backendResponde(204);
     const respuesta = await POST(

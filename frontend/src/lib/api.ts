@@ -22,12 +22,15 @@ export async function api<T = void>(
   ruta: string,
   { metodo = "GET", cuerpo, signal }: Opciones = {},
 ): Promise<T> {
+  // Todo pedido que no sea de lectura viaja como JSON, aunque no tenga datos: el proxy rechaza
+  // cualquier otro tipo para que un formulario de otro sitio no pueda actuar con la sesión.
+  const enviaCuerpo = metodo !== "GET";
   let respuesta: Response;
   try {
     respuesta = await fetch(`/api/${ruta}`, {
       method: metodo,
-      headers: cuerpo === undefined ? undefined : { "content-type": "application/json" },
-      body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+      headers: enviaCuerpo ? { "content-type": "application/json" } : undefined,
+      body: enviaCuerpo ? JSON.stringify(cuerpo ?? {}) : undefined,
       credentials: "same-origin",
       cache: "no-store",
       signal,

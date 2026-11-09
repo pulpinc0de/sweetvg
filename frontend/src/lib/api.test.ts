@@ -36,6 +36,22 @@ describe("api", () => {
     expect(opciones.headers).toEqual({ "content-type": "application/json" });
   });
 
+  it("un pedido que no es de lectura y no tiene datos igual viaja como JSON (por ejemplo, cerrar sesión)", async () => {
+    const fetchSimulado = responderCon(204);
+    await api("auth/cerrar-sesion", { metodo: "POST" });
+    const [, opciones] = fetchSimulado.mock.calls[0];
+    expect(opciones.headers).toEqual({ "content-type": "application/json" });
+    expect(opciones.body).toBe("{}");
+  });
+
+  it("una consulta de lectura no lleva cuerpo", async () => {
+    const fetchSimulado = responderCon(200, {});
+    await api("empleados");
+    const [, opciones] = fetchSimulado.mock.calls[0];
+    expect(opciones.body).toBeUndefined();
+    expect(opciones.headers).toBeUndefined();
+  });
+
   it("una respuesta sin contenido devuelve undefined", async () => {
     responderCon(204);
     await expect(api("auth/cerrar-sesion", { metodo: "POST" })).resolves.toBeUndefined();

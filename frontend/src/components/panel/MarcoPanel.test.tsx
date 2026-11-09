@@ -111,6 +111,9 @@ describe("MarcoPanel", () => {
 
     await waitFor(() => expect(reemplazar).toHaveBeenCalledWith("/panel/ingresar"));
     expect(fetchSimulado.mock.calls[1][0]).toBe("/api/auth/cerrar-sesion");
-    expect(fetchSimulado.mock.calls[1][1]).toMatchObject({ method: "POST" });
+    expect(fetchSimulado.mock.calls[1][1]).toMatchObject({
+      method: "POST",
+      headers: { "content-type": "application/json" },
+    });
   });
 });

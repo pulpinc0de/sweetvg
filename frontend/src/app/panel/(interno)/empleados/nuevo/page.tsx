@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FormularioNuevoEmpleado } from "@/components/empleados/FormulariosEmpleado";
 
+// Depende de la sesión de quien la abre: no hay nada que mostrar al instante antes de saber quién es.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Nuevo usuario · Panel SweetVG" };
 
 export default function NuevoUsuario() {

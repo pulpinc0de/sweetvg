@@ -51,7 +51,11 @@ export function FormularioRestablecer() {
   // Antes de mostrar el formulario se consulta si el enlace todavía sirve (sin gastarlo).
   const enlace = useQuery({
     queryKey: ["enlace-de-recuperacion", token],
-    queryFn: () => api("auth/recuperar/validar-enlace", { metodo: "POST", cuerpo: { token } }),
+    queryFn: async () => {
+      await api("auth/recuperar/validar-enlace", { metodo: "POST", cuerpo: { token } });
+      // El servidor responde sin contenido; la librería de consultas exige un valor.
+      return true;
+    },
     enabled: token !== "",
     retry: false,
     staleTime: Infinity,

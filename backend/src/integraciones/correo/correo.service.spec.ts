@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MailService } from '@sendgrid/mail';
 import type { Configuracion } from '../../config/configuracion';
@@ -61,6 +62,32 @@ describe('CorreoService', () => {
     await expect(servicio.enviar(mensaje)).rejects.toMatchObject({
       codigo: 'SERVICIO_NO_DISPONIBLE',
     });
+  });
+
+  it('anota en el registro el motivo que informa SendGrid, pero no el contenido del correo', async () => {
+    const registro = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const { servicio, send } = crearServicio('production', 'SG.clave');
+    send.mockRejectedValue(
+      Object.assign(new Error('Forbidden'), {
+        response: {
+          body: {
+            errors: [
+              {
+                message:
+                  'The from address does not match a verified Sender Identity.',
+              },
+            ],
+          },
+        },
+      }),
+    );
+    await expect(servicio.enviar(mensaje)).rejects.toBeDefined();
+    const texto = String(registro.mock.calls[0][0]);
+    expect(texto).toContain('Forbidden');
+    expect(texto).toContain('verified Sender Identity');
+    expect(texto).not.toContain(mensaje.texto);
+    expect(texto).not.toContain('ana@correo.com');
+    registro.mockRestore();
   });
 
   it('si SendGrid falla, informa el problema sin mostrar detalles técnicos', async () => {

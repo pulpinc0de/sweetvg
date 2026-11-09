@@ -50,13 +50,28 @@ export class CorreoService {
         html: mensaje.html,
       });
     } catch (error) {
-      // El detalle puede traer datos del mensaje: se registra solo el motivo, sin el contenido.
+      // Se registra el motivo que informa SendGrid (por ejemplo, remitente sin verificar), nunca el contenido.
       this.logger.error(
-        `No se pudo enviar un correo: ${error instanceof Error ? error.message : 'error desconocido'}`,
+        `No se pudo enviar un correo: ${describirError(error)}`,
       );
       throw servicioNoDisponible();
     }
   }
+}
+
+/** Texto del error de SendGrid más los motivos que detalla en su respuesta, si los trae. */
+function describirError(error: unknown): string {
+  const base = error instanceof Error ? error.message : 'error desconocido';
+  const respuesta = (
+    error as {
+      response?: { body?: { errors?: { message?: string }[] } };
+    } | null
+  )?.response;
+  const motivos = respuesta?.body?.errors
+    ?.map((detalle) => detalle.message)
+    .filter(Boolean)
+    .join(' | ');
+  return motivos ? `${base} (${motivos})` : base;
 }
 
 function servicioNoDisponible(): ErrorDeNegocio {

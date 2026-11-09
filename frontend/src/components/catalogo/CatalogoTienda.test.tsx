@@ -164,7 +164,7 @@ describe("CatalogoTienda", () => {
       expect(screen.getByRole("link", { name: "creá tu cuenta" })).toHaveAttribute("href", "/registro");
     });
 
-    it("a un cliente con sesión le muestra agregar al carrito en cada presentación", async () => {
+    it("a un cliente con sesión le muestra agregar al carrito en cada presentación, con la cantidad en cero", async () => {
       sesion.data = { rol: "Cliente", nombre: "Ana" };
       simularRespuestas(catalogo());
       renderConProveedores(<CatalogoTienda />);
@@ -172,10 +172,13 @@ describe("CatalogoTienda", () => {
 
       expect(
         screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Porción" }),
-      ).toBeEnabled();
+      ).toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Entera" }),
-      ).toBeEnabled();
+      ).toBeInTheDocument();
+      for (const campo of screen.getAllByRole("textbox", { name: /^Cantidad de Chocotorta/ })) {
+        expect(campo).toHaveValue("0");
+      }
       expect(screen.queryByRole("link", { name: "ingresá" })).not.toBeInTheDocument();
     });
 
@@ -197,9 +200,9 @@ describe("CatalogoTienda", () => {
       expect(
         screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Entera" }),
       ).toBeDisabled();
-      expect(
-        screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Porción" }),
-      ).toBeEnabled();
+      // Sin stock tampoco se puede elegir cantidad; con stock sí.
+      expect(screen.getByRole("textbox", { name: "Cantidad de Chocotorta, Entera" })).toBeDisabled();
+      expect(screen.getByRole("textbox", { name: "Cantidad de Chocotorta, Porción" })).toBeEnabled();
     });
 
     it("el personal del panel no ve opciones de compra", async () => {

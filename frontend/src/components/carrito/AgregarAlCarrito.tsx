@@ -15,9 +15,13 @@ interface Props {
   disponible: boolean;
 }
 
-/** Cantidad y botón "Agregar al carrito" de una presentación del catálogo. */
+/**
+ * Cantidad y botón "Agregar al carrito" de una presentación del catálogo. La cantidad arranca en 0
+ * (no hay nada elegido todavía) y vuelve a 0 después de agregar, para que no parezca que ya hay
+ * una unidad en el carrito.
+ */
 export function AgregarAlCarrito({ modalidadId, etiqueta, disponible }: Props) {
-  const [cantidad, setCantidad] = useState(1);
+  const [cantidad, setCantidad] = useState(0);
   const agregar = useAgregarAlCarrito();
   const error = agregar.error ? comoErrorDeApi(agregar.error) : null;
   const mensajeDeError = error ? (error.errores.cantidad?.[0] ?? error.mensajes[0]) : null;
@@ -32,12 +36,13 @@ export function AgregarAlCarrito({ modalidadId, etiqueta, disponible }: Props) {
             setCantidad(nueva);
           }}
           etiqueta={etiqueta}
+          minimo={0}
           deshabilitado={!disponible || agregar.isPending}
         />
         <Boton
-          disabled={!disponible}
+          disabled={!disponible || cantidad < 1}
           cargando={agregar.isPending}
-          onClick={() => agregar.mutate({ modalidadId, cantidad })}
+          onClick={() => agregar.mutate({ modalidadId, cantidad }, { onSuccess: () => setCantidad(0) })}
           aria-label={`Agregar al carrito: ${etiqueta}`}
         >
           Agregar al carrito

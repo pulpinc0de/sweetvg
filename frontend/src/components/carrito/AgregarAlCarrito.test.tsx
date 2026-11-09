@@ -19,10 +19,23 @@ function dibujar(disponible = true) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("AgregarAlCarrito", () => {
+  it("arranca en cero y no deja agregar hasta elegir una cantidad", async () => {
+    dibujar();
+
+    expect(screen.getByRole("textbox")).toHaveValue("0");
+    expect(screen.getByRole("button", { name: /Descontar/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Porción" })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: /Agregar una unidad/ }));
+
+    expect(screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Porción" })).toBeEnabled();
+  });
+
   it("envía la presentación y la cantidad elegida, y confirma con acceso al carrito", async () => {
     const simulado = simularRespuestas({ status: 200, cuerpo: carritoConUnaTorta });
     dibujar();
 
+    await userEvent.click(screen.getByRole("button", { name: /Agregar una unidad/ }));
     await userEvent.click(screen.getByRole("button", { name: /Agregar una unidad/ }));
     await userEvent.click(screen.getByRole("button", { name: /Agregar una unidad/ }));
     await userEvent.click(screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Porción" }));
@@ -35,6 +48,8 @@ describe("AgregarAlCarrito", () => {
     expect(ruta).toBe("/api/carrito/items");
     expect(opciones.method).toBe("POST");
     expect(JSON.parse(opciones.body)).toEqual({ modalidadId: "m1", cantidad: 3 });
+    // Ya está en el carrito: el selector vuelve a cero.
+    expect(screen.getByRole("textbox")).toHaveValue("0");
   });
 
   it("muestra el error del servidor junto a la cantidad (por ejemplo, sin stock)", async () => {
@@ -45,6 +60,7 @@ describe("AgregarAlCarrito", () => {
     );
     dibujar();
 
+    await userEvent.click(screen.getByRole("button", { name: /Agregar una unidad/ }));
     await userEvent.click(screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Porción" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -59,6 +75,7 @@ describe("AgregarAlCarrito", () => {
     );
     dibujar();
 
+    await userEvent.click(screen.getByRole("button", { name: /Agregar una unidad/ }));
     await userEvent.click(screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Porción" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Este producto ya no está disponible.");

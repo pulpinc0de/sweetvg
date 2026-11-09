@@ -140,12 +140,12 @@ describe('ContrasenaService', () => {
 
   describe('validar el enlace', () => {
     it('acepta un enlace vigente', async () => {
-      await expect(
-        servicio.validarEnlace(tokenValido()),
-      ).resolves.toBeUndefined();
+      // Un solo token: dos llamadas a `tokenValido()` pueden caer en segundos distintos.
+      const token = tokenValido();
+      await expect(servicio.validarEnlace(token)).resolves.toBeUndefined();
       expect(usuarios.enlaceDeRecuperacionVigente).toHaveBeenCalledWith(
         'u1',
-        hashearToken(tokenValido()),
+        hashearToken(token),
       );
     });
 

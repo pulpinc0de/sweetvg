@@ -197,8 +197,10 @@ export class UsuariosService {
   async cerrarSesionesDeUsuario(
     usuarioId: string,
     exceptoSesionId?: string,
+    manager?: EntityManager,
   ): Promise<void> {
-    await this.sesiones.update(
+    const repositorio = manager?.getRepository(Sesion) ?? this.sesiones;
+    await repositorio.update(
       {
         usuario: { id: usuarioId },
         estado: EstadoSesion.Activa,

@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CorreoModule } from '../../../integraciones/correo/correo.module';
+import { EmpleadosController } from './empleados.controller';
+import { EmpleadosService } from './empleados.service';
 import { Empleado } from './entities/empleado.entity';
 import { Persona } from './entities/persona.entity';
 import { Rol } from './entities/rol.entity';
@@ -11,8 +14,10 @@ import { UsuariosService } from './usuarios.service';
 @Module({
   imports: [
     TypeOrmModule.forFeature([Persona, Usuario, Rol, Sesion, Empleado]),
+    CorreoModule,
   ],
-  providers: [PersonasService, UsuariosService],
+  controllers: [EmpleadosController],
+  providers: [PersonasService, UsuariosService, EmpleadosService],
   exports: [PersonasService, UsuariosService],
 })
 export class EmpleadosModule {}

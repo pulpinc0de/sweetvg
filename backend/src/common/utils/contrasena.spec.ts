@@ -1,5 +1,6 @@
 import {
   REGLA_CONTRASENA,
+  generarContrasenaProvisoria,
   contrasenaCoincide,
   hashearContrasena,
 } from './contrasena';
@@ -23,5 +24,19 @@ describe('contraseña', () => {
     expect(hash).not.toContain('Clave2026');
     expect(await contrasenaCoincide('Clave2026', hash)).toBe(true);
     expect(await contrasenaCoincide('Otra2026', hash)).toBe(false);
+  });
+});
+
+describe('contraseña provisoria', () => {
+  it('siempre cumple la regla de contraseñas, tiene 12 caracteres y no se repite', () => {
+    const generadas = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      const contrasena = generarContrasenaProvisoria();
+      expect(contrasena).toHaveLength(12);
+      expect(REGLA_CONTRASENA.test(contrasena)).toBe(true);
+      expect(contrasena).not.toMatch(/[01OIl]/);
+      generadas.add(contrasena);
+    }
+    expect(generadas.size).toBe(200);
   });
 });

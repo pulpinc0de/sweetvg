@@ -1,0 +1,516 @@
+# SweetVG
+
+Sistema web de gestión integral para una pastelería artesanal unipersonal de Eldorado, Misiones (Argentina), operada por Vanesa Gamón. Reemplaza la gestión manual en cuadernos. Es el trabajo final de una carrera de analista de sistemas, y la documentación es parte de lo que se evalúa.
+
+La especificación completa está en `documentacion/` (solo lectura): requisitos (IRQ), casos de uso extendidos, modelo de dominio, contratos y diseños de pantalla. **Leé la documentación antes de proponer o escribir código.** Si algo de este archivo contradice la documentación, avisame y no decidas por tu cuenta.
+
+## Cómo trabajar conmigo
+
+- Hablame en español. Los textos que ve el usuario final también.
+- **No escribas código sin que yo apruebe antes la propuesta.** Primero proponé, esperá mi respuesta y recién después implementá.
+- Trabajamos **por módulos, uno por vez**. Cada módulo se construye completo: primero su parte del backend y después su parte del frontend. No pasamos al siguiente hasta que el actual funcione de punta a punta.
+- Si algo es ambiguo o no está en la documentación, **preguntá**. No inventes reglas de negocio ni completes huecos con supuestos.
+- Si ves una contradicción entre documentos, señalala antes de actuar.
+- Cuando termines una tarea, resumí en pocas líneas qué hiciste y qué falta. No expliques cada paso.
+- `documentacion/` no se modifica. Si detectás un error en la documentación, avisame.
+
+## Estructura del repositorio
+
+```
+sweetvg/
+├── CLAUDE.md
+├── documentacion/   (solo lectura)
+├── backend/         (NestJS + PostgreSQL)
+└── frontend/        (Next.js)
+```
+
+## Estructura del backend
+
+Cada subsistema del documento es una carpeta dentro de `src/modules/`, y cada subsistema se divide en carpetas por funcionalidad. Dentro de cada funcionalidad van sus archivos. Los nombres de carpetas y archivos van en minúscula con guiones (`punto-venta`, `cierre-caja.service.ts`); las clases y entidades, en PascalCase y con los nombres del modelo de dominio, sin tildes ni eñes.
+
+```
+backend/
+├── .env.example                 (variables de entorno: base de datos, JWT, Google, MercadoPago, SendGrid, almacenamiento)
+├── package.json
+├── nest-cli.json
+├── tsconfig.json
+├── test/                        (pruebas de punta a punta)
+└── src/
+    ├── main.ts
+    ├── app.module.ts
+    │
+    ├── config/                  (lectura de la configuración y de las variables de entorno)
+    │
+    ├── common/                  (código compartido, sin lógica de negocio)
+    │   ├── errores/             (contrato de errores: formato por campo y general, filtro de excepciones)
+    │   ├── guards/              (autenticación y roles)
+    │   ├── decorators/          (usuario actual, roles permitidos)
+    │   ├── interceptors/        (registro de auditoría)
+    │   └── utils/               (fechas, dinero, paginación)
+    │
+    ├── database/
+    │   ├── database.module.ts   (conexión a PostgreSQL)
+    │   ├── migrations/          (cambios del esquema, en orden)
+    │   └── seeds/               (datos de ejemplo y datos iniciales: roles, medios de pago, unidades de medida)
+    │
+    ├── integraciones/           (servicios externos, cada uno aislado detrás de su propio servicio)
+    │   ├── mercadopago/         (intención de cobro y webhook con firma HMAC)
+    │   ├── correo/              (SendGrid y plantillas de correo)
+    │   ├── almacenamiento/      (imágenes de referencia, URLs firmadas)
+    │   ├── google/              (validación del token de Google)
+    │   └── pdf/                 (generación de PDF: cotizaciones y cierre de caja)
+    │
+    └── modules/
+        ├── seguridad-acceso/
+        │   ├── autenticacion/   (inicio de sesión, Google, cierre de sesión, recuperar y cambiar contraseña)
+        │   └── empleados/       (alta, búsqueda, modificación y baja; entidades Persona, Usuario, Rol, Empleado, Sesion)
+        │
+        ├── clientes/            (entidad Cliente, alta presencial, búsqueda, ficha, baja, reactivación, historial)
+        │
+        ├── tienda-online/
+        │   ├── catalogo-publico/
+        │   ├── carrito/         (CarritoOnline, ItemCarrito)
+        │   ├── compras/         (cierre de la compra de productos estándar)
+        │   ├── solicitudes/     (solicitar torta y mesa dulce, reenviar, consultar estado propio)
+        │   └── pagos-online/    (pago con billetera virtual y webhook)
+        │
+        ├── punto-venta/
+        │   ├── ventas/          (Venta, DetalleVenta; registrar, buscar, anular)
+        │   ├── pagos/           (Pago, MedioPago; cobro de seña y saldo)
+        │   └── cierre-caja/     (CierreCaja)
+        │
+        ├── pedidos-produccion/
+        │   ├── pedidos/         (Pedido, DetallePedido, PisoTorta, CambioEstadoPedido; registrar, buscar, modificar, cancelar)
+        │   ├── solicitudes-negocio/  (SolicitudPedidoOnline, ItemSolicitud, EstimacionCostoTorta; confirmar y rechazar)
+        │   └── produccion/      (OrdenDeProduccion, agenda de producción, cambios de estado)
+        │
+        ├── inventario-catalogo/
+        │   ├── productos/       (Producto, ModalidadProducto, CategoriaProducto, ComponenteProducto)
+        │   ├── recetas/         (Receta, EscalaReceta, DetalleReceta)
+        │   ├── precios/         (HistorialPrecioProducto, HistorialPrecioInsumo, actualización por porcentaje)
+        │   ├── insumos/         (Insumo, UnidadMedida, LoteInsumo, MovimientoInsumo, umbrales)
+        │   ├── stock-vidriera/  (StockVidriera, ProduccionVidriera, existencias)
+        │   └── proveedores/     (Proveedor, SolicitudCotizacion, DetalleSdc)
+        │
+        └── reportes-automatizaciones/
+            ├── reportes/        (ventas, rentabilidad, estado de pedidos y capacidad, stock y cotizaciones)
+            ├── configuracion/   (ConfiguracionSistema, PeriodoNoLaborable)
+            ├── auditoria/       (Auditoria, DetalleAuditoria, TipoAccionAuditoria)
+            └── automatizaciones/
+                ├── cotizaciones-automaticas/   (MI-02)
+                ├── campana-reactivacion/       (MI-03: CampanaReactivacion, EjecucionCampana, ClienteCampana)
+                └── tareas-programadas/         (solicitudes vencidas, señas impagas, lotes vencidos)
+```
+
+**Qué lleva cada carpeta de funcionalidad:**
+
+```
+<funcionalidad>/
+├── <funcionalidad>.module.ts
+├── <funcionalidad>.controller.ts     (solo recibe la petición y delega; sin lógica de negocio)
+├── <funcionalidad>.service.ts        (reglas de negocio, validaciones y cálculos)
+├── dto/                              (datos de entrada y salida, con sus validaciones; un archivo por operación, por ejemplo crear-solicitud.dto.ts)
+├── entities/                         (entidades de la base de datos: una por concepto del modelo de dominio)
+└── <funcionalidad>.service.spec.ts   (pruebas unitarias del servicio)
+```
+
+Si una carpeta crece, se divide en más servicios (uno por caso de uso grande), no en más capas.
+
+**Convenciones de la estructura:**
+- Un módulo nunca accede a las tablas de otro módulo. Si necesita datos de otro, importa su módulo y usa el servicio que ese módulo exporta.
+- Las entidades viven en el módulo dueño del concepto. Por ejemplo, `Pago` vive en `punto-venta/pagos` y `tienda-online/pagos-online` usa su servicio.
+- Las integraciones externas se usan solo a través de su servicio en `integraciones/`. Ningún módulo de negocio habla directo con MercadoPago, SendGrid ni el almacenamiento.
+- Las validaciones de entrada se definen en los DTO. Las reglas de negocio (plazos, stock, estados) van en los servicios.
+- Cada cambio del esquema de la base de datos se hace con una migración en `database/migrations/`. Nunca se modifica la base a mano.
+- Los permisos por rol se declaran en el controlador con los decoradores de `common/`.
+- La estructura del frontend se propone después, cuando empecemos esa parte.
+
+## Stack
+
+- **Frontend:** Next.js (App Router) con TypeScript.
+- **Backend:** NestJS (modular) con TypeScript y PostgreSQL.
+- **Autenticación:** contraseñas con hash bcrypt, tokens JWT con expiración y OAuth 2.0 con Google (validando la firma del token).
+- **Pagos online:** MercadoPago (intención de cobro y confirmación asincrónica por webhook, con verificación de firma HMAC).
+- **Correo transaccional:** SendGrid.
+- **Archivos de referencia:** servicio externo de almacenamiento (Supabase Storage o AWS S3) con URLs firmadas con expiración.
+- Para todo lo demás (estilos, componentes, ORM, manejo de datos), proponé opciones simples y muy difundidas y justificá cada una en una línea.
+
+## Reglas no negociables
+
+1. **El backend SIEMPRE valida todo** (formato, campos obligatorios, rangos y reglas de negocio) y es la única fuente de verdad. El frontend puede además validar para dar respuesta rápida al usuario, pero esa validación nunca reemplaza a la del backend.
+   - El frontend solo hace validaciones simples de comodidad (campo vacío, formato básico de email o número). Nunca implementa reglas de negocio (plazos, stock, estados, precios, permisos).
+   - Si el frontend y el backend discrepan, manda el backend. Siempre se muestran, junto al campo correspondiente, los errores que devuelve el servidor.
+   - Los botones se pueden deshabilitar mientras una acción está en curso.
+   - Los cálculos que se muestran (subtotales, precios, costos, saldos) los calcula y devuelve el servidor.
+2. **El backend es el único que decide.** Permisos por rol, reglas de negocio, cálculos y estados se resuelven en el backend. El frontend puede ocultar opciones según el rol o anticipar validaciones simples, pero solo por comodidad visual.
+3. **La lógica de negocio va en los servicios,** no en los controladores. Controladores delgados; servicios por módulo; acceso a datos aislado.
+4. **Contrato de errores uniforme.** Todo error devuelve el mismo formato: errores por campo (para mostrarlos junto al input) y errores generales, con mensajes en lenguaje natural y sin tecnicismos.
+5. **Intuitivo para personas sin conocimientos técnicos.** Cada pantalla tiene estado de carga, estado vacío y estado de error. Confirmación antes de toda acción irreversible. Diseño responsive desde 768 px hasta escritorio.
+6. **Nombres del dominio en código: sin tildes ni eñes** (por ejemplo `contrasena`, `tamano`, `montoSena`, `CampanaReactivacion`). Deben coincidir con el modelo de dominio de la documentación. Los textos que ve el usuario sí llevan ortografía normal.
+7. **Modelo simple.** Sin atributos derivados persistidos que se puedan calcular (stock actual de insumos, saldos, subtotales): se calculan.
+8. **Código mantenible:** principios SOLID, módulos desacoplados, commits semánticos (`feat:`, `fix:`, `docs:`, `refactor:`).
+9. **Seguridad y datos personales (Ley 25.326):** los datos de clientes solo los ven usuarios autenticados con el rol adecuado. Nunca guardes contraseñas ni claves en la auditoría.
+
+## Roles
+
+- **Visitante anónimo:** solo ve el catálogo.
+- **Cliente:** compra y solicita pedidos desde la tienda online. Debe tener sesión.
+- **Empleado:** punto de venta, registro presencial de pedidos, producción, existencias y consultas. Sin acceso a reportes, usuarios ni configuración.
+- **Administrador (Vanesa):** acceso total. El sistema nunca puede quedarse sin un Administrador activo.
+
+El panel interno (empleados y administrador) y la tienda online tienen accesos separados. Un cliente no puede ingresar al panel interno.
+
+## Reglas de negocio clave
+
+**Modalidades de venta**
+- **Productos de vidriera (compra estándar online):** pago inmediato del 100% con billetera virtual. El cliente elige la hora de retiro dentro del horario comercial (lunes a viernes 08:00 a 12:00 y 16:00 a 20:00; sábados 08:00 a 12:00). Todo se retira en el local: no hay delivery.
+- **Pedidos personalizados online (torta, mesa dulce, o torta con mesa dulce):** el cliente envía una **solicitud** (no es todavía un pedido). El negocio la **confirma** (con estimación de costo en las tortas) o la **rechaza** con un motivo. Si la confirma, el cliente tiene **48 horas** para abonar una **seña del 50%** por billetera virtual. Al acreditarse la seña, el pedido pasa a "Señado" y se genera la orden de producción.
+- **Pedidos presenciales:** se cargan en el local y solo se guardan si la seña se cobra en el mismo acto.
+- **El sistema no procesa dinero en el mostrador:** el operador lo recibe por fuera (efectivo, transferencia o QR) y el sistema **registra** la venta, el medio de pago y, en efectivo, el vuelto. Solo se procesa dinero online, por billetera virtual.
+
+**Seña y cancelación**
+- **La seña NUNCA se reintegra.** El cliente debe ver un aviso en pantalla antes de pagarla y antes de confirmar una cancelación.
+- Se puede cancelar mientras el pedido no haya entrado en producción y dentro de un plazo contado **desde la acreditación de la seña**: 24 horas (solo torta), 4 días (solo mesa dulce) o 7 días (torta con mesa dulce).
+
+**Plazos y parámetros** (valores por defecto; todos configurables por el Administrador salvo indicación)
+
+| Concepto | Valor por defecto |
+|---|---|
+| Anticipación mínima, solo torta | 4 días corridos |
+| Anticipación mínima, solo mesa dulce | 30 días corridos |
+| Anticipación mínima, torta con mesa dulce | 60 días corridos |
+| Plazo de respuesta del negocio a una solicitud | 2 días corridos |
+| Plazo para pagar la seña tras la confirmación | 48 horas |
+| Espera de confirmación de un pago online | 15 minutos |
+| Bloqueo de acceso | 15 minutos tras 5 intentos fallidos |
+| Enlace de recuperación de contraseña | 30 minutos, un solo uso |
+| Capacidad máxima semanal de pedidos | 10 (informativa: no bloquea la toma de pedidos) |
+| Alerta de capacidad | 80% |
+| Pedidos personalizados activos por cliente | 1 |
+| Alerta de lotes por vencer | 15 días |
+| Seña | 50% |
+
+Pendiente de confirmar: los plazos de cancelación (24 h, 4 días, 7 días) podrían ser configurables también.
+
+**Solicitudes:** estados Pendiente, Confirmada, Rechazada y Vencida. Si el negocio no responde a tiempo pasa a Vencida y el cliente puede **reenviarla** con los mismos datos.
+
+**Pedidos:** estados PendienteDeSena, Senado, EnProduccion, ListoParaEntrega, Entregado y Cancelado. Los avances son secuenciales. Una seña no pagada a tiempo cancela el pedido.
+
+**Mesa dulce:** cantidades siempre en **múltiplos de 6** (mínimo 6). Las recetas tienen escalas de 6 en 6 hasta un máximo por producto (60 por defecto); para cantidades mayores se combinan escalas.
+
+**Torta personalizada:** se arma por pisos (1 a 5; forma, tamaño, peso mínimo 1 kg por piso, sabor y relleno), con cubierta de crema o pasta de azúcar. Precio = peso total × precio por kg de la cubierta + estimación del negocio (diseño + insumos especiales + horas de mano de obra × valor por hora) + mesa dulce si la hay. "Otro" en sabor o relleno es texto libre y no suma al costo automático.
+
+**Cliente opcional:** nadie está obligado a registrarse para comprar en el mostrador. Una venta sin cliente es "Consumidor final". El registro presencial pide solo nombre y apellido; teléfono y correo son opcionales, pero para tomar un pedido personalizado se exige teléfono o correo. El registro online pide todos los datos. Si alguien se registra online con un correo que ya existe en un perfil presencial, se vincula previa verificación del correo.
+
+**Catálogo y recetas:**
+- Un producto puede tener varias **presentaciones** (por ejemplo, torta entera o por porción). El stock de vidriera se cuenta en una **unidad base** (por ejemplo, porción) y cada presentación descuenta sus unidades base.
+- Los productos elaborados tienen receta con **escalas**; las cantidades de insumos no crecen en proporción lineal, así que cada escala tiene su propia lista de insumos.
+- Las cajas y los packs se **componen de otros productos** del catálogo.
+- El costo se calcula con el precio vigente de los insumos (el del último lote ingresado), la mano de obra (horas de la receta × valor por hora) y los indirectos. El precio base sale del costo más el margen. El precio de venta parte del precio base y **el Administrador puede editarlo**; también puede actualizar todos los precios (o los de una categoría) por un porcentaje, con vista previa y redondeo configurable.
+- Todo cambio de costo o de precio queda en el **historial de precios**. Los pedidos y ventas ya registrados conservan el precio con el que se hicieron.
+
+**Inventario:**
+- Los insumos se controlan **por lote**, con fecha de vencimiento (obligatoria en perecederos). Las salidas descuentan con criterio **FEFO** (primero vence, primero sale). El stock actual de un insumo es la suma de sus lotes vigentes. Los lotes vencidos no se consumen: se dan de baja.
+- Registrar la producción de vidriera suma stock al producto y descuenta los insumos de su receta.
+
+**Auditoría:** se registra de forma inmutable quién hizo qué, sobre qué dato, cuándo, desde qué IP (opcional) y qué valores cambiaron (valor anterior y nuevo). Las acciones automáticas no tienen usuario. Nunca se guardan contraseñas ni claves.
+
+## Automatizaciones (módulos inteligentes)
+
+- **MI-01, ingreso con Google (OAuth 2.0):** un cliente nuevo desde la tienda web se da de alta automáticamente. Empleados y administradores solo ingresan por Google si el Administrador ya registró su correo.
+- **MI-02, solicitudes de cotización automáticas:** cuando el stock calculado de un insumo cae por debajo de su mínimo, el sistema calcula la cantidad a reponer (máximo menos stock actual), agrupa los faltantes por proveedor principal, genera un PDF por proveedor y lo envía por correo. Se dispara de inmediato, no una vez por semana.
+- **MI-03, campaña de reactivación:** un proceso programado (por defecto, lunes 09:00) detecta clientes inactivos (umbral configurable, mínimo 7 días, por defecto 60), les envía un correo personalizado y registra el resultado. Tiene su reporte de efectividad. Pendiente de definir si genera un código de descuento.
+- Procesos automáticos que no son módulos inteligentes pero deben existir: vencimiento de solicitudes sin respuesta, cancelación de pedidos con seña impaga a las 48 horas, y paso de lotes a vencidos.
+
+## Orden de construcción
+
+1. Base de ambos proyectos: estructura, base de datos, convenciones y contrato de errores.
+2. Seguridad y acceso.
+3. Catálogo (con datos de ejemplo, `seed`).
+4. Carrito y compra de productos estándar, con pago online.
+5. Solicitudes y pedidos personalizados.
+6. Paneles internos: clientes, punto de venta, pedidos y producción, inventario y catálogo.
+7. Reportes y automatizaciones.
+
+## Modelo de dominio
+
+Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto es una entidad de la base de datos, con su nombre tal cual figura acá (sin tildes ni eñes). **No agregues, quites ni renombres atributos ni relaciones sin preguntarme.** El modelo es simple a propósito: no tiene tipos de dato. Cuando implementes, proponeme los tipos y esperá mi aprobación. Todo concepto tiene además su identificador propio.
+
+### Conceptos y atributos
+
+**Seguridad y personas**
+- **Persona:** nombre, apellido, telefono, email
+- **Usuario:** contrasena, activo, ultimoAcceso, intentosFallidos, bloqueadoHasta, origenAuth, tokenRecuperacion, fechaExpiracionToken
+- **Rol:** nombre, descripcion
+- **Sesion:** token, fechaInicio, fechaCierre, estado
+- **Empleado:** estado, fechaAlta, fechaBaja, primerLogin
+- **Cliente:** estado, fechaRegistro, canalAlta, fechaUltimaCompra, notaInterna
+
+**Tienda online**
+- **CarritoOnline:** fechaCreacion, fechaUltimaModificacion, estado
+- **ItemCarrito:** cantidad, precioUnitarioVigente
+- **SolicitudPedidoOnline:** numeroSolicitud, fechaSolicitud, tipoPedido, cubierta, tematica, dedicatoria, fechaRetiroSolicitada, imagenesReferencia, estado, fechaLimiteRespuesta, fechaProcesamiento, motivoRechazo, mensajeRechazo
+- **ItemSolicitud:** cantidad, precioUnitarioVigente
+
+**Ventas y pagos**
+- **Venta:** numeroVenta, fechaHora, montoTotal, canalOrigen, estado, fechaHoraRetiro, porcentajeDescuento, operadorDescuento (los dos últimos están pendientes: ver decisiones abiertas)
+- **DetalleVenta:** cantidad, precioUnitario
+- **Pago:** monto, fechaHora, tipo, estado, comprobante, idOperacionExterno, montoRecibido
+- **MedioPago:** nombre, descripcion
+- **CierreCaja:** fecha, hora, totalEfectivo, totalTransferencia, totalQR, totalGeneral
+
+**Pedidos y producción**
+- **Pedido:** numeroPedido, fechaPedido, fechaEntregaComprometida, canalOrigen, tipoPedido, cubierta, tematica, dedicatoria, notasProduccion, imagenesReferencia, montoTotal, porcentajeSena, montoSena, estadoPago, fechaLimiteSena, fechaAcreditacionSena, notaParaCliente, motivoCancelacion
+- **DetallePedido:** cantidad, precioUnitario
+- **EstadoPedido:** nombre, descripcion (valores: PendienteDeSena, Senado, EnProduccion, ListoParaEntrega, Entregado, Cancelado)
+- **CambioEstadoPedido:** fechaHora
+- **PisoTorta:** numeroPiso, forma, formaPersonalizada, tamano, pesoKg, porcionesEstimadas, sabor, saborPersonalizado, relleno, rellenoPersonalizado
+- **EstimacionCostoTorta:** costoDiseno, descripcionInsumosEspeciales, montoInsumosEspeciales, horasManoObra, valorHoraAplicado, fechaHora
+- **OrdenDeProduccion:** fechaCreacion, fechaInicioSugerida, tiempoEstimadoDias, ajusteManual, enRiesgo, estado
+
+**Catálogo y recetas**
+- **CategoriaProducto:** nombre, descripcion
+- **Producto:** nombre, descripcion, imagenes, tipoProducto, vendeEnVidriera, vendeEnMesaDulce, unidadBase, escalaMaximaMesaDulce, porcentajeGastosIndirectos, porcentajeMargen, activo
+- **ModalidadProducto:** nombre, unidadesBase, precioVenta, activo
+- **ComponenteProducto:** cantidad
+- **Receta:** nombre, descripcionElaboracion
+- **EscalaReceta:** unidadesRinde, tiempoElaboracionHoras, esReferencia
+- **DetalleReceta:** cantidadRequerida
+- **HistorialPrecioProducto:** costoTotal, precioVenta, fechaDesde, fechaHasta, motivo
+- **StockVidriera:** cantidadDisponible, fechaUltimaActualizacion
+- **ProduccionVidriera:** fechaHora, cantidadEscalas
+
+**Inventario y proveedores**
+- **UnidadMedida:** nombre, sigla
+- **Insumo:** nombre, descripcion, stockMinimo, stockMaximo, esPerecedero, activo
+- **LoteInsumo:** fechaIngreso, fechaVencimiento, cantidadInicial, cantidadRestante, precioUnitarioCompra, estado
+- **MovimientoInsumo:** tipoMovimiento, cantidad, fechaHora, motivo
+- **HistorialPrecioInsumo:** precioUnitario, fechaDesde, fechaHasta, origen
+- **Proveedor:** nombre, contacto, email, telefono, observaciones, activo
+- **SolicitudCotizacion:** numeroSdc, fechaEnvio, emailDestino, estado, fechaRespuesta, rutaPdf
+- **DetalleSdc:** cantidadSolicitada, precioCotizado
+
+**Configuración, campañas y auditoría**
+- **ConfiguracionSistema:** capacidadMaxSemanal, porcentajeAlertaCapacidad, anticipacionMinimaTortaDias, anticipacionMinimaMesaDulceDias, anticipacionMinimaTortaMesaDulceDias, limitePedidosPorCliente, plazoRespuestaDias, plazoPagoSenaHoras, minutosEsperaPago, porcentajeSenaDefecto, diasAlertaVencimiento, costoManoObraHora, redondeoPrecios
+- **PeriodoNoLaborable:** fechaDesde, fechaHasta, motivo
+- **CampanaReactivacion:** umbralInactividadDias, plantillaCorreo, diaEjecucion, horaEjecucion, duracionCodigoDias, porcentajeDescuento, activa (los dos del código y del descuento están pendientes)
+- **EjecucionCampana:** fechaEjecucion, totalContactados, totalReactivados
+- **ClienteCampana:** codigoDescuento, fechaContacto, fechaVencimientoCodigo, fechaReactivacion, estado (el código y su vencimiento están pendientes)
+- **Auditoria:** fechaHora, entidadAfectada, idRegistroAfectado, direccionIP
+- **DetalleAuditoria:** campoModificado, valorAnterior, valorNuevo
+- **TipoAccionAuditoria:** nombre
+
+**Valores que se calculan y NO se guardan** (el backend los calcula cuando se piden):
+- Stock actual de un Insumo: suma de cantidadRestante de sus lotes vigentes.
+- Precio unitario vigente de un Insumo: el del último lote ingresado.
+- Subtotales, total del carrito, saldo pendiente y monto abonado de un Pedido, vuelto de un pago en efectivo.
+- Peso total, precio base de la torta y porciones totales de un pedido o solicitud.
+- Costos de un Producto (ingredientes, mano de obra, indirectos, total y por unidad base), costo y precio base de cada ModalidadProducto, y su margen real.
+- Estado de un StockVidriera (Disponible o Agotado), y fecha límite de cancelación de un Pedido.
+
+### Relaciones
+
+Multiplicidad: se lee primero el lado de Concepto A y después el de Concepto B. "Composición" significa que la parte no existe sin el todo.
+
+| Concepto A | Relación | Concepto B | Multiplicidad | Tipo |
+|---|---|---|---|---|
+| Persona | posee | Usuario | 1 — 0..1 | asociación |
+| Cliente | especializa a | Persona | 0..1 — 1 | herencia |
+| Empleado | especializa a | Persona | 0..1 — 1 | herencia |
+| Usuario | tiene asignado | Rol | 0..* — 1 | asociación |
+| Usuario | inicia | Sesion | 1 — 0..* | asociación |
+| Cliente | posee | CarritoOnline | 1 — 0..1 | asociación |
+| CarritoOnline | contiene | ItemCarrito | 1 — 0..* | composición |
+| ItemCarrito | referencia | Producto | 0..* — 1 | asociación |
+| ItemCarrito | referencia | ModalidadProducto | 0..* — 1 | asociación |
+| CarritoOnline | se convierte en | Venta | 0..1 — 0..1 | asociación |
+| Cliente | genera | SolicitudPedidoOnline | 1 — 0..* | asociación |
+| Usuario | procesa | SolicitudPedidoOnline | 0..1 — 0..* | asociación |
+| SolicitudPedidoOnline | es reenviada como | SolicitudPedidoOnline | 0..1 — 0..1 | asociación |
+| SolicitudPedidoOnline | contiene | ItemSolicitud | 1 — 0..* | composición |
+| SolicitudPedidoOnline | contiene | PisoTorta | 1 — 0..5 | composición |
+| ItemSolicitud | referencia | Producto | 0..* — 1 | asociación |
+| ItemSolicitud | referencia | ModalidadProducto | 0..* — 1 | asociación |
+| SolicitudPedidoOnline | origina | Pedido | 0..1 — 0..1 | asociación |
+| Cliente | compra | Venta | 0..1 — 0..* | asociación |
+| Empleado | registra | Venta | 0..1 — 0..* | asociación |
+| Venta | contiene | DetalleVenta | 1 — 1..* | composición |
+| DetalleVenta | referencia | Producto | 0..* — 1 | asociación |
+| DetalleVenta | referencia | ModalidadProducto | 0..* — 1 | asociación |
+| Venta | se paga con | Pago | 1 — 1 | asociación |
+| Pedido | se paga con | Pago | 1 — 0..* | asociación |
+| Pago | utiliza | MedioPago | 0..* — 1 | asociación |
+| CierreCaja | consolida | Pago | 0..1 — 0..* | asociación |
+| Usuario | realiza | CierreCaja | 1 — 0..* | asociación |
+| Cliente | realiza | Pedido | 1 — 0..* | asociación |
+| Pedido | contiene | PisoTorta | 1 — 0..5 | composición |
+| Pedido | contiene | DetallePedido | 1 — 0..* | composición |
+| DetallePedido | referencia | Producto | 0..* — 1 | asociación |
+| DetallePedido | referencia | ModalidadProducto | 0..* — 1 | asociación |
+| Pedido | tiene | EstadoPedido | 0..* — 1 | asociación |
+| Pedido | registra | CambioEstadoPedido | 1 — 0..* | composición |
+| CambioEstadoPedido | pasa a | EstadoPedido | 0..* — 1 | asociación |
+| Usuario | realiza | CambioEstadoPedido | 0..1 — 0..* | asociación |
+| Pedido | tiene | EstimacionCostoTorta | 1 — 0..1 | composición |
+| Usuario | genera | EstimacionCostoTorta | 1 — 0..* | asociación |
+| Pedido | genera | OrdenDeProduccion | 1 — 0..1 | asociación |
+| Producto | se clasifica en | CategoriaProducto | 0..* — 1 | asociación |
+| Producto | tiene | ModalidadProducto | 1 — 1..* | asociación |
+| Producto | tiene registrado | StockVidriera | 1 — 0..1 | asociación |
+| Producto | tiene | Receta | 1 — 0..1 | asociación |
+| Producto | se compone de | ComponenteProducto | 1 — 0..* | composición |
+| ComponenteProducto | referencia | Producto | 0..* — 1 | asociación |
+| Receta | contiene | EscalaReceta | 1 — 1..* | composición |
+| EscalaReceta | contiene | DetalleReceta | 1 — 1..* | composición |
+| DetalleReceta | referencia | Insumo | 0..* — 1 | asociación |
+| DetalleReceta | se mide en | UnidadMedida | 0..* — 1 | asociación |
+| ModalidadProducto | tiene | HistorialPrecioProducto | 1 — 0..* | composición |
+| Usuario | registra | HistorialPrecioProducto | 0..1 — 0..* | asociación |
+| Producto | se elabora en | ProduccionVidriera | 1 — 0..* | asociación |
+| ProduccionVidriera | usa | EscalaReceta | 0..* — 1 | asociación |
+| Usuario | registra | ProduccionVidriera | 1 — 0..* | asociación |
+| ProduccionVidriera | consume | MovimientoInsumo | 0..1 — 0..* | asociación |
+| OrdenDeProduccion | consume | MovimientoInsumo | 0..1 — 0..* | asociación |
+| Insumo | se mide en | UnidadMedida | 0..* — 1 | asociación |
+| Insumo | se almacena en | LoteInsumo | 1 — 0..* | asociación |
+| Insumo | tiene como proveedor principal a | Proveedor | 0..* — 0..1 | asociación |
+| Insumo | tiene | HistorialPrecioInsumo | 1 — 0..* | composición |
+| Usuario | registra | HistorialPrecioInsumo | 0..1 — 0..* | asociación |
+| LoteInsumo | proviene de | Proveedor | 0..* — 0..1 | asociación |
+| MovimientoInsumo | afecta a | LoteInsumo | 0..* — 1 | asociación |
+| Usuario | registra | MovimientoInsumo | 1 — 0..* | asociación |
+| Proveedor | recibe | SolicitudCotizacion | 1 — 0..* | asociación |
+| SolicitudCotizacion | contiene | DetalleSdc | 1 — 1..* | composición |
+| DetalleSdc | referencia | Insumo | 0..* — 1 | asociación |
+| EjecucionCampana | pertenece a | CampanaReactivacion | 0..* — 1 | asociación |
+| ClienteCampana | pertenece a | EjecucionCampana | 0..* — 1 | asociación |
+| ClienteCampana | referencia | Cliente | 0..* — 1 | asociación |
+| Usuario | realiza | Auditoria | 0..1 — 0..* | asociación |
+| Auditoria | es de tipo | TipoAccionAuditoria | 0..* — 1 | asociación |
+| Auditoria | detalla | DetalleAuditoria | 1 — 0..* | composición |
+
+**Restricción:** un Pago pertenece a una Venta o a un Pedido, nunca a ambos.
+
+`ConfiguracionSistema` (una sola instancia) y `PeriodoNoLaborable` no se relacionan con otros conceptos.
+
+## Casos de uso
+
+La numeración es provisoria y se rehace al final. **Referite a los casos de uso por su nombre.**
+
+**Seguridad y Acceso**
+- Iniciar Sesión con Credenciales (incluye, como flujo alternativo, el registro de un cliente nuevo desde la tienda online)
+- Iniciar Sesión con Google (OAuth 2.0)
+- Cerrar Sesión
+- Recuperar Contraseña
+- Cambiar Contraseña
+- Registrar Usuario Empleado
+- Buscar Usuario Empleado
+- Modificar Datos de Usuario Empleado
+- Dar de Baja Usuario Empleado
+
+**Tienda Online**
+- Consultar Catálogo Público Web
+- Solicitar Torta Personalizada Online
+- Agregar Mesa Dulce al Pedido
+- Solicitar Mesa Dulce Online
+- Agregar Producto al Carrito
+- Quitar Producto del Carrito
+- Modificar Cantidad del Carrito
+- Comprar Productos Estándar Online (cierre de la compra del carrito)
+- Pagar mediante Billetera Virtual (seña del 50% o compra estándar al 100%)
+- Consultar Estado de Pedido Propio (incluye solicitudes)
+- Consultar Historial de Compras Propio
+- Cancelar Pedido Personalizado Online
+- Reenviar Solicitud de Pedido Online
+
+**Clientes**
+- Registrar Cliente
+- Buscar Cliente
+- Consultar Ficha de Cliente
+- Modificar Datos de Cliente
+- Dar de Baja Cliente
+- Reactivar Cliente
+- Consultar Historial de Cliente
+
+**Punto de Venta**
+- Registrar Venta en Vidriera (POS)
+- Buscar Venta Histórica
+- Anular Venta
+- Registrar Cobro de Seña o Saldo Final Presencial
+- Generar Cierre de Caja Diario
+
+**Pedidos y Producción**
+- Registrar Pedido Personalizado Presencial
+- Confirmar Solicitud de Pedido Online y Estimar Costo
+- Rechazar Solicitud de Pedido Online
+- Buscar Pedido
+- Consultar Agenda de Pedidos
+- Consultar Detalle de Pedido
+- Modificar Pedido
+- Cancelar Pedido Presencial
+- Consultar Agenda de Producción
+- Gestionar Estado de Producción del Pedido
+
+**Inventario y Catálogo**
+- Registrar Producto en Catálogo de Recetas
+- Buscar Producto en Catálogo
+- Modificar Producto y Estructura de Costos
+- Actualizar Precios por Porcentaje
+- Desactivar Producto del Catálogo
+- Reactivar Producto del Catálogo
+- Registrar Producción de Vidriera
+- Registrar Entrada de Lote de Insumo
+- Registrar Movimiento de Inventario de Materia Prima
+- Buscar Insumo de Materia Prima
+- Consultar Existencias Actuales (Vidriera e Insumos)
+- Configurar Umbrales de Stock Min-Max por Insumo
+- Consultar Lotes Próximos a Vencer
+- Consultar Histórico de Precios
+- Registrar Proveedor
+- Buscar Proveedor
+- Modificar Proveedor
+- Dar de Baja Proveedor
+
+**Reportes y Automatizaciones**
+- Reporte de Ventas por Período
+- Registrar Período No Laborable
+- Reporte de Rentabilidad por Producto/Categoría
+- Reporte de Estado de Pedidos y Capacidad
+- Configurar Parámetros de Alerta y Capacidad Semanal
+- Configurar Campaña de Reactivación de Clientes
+- Reporte de Efectividad de Campaña de Reactivación
+- Reporte de Stock de Insumos e Historial de Solicitudes de Cotización
+- Consultar Auditoría
+
+## Decisiones abiertas
+
+No implementes nada de esto sin preguntarme primero:
+
+- **Alta, modificación y baja de insumos:** ningún caso de uso lo cubre todavía.
+- **Opciones de torta personalizada** (cubiertas, sabores y rellenos con precio y receta por kg): postergadas. Hoy solo la cubierta tiene precio por kg.
+- **Retiro de compras online:** falta definir cómo se marca una compra como retirada.
+- **Respuesta de una cotización:** falta el caso de uso que registre la respuesta del proveedor y su precio.
+- **Desistir antes de pagar:** el cliente todavía no puede anular una solicitud pendiente ni un pedido pendiente de seña.
+- **Estimación de costo en pedidos presenciales** y **descuentos** (código de la campaña de reactivación, descuento en ventas): sin definir.
+- **Duplicados de clientes** sin teléfono ni correo: sin definir.
+- **Plazos de cancelación configurables:** sin definir.
+
+## Fuera de alcance
+
+Facturación electrónica (AFIP), envíos y delivery, aplicación móvil nativa, múltiples sucursales y editores de diseño gráfico.
+
+## Flujo de trabajo con Git
+
+- Hay solo dos ramas permanentes: `main` (versión estable, lista para entregar o desplegar) y `develop` (integración de los módulos terminados).
+- **Nunca commitees directo en `main` ni en `develop`.** Todo cambio se hace en una rama temporal creada a partir de `develop`.
+- Antes de empezar cada módulo, creá la rama `feature/<modulo>` desde `develop` (por ejemplo `feature/auth`, `feature/catalogo`, `feature/carrito`). Una rama por módulo, no por caso de uso.
+- Prefijos de ramas temporales:
+  - `feature/` para un módulo o funcionalidad nueva.
+  - `fix/` para corregir un error encontrado en `develop`.
+  - `hotfix/` para un error urgente en `main`; sale de `main` y se mergea a `main` y a `develop`.
+- Nombres de rama en minúsculas, con guiones y sin tildes ni eñes (por ejemplo `fix/validacion-sena`).
+- Una rama `feature/*` se mergea a `develop` solo cuando el módulo funciona de punta a punta (backend y frontend). Después se borra.
+- `develop` se mergea a `main` solo cuando hay una versión estable, y solo cuando yo lo pida.
+- Los commits siguen la convención semántica (`feat:`, `fix:`, `docs:`, `refactor:`) y son pequeños, con un mensaje que explique el porqué del cambio.
+- Antes de cualquier merge, `git push`, borrado de ramas o reescritura de historial (`rebase`, `reset --hard`, `push --force`), mostrame el plan y esperá mi autorización. Nunca uses `push --force` sobre `main` ni `develop`.
+- Nunca commitees `.env`, `node_modules/`, `dist/` ni claves de ningún tipo.

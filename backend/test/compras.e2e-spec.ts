@@ -11,6 +11,10 @@ import type { Configuracion } from '../src/config/configuracion';
 import { configuracionSeed } from '../src/database/seeds/configuracion.seed';
 import { mediosPagoSeed } from '../src/database/seeds/medios-pago.seed';
 import {
+  CorreoService,
+  type MensajeCorreo,
+} from '../src/integraciones/correo/correo.service';
+import {
   MercadoPagoService,
   type CobroCreado,
   type DatosDeCobro,
@@ -90,6 +94,8 @@ describe('Compra online (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let mercadoPago: MercadoPagoDePrueba;
+  let correos: MensajeCorreo[] = [];
+  let correoFalla = false;
   let producto: Producto;
   let porcion: ModalidadProducto;
   let entera: ModalidadProducto;
@@ -250,6 +256,15 @@ describe('Compra online (e2e)', () => {
     const modulo = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(MercadoPagoService)
       .useValue(mercadoPago)
+      // Sin salir a internet: los correos se guardan para revisarlos.
+      .overrideProvider(CorreoService)
+      .useValue({
+        enviar: (mensaje: MensajeCorreo) => {
+          if (correoFalla) return Promise.reject(new Error('sin servicio'));
+          correos.push(mensaje);
+          return Promise.resolve();
+        },
+      })
       .compile();
     app = modulo.createNestApplication();
     app.setGlobalPrefix('api');
@@ -528,7 +543,8 @@ describe('Compra online (e2e)', () => {
       expect(pago.comprobante).toContain(idOrden);
     });
 
-    it('una notificación repetida no vuelve a descontar el stock', async () => {
+    it('una notificación repetida no vuelve a descontar el stock ni a mandar el correo', async () => {
+      correos = [];
       const { referencia, idOrden } = await compraPendiente();
       mercadoPagoInforma(pagada(idOrden, referencia));
 
@@ -536,6 +552,45 @@ describe('Compra online (e2e)', () => {
       await notificar(idOrden).expect(200);
 
       expect(await stockActual()).toBe(18);
+      expect(correos).toHaveLength(1);
+    });
+
+    it('al confirmar el pago, le avisa al cliente por correo con el detalle de su compra', async () => {
+      correos = [];
+      const { ventaId, referencia, idOrden } = await compraPendiente();
+      mercadoPagoInforma(pagada(idOrden, referencia));
+
+      await notificar(idOrden).expect(200);
+
+      expect(correos).toHaveLength(1);
+      expect(correos[0].para).toBe(CORREO_A);
+      expect(correos[0].texto).toContain(PREFIJO);
+      expect(correos[0].texto).toContain(`/compra/${ventaId}`);
+    });
+
+    it('si todavía no se pagó (o el monto no coincide), no manda ningún correo', async () => {
+      correos = [];
+      const { referencia, idOrden } = await compraPendiente();
+      mercadoPagoInforma(pagada(idOrden, referencia, 1));
+
+      await notificar(idOrden).expect(200);
+
+      expect(correos).toHaveLength(0);
+    });
+
+    it('si el correo falla, la compra queda confirmada igual', async () => {
+      correoFalla = true;
+      try {
+        const { ventaId, referencia, idOrden } = await compraPendiente();
+        mercadoPagoInforma(pagada(idOrden, referencia));
+
+        await notificar(idOrden).expect(200);
+
+        const { body } = await verCompra(ventaId).expect(200);
+        expect(body.estado).toBe('PagadoPendienteDeRetiro');
+      } finally {
+        correoFalla = false;
+      }
     });
 
     it('si el monto acreditado no es el esperado, no confirma la compra', async () => {

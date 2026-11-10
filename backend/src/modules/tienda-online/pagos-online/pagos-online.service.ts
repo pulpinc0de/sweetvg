@@ -2,8 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
+import { multiplicarMonto } from '../../../common/utils/dinero';
 import { fechaLocalISO } from '../../../common/utils/fechas';
 import type { Configuracion } from '../../../config/configuracion';
+import {
+  CorreoService,
+  type MensajeCorreo,
+} from '../../../integraciones/correo/correo.service';
+import { plantillaCompraConfirmada } from '../../../integraciones/correo/plantillas/compra-confirmada.plantilla';
 import {
   MercadoPagoService,
   type DatosDeNotificacion,
@@ -53,6 +59,7 @@ export class PagosOnlineService {
     private readonly stockVidriera: StockVidrieraService,
     private readonly carrito: CarritoService,
     private readonly clientes: ClientesService,
+    private readonly correo: CorreoService,
   ) {
     this.urlFrontend = config.get('app', { infer: true }).urlFrontend;
   }
@@ -119,49 +126,68 @@ export class PagosOnlineService {
       return;
     }
 
-    await this.dataSource.transaction(async (manager) => {
-      const pago = await this.pagos.buscarBloqueado(manager, referencia);
-      if (!pago) {
-        this.logger.warn(
-          `Orden ${orden.id} de MercadoPago sin cobro en el sistema: se ignora.`,
-        );
-        return;
-      }
-      // Una notificación repetida no vuelve a confirmar nada.
-      if (pago.estado === EstadoPago.Completado) return;
-      if (!pago.venta) {
-        this.logger.warn(
-          `El cobro ${pago.id} no tiene una venta asociada: se ignora.`,
-        );
-        return;
-      }
-      // Solo vale la orden con la que se está cobrando ahora; las de intentos anteriores ya
-      // se cancelaron y sus avisos tardíos no deben cambiar nada.
-      if (pago.idOperacionExterno !== orden.id) {
-        this.logger.warn(
-          `La orden ${orden.id} no es la vigente del cobro ${pago.id}: se ignora.`,
-        );
-        return;
-      }
-
-      if (orden.estado === 'aprobado') {
-        const mismoMonto =
-          Math.round(orden.montoPagado * 100) === Math.round(pago.monto * 100);
-        if (!mismoMonto) {
-          // No se confirma una compra por un monto distinto al esperado: queda para revisión manual.
-          this.logger.error(
-            `La orden ${orden.id} de MercadoPago acredita un monto distinto al esperado (esperado ${pago.monto}, acreditado ${orden.montoPagado}). No se confirmó la compra.`,
+    const correoDeConfirmacion = await this.dataSource.transaction(
+      async (manager): Promise<MensajeCorreo | null> => {
+        const pago = await this.pagos.buscarBloqueado(manager, referencia);
+        if (!pago) {
+          this.logger.warn(
+            `Orden ${orden.id} de MercadoPago sin cobro en el sistema: se ignora.`,
           );
-          return;
+          return null;
         }
-        await this.confirmar(manager, pago, pago.venta.id, orden.id);
-      } else if (
-        orden.estado === 'rechazado' &&
-        pago.estado === EstadoPago.PendienteConfirmacion
-      ) {
-        await this.pagos.rechazar(manager, pago);
-      }
-    });
+        // Una notificación repetida no vuelve a confirmar nada.
+        if (pago.estado === EstadoPago.Completado) return null;
+        if (!pago.venta) {
+          this.logger.warn(
+            `El cobro ${pago.id} no tiene una venta asociada: se ignora.`,
+          );
+          return null;
+        }
+        // Solo vale la orden con la que se está cobrando ahora; las de intentos anteriores ya
+        // se cancelaron y sus avisos tardíos no deben cambiar nada.
+        if (pago.idOperacionExterno !== orden.id) {
+          this.logger.warn(
+            `La orden ${orden.id} no es la vigente del cobro ${pago.id}: se ignora.`,
+          );
+          return null;
+        }
+
+        if (orden.estado === 'aprobado') {
+          const mismoMonto =
+            Math.round(orden.montoPagado * 100) ===
+            Math.round(pago.monto * 100);
+          if (!mismoMonto) {
+            // No se confirma una compra por un monto distinto al esperado: queda para revisión manual.
+            this.logger.error(
+              `La orden ${orden.id} de MercadoPago acredita un monto distinto al esperado (esperado ${pago.monto}, acreditado ${orden.montoPagado}). No se confirmó la compra.`,
+            );
+            return null;
+          }
+          return this.confirmar(manager, pago, pago.venta.id, orden.id);
+        } else if (
+          orden.estado === 'rechazado' &&
+          pago.estado === EstadoPago.PendienteConfirmacion
+        ) {
+          await this.pagos.rechazar(manager, pago);
+        }
+        return null;
+      },
+    );
+
+    // El correo sale recién cuando la compra ya quedó confirmada: si falla, el pago no se pierde.
+    if (correoDeConfirmacion)
+      await this.enviarConfirmacion(correoDeConfirmacion);
+  }
+
+  private async enviarConfirmacion(mensaje: MensajeCorreo): Promise<void> {
+    try {
+      await this.correo.enviar(mensaje);
+    } catch {
+      // CorreoService ya registró el motivo; la compra queda confirmada igual.
+      this.logger.warn(
+        'La compra se confirmó, pero no se pudo enviar el correo de confirmación al cliente.',
+      );
+    }
   }
 
   /** La compra se paga: se registra el pago, se descuenta el stock y el carrito deja de estar activo. */
@@ -170,7 +196,7 @@ export class PagosOnlineService {
     pago: Pago,
     ventaId: string,
     idOrden: string,
-  ): Promise<void> {
+  ): Promise<MensajeCorreo | null> {
     const venta = await this.ventas.cargarParaConfirmar(manager, ventaId);
 
     await this.pagos.completar(manager, pago, idOrden);
@@ -206,5 +232,27 @@ export class PagosOnlineService {
         manager,
       );
     }
+
+    return this.armarCorreoDeConfirmacion(venta);
+  }
+
+  /** El correo de "recibimos tu pago"; null si el cliente no tiene un correo al que escribirle. */
+  private armarCorreoDeConfirmacion(venta: Venta): MensajeCorreo | null {
+    const persona = venta.cliente?.persona;
+    if (!persona?.email || !venta.fechaHoraRetiro) return null;
+    return plantillaCompraConfirmada({
+      para: persona.email,
+      nombre: persona.nombre,
+      numeroVenta: venta.numeroVenta,
+      lineas: venta.detalles.map((d) => ({
+        descripcion: `${d.producto.nombre} (${d.modalidad.nombre})`,
+        cantidad: d.cantidad,
+        precioUnitario: d.precioUnitario,
+        subtotal: multiplicarMonto(d.precioUnitario, d.cantidad),
+      })),
+      total: venta.montoTotal,
+      retiro: venta.fechaHoraRetiro,
+      enlace: `${this.urlFrontend}/compra/${venta.id}`,
+    });
   }
 }

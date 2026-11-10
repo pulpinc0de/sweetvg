@@ -1,0 +1,82 @@
+import { formatearFechaHora } from '../../../common/utils/fechas';
+import type { MensajeCorreo } from '../correo.service';
+
+/** Dirección de ejemplo: se reemplaza por la real del local antes de usar el sistema en producción. */
+export const DIRECCION_DEL_LOCAL =
+  'SweetVG, Av. Libertad 1234, Eldorado, Misiones';
+
+export interface LineaDeCompra {
+  descripcion: string;
+  cantidad: number;
+  precioUnitario: number;
+  subtotal: number;
+}
+
+interface DatosCompraConfirmada {
+  para: string;
+  nombre: string;
+  numeroVenta: number;
+  lineas: LineaDeCompra[];
+  total: number;
+  retiro: Date;
+  enlace: string;
+}
+
+/** Correo al cliente cuando su pago online se acreditó: qué compró, cuánto pagó y cuándo retirarlo. */
+export function plantillaCompraConfirmada(
+  datos: DatosCompraConfirmada,
+): MensajeCorreo {
+  const { para, nombre, numeroVenta, lineas, total, retiro, enlace } = datos;
+  const cuando = formatearFechaHora(retiro);
+
+  const detalleTexto = lineas
+    .map(
+      (l) =>
+        `- ${l.cantidad} × ${l.descripcion}: ${dinero(l.precioUnitario)} c/u = ${dinero(l.subtotal)}`,
+    )
+    .join('\n');
+  const detalleHtml = lineas
+    .map(
+      (l) =>
+        `<tr><td>${l.cantidad} × ${escaparHtml(l.descripcion)}</td>` +
+        `<td style="text-align:right">${dinero(l.precioUnitario)}</td>` +
+        `<td style="text-align:right">${dinero(l.subtotal)}</td></tr>`,
+    )
+    .join('');
+
+  return {
+    para,
+    asunto: `Recibimos tu pago - Compra N° ${numeroVenta}`,
+    texto:
+      `Hola ${nombre}!\n\n` +
+      `Recibimos tu pago. Esta es tu compra N° ${numeroVenta}:\n\n` +
+      `${detalleTexto}\n\nTotal pagado: ${dinero(total)}\n\n` +
+      `Retiro: ${cuando}\n${DIRECCION_DEL_LOCAL}\n\n` +
+      `Podés ver el detalle de tu compra acá: ${enlace}\n\nGracias por elegirnos!`,
+    html:
+      `<p>Hola ${escaparHtml(nombre)}!</p>` +
+      `<p>Recibimos tu pago. Esta es tu compra <strong>N° ${numeroVenta}</strong>:</p>` +
+      `<table cellpadding="4" style="border-collapse:collapse">` +
+      `<tr><th style="text-align:left">Producto</th><th>Precio</th><th>Subtotal</th></tr>` +
+      `${detalleHtml}</table>` +
+      `<p><strong>Total pagado: ${dinero(total)}</strong></p>` +
+      `<p><strong>Retiro:</strong> ${escaparHtml(cuando)}<br>${escaparHtml(DIRECCION_DEL_LOCAL)}</p>` +
+      `<p><a href="${escaparHtml(enlace)}">Ver el detalle de mi compra</a></p>` +
+      `<p>Gracias por elegirnos!</p>`,
+  };
+}
+
+function dinero(monto: number): string {
+  return new Intl.NumberFormat('es-AR', {
+    style: 'currency',
+    currency: 'ARS',
+  }).format(monto);
+}
+
+function escaparHtml(texto: string): string {
+  return texto
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}

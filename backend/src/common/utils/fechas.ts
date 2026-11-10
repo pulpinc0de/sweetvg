@@ -37,6 +37,20 @@ export function diaDeLaSemana(fechaISO: string): number {
   return dow === 0 ? 7 : dow;
 }
 
+/** Fecha y hora para mostrar a una persona, según la hora de Argentina (por ejemplo, "martes, 10 de noviembre de 2026, 08:30"). */
+export function formatearFechaHora(fecha: Date): string {
+  return new Intl.DateTimeFormat('es-AR', {
+    timeZone: ZONA_HORARIA,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(fecha);
+}
+
 /** El instante que corresponde a una fecha y hora (`HH:mm`) de Argentina (UTC-3, sin horario de verano). */
 export function instanteLocal(fechaISO: string, hora: string): Date {
   return new Date(`${fechaISO}T${hora}:00-03:00`);

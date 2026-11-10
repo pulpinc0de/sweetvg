@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CorreoModule } from '../../../integraciones/correo/correo.module';
 import { MercadoPagoModule } from '../../../integraciones/mercadopago/mercadopago.module';
 import { ClientesModule } from '../../clientes/clientes.module';
 import { StockVidrieraModule } from '../../inventario-catalogo/stock-vidriera/stock-vidriera.module';
@@ -10,6 +11,7 @@ import { PagosOnlineService } from './pagos-online.service';
 
 @Module({
   imports: [
+    CorreoModule,
     MercadoPagoModule,
     PagosModule,
     VentasModule,

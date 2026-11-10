@@ -96,7 +96,7 @@ export class VentasService {
           modalidad: true,
         },
         carrito: true,
-        cliente: true,
+        cliente: { persona: true },
       },
     });
   }

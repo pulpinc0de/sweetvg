@@ -16,7 +16,11 @@ const horarios = {
 
 const compraIniciada = {
   status: 200,
-  cuerpo: { ventaId: "v1", numeroVenta: 7, urlPago: "https://mercadopago.example/checkout/abc" },
+  cuerpo: {
+    ventaId: "v1",
+    numeroVenta: 7,
+    urlPago: "https://mercadopago.example/checkout/abc",
+  },
 };
 
 function dibujar(hayAvisos = false) {
@@ -25,34 +29,77 @@ function dibujar(hayAvisos = false) {
   return alRedirigir;
 }
 
-async function elegir(dia: string, hora: string) {
-  await userEvent.selectOptions(await screen.findByLabelText("Día de retiro"), dia);
+/** El casillero de un día de noviembre de 2026 en el calendario. */
+const casillero = (dia: number) =>
+  screen.getByRole("button", {
+    name: new RegExp(`, ${dia} de noviembre de 2026`),
+  });
+
+async function elegirDia(dia: number) {
+  await userEvent.click(
+    await screen.findByRole("button", {
+      name: new RegExp(`, ${dia} de noviembre de 2026`),
+    }),
+  );
+}
+
+async function elegir(dia: number, hora: string) {
+  await elegirDia(dia);
   await userEvent.selectOptions(screen.getByLabelText("Hora de retiro"), hora);
 }
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("RetiroYPago", () => {
-  it("muestra la carga y después los días con el día de la semana", async () => {
+  it("muestra la carga y después un calendario donde solo se pueden elegir los días que ofrece el servidor", async () => {
     simularRespuestas(horarios);
     dibujar();
 
     expect(screen.getByRole("status")).toHaveTextContent("Cargando los horarios");
-    const dia = await screen.findByLabelText("Día de retiro");
+    await screen.findByRole("group", { name: "Día de retiro" });
 
-    expect(dia).toHaveTextContent("lun 02/11");
-    expect(dia).toHaveTextContent("mar 03/11");
+    expect(screen.getByText("noviembre de 2026")).toBeInTheDocument();
+    expect(casillero(2)).toBeEnabled();
+    expect(casillero(3)).toBeEnabled();
+    // Los días anteriores (pasados) y los que el servidor no ofrece quedan bloqueados.
+    expect(casillero(1)).toBeDisabled();
+    expect(casillero(4)).toBeDisabled();
+    expect(casillero(30)).toBeDisabled();
     expect(screen.getByText(/no hacemos envíos/)).toBeInTheDocument();
+  });
+
+  it("el calendario empieza el lunes y ubica el día 1 en su columna", async () => {
+    simularRespuestas(horarios);
+    dibujar();
+    await screen.findByRole("group", { name: "Día de retiro" });
+
+    // Noviembre de 2026 empieza en domingo: seis huecos y recién ahí el día 1.
+    const celdas = screen
+      .getByRole("group", { name: "Día de retiro" })
+      .querySelectorAll(".grid > *");
+    expect(celdas[7 + 6]).toHaveTextContent("1");
+    expect(screen.getByTitle("lunes")).toHaveTextContent("Lun");
+  });
+
+  it("elegir un día lo marca y lo muestra escrito", async () => {
+    simularRespuestas(horarios);
+    dibujar();
+
+    await elegirDia(3);
+
+    expect(casillero(3)).toHaveAttribute("aria-pressed", "true");
+    expect(casillero(2)).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("martes, 3 de noviembre de 2026")).toBeInTheDocument();
   });
 
   it("la hora se elige después del día, y solo muestra las horas de ese día", async () => {
     simularRespuestas(horarios);
     dibujar();
-    const dia = await screen.findByLabelText("Día de retiro");
+    await screen.findByRole("group", { name: "Día de retiro" });
     const hora = screen.getByLabelText("Hora de retiro");
     expect(hora).toBeDisabled();
 
-    await userEvent.selectOptions(dia, "2026-11-02");
+    await elegirDia(2);
 
     expect(hora).toBeEnabled();
     expect(hora).toHaveTextContent("08:30 hs");
@@ -61,17 +108,19 @@ describe("RetiroYPago", () => {
 
     // Cambiar de día borra la hora elegida.
     await userEvent.selectOptions(hora, "16:00");
-    await userEvent.selectOptions(dia, "2026-11-03");
+    await elegirDia(3);
     expect(hora).toHaveValue("");
   });
 
   it('"Proceder al pago" espera a que se elijan el día y la hora', async () => {
     simularRespuestas(horarios);
     dibujar();
-    const boton = await screen.findByRole("button", { name: "Proceder al pago" });
+    const boton = await screen.findByRole("button", {
+      name: "Proceder al pago",
+    });
     expect(boton).toBeDisabled();
 
-    await userEvent.selectOptions(screen.getByLabelText("Día de retiro"), "2026-11-02");
+    await elegirDia(2);
     expect(boton).toBeDisabled();
 
     await userEvent.selectOptions(screen.getByLabelText("Hora de retiro"), "08:30");
@@ -81,7 +130,7 @@ describe("RetiroYPago", () => {
   it("envía el retiro elegido y lleva al cliente al checkout que indica el servidor", async () => {
     const simulado = simularRespuestas(horarios, compraIniciada);
     const alRedirigir = dibujar();
-    await elegir("2026-11-02", "08:30");
+    await elegir(2, "08:30");
 
     await userEvent.click(screen.getByRole("button", { name: "Proceder al pago" }));
 
@@ -91,23 +140,48 @@ describe("RetiroYPago", () => {
     const [ruta, opciones] = simulado.mock.calls[1];
     expect(ruta).toBe("/api/compras");
     expect(opciones.method).toBe("POST");
-    expect(JSON.parse(opciones.body)).toEqual({ fecha: "2026-11-02", hora: "08:30" });
+    expect(JSON.parse(opciones.body)).toEqual({
+      fecha: "2026-11-02",
+      hora: "08:30",
+    });
     // Mientras va a MercadoPago no se puede tocar nada más.
     expect(screen.getByRole("button", { name: "Yendo a MercadoPago…" })).toBeDisabled();
-    expect(screen.getByLabelText("Día de retiro")).toBeDisabled();
+    expect(casillero(2)).toBeDisabled();
+    expect(casillero(3)).toBeDisabled();
+  });
+
+  it("muestra el error del servidor sobre el día junto al calendario", async () => {
+    simularRespuestas(
+      horarios,
+      errorDelServidor(422, {
+        errores: { fecha: ["Elegí un día en el que atendamos."] },
+      }),
+    );
+    dibujar();
+    await elegir(2, "08:30");
+
+    await userEvent.click(screen.getByRole("button", { name: "Proceder al pago" }));
+
+    expect(await screen.findByText("Elegí un día en el que atendamos.")).toBeInTheDocument();
   });
 
   it("muestra los errores del servidor junto a cada campo", async () => {
     simularRespuestas(
       horarios,
-      errorDelServidor(422, { errores: { hora: ["Elegí una hora dentro de nuestro horario de atención."] } }),
+      errorDelServidor(422, {
+        errores: {
+          hora: ["Elegí una hora dentro de nuestro horario de atención."],
+        },
+      }),
     );
     const alRedirigir = dibujar();
-    await elegir("2026-11-02", "08:30");
+    await elegir(2, "08:30");
 
     await userEvent.click(screen.getByRole("button", { name: "Proceder al pago" }));
 
-    expect(await screen.findByText("Elegí una hora dentro de nuestro horario de atención.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Elegí una hora dentro de nuestro horario de atención."),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Hora de retiro")).toHaveAttribute("aria-invalid", "true");
     expect(alRedirigir).not.toHaveBeenCalled();
     // Se puede corregir y volver a intentar.
@@ -118,11 +192,13 @@ describe("RetiroYPago", () => {
     simularRespuestas(
       horarios,
       errorDelServidor(409, {
-        erroresGenerales: ["Cambió el precio de: Chocotorta (Porción). Revisá tu carrito antes de pagar."],
+        erroresGenerales: [
+          "Cambió el precio de: Chocotorta (Porción). Revisá tu carrito antes de pagar.",
+        ],
       }),
     );
     const alRedirigir = dibujar();
-    await elegir("2026-11-02", "08:30");
+    await elegir(2, "08:30");
 
     await userEvent.click(screen.getByRole("button", { name: "Proceder al pago" }));
 
@@ -133,7 +209,7 @@ describe("RetiroYPago", () => {
   it("si hay productos con problemas en el carrito, no deja pagar y lo explica", async () => {
     simularRespuestas(horarios);
     dibujar(true);
-    await elegir("2026-11-02", "08:30");
+    await elegir(2, "08:30");
 
     expect(screen.getByRole("button", { name: "Proceder al pago" })).toBeDisabled();
     expect(screen.getByText(/ajustá o sacá los productos marcados/)).toBeInTheDocument();
@@ -149,7 +225,10 @@ describe("RetiroYPago", () => {
 
   it("si falla la carga de horarios, muestra el motivo y permite reintentar", async () => {
     const simulado = simularRespuestas(
-      errorDelServidor(503, { codigo: "SERVICIO_NO_DISPONIBLE", erroresGenerales: ["No pudimos conectarnos."] }),
+      errorDelServidor(503, {
+        codigo: "SERVICIO_NO_DISPONIBLE",
+        erroresGenerales: ["No pudimos conectarnos."],
+      }),
       horarios,
     );
     dibujar();
@@ -157,7 +236,7 @@ describe("RetiroYPago", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos conectarnos.");
     await userEvent.click(screen.getByRole("button", { name: "Intentar de nuevo" }));
 
-    expect(await screen.findByLabelText("Día de retiro")).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Día de retiro" })).toBeInTheDocument();
     expect(simulado).toHaveBeenCalledTimes(2);
   });
 });

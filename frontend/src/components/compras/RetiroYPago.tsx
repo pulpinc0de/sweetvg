@@ -9,7 +9,7 @@ import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { CLAVE_CARRITO } from "@/hooks/useCarrito";
 import { useHorariosDeRetiro, useIniciarCompra } from "@/hooks/useCompras";
 import { comoErrorDeApi } from "@/lib/errores";
-import { formatearDiaConSemana } from "@/lib/formatos";
+import { CalendarioDeRetiro } from "./CalendarioDeRetiro";
 
 interface Props {
   /** Si algún producto del carrito no se puede comprar, se espera a que el cliente lo ajuste. */
@@ -59,7 +59,10 @@ export function RetiroYPago({ hayAvisos, alRedirigir = irA }: Props) {
       {
         onSuccess: (compra) => alRedirigir(compra.urlPago),
         // Si el carrito cambió (precio o stock), el servidor ya lo ajustó: se muestra como quedó.
-        onError: () => void clienteDeConsultas.invalidateQueries({ queryKey: CLAVE_CARRITO }),
+        onError: () =>
+          void clienteDeConsultas.invalidateQueries({
+            queryKey: CLAVE_CARRITO,
+          }),
       },
     );
   }
@@ -79,25 +82,19 @@ export function RetiroYPago({ hayAvisos, alRedirigir = irA }: Props) {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <CampoSeleccion
+      <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+        <CalendarioDeRetiro
           etiqueta="Día de retiro"
-          value={fecha}
-          disabled={yendoAPagar}
+          diasDisponibles={dias.map((dia) => dia.fecha)}
+          valor={fecha}
+          deshabilitado={yendoAPagar}
           error={error?.errores.fecha?.[0]}
-          onChange={(evento) => {
+          alElegir={(elegida) => {
             iniciar.reset();
-            setFecha(evento.target.value);
+            setFecha(elegida);
             setHora("");
           }}
-        >
-          <option value="">Elegí un día</option>
-          {dias.map((dia) => (
-            <option key={dia.fecha} value={dia.fecha}>
-              {formatearDiaConSemana(dia.fecha)}
-            </option>
-          ))}
-        </CampoSeleccion>
+        />
         <CampoSeleccion
           etiqueta="Hora de retiro"
           value={hora}

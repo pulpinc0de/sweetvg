@@ -4,12 +4,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
-import { CampoSeleccion } from "@/components/ui/Campo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { CLAVE_CARRITO } from "@/hooks/useCarrito";
 import { useHorariosDeRetiro, useIniciarCompra } from "@/hooks/useCompras";
 import { comoErrorDeApi } from "@/lib/errores";
 import { CalendarioDeRetiro } from "./CalendarioDeRetiro";
+import { SelectorDeHora } from "./SelectorDeHora";
 
 interface Props {
   /** Si algún producto del carrito no se puede comprar, se espera a que el cliente lo ajuste. */
@@ -39,8 +39,8 @@ export function RetiroYPago({ hayAvisos, alRedirigir = irA }: Props) {
     );
   }
 
-  const dias = horarios.data.dias;
-  if (dias.length === 0) {
+  const { dias, hoy } = horarios.data;
+  if (!dias.some((dia) => dia.horas.length > 0)) {
     return (
       <EstadoVacio
         titulo="Por ahora no hay horarios de retiro"
@@ -49,7 +49,7 @@ export function RetiroYPago({ hayAvisos, alRedirigir = irA }: Props) {
     );
   }
 
-  const horasDelDia = dias.find((dia) => dia.fecha === fecha)?.horas ?? [];
+  const diaElegido = dias.find((dia) => dia.fecha === fecha);
   const error = iniciar.error ? comoErrorDeApi(iniciar.error) : null;
   const yendoAPagar = iniciar.isPending || iniciar.isSuccess;
 
@@ -85,7 +85,8 @@ export function RetiroYPago({ hayAvisos, alRedirigir = irA }: Props) {
       <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
         <CalendarioDeRetiro
           etiqueta="Día de retiro"
-          diasDisponibles={dias.map((dia) => dia.fecha)}
+          dias={dias}
+          hoy={hoy}
           valor={fecha}
           deshabilitado={yendoAPagar}
           error={error?.errores.fecha?.[0]}
@@ -95,23 +96,19 @@ export function RetiroYPago({ hayAvisos, alRedirigir = irA }: Props) {
             setHora("");
           }}
         />
-        <CampoSeleccion
+        <SelectorDeHora
           etiqueta="Hora de retiro"
-          value={hora}
-          disabled={fecha === "" || yendoAPagar}
+          horas={diaElegido?.horas ?? []}
+          horasPasadas={diaElegido?.horasPasadas ?? []}
+          valor={hora}
+          sinDia={fecha === ""}
+          deshabilitado={yendoAPagar}
           error={error?.errores.hora?.[0]}
-          onChange={(evento) => {
+          alElegir={(elegida) => {
             iniciar.reset();
-            setHora(evento.target.value);
+            setHora(elegida);
           }}
-        >
-          <option value="">{fecha === "" ? "Primero elegí un día" : "Elegí una hora"}</option>
-          {horasDelDia.map((opcion) => (
-            <option key={opcion} value={opcion}>
-              {opcion} hs
-            </option>
-          ))}
-        </CampoSeleccion>
+        />
       </div>
 
       <Alerta tono="error" mensajes={error?.erroresGenerales ?? []} />

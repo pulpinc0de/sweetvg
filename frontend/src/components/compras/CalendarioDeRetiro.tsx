@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { formatearFechaLarga, formatearMesYAnio } from "@/lib/formatos";
+import type { DiaDeRetiro } from "@/types/compras";
 
 const DIAS_DE_LA_SEMANA = [
   { corto: "Lun", largo: "lunes" },
@@ -15,8 +16,10 @@ const DIAS_DE_LA_SEMANA = [
 
 interface Props {
   etiqueta: string;
-  /** Los días (`AAAA-MM-DD`) que el servidor ofrece. Todos los demás (pasados, cerrados) quedan bloqueados. */
-  diasDisponibles: string[];
+  /** Los días en que se atiende, con las horas de cada uno. Los demás (pasados, cerrados) quedan bloqueados. */
+  dias: DiaDeRetiro[];
+  /** El día de hoy según el servidor: se marca, aunque ya no se pueda retirar. */
+  hoy: string;
   valor: string;
   alElegir: (fecha: string) => void;
   deshabilitado?: boolean;
@@ -37,21 +40,29 @@ function casillerosDelMes(anio: number, mes: number): (number | null)[] {
   ];
 }
 
+/** El nombre accesible de un casillero: avisa si es hoy y si ya no se puede retirar ese día. */
+function nombreDelDia(fecha: string, hayLugar: boolean, esHoy: boolean): string {
+  const nombre = formatearFechaLarga(fecha);
+  if (esHoy) return hayLugar ? `${nombre} (hoy)` : `${nombre} (hoy), ya no quedan horarios`;
+  return hayLugar ? nombre : `${nombre}, no disponible`;
+}
+
 /**
  * Calendario para elegir el día de retiro. Solo se pueden elegir los días que el servidor ofrece;
  * el resto (días pasados, días sin atención, fechas muy lejanas) se ve bloqueado.
  */
 export function CalendarioDeRetiro({
   etiqueta,
-  diasDisponibles,
+  dias,
+  hoy,
   valor,
   alElegir,
   deshabilitado = false,
   error,
 }: Props) {
   const id = useId();
-  const disponibles = new Set(diasDisponibles);
-  const meses = [...new Set(diasDisponibles.map(mesDe))].sort();
+  const conLugar = new Set(dias.filter((dia) => dia.horas.length > 0).map((dia) => dia.fecha));
+  const meses = [...new Set([hoy, ...dias.map((dia) => dia.fecha)].map(mesDe))].sort();
   const mesDelValor = valor ? meses.indexOf(mesDe(valor)) : -1;
   const [indiceElegido, setIndice] = useState(mesDelValor >= 0 ? mesDelValor : 0);
   const indice = Math.min(indiceElegido, Math.max(meses.length - 1, 0));
@@ -105,7 +116,8 @@ export function CalendarioDeRetiro({
           {casilleros.map((dia, posicion) => {
             if (dia === null) return <span key={`hueco-${posicion}`} />;
             const fecha = `${meses[indice]}-${String(dia).padStart(2, "0")}`;
-            const hayLugar = disponibles.has(fecha);
+            const hayLugar = conLugar.has(fecha);
+            const esHoy = fecha === hoy;
             const elegido = fecha === valor;
             return (
               <button
@@ -113,19 +125,17 @@ export function CalendarioDeRetiro({
                 type="button"
                 disabled={!hayLugar || deshabilitado}
                 aria-pressed={elegido}
-                aria-label={
-                  hayLugar
-                    ? formatearFechaLarga(fecha)
-                    : `${formatearFechaLarga(fecha)}, no disponible`
-                }
+                aria-label={nombreDelDia(fecha, hayLugar, esHoy)}
                 onClick={() => alElegir(fecha)}
                 className={`min-h-11 rounded-lg text-sm ${
                   elegido
                     ? "bg-terracotta font-bold text-white"
                     : hayLugar
                       ? "font-semibold text-ink hover:bg-blush"
-                      : "text-ink-soft/40 line-through"
-                } disabled:cursor-not-allowed`}
+                      : esHoy
+                        ? "text-ink-soft"
+                        : "text-ink-soft/40 line-through"
+                } ${esHoy ? "ring-2 ring-inset ring-terracotta" : ""} disabled:cursor-not-allowed`}
               >
                 {dia}
               </button>
@@ -139,7 +149,9 @@ export function CalendarioDeRetiro({
           Elegiste: <span className="font-semibold text-ink">{formatearFechaLarga(valor)}</span>
         </p>
       ) : (
-        <p className="text-sm text-ink-soft">Los días tachados no están disponibles.</p>
+        <p className="text-sm text-ink-soft">
+          Los días tachados no están disponibles. El día de hoy está marcado.
+        </p>
       )}
       {error && (
         <p role="alert" className="text-sm font-medium text-error">

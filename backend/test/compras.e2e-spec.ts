@@ -182,9 +182,11 @@ describe('Compra online (e2e)', () => {
       .get('/api/compras/horarios-retiro')
       .set(como(tokenA))
       .expect(200);
+    // Hoy, después de cerrar, figura sin horas: se toma el primer día con lugar.
+    const dia = body.dias.find((d: { horas: string[] }) => d.horas.length > 0);
     return {
-      fecha: body.dias[0].fecha as string,
-      hora: body.dias[0].horas[0] as string,
+      fecha: dia.fecha as string,
+      hora: dia.horas[0] as string,
     };
   }
 
@@ -340,6 +342,7 @@ describe('Compra online (e2e)', () => {
         .set(como(tokenA))
         .expect(200);
 
+      expect(body.hoy).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(body.dias.length).toBeGreaterThan(0);
       for (const dia of body.dias) {
         expect(dia.fecha).toMatch(/^\d{4}-\d{2}-\d{2}$/);

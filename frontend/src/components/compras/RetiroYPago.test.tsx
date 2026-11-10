@@ -7,9 +7,11 @@ import { RetiroYPago } from "./RetiroYPago";
 const horarios = {
   status: 200,
   cuerpo: {
+    // Hoy es el lunes 2: la hora de las 08:00 ya pasó.
+    hoy: "2026-11-02",
     dias: [
-      { fecha: "2026-11-02", horas: ["08:00", "08:30", "16:00"] },
-      { fecha: "2026-11-03", horas: ["09:00"] },
+      { fecha: "2026-11-02", horas: ["08:30", "16:00"], horasPasadas: ["08:00"] },
+      { fecha: "2026-11-03", horas: ["09:00"], horasPasadas: [] },
     ],
   },
 };
@@ -43,9 +45,12 @@ async function elegirDia(dia: number) {
   );
 }
 
+/** El botón de una hora de retiro. */
+const botonDeHora = (hora: string) => screen.getByRole("button", { name: `${hora} hs` });
+
 async function elegir(dia: number, hora: string) {
   await elegirDia(dia);
-  await userEvent.selectOptions(screen.getByLabelText("Hora de retiro"), hora);
+  await userEvent.click(botonDeHora(hora));
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -66,6 +71,37 @@ describe("RetiroYPago", () => {
     expect(casillero(4)).toBeDisabled();
     expect(casillero(30)).toBeDisabled();
     expect(screen.getByText(/no hacemos envíos/)).toBeInTheDocument();
+  });
+
+  it("hoy se marca y se puede elegir mientras queden horas, sin tacharlo", async () => {
+    simularRespuestas(horarios);
+    dibujar();
+    await screen.findByRole("group", { name: "Día de retiro" });
+
+    expect(casillero(2)).toBeEnabled();
+    expect(casillero(2)).toHaveAccessibleName(/\(hoy\)/);
+    expect(casillero(2)).not.toHaveClass("line-through");
+    expect(casillero(4)).toHaveClass("line-through");
+  });
+
+  it("si hoy ya cerró, hoy sigue marcado (no tachado) pero no se puede elegir", async () => {
+    simularRespuestas({
+      status: 200,
+      cuerpo: {
+        hoy: "2026-11-02",
+        dias: [
+          { fecha: "2026-11-02", horas: [], horasPasadas: ["08:00", "16:00"] },
+          { fecha: "2026-11-03", horas: ["09:00"], horasPasadas: [] },
+        ],
+      },
+    });
+    dibujar();
+    await screen.findByRole("group", { name: "Día de retiro" });
+
+    expect(casillero(2)).toBeDisabled();
+    expect(casillero(2)).toHaveAccessibleName(/ya no quedan horarios/);
+    expect(casillero(2)).not.toHaveClass("line-through");
+    expect(casillero(3)).toBeEnabled();
   });
 
   it("el calendario empieza el lunes y ubica el día 1 en su columna", async () => {
@@ -92,24 +128,39 @@ describe("RetiroYPago", () => {
     expect(screen.getByText("martes, 3 de noviembre de 2026")).toBeInTheDocument();
   });
 
-  it("la hora se elige después del día, y solo muestra las horas de ese día", async () => {
+  it("la hora se elige después del día, y muestra las horas de ese día", async () => {
     simularRespuestas(horarios);
     dibujar();
     await screen.findByRole("group", { name: "Día de retiro" });
-    const hora = screen.getByLabelText("Hora de retiro");
-    expect(hora).toBeDisabled();
+    expect(screen.getByText("Primero elegí un día.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /hs$/ })).not.toBeInTheDocument();
 
     await elegirDia(2);
 
-    expect(hora).toBeEnabled();
-    expect(hora).toHaveTextContent("08:30 hs");
-    expect(hora).toHaveTextContent("16:00 hs");
-    expect(hora).not.toHaveTextContent("09:00");
+    expect(botonDeHora("08:30")).toBeEnabled();
+    expect(botonDeHora("16:00")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "09:00 hs" })).not.toBeInTheDocument();
 
     // Cambiar de día borra la hora elegida.
-    await userEvent.selectOptions(hora, "16:00");
+    await userEvent.click(botonDeHora("16:00"));
+    expect(botonDeHora("16:00")).toHaveAttribute("aria-pressed", "true");
     await elegirDia(3);
-    expect(hora).toHaveValue("");
+    expect(botonDeHora("09:00")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("las horas de hoy que ya pasaron se ven, pero bloqueadas y tachadas", async () => {
+    simularRespuestas(horarios);
+    dibujar();
+    await elegirDia(2);
+
+    const pasada = screen.getByRole("button", { name: "08:00 hs, ya pasó" });
+    expect(pasada).toBeDisabled();
+    expect(pasada).toHaveClass("line-through");
+    // Aparece primero, en su lugar del día.
+    expect(screen.getAllByRole("button", { name: /hs/ })[0]).toBe(pasada);
+    // No se puede elegir ni tocándola.
+    await userEvent.click(pasada);
+    expect(screen.getByRole("button", { name: "Proceder al pago" })).toBeDisabled();
   });
 
   it('"Proceder al pago" espera a que se elijan el día y la hora', async () => {
@@ -123,7 +174,7 @@ describe("RetiroYPago", () => {
     await elegirDia(2);
     expect(boton).toBeDisabled();
 
-    await userEvent.selectOptions(screen.getByLabelText("Hora de retiro"), "08:30");
+    await userEvent.click(botonDeHora("08:30"));
     expect(boton).toBeEnabled();
   });
 
@@ -182,7 +233,6 @@ describe("RetiroYPago", () => {
     expect(
       await screen.findByText("Elegí una hora dentro de nuestro horario de atención."),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Hora de retiro")).toHaveAttribute("aria-invalid", "true");
     expect(alRedirigir).not.toHaveBeenCalled();
     // Se puede corregir y volver a intentar.
     expect(screen.getByRole("button", { name: "Proceder al pago" })).toBeEnabled();
@@ -216,7 +266,7 @@ describe("RetiroYPago", () => {
   });
 
   it("si no hay días para retirar, lo explica", async () => {
-    simularRespuestas({ status: 200, cuerpo: { dias: [] } });
+    simularRespuestas({ status: 200, cuerpo: { hoy: "2026-11-02", dias: [] } });
     dibujar();
 
     expect(await screen.findByText("Por ahora no hay horarios de retiro")).toBeInTheDocument();

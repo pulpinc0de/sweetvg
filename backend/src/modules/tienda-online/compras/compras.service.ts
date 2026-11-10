@@ -38,7 +38,7 @@ export class ComprasService {
 
   /** Los días y horas en que se puede retirar, según el horario de atención y los días no laborables. */
   async horariosDeRetiro(): Promise<HorariosDeRetiro> {
-    return { dias: await this.diasDeRetiro() };
+    return { hoy: fechaLocalISO(), dias: await this.diasDeRetiro() };
   }
 
   /**
@@ -123,7 +123,8 @@ export class ComprasService {
   /** El día y la hora elegidos tienen que ser de los que se ofrecen: se vuelve a calcular acá. */
   private async validarRetiro(datos: IniciarCompraDto): Promise<Date> {
     const dias = await this.diasDeRetiro();
-    const dia = dias.find((d) => d.fecha === datos.fecha);
+    // Un día en que ya no queda ninguna hora (hoy, después de cerrar) tampoco se puede elegir.
+    const dia = dias.find((d) => d.fecha === datos.fecha && d.horas.length > 0);
     if (!dia) {
       throw new ErrorDeCampo(
         'fecha',

@@ -3,11 +3,15 @@
 export interface DiaDeRetiro {
   /** Fecha `AAAA-MM-DD`. */
   fecha: string;
-  /** Horas disponibles, `HH:mm`. */
+  /** Horas que se pueden elegir, `HH:mm`. */
   horas: string[];
+  /** Horas de hoy que ya pasaron: se muestran bloqueadas. */
+  horasPasadas: string[];
 }
 
 export interface HorariosDeRetiro {
+  /** El día de hoy según el servidor, `AAAA-MM-DD`. */
+  hoy: string;
   dias: DiaDeRetiro[];
 }
 
@@ -26,11 +30,7 @@ export interface ItemCompra {
   subtotal: number;
 }
 
-export type EstadoVenta =
-  | "PendienteDePago"
-  | "PagadoPendienteDeRetiro"
-  | "Activa"
-  | "Anulada";
+export type EstadoVenta = "PendienteDePago" | "PagadoPendienteDeRetiro" | "Activa" | "Anulada";
 
 export type EstadoPago = "PendienteConfirmacion" | "Completado" | "Rechazado";
 

@@ -85,6 +85,23 @@ describe('calcularDiasDeRetiro', () => {
     expect(hoy.horas[0]).toBe('10:30');
     expect(hoy.horas).not.toContain('10:00');
     expect(hoy.horas).toContain('16:00');
+    // Las que ya pasaron se informan aparte, para mostrarlas bloqueadas.
+    expect(hoy.horasPasadas).toEqual([
+      '08:00',
+      '08:30',
+      '09:00',
+      '09:30',
+      '10:00',
+    ]);
+  });
+
+  it('los días que no son hoy no tienen horas pasadas', () => {
+    const dias = calcularDiasDeRetiro(
+      HORARIO,
+      [],
+      instanteLocal('2026-11-02', '10:15'),
+    );
+    expect(dias.slice(1).every((d) => d.horasPasadas.length === 0)).toBe(true);
   });
 
   it('una hora que justo es la de ahora ya no se ofrece', () => {
@@ -97,14 +114,25 @@ describe('calcularDiasDeRetiro', () => {
     expect(hoy.horas[0]).toBe('10:30');
   });
 
-  it('si ya cerró por hoy, el primer día ofrecido es otro', () => {
+  it('si ya cerró por hoy, hoy figura sin horas disponibles y el primer día con lugar es otro', () => {
     const dias = calcularDiasDeRetiro(
       HORARIO,
       [],
       instanteLocal('2026-11-02', '21:00'),
     );
 
-    expect(dias[0].fecha).toBe('2026-11-03');
+    expect(dias[0]).toMatchObject({ fecha: '2026-11-02', horas: [] });
+    expect(dias[0].horasPasadas).toHaveLength(16);
+    expect(dias.find((d) => d.horas.length > 0)?.fecha).toBe('2026-11-03');
+  });
+
+  it('un día en que no se atiende no figura, aunque sea hoy', () => {
+    const dias = calcularDiasDeRetiro(
+      HORARIO,
+      [],
+      instanteLocal('2026-11-08', '10:00'),
+    );
+    expect(dias.find((d) => d.fecha === '2026-11-08')).toBeUndefined();
   });
 
   it('no ofrece los días de un período no laborable (incluyendo ambos extremos)', () => {

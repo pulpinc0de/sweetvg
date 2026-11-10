@@ -2,6 +2,8 @@ import type { DiaDeRetiro } from '../retiro.calculos';
 
 /** Los días y horas en que se puede retirar. */
 export interface HorariosDeRetiro {
+  /** El día de hoy (`AAAA-MM-DD`) según el servidor, para que el calendario lo marque. */
+  hoy: string;
   dias: DiaDeRetiro[];
 }
 

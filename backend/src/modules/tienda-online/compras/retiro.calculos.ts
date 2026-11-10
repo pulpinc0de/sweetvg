@@ -23,11 +23,14 @@ interface Periodo {
   fechaHasta: string;
 }
 
-/** Un día en que se puede retirar, con las horas disponibles (`HH:mm`). */
+/** Un día en que se atiende, con las horas de retiro (`HH:mm`). */
 export interface DiaDeRetiro {
   /** `AAAA-MM-DD`. */
   fecha: string;
+  /** Las horas que se pueden elegir. */
   horas: string[];
+  /** Las horas de hoy que ya pasaron: se muestran bloqueadas. Los demás días no tienen. */
+  horasPasadas: string[];
 }
 
 const aMinutos = (hora: string): number => {
@@ -64,6 +67,7 @@ export function calcularDiasDeRetiro(
     if (noLaborable) continue;
 
     const horas: string[] = [];
+    const horasPasadas: string[] = [];
     for (const tramo of tramos.filter(
       (t) => t.diaSemana === diaDeLaSemana(fecha),
     )) {
@@ -72,12 +76,18 @@ export function calcularDiasDeRetiro(
         minutos < aMinutos(tramo.horaHasta);
         minutos += MINUTOS_POR_FRANJA
       ) {
-        // Hoy solo quedan las horas que todavía no pasaron.
-        if (desplazamiento === 0 && minutos <= minutosAhora) continue;
-        horas.push(aTexto(minutos));
+        // Hoy, las horas que ya pasaron (o la actual) no se pueden elegir.
+        if (desplazamiento === 0 && minutos <= minutosAhora) {
+          horasPasadas.push(aTexto(minutos));
+        } else {
+          horas.push(aTexto(minutos));
+        }
       }
     }
-    if (horas.length > 0) dias.push({ fecha, horas });
+    // Un día en que se atiende se informa siempre; hoy puede no tener ya ninguna hora disponible.
+    if (horas.length > 0 || horasPasadas.length > 0) {
+      dias.push({ fecha, horas, horasPasadas });
+    }
   }
   return dias;
 }

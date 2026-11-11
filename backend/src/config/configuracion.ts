@@ -34,6 +34,26 @@ export interface Configuracion {
   };
 }
 
+/**
+ * La dirección base de un proyecto de Supabase (`https://xxxx.supabase.co`). Si se pegó otra
+ * dirección del panel (por ejemplo la de la API de datos, que termina en `/rest/v1/`), se deja
+ * solo el sitio: el almacenamiento tiene su propia ruta dentro del mismo sitio.
+ */
+export function direccionBase(
+  direccion: string | undefined,
+): string | undefined {
+  const limpia = direccion?.trim();
+  if (!limpia) return undefined;
+  const sinBarraFinal = limpia.replace(/\/+$/, '');
+  try {
+    const { origin } = new URL(limpia);
+    // Un texto que no es una dirección completa no tiene "origen": se conserva como vino.
+    return origin === 'null' ? sinBarraFinal : origin;
+  } catch {
+    return sinBarraFinal;
+  }
+}
+
 export function armarConfiguracion(env: VariablesEntorno): Configuracion {
   return {
     entorno: env.NODE_ENV,
@@ -62,8 +82,7 @@ export function armarConfiguracion(env: VariablesEntorno): Configuracion {
       webhookSecret: env.MERCADOPAGO_WEBHOOK_SECRET || undefined,
     },
     almacenamiento: {
-      // Sin la barra final: las direcciones se arman agregando rutas que empiezan con "/".
-      url: env.SUPABASE_URL?.replace(/\/+$/, '') || undefined,
+      url: direccionBase(env.SUPABASE_URL),
       claveServicio: env.SUPABASE_SERVICE_KEY || undefined,
       bucket: env.SUPABASE_BUCKET || undefined,
     },

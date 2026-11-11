@@ -172,6 +172,13 @@ El panel interno (empleados y administrador) y la tienda online tienen accesos s
 - **La seña NUNCA se reintegra.** El cliente debe ver un aviso en pantalla antes de pagarla y antes de confirmar una cancelación.
 - Se puede cancelar mientras el pedido no haya entrado en producción y dentro de un plazo contado **desde la acreditación de la seña**: 24 horas (solo torta), 4 días (solo mesa dulce) o 7 días (torta con mesa dulce).
 
+**Descuentos en el mostrador**
+- Se aplican solo en una venta del punto de venta, sobre el total de la venta (no por ítem), como un porcentaje. Es opcional. No aplican a pedidos personalizados ni al código de la campaña de reactivación.
+- Quien lo aplica debe indicar un **motivo** (`motivoDescuento`, por ejemplo "cliente frecuente"). `operadorDescuento` guarda quién lo autorizó.
+- El Administrador puede aplicar cualquier porcentaje. El Empleado, hasta el tope `porcentajeDescuentoMaximoEmpleado` (configurable por el Administrador); si lo supera, el servidor lo rechaza.
+- El servidor calcula el descuento y el total; el pago se registra por el total ya descontado. Cada descuento aplicado queda en la auditoría.
+- El cierre de caja informa el total de descuentos del día (`totalDescuentos`), sin contar las ventas anuladas. `totalGeneral` es lo efectivamente cobrado.
+
 **Plazos y parámetros** (valores por defecto; todos configurables por el Administrador salvo indicación)
 
 | Concepto | Valor por defecto |
@@ -189,6 +196,7 @@ El panel interno (empleados y administrador) y la tienda online tienen accesos s
 | Pedidos personalizados activos por cliente | 1 |
 | Alerta de lotes por vencer | 15 días |
 | Seña | 50% |
+| Tope de descuento del Empleado | A definir por el Administrador |
 
 Pendiente de confirmar: los plazos de cancelación (24 h, 4 días, 7 días) podrían ser configurables también.
 
@@ -253,7 +261,7 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - **ItemSolicitud:** cantidad, precioUnitarioVigente
 
 **Ventas y pagos**
-- **Venta:** numeroVenta, fechaHora, montoTotal, canalOrigen, estado, fechaHoraRetiro, porcentajeDescuento, operadorDescuento (los dos últimos están pendientes: ver decisiones abiertas)
+- **Venta:** numeroVenta, fechaHora, montoTotal, canalOrigen, estado, fechaHoraRetiro, porcentajeDescuento, operadorDescuento, motivoDescuento
 - **DetalleVenta:** cantidad, precioUnitario
 - **Pago:** monto, fechaHora, tipo, estado, comprobante, idOperacionExterno, montoRecibido
 - **MedioPago:** nombre, descripcion
@@ -291,7 +299,7 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - **DetalleSdc:** cantidadSolicitada, precioCotizado
 
 **Configuración, campañas y auditoría**
-- **ConfiguracionSistema:** capacidadMaxSemanal, porcentajeAlertaCapacidad, anticipacionMinimaTortaDias, anticipacionMinimaMesaDulceDias, anticipacionMinimaTortaMesaDulceDias, limitePedidosPorCliente, plazoRespuestaDias, plazoPagoSenaHoras, minutosEsperaPago, porcentajeSenaDefecto, diasAlertaVencimiento, costoManoObraHora, redondeoPrecios
+- **ConfiguracionSistema:** capacidadMaxSemanal, porcentajeAlertaCapacidad, anticipacionMinimaTortaDias, anticipacionMinimaMesaDulceDias, anticipacionMinimaTortaMesaDulceDias, limitePedidosPorCliente, plazoRespuestaDias, plazoPagoSenaHoras, minutosEsperaPago, porcentajeSenaDefecto, diasAlertaVencimiento, costoManoObraHora, redondeoPrecios, porcentajeDescuentoMaximoEmpleado
 - **PeriodoNoLaborable:** fechaDesde, fechaHasta, motivo
 - **CampanaReactivacion:** umbralInactividadDias, plantillaCorreo, diaEjecucion, horaEjecucion, duracionCodigoDias, porcentajeDescuento, activa (los dos del código y del descuento están pendientes)
 - **EjecucionCampana:** fechaEjecucion, totalContactados, totalReactivados
@@ -491,7 +499,7 @@ No implementes nada de esto sin preguntarme primero:
 - **Retiro de compras online:** falta definir cómo se marca una compra como retirada.
 - **Respuesta de una cotización:** falta el caso de uso que registre la respuesta del proveedor y su precio.
 - **Desistir antes de pagar:** el cliente todavía no puede anular una solicitud pendiente ni un pedido pendiente de seña.
-- **Estimación de costo en pedidos presenciales** y **descuentos** (código de la campaña de reactivación, descuento en ventas): sin definir.
+- **Estimación de costo en pedidos presenciales** y **descuento por código de la campaña de reactivación**: sin definir. (El descuento manual en ventas del mostrador ya está definido: ver "Descuentos en el mostrador".)
 - **Duplicados de clientes** sin teléfono ni correo: sin definir.
 - **Plazos de cancelación configurables:** sin definir.
 

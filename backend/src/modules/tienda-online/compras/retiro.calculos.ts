@@ -41,23 +41,35 @@ const aMinutos = (hora: string): number => {
 const aTexto = (minutos: number): string =>
   `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
 
+export interface OpcionesDeRetiro {
+  /** Cuántos días corridos desde hoy hay que esperar como mínimo (por defecto, ninguno). */
+  anticipacionDias?: number;
+  /** Cuántos días se ofrecen a partir del primero posible (por defecto, `DIAS_A_OFRECER`). */
+  cantidadDeDias?: number;
+}
+
 /**
- * Los días y horas en que se puede retirar una compra: dentro de los tramos de atención, cada
- * 30 minutos desde el comienzo de cada tramo (la última hora ofrecida es media hora antes de
- * cerrar), sin los días no laborables y solo en el futuro.
+ * Los días y horas en que se puede retirar: dentro de los tramos de atención, cada 30 minutos
+ * desde el comienzo de cada tramo (la última hora ofrecida es media hora antes de cerrar), sin
+ * los días no laborables y respetando la anticipación mínima. Si el primer día posible no se
+ * atiende, la lista empieza en el primer día hábil siguiente.
  */
 export function calcularDiasDeRetiro(
   tramos: Tramo[],
   periodosNoLaborables: Periodo[],
   ahora: Date,
+  {
+    anticipacionDias = 0,
+    cantidadDeDias = DIAS_A_OFRECER,
+  }: OpcionesDeRetiro = {},
 ): DiaDeRetiro[] {
   const hoy = fechaLocalISO(ahora);
   const minutosAhora = minutosDelDia(ahora);
   const dias: DiaDeRetiro[] = [];
 
   for (
-    let desplazamiento = 0;
-    desplazamiento < DIAS_A_OFRECER;
+    let desplazamiento = anticipacionDias;
+    desplazamiento < anticipacionDias + cantidadDeDias;
     desplazamiento++
   ) {
     const fecha = sumarDias(hoy, desplazamiento);

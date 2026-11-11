@@ -631,7 +631,7 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       const { body } = await subir(PNG).expect(201);
 
       expect(body.ruta).toMatch(
-        new RegExp(`^solicitudes/${idA}/[0-9a-f-]{36}\.png$`),
+        new RegExp(`^solicitudes/${idA}/[0-9a-f-]{36}[.]png$`),
       );
       expect(body.url).toContain(body.ruta);
       expect(almacenamiento.archivos.get(body.ruta)).toMatchObject({

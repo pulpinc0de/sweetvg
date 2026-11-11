@@ -57,6 +57,8 @@ class AlmacenamientoDePrueba {
   }
 
   urlFirmada(ruta: string): Promise<string> {
+    // Como el real: no se puede firmar un archivo que no existe.
+    if (!this.archivos.has(ruta)) return Promise.reject(new Error('no existe'));
     return Promise.resolve(
       `https://almacenamiento.example/${ruta}?token=firmado`,
     );
@@ -788,6 +790,321 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
     });
   });
 
+  describe('reenviar una solicitud vencida', () => {
+    /** Una solicitud de torta que ya venció sin respuesta. */
+    async function crearVencida(cambios: Record<string, unknown> = {}) {
+      const { body } = await crear(tokenA, await tortaValida(cambios)).expect(
+        201,
+      );
+      await dataSource.query(
+        `UPDATE "solicitud_pedido_online" SET "estado" = 'Vencida' WHERE "id" = $1`,
+        [body.id],
+      );
+      return body;
+    }
+
+    const borrador = (id: string, token = tokenA) =>
+      http().get(`/api/solicitudes/${id}/borrador-reenvio`).set(como(token));
+
+    const reenviar = (
+      id: string,
+      datos: Record<string, unknown>,
+      token = tokenA,
+    ) =>
+      http()
+        .post(`/api/solicitudes/${id}/reenviar`)
+        .set(como(token))
+        .send(datos);
+
+    /** Lo que mandaría el formulario con los datos del borrador sin tocar nada. */
+    const datosDelBorrador = (b: any) => ({
+      tipoPedido: b.tipoPedido,
+      cubierta: b.cubierta ?? undefined,
+      pisos: b.pisos.length ? b.pisos : undefined,
+      items: b.items.length ? b.items : undefined,
+      fecha: b.fecha,
+      hora: b.hora,
+      tematica: b.tematica ?? undefined,
+      dedicatoria: b.dedicatoria ?? undefined,
+      imagenes: b.imagenes.map((i: { ruta: string }) => i.ruta),
+      aceptaTerminos: b.tipoPedido === 'MesaDulce' ? true : undefined,
+    });
+
+    it('una solicitud vencida se puede reenviar, y se ve en el listado y en el detalle', async () => {
+      const vencida = await crearVencida();
+
+      const lista = await http()
+        .get('/api/solicitudes')
+        .set(como(tokenA))
+        .expect(200);
+      const detalle = await http()
+        .get(`/api/solicitudes/${vencida.id}`)
+        .set(como(tokenA))
+        .expect(200);
+
+      expect(lista.body[0]).toMatchObject({
+        estado: 'Vencida',
+        puedeReenviar: true,
+        reenviadaComo: null,
+      });
+      expect(detalle.body).toMatchObject({ puedeReenviar: true });
+    });
+
+    it('el borrador trae los mismos datos de la solicitud, con el día y la hora de retiro si todavía sirven', async () => {
+      const vencida = await crearVencida({
+        pisos: [
+          piso({ pesoKg: 2.5, sabor: 'Otro', saborPersonalizado: 'Coco' }),
+          piso({ pesoKg: 1 }),
+        ],
+      });
+
+      const { body } = await borrador(vencida.id).expect(200);
+
+      expect(body).toMatchObject({
+        solicitudOriginalId: vencida.id,
+        tipoPedido: 'Torta',
+        cubierta: 'Crema',
+        tematica: 'Unicornios',
+        dedicatoria: 'Feliz cumple Sofi',
+        avisos: [],
+      });
+      expect(body.pisos).toHaveLength(2);
+      expect(body.pisos[0]).toMatchObject({
+        forma: 'Redonda',
+        tamano: 'Mediano',
+        pesoKg: 2.5,
+        sabor: 'Otro',
+        saborPersonalizado: 'Coco',
+        relleno: 'DulceDeLeche',
+      });
+      expect(body.fecha).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(body.hora).toMatch(/^\d{2}:\d{2}$/);
+    });
+
+    it('si el día de retiro de antes ya no cumple la anticipación, lo deja vacío y lo avisa', async () => {
+      const vencida = await crearVencida();
+      await dataSource.query(
+        `UPDATE "solicitud_pedido_online" SET "fechaRetiroSolicitada" = now() + interval '1 day' WHERE "id" = $1`,
+        [vencida.id],
+      );
+
+      const { body } = await borrador(vencida.id).expect(200);
+
+      expect(body.fecha).toBeNull();
+      expect(body.hora).toBeNull();
+      expect(body.avisos).toContain(
+        'El día y la hora de retiro que habías elegido ya no están disponibles. Elegí una fecha nueva.',
+      );
+    });
+
+    it('un producto de mesa dulce que ya no está disponible se quita y se avisa cuál', async () => {
+      const retiro = await primerRetiro('MesaDulce');
+      const [a, b] = opciones.mesaDulce;
+      const { body: creada } = await crear(tokenA, {
+        tipoPedido: 'MesaDulce',
+        items: [
+          { productoId: a.productoId, cantidad: 6 },
+          { productoId: b.productoId, cantidad: 12 },
+        ],
+        fecha: retiro.fecha,
+        hora: retiro.hora,
+        aceptaTerminos: true,
+      }).expect(201);
+      await dataSource.query(
+        `UPDATE "solicitud_pedido_online" SET "estado" = 'Vencida' WHERE "id" = $1`,
+        [creada.id],
+      );
+      await dataSource.query(
+        `UPDATE "producto" SET "activo" = false WHERE "id" = $1`,
+        [a.productoId],
+      );
+
+      try {
+        const { body } = await borrador(creada.id).expect(200);
+
+        expect(body.items).toEqual([
+          { productoId: b.productoId, cantidad: 12 },
+        ]);
+        expect(body.avisos).toContain(
+          `Quitamos ${a.nombre} porque ya no está disponible.`,
+        );
+      } finally {
+        await dataSource.query(
+          `UPDATE "producto" SET "activo" = true WHERE "id" = $1`,
+          [a.productoId],
+        );
+      }
+    });
+
+    it('si una imagen de referencia ya no existe, no la trae y lo avisa', async () => {
+      const subida = await http()
+        .post('/api/solicitudes/imagenes')
+        .set(como(tokenA))
+        .attach('imagen', PNG, { filename: 'a.png' })
+        .expect(201);
+      const vencida = await crearVencida({
+        imagenes: [subida.body.ruta, `solicitudes/${idA}/ya-no-existe.png`],
+      });
+
+      const { body } = await borrador(vencida.id).expect(200);
+
+      expect(body.imagenes.map((i: { ruta: string }) => i.ruta)).toEqual([
+        subida.body.ruta,
+      ]);
+      expect(body.avisos).toContain(
+        'Algunas imágenes de referencia ya no están disponibles. Podés volver a adjuntarlas.',
+      );
+    });
+
+    it('un tamaño o un peso que no están en las listas de hoy se piden de nuevo', async () => {
+      const vencida = await crearVencida();
+      await dataSource.query(
+        `UPDATE "piso_torta" SET "tamano" = '20 cm', "pesoKg" = 2.25 WHERE "solicitudId" = $1`,
+        [vencida.id],
+      );
+
+      const { body } = await borrador(vencida.id).expect(200);
+
+      expect(body.pisos[0]).toMatchObject({ tamano: '', pesoKg: null });
+      expect(body.avisos).toContain(
+        'Elegí de nuevo el tamaño y el peso de los pisos.',
+      );
+    });
+
+    it('se reenvía: queda una solicitud nueva pendiente, vinculada, y la vencida ya no se puede reenviar', async () => {
+      const vencida = await crearVencida();
+      const { body: b } = await borrador(vencida.id).expect(200);
+
+      const { body: nueva } = await reenviar(
+        vencida.id,
+        datosDelBorrador(b),
+      ).expect(201);
+
+      expect(nueva).toMatchObject({
+        estado: 'Pendiente',
+        tipoPedido: 'Torta',
+        puedeReenviar: false,
+      });
+      expect(nueva.id).not.toBe(vencida.id);
+      const original = await http()
+        .get(`/api/solicitudes/${vencida.id}`)
+        .set(como(tokenA))
+        .expect(200);
+      expect(original.body).toMatchObject({
+        estado: 'Vencida',
+        puedeReenviar: false,
+        reenviadaComo: { id: nueva.id, numero: nueva.numeroSolicitud },
+      });
+      const { body: pedidos } = await http()
+        .get('/api/mis-pedidos')
+        .set(como(tokenA))
+        .expect(200);
+      const fila = pedidos.find((p: { id: string }) => p.id === vencida.id);
+      expect(fila).toMatchObject({
+        puedeReenviar: false,
+        reenviadaComo: { id: nueva.id, numero: nueva.numeroSolicitud },
+      });
+      expect(fila.mensaje).toContain(`solicitud N° ${nueva.numeroSolicitud}`);
+    });
+
+    it('lo que el cliente corrige en el formulario es lo que se guarda', async () => {
+      const vencida = await crearVencida();
+      const { body: b } = await borrador(vencida.id).expect(200);
+
+      const { body: nueva } = await reenviar(vencida.id, {
+        ...datosDelBorrador(b),
+        pisos: [{ ...b.pisos[0], pesoKg: 4, relleno: 'Nutella' }],
+        tematica: 'Dinosaurios',
+      }).expect(201);
+
+      expect(nueva.tematica).toBe('Dinosaurios');
+      expect(nueva.pisos[0]).toMatchObject({ pesoKg: 4, relleno: 'Nutella' });
+    });
+
+    it('una vencida no se reenvía dos veces', async () => {
+      const vencida = await crearVencida();
+      const { body: b } = await borrador(vencida.id).expect(200);
+      await reenviar(vencida.id, datosDelBorrador(b)).expect(201);
+      // La nueva ya no cuenta como en curso: así se prueba el segundo intento sin chocar con el límite.
+      await dataSource.query(
+        `UPDATE "solicitud_pedido_online" SET "estado" = 'Rechazada' WHERE "solicitudOriginalId" = $1`,
+        [vencida.id],
+      );
+
+      const segundo = await reenviar(vencida.id, datosDelBorrador(b)).expect(
+        409,
+      );
+      const otroBorrador = await borrador(vencida.id).expect(409);
+
+      expect(segundo.body.erroresGenerales[0]).toMatch(/ya fue reenviada/);
+      expect(otroBorrador.body.erroresGenerales[0]).toMatch(/ya fue reenviada/);
+    });
+
+    it('dos reenvíos a la vez de la misma solicitud no pasan los dos', async () => {
+      const vencida = await crearVencida();
+      const { body: b } = await borrador(vencida.id).expect(200);
+
+      const respuestas = await Promise.all([
+        reenviar(vencida.id, datosDelBorrador(b)),
+        reenviar(vencida.id, datosDelBorrador(b)),
+      ]);
+
+      expect(respuestas.map((r) => r.status).sort((x, y) => x - y)).toEqual([
+        201, 409,
+      ]);
+    });
+
+    it('solo se reenvía una solicitud vencida', async () => {
+      const { body: pendiente } = await crear(
+        tokenA,
+        await tortaValida(),
+      ).expect(201);
+
+      const { body } = await reenviar(pendiente.id, await tortaValida()).expect(
+        409,
+      );
+      await borrador(pendiente.id).expect(409);
+
+      expect(body.erroresGenerales[0]).toMatch(/venció sin respuesta/);
+    });
+
+    it('no se puede reenviar la solicitud de otro cliente', async () => {
+      const vencida = await crearVencida();
+
+      await borrador(vencida.id, tokenB).expect(404);
+      await reenviar(vencida.id, await tortaValida(), tokenB).expect(404);
+    });
+
+    it('el reenvío pasa por las mismas validaciones, junto a cada campo', async () => {
+      const vencida = await crearVencida();
+
+      const { body } = await reenviar(
+        vencida.id,
+        await tortaValida({ pisos: [piso({ pesoKg: 0.5 })] }),
+      ).expect(400);
+      const fechaMala = await reenviar(
+        vencida.id,
+        await tortaValida({ fecha: sumarDias(fechaLocalISO(), 1) }),
+      ).expect(422);
+
+      expect(body.errores['pisos.0.pesoKg']).toHaveLength(1);
+      expect(fechaMala.body.errores.fecha[0]).toMatch(
+        /tiempo mínimo de anticipación/,
+      );
+    });
+
+    it('si ya tiene otra solicitud en curso, el límite también se aplica al reenvío', async () => {
+      const vencida = await crearVencida();
+      await crear(tokenA, await tortaValida()).expect(201);
+
+      const { body } = await reenviar(vencida.id, await tortaValida()).expect(
+        409,
+      );
+
+      expect(body.erroresGenerales[0]).toMatch(/pedido personalizado en curso/);
+    });
+  });
+
   describe('Mis Pedidos', () => {
     const misPedidos = (token = tokenA) =>
       http().get('/api/mis-pedidos').set(como(token));
@@ -886,7 +1203,9 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       );
       const rechazada = await misPedidos().expect(200);
 
-      expect(vencida.body[0].mensaje).toBe('No pudimos responderla a tiempo.');
+      expect(vencida.body[0].mensaje).toBe(
+        'No pudimos responderla a tiempo. Podés reenviarla con los mismos datos.',
+      );
       expect(rechazada.body[0].mensaje).toBe(
         'Fecha ocupada. Probá con otra fecha',
       );

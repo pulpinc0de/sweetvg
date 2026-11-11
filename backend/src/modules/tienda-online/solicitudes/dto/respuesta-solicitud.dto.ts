@@ -119,4 +119,34 @@ export interface SolicitudVista {
   estimacion: EstimacionVista;
   motivoRechazo: string | null;
   mensajeRechazo: string | null;
+  /** Una solicitud vencida que todavía no se reenvió se puede reenviar. */
+  puedeReenviar: boolean;
+  /** Si ya se reenvió, la solicitud nueva. */
+  reenviadaComo: { id: string; numero: number } | null;
+}
+
+/** Lo que se precarga en el formulario al reenviar una solicitud vencida. */
+export interface BorradorDeReenvio {
+  solicitudOriginalId: string;
+  tipoPedido: string;
+  cubierta: string | null;
+  pisos: {
+    forma: string;
+    formaPersonalizada: string;
+    tamano: string;
+    pesoKg: number | null;
+    sabor: string;
+    saborPersonalizado: string;
+    relleno: string;
+    rellenoPersonalizado: string;
+  }[];
+  items: { productoId: string; cantidad: number }[];
+  tematica: string | null;
+  dedicatoria: string | null;
+  imagenes: ImagenVista[];
+  /** Null si el día o la hora de antes ya no se pueden elegir: hay que elegir de nuevo. */
+  fecha: string | null;
+  hora: string | null;
+  /** Lo que cambió respecto de la solicitud original, para avisarle al cliente. */
+  avisos: string[];
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import {
   ErrorDeCampo,
   ErrorDeNegocio,
@@ -8,6 +8,7 @@ import {
 import {
   fechaLocalISO,
   instanteLocal,
+  minutosDelDia,
   sumarDias,
 } from '../../../common/utils/fechas';
 import { AlmacenamientoService } from '../../../integraciones/almacenamiento/almacenamiento.service';
@@ -22,6 +23,7 @@ import {
 } from '../../pedidos-produccion/pedidos/entities/piso-torta.entity';
 import type { PisoTorta } from '../../pedidos-produccion/pedidos/entities/piso-torta.entity';
 import {
+  EstadoSolicitud,
   TipoPedido,
   type Cubierta,
   type SolicitudPedidoOnline,
@@ -43,6 +45,7 @@ import type {
   ItemMesaDulceDto,
 } from './dto/estimar-solicitud.dto';
 import type {
+  BorradorDeReenvio,
   EstimacionVista,
   HorariosDeSolicitud,
   ImagenVista,
@@ -211,11 +214,28 @@ export class SolicitudesService {
       .vista;
   }
 
-  async crear(
+  crear(usuarioId: string, datos: CrearSolicitudDto): Promise<SolicitudVista> {
+    return this.registrar(usuarioId, datos, null);
+  }
+
+  /** Envía de nuevo una solicitud vencida: queda vinculada a ella, que ya no se puede reenviar otra vez. */
+  reenviar(
     usuarioId: string,
+    id: string,
     datos: CrearSolicitudDto,
   ): Promise<SolicitudVista> {
+    return this.registrar(usuarioId, datos, id);
+  }
+
+  private async registrar(
+    usuarioId: string,
+    datos: CrearSolicitudDto,
+    solicitudOriginalId: string | null,
+  ): Promise<SolicitudVista> {
     const cliente = await this.clienteActivo(usuarioId);
+    if (solicitudOriginalId) {
+      await this.verificarReenviable(cliente.id, solicitudOriginalId);
+    }
     this.validarCoherencia(datos);
     if (datos.tipoPedido === TipoPedido.MesaDulce && !datos.aceptaTerminos) {
       throw new ErrorDeCampo(
@@ -251,6 +271,7 @@ export class SolicitudesService {
         config.plazoRespuestaDias,
       ),
       imagenesReferencia: imagenes,
+      solicitudOriginalId,
       pisos: (datos.pisos ?? []).map((piso, indice) => ({
         numeroPiso: indice + 1,
         forma: piso.forma,
@@ -285,6 +306,14 @@ export class SolicitudesService {
         manager,
         cliente.id,
       );
+      // Con el bloqueo tomado, dos reenvíos de la misma solicitud no pueden pasar a la vez.
+      if (solicitudOriginalId) {
+        await this.verificarReenviable(
+          cliente.id,
+          solicitudOriginalId,
+          manager,
+        );
+      }
       if (activas >= config.limitePedidosPorCliente) {
         throw new ErrorDeNegocio(
           'Ya tenés un pedido personalizado en curso. Esperá a que se resuelva alguno de tus pedidos o solicitudes vigentes para enviar otra.',
@@ -297,15 +326,144 @@ export class SolicitudesService {
       guardada,
       estimacion.precioPorKilo,
       config.porcentajeSenaDefecto,
+      null,
     );
+  }
+
+  /** La solicitud tiene que ser del cliente, estar vencida y no haberse reenviado ya. */
+  private async verificarReenviable(
+    clienteId: string,
+    id: string,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<SolicitudPedidoOnline> {
+    const original = await this.negocio.buscarDelClienteEn(
+      manager,
+      id,
+      clienteId,
+    );
+    if (!original) throw solicitudNoEncontrada();
+    if (original.estado !== EstadoSolicitud.Vencida) {
+      throw new ErrorDeNegocio(
+        'Solo se puede reenviar una solicitud que venció sin respuesta.',
+        409,
+      );
+    }
+    if (await this.negocio.fueReenviada(manager, id)) {
+      throw new ErrorDeNegocio(
+        'Esta solicitud ya fue reenviada: encontrala en Mis Pedidos.',
+        409,
+      );
+    }
+    return original;
+  }
+
+  /**
+   * Los datos de una solicitud vencida, listos para precargar el formulario de reenvío. Lo que ya
+   * no sirve (una fecha que no cumple la anticipación, un producto que ya no se ofrece, una imagen
+   * que ya no está) se saca y se avisa; el cliente completa lo que falte.
+   */
+  async borradorDeReenvio(
+    usuarioId: string,
+    id: string,
+  ): Promise<BorradorDeReenvio> {
+    const cliente = await this.clienteActivo(usuarioId);
+    await this.verificarReenviable(cliente.id, id);
+    const solicitud = await this.negocio.buscarDelCliente(id, cliente.id);
+    if (!solicitud) throw solicitudNoEncontrada();
+    const config = await this.configuracion.obtener();
+    const avisos: string[] = [];
+
+    const pesosValidos = pesosPorPiso();
+    const pisos = [...solicitud.pisos]
+      .sort((a, b) => a.numeroPiso - b.numeroPiso)
+      .map((piso) => ({
+        forma: piso.forma,
+        formaPersonalizada: piso.formaPersonalizada ?? '',
+        // Una solicitud anterior pudo guardar un tamaño o un peso que hoy no están en la lista.
+        tamano: piso.tamano in ETIQUETAS_TAMANO ? piso.tamano : '',
+        pesoKg: pesosValidos.includes(piso.pesoKg) ? piso.pesoKg : null,
+        sabor: piso.sabor,
+        saborPersonalizado: piso.saborPersonalizado ?? '',
+        relleno: piso.relleno,
+        rellenoPersonalizado: piso.rellenoPersonalizado ?? '',
+      }));
+    if (pisos.some((p) => p.tamano === '' || p.pesoKg === null)) {
+      avisos.push('Elegí de nuevo el tamaño y el peso de los pisos.');
+    }
+
+    const ofrecidos = new Set(
+      (await this.productos.listarDeMesaDulce()).map((p) => p.id),
+    );
+    const items = solicitud.items.filter((item) =>
+      ofrecidos.has(item.producto.id),
+    );
+    for (const item of solicitud.items) {
+      if (!ofrecidos.has(item.producto.id)) {
+        avisos.push(
+          `Quitamos ${item.producto.nombre} porque ya no está disponible.`,
+        );
+      }
+    }
+
+    const imagenes = await this.firmarImagenes(solicitud.imagenesReferencia);
+    if (imagenes.length < solicitud.imagenesReferencia.length) {
+      avisos.push(
+        'Algunas imágenes de referencia ya no están disponibles. Podés volver a adjuntarlas.',
+      );
+    }
+
+    const { fecha, hora } = await this.retiroAnteriorVigente(solicitud, config);
+    if (!fecha) {
+      avisos.push(
+        'El día y la hora de retiro que habías elegido ya no están disponibles. Elegí una fecha nueva.',
+      );
+    }
+
+    return {
+      solicitudOriginalId: solicitud.id,
+      tipoPedido: solicitud.tipoPedido,
+      cubierta: solicitud.cubierta,
+      pisos,
+      items: items.map((item) => ({
+        productoId: item.producto.id,
+        cantidad: item.cantidad,
+      })),
+      tematica: solicitud.tematica,
+      dedicatoria: solicitud.dedicatoria,
+      imagenes,
+      fecha,
+      hora,
+      avisos,
+    };
+  }
+
+  /** El día y la hora que se habían pedido, solo si hoy todavía se pueden elegir. */
+  private async retiroAnteriorVigente(
+    solicitud: SolicitudPedidoOnline,
+    config: ConfiguracionSistema,
+  ): Promise<{ fecha: string | null; hora: string | null }> {
+    const fecha = fechaLocalISO(solicitud.fechaRetiroSolicitada);
+    const minutos = minutosDelDia(solicitud.fechaRetiroSolicitada);
+    const hora = `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
+    try {
+      await this.validarRetiro(
+        { tipoPedido: solicitud.tipoPedido, fecha, hora } as CrearSolicitudDto,
+        config,
+      );
+      return { fecha, hora };
+    } catch (error) {
+      if (error instanceof ErrorDeCampo) return { fecha: null, hora: null };
+      throw error;
+    }
   }
 
   /** Las solicitudes del cliente, de la más reciente a la más antigua. */
   async listarPropias(usuarioId: string): Promise<SolicitudVista[]> {
     const cliente = await this.clienteActivo(usuarioId);
-    const [solicitudes, config] = await Promise.all([
+    const [solicitudes, config, reenvios] = await Promise.all([
       this.negocio.listarDelCliente(cliente.id),
       this.configuracion.obtener(),
+      this.negocio.reenviosDelCliente(cliente.id),
     ]);
     const precios = await this.preciosVigentes();
     return solicitudes.map((s) =>
@@ -313,6 +471,7 @@ export class SolicitudesService {
         s,
         s.cubierta ? precios[s.cubierta] : null,
         config.porcentajeSenaDefecto,
+        reenvios.get(s.id) ?? null,
       ),
     );
   }
@@ -322,10 +481,12 @@ export class SolicitudesService {
     const solicitud = await this.negocio.buscarDelCliente(id, cliente.id);
     if (!solicitud) throw solicitudNoEncontrada();
     const config = await this.configuracion.obtener();
+    const reenvios = await this.negocio.reenviosDelCliente(cliente.id);
     const vista = this.armarVista(
       solicitud,
       solicitud.cubierta ? await this.precioPorKilo(solicitud.cubierta) : null,
       config.porcentajeSenaDefecto,
+      reenvios.get(solicitud.id) ?? null,
     );
     return {
       ...vista,
@@ -616,6 +777,7 @@ export class SolicitudesService {
     solicitud: SolicitudPedidoOnline,
     precioPorKilo: number | null,
     porcentajeSena: number,
+    reenviadaComo: { id: string; numero: number } | null,
   ): SolicitudVista {
     const pisos = [...solicitud.pisos].sort(
       (a, b) => a.numeroPiso - b.numeroPiso,
@@ -651,6 +813,9 @@ export class SolicitudesService {
       estimacion,
       motivoRechazo: solicitud.motivoRechazo,
       mensajeRechazo: solicitud.mensajeRechazo,
+      puedeReenviar:
+        solicitud.estado === EstadoSolicitud.Vencida && reenviadaComo === null,
+      reenviadaComo,
     };
   }
 

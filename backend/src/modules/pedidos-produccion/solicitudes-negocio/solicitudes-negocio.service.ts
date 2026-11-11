@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, Repository } from 'typeorm';
+import { EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import type { Cliente } from '../../clientes/entities/cliente.entity';
 import type { ModalidadProducto } from '../../inventario-catalogo/productos/entities/modalidad-producto.entity';
 import type { Producto } from '../../inventario-catalogo/productos/entities/producto.entity';
@@ -30,6 +30,8 @@ export interface DatosDeSolicitud {
   fechaRetiroSolicitada: Date;
   fechaLimiteRespuesta: Date;
   imagenesReferencia: string[];
+  /** Si es el reenvío de una solicitud vencida, cuál era. */
+  solicitudOriginalId?: string | null;
   pisos: {
     numeroPiso: number;
     forma: FormaTorta;
@@ -111,6 +113,9 @@ export class SolicitudesNegocioService {
       imagenesReferencia: datos.imagenesReferencia,
       estado: EstadoSolicitud.Pendiente,
       cliente: { id: datos.clienteId } as Cliente,
+      solicitudOriginal: datos.solicitudOriginalId
+        ? ({ id: datos.solicitudOriginalId } as SolicitudPedidoOnline)
+        : null,
       items: datos.items.map((item) =>
         manager.getRepository(ItemSolicitud).create({
           cantidad: item.cantidad,
@@ -154,6 +159,51 @@ export class SolicitudesNegocioService {
       relations: { cliente: { persona: true } },
       order: { fechaSolicitud: 'ASC' },
     });
+  }
+
+  /** Una solicitud del cliente dentro de una transacción en curso. Las de otros clientes no se encuentran. */
+  buscarDelClienteEn(
+    manager: EntityManager,
+    id: string,
+    clienteId: string,
+  ): Promise<SolicitudPedidoOnline | null> {
+    return manager.getRepository(SolicitudPedidoOnline).findOne({
+      where: { id, cliente: { id: clienteId } },
+    });
+  }
+
+  /** Si la solicitud ya fue reenviada (una vencida se reenvía una sola vez). */
+  async fueReenviada(manager: EntityManager, id: string): Promise<boolean> {
+    return (
+      (await manager.getRepository(SolicitudPedidoOnline).count({
+        where: { solicitudOriginal: { id } },
+      })) > 0
+    );
+  }
+
+  /** Para cada solicitud ya reenviada del cliente, la nueva solicitud con la que se reenvió. */
+  async reenviosDelCliente(
+    clienteId: string,
+  ): Promise<Map<string, { id: string; numero: number }>> {
+    const reenvios = await this.solicitudes.find({
+      where: {
+        cliente: { id: clienteId },
+        solicitudOriginal: Not(IsNull()),
+      },
+      relations: { solicitudOriginal: true },
+    });
+    return new Map(
+      reenvios.flatMap((nueva) =>
+        nueva.solicitudOriginal
+          ? [
+              [
+                nueva.solicitudOriginal.id,
+                { id: nueva.id, numero: nueva.numeroSolicitud },
+              ] as const,
+            ]
+          : [],
+      ),
+    );
   }
 
   /** Las solicitudes de un cliente, de la más reciente a la más antigua. */

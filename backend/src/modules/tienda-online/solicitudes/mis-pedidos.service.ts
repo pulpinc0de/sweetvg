@@ -19,6 +19,10 @@ export interface PedidoPropio {
   estadoEtiqueta: string;
   /** Lo que hay que saber de su estado, en lenguaje natural. */
   mensaje: string | null;
+  /** Una solicitud vencida que todavía no se reenvió se puede reenviar. */
+  puedeReenviar: boolean;
+  /** Si ya se reenvió, la solicitud nueva. */
+  reenviadaComo: { id: string; numero: number } | null;
 }
 
 const ETIQUETAS_ESTADO_SOLICITUD: Record<string, string> = {
@@ -60,6 +64,8 @@ export class MisPedidosService {
         mensaje: c.fechaHoraRetiro
           ? `Retirala en el local el ${formatearFechaHora(c.fechaHoraRetiro)} hs.`
           : null,
+        puedeReenviar: false,
+        reenviadaComo: null,
       })),
     ];
     // Primero lo que se retira antes; lo que no tiene fecha, al final.
@@ -87,6 +93,8 @@ export class MisPedidosService {
       estadoEtiqueta:
         ETIQUETAS_ESTADO_SOLICITUD[solicitud.estado] ?? solicitud.estado,
       mensaje: this.mensajeDeSolicitud(solicitud),
+      puedeReenviar: solicitud.puedeReenviar,
+      reenviadaComo: solicitud.reenviadaComo,
     };
   }
 
@@ -95,7 +103,9 @@ export class MisPedidosService {
       case 'Pendiente':
         return `En revisión por el negocio. Respuesta estimada antes del ${formatearFechaHora(solicitud.fechaLimiteRespuesta)} hs.`;
       case 'Vencida':
-        return 'No pudimos responderla a tiempo.';
+        return solicitud.reenviadaComo
+          ? `No pudimos responderla a tiempo. Ya la reenviaste: es la solicitud N° ${solicitud.reenviadaComo.numero}.`
+          : 'No pudimos responderla a tiempo. Podés reenviarla con los mismos datos.';
       case 'Rechazada':
         return [solicitud.motivoRechazo, solicitud.mensajeRechazo]
           .filter(Boolean)

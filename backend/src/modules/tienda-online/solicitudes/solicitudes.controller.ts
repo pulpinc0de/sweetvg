@@ -19,6 +19,7 @@ import { ConsultaHorariosDto } from './dto/consulta-horarios.dto';
 import { CrearSolicitudDto } from './dto/crear-solicitud.dto';
 import { EstimarSolicitudDto } from './dto/estimar-solicitud.dto';
 import type {
+  BorradorDeReenvio,
   EstimacionVista,
   HorariosDeSolicitud,
   ImagenVista,
@@ -83,6 +84,25 @@ export class SolicitudesController {
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<SolicitudVista[]> {
     return this.solicitudes.listarPropias(usuario.id);
+  }
+
+  /** Los datos de una solicitud vencida, para precargar el formulario de reenvío. */
+  @Get(':id/borrador-reenvio')
+  borradorDeReenvio(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<BorradorDeReenvio> {
+    return this.solicitudes.borradorDeReenvio(usuario.id, id);
+  }
+
+  /** Envía de nuevo una solicitud vencida, con los datos que el cliente confirme o corrija. */
+  @Post(':id/reenviar')
+  reenviar(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() datos: CrearSolicitudDto,
+  ): Promise<SolicitudVista> {
+    return this.solicitudes.reenviar(usuario.id, id, datos);
   }
 
   @Get(':id')

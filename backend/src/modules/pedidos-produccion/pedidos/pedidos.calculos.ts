@@ -35,6 +35,25 @@ export function calcularMontoAbonado(pagos: readonly Pago[]): number {
   );
 }
 
+/** Cómo va el pago de un pedido. No se guarda: sale de sus pagos. */
+export const EstadoDePago = {
+  SinPagos: 'SinPagos',
+  SenaPagada: 'SenaPagada',
+  PagadoCompleto: 'PagadoCompleto',
+} as const;
+export type EstadoDePago = (typeof EstadoDePago)[keyof typeof EstadoDePago];
+
+export function calcularEstadoDePago(
+  montoTotal: number,
+  pagos: readonly Pago[],
+): EstadoDePago {
+  const abonado = calcularMontoAbonado(pagos);
+  if (abonado <= 0) return EstadoDePago.SinPagos;
+  return abonado >= montoTotal
+    ? EstadoDePago.PagadoCompleto
+    : EstadoDePago.SenaPagada;
+}
+
 /** Lo que falta pagar del pedido (nunca negativo). */
 export function calcularSaldoPendiente(
   montoTotal: number,

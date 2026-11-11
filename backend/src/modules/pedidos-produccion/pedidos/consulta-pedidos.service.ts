@@ -1,0 +1,437 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Brackets, Repository, type SelectQueryBuilder } from 'typeorm';
+import {
+  ErrorDeCampo,
+  ErrorDeNegocio,
+} from '../../../common/errores/excepciones';
+import { instanteLocal, sumarDias } from '../../../common/utils/fechas';
+import {
+  LIMITE_POR_DEFECTO,
+  escaparBusqueda,
+  registrosASaltear,
+  type Pagina,
+} from '../../../common/utils/paginacion';
+import { AlmacenamientoService } from '../../../integraciones/almacenamiento/almacenamiento.service';
+import type { Persona } from '../../seguridad-acceso/empleados/entities/persona.entity';
+import { EstadoOrdenDeProduccion } from '../produccion/entities/orden-de-produccion.entity';
+import {
+  calcularLineaDeMesaDulce,
+  calcularPresupuesto,
+  calcularTorta,
+  incluyeMesaDulce,
+  incluyeTorta,
+  porcionesDePeso,
+  sumarSubtotales,
+} from '../solicitudes-negocio/solicitudes.calculos';
+import {
+  ETIQUETAS_CUBIERTA,
+  ETIQUETAS_FORMA,
+  ETIQUETAS_RELLENO,
+  ETIQUETAS_SABOR,
+  ETIQUETAS_TAMANO,
+  ETIQUETAS_TIPO_PEDIDO,
+} from '../solicitudes-negocio/solicitudes.opciones';
+import { interpretarCriterio } from './criterio-busqueda';
+import type { AgendaPedidosDto } from './dto/agenda-pedidos.dto';
+import type { BuscarPedidosDto } from './dto/buscar-pedidos.dto';
+import type { FiltrosDeFechaDto } from './dto/filtros-de-fecha.dto';
+import type {
+  CambioDeEstadoVista,
+  DetalleDePedidoNegocio,
+  PedidoDeAgenda,
+  PedidoEncontrado,
+} from './dto/respuesta-pedido.dto';
+import { NombreEstadoPedido } from './entities/estado-pedido.entity';
+import { Pedido } from './entities/pedido.entity';
+import {
+  FormaTorta,
+  RellenoTorta,
+  SaborTorta,
+  type PisoTorta,
+} from './entities/piso-torta.entity';
+import {
+  calcularEstadoDePago,
+  calcularFechaLimiteCancelacion,
+  calcularMontoAbonado,
+  calcularSaldoPendiente,
+} from './pedidos.calculos';
+import {
+  ESTADOS_DE_LA_AGENDA,
+  ETIQUETAS_CANAL,
+  ETIQUETAS_ESTADO_DE_PAGO,
+  ETIQUETAS_ESTADO_PAGO,
+  ETIQUETAS_ESTADO_PEDIDO,
+  ETIQUETAS_TIPO_PAGO,
+} from './pedidos.opciones';
+
+const ETIQUETAS_ESTADO_ORDEN: Record<EstadoOrdenDeProduccion, string> = {
+  [EstadoOrdenDeProduccion.Pendiente]: 'Pendiente',
+  [EstadoOrdenDeProduccion.EnProduccion]: 'En producción',
+  [EstadoOrdenDeProduccion.Lista]: 'Lista',
+};
+
+const nombreCompleto = (persona: Persona) =>
+  `${persona.nombre} ${persona.apellido}`;
+
+/**
+ * Lo que consulta el personal del negocio sobre los pedidos: buscarlos, la agenda de los que
+ * están en curso y el detalle completo de uno. Solo lectura: nada de esto cambia un pedido.
+ */
+@Injectable()
+export class ConsultaPedidosService {
+  constructor(
+    @InjectRepository(Pedido) private readonly pedidos: Repository<Pedido>,
+    private readonly almacenamiento: AlmacenamientoService,
+  ) {}
+
+  /**
+   * "Buscar Pedido": activos e históricos, por número, nombre o teléfono del cliente, con filtro
+   * de estado y de fechas de retiro. Primero el que coincide con el número; después, del retiro
+   * más reciente al más viejo.
+   */
+  async buscar(filtros: BuscarPedidosDto): Promise<Pagina<PedidoEncontrado>> {
+    const pagina = filtros.pagina ?? 1;
+    const limite = filtros.limite ?? LIMITE_POR_DEFECTO;
+    const consulta = this.consultaBase();
+    this.filtrarPorFechas(consulta, filtros);
+    if (filtros.estado) {
+      consulta.andWhere('estado.nombre = :estado', { estado: filtros.estado });
+    }
+
+    const criterio = filtros.busqueda
+      ? interpretarCriterio(filtros.busqueda)
+      : null;
+    if (criterio?.texto) {
+      consulta.andWhere(
+        new Brackets((condiciones) => {
+          condiciones
+            .where('persona.nombre ILIKE :texto')
+            .orWhere('persona.apellido ILIKE :texto')
+            .orWhere("(persona.nombre || ' ' || persona.apellido) ILIKE :texto")
+            .orWhere(
+              "(persona.apellido || ' ' || persona.nombre) ILIKE :texto",
+            );
+          if (criterio.numero !== null) {
+            condiciones.orWhere('pedido.numeroPedido = :numero');
+          }
+          if (criterio.digitos) {
+            condiciones.orWhere(
+              "regexp_replace(COALESCE(persona.telefono, ''), '[^0-9]', '', 'g') LIKE :digitos",
+            );
+          }
+        }),
+        {
+          texto: `%${escaparBusqueda(criterio.texto)}%`,
+          numero: criterio.numero,
+          digitos: `%${criterio.digitos ?? ''}%`,
+        },
+      );
+    }
+    if (criterio?.numero != null) {
+      consulta.orderBy(
+        'CASE WHEN pedido.numeroPedido = :numero THEN 0 ELSE 1 END',
+        'ASC',
+      );
+      consulta.addOrderBy('pedido.fechaEntregaComprometida', 'DESC');
+    } else {
+      consulta.orderBy('pedido.fechaEntregaComprometida', 'DESC');
+    }
+    consulta.addOrderBy('pedido.numeroPedido', 'DESC');
+
+    // Las uniones son todas "a uno": no multiplican filas, así que se pagina directo en SQL.
+    const [filas, total] = await consulta
+      .offset(registrosASaltear(pagina, limite))
+      .limit(limite)
+      .getManyAndCount();
+    return {
+      items: filas.map((pedido) => ({
+        id: pedido.id,
+        numero: pedido.numeroPedido,
+        cliente: nombreCompleto(pedido.cliente.persona),
+        telefono: pedido.cliente.persona.telefono,
+        tipoPedido: pedido.tipoPedido,
+        tipoPedidoEtiqueta: ETIQUETAS_TIPO_PEDIDO[pedido.tipoPedido],
+        canal: pedido.canalOrigen,
+        canalEtiqueta: ETIQUETAS_CANAL[pedido.canalOrigen],
+        fechaRetiro: pedido.fechaEntregaComprometida,
+        estado: pedido.estado.nombre,
+        estadoEtiqueta: ETIQUETAS_ESTADO_PEDIDO[pedido.estado.nombre],
+        montoTotal: pedido.montoTotal,
+      })),
+      total,
+      pagina,
+      limite,
+    };
+  }
+
+  /** "Agenda de Pedidos": los señados, en producción y listos para retirar, del retiro más próximo al más lejano. */
+  async agenda(filtros: AgendaPedidosDto): Promise<PedidoDeAgenda[]> {
+    const consulta = this.consultaBase()
+      .leftJoinAndSelect('pedido.pagos', 'pago')
+      .andWhere('estado.nombre IN (:...estados)', {
+        estados: filtros.estado ? [filtros.estado] : [...ESTADOS_DE_LA_AGENDA],
+      });
+    this.filtrarPorFechas(consulta, filtros);
+    if (filtros.tipo) {
+      consulta.andWhere('pedido.tipoPedido = :tipo', { tipo: filtros.tipo });
+    }
+    const pedidos = await consulta
+      .orderBy('pedido.fechaEntregaComprometida', 'ASC')
+      .addOrderBy('pedido.numeroPedido', 'ASC')
+      .getMany();
+
+    return pedidos.map((pedido) => {
+      const estadoPago = calcularEstadoDePago(pedido.montoTotal, pedido.pagos);
+      return {
+        id: pedido.id,
+        numero: pedido.numeroPedido,
+        cliente: nombreCompleto(pedido.cliente.persona),
+        telefono: pedido.cliente.persona.telefono,
+        tipoPedido: pedido.tipoPedido,
+        tipoPedidoEtiqueta: ETIQUETAS_TIPO_PEDIDO[pedido.tipoPedido],
+        fechaRetiro: pedido.fechaEntregaComprometida,
+        estado: pedido.estado.nombre,
+        estadoEtiqueta: ETIQUETAS_ESTADO_PEDIDO[pedido.estado.nombre],
+        estadoPago,
+        estadoPagoEtiqueta: ETIQUETAS_ESTADO_DE_PAGO[estadoPago],
+        saldoPendiente: calcularSaldoPendiente(pedido.montoTotal, pedido.pagos),
+      };
+    });
+  }
+
+  /** "Consultar Detalle de Pedido": todo lo del pedido, por bloques. */
+  async detalle(id: string): Promise<DetalleDePedidoNegocio> {
+    const pedido = await this.pedidos.findOne({
+      where: { id },
+      relations: {
+        cliente: { persona: true },
+        estado: true,
+        pisos: true,
+        detalles: { producto: true },
+        estimacion: true,
+        ordenDeProduccion: true,
+        pagos: { medioPago: true },
+        cambios: { estado: true, usuario: { persona: true } },
+      },
+      order: {
+        pisos: { numeroPiso: 'ASC' },
+        cambios: { fechaHora: 'ASC' },
+        pagos: { fechaHora: 'ASC' },
+      },
+    });
+    if (!pedido) {
+      throw new ErrorDeNegocio(
+        'No encontramos ese pedido.',
+        404,
+        'NO_ENCONTRADO',
+      );
+    }
+
+    const ahora = new Date();
+    const persona = pedido.cliente.persona;
+    const estadoPago = calcularEstadoDePago(pedido.montoTotal, pedido.pagos);
+    const fechaLimiteCancelacion = calcularFechaLimiteCancelacion(
+      pedido.tipoPedido,
+      pedido.fechaAcreditacionSena,
+    );
+    const orden = pedido.ordenDeProduccion;
+
+    return {
+      id: pedido.id,
+      numero: pedido.numeroPedido,
+      estado: pedido.estado.nombre,
+      estadoEtiqueta: ETIQUETAS_ESTADO_PEDIDO[pedido.estado.nombre],
+      fechaPedido: pedido.fechaPedido,
+      cliente: {
+        nombre: persona.nombre,
+        apellido: persona.apellido,
+        telefono: persona.telefono,
+        email: persona.email,
+      },
+      comercial: {
+        tipoPedido: pedido.tipoPedido,
+        tipoPedidoEtiqueta: ETIQUETAS_TIPO_PEDIDO[pedido.tipoPedido],
+        canal: pedido.canalOrigen,
+        canalEtiqueta: ETIQUETAS_CANAL[pedido.canalOrigen],
+        montoTotal: pedido.montoTotal,
+        porcentajeSena: pedido.porcentajeSena,
+        montoSena: pedido.montoSena,
+        montoAbonado: calcularMontoAbonado(pedido.pagos),
+        saldoPendiente: calcularSaldoPendiente(pedido.montoTotal, pedido.pagos),
+        estadoPago,
+        estadoPagoEtiqueta: ETIQUETAS_ESTADO_DE_PAGO[estadoPago],
+      },
+      torta: this.torta(pedido),
+      mesaDulce: this.mesaDulce(pedido),
+      diseno: {
+        tematica: pedido.tematica,
+        dedicatoria: pedido.dedicatoria,
+        imagenes: await this.firmarImagenes(pedido.imagenesReferencia),
+      },
+      control: {
+        fechaRetiro: pedido.fechaEntregaComprometida,
+        fechaLimiteSena:
+          pedido.estado.nombre === NombreEstadoPedido.PendienteDeSena
+            ? pedido.fechaLimiteSena
+            : null,
+        fechaAcreditacionSena: pedido.fechaAcreditacionSena,
+        fechaLimiteCancelacion,
+        cancelacionVigente:
+          pedido.estado.nombre === NombreEstadoPedido.Senado &&
+          fechaLimiteCancelacion !== null &&
+          ahora < fechaLimiteCancelacion,
+        historial: this.historial(pedido),
+        pagos: pedido.pagos.map((pago) => ({
+          fechaHora: pago.fechaHora,
+          tipoEtiqueta: ETIQUETAS_TIPO_PAGO[pago.tipo],
+          medioPago: pago.medioPago.nombre,
+          monto: pago.monto,
+          estado: pago.estado,
+          estadoEtiqueta: ETIQUETAS_ESTADO_PAGO[pago.estado],
+          comprobante: pago.comprobante ?? pago.idOperacionExterno,
+        })),
+        notasProduccion: pedido.notasProduccion,
+        notaParaCliente: pedido.notaParaCliente,
+        motivoCancelacion: pedido.motivoCancelacion,
+        ordenDeProduccion: orden
+          ? {
+              fechaInicioSugerida: orden.fechaInicioSugerida,
+              tiempoEstimadoDias: orden.tiempoEstimadoDias + orden.ajusteManual,
+              estado: ETIQUETAS_ESTADO_ORDEN[orden.estado],
+            }
+          : null,
+      },
+    };
+  }
+
+  /** Pedido con su estado y su cliente: lo que comparten la búsqueda y la agenda. */
+  private consultaBase(): SelectQueryBuilder<Pedido> {
+    return this.pedidos
+      .createQueryBuilder('pedido')
+      .innerJoinAndSelect('pedido.estado', 'estado')
+      .innerJoinAndSelect('pedido.cliente', 'cliente')
+      .innerJoinAndSelect('cliente.persona', 'persona');
+  }
+
+  /** Los días de retiro entre "desde" y "hasta", ambos incluidos, en hora de Argentina. */
+  private filtrarPorFechas(
+    consulta: SelectQueryBuilder<Pedido>,
+    filtros: FiltrosDeFechaDto,
+  ): void {
+    if (filtros.desde && filtros.hasta && filtros.desde > filtros.hasta) {
+      throw new ErrorDeCampo(
+        'hasta',
+        'La fecha "hasta" no puede ser anterior a la fecha "desde".',
+      );
+    }
+    if (filtros.desde) {
+      consulta.andWhere('pedido.fechaEntregaComprometida >= :desde', {
+        desde: instanteLocal(filtros.desde, '00:00'),
+      });
+    }
+    if (filtros.hasta) {
+      consulta.andWhere('pedido.fechaEntregaComprometida < :hasta', {
+        hasta: instanteLocal(sumarDias(filtros.hasta, 1), '00:00'),
+      });
+    }
+  }
+
+  private torta(pedido: Pedido): DetalleDePedidoNegocio['torta'] {
+    if (!incluyeTorta(pedido.tipoPedido)) return null;
+    const torta = calcularTorta(
+      pedido.pisos.map((p) => p.pesoKg),
+      0,
+    );
+    const estimacion = pedido.estimacion;
+    const presupuesto = estimacion
+      ? calcularPresupuesto({
+          precioBaseTorta: 0,
+          costos: estimacion,
+          valorHora: estimacion.valorHoraAplicado,
+          subtotalMesaDulce: null,
+          porcentajeSena: pedido.porcentajeSena,
+        })
+      : null;
+    return {
+      cubierta: pedido.cubierta ? ETIQUETAS_CUBIERTA[pedido.cubierta] : null,
+      pisos: pedido.pisos.map((piso) => this.piso(piso)),
+      pesoTotalKg: torta.pesoTotalKg,
+      porcionesTotales: torta.porcionesTotales,
+      estimacion:
+        estimacion && presupuesto
+          ? {
+              costoDiseno: estimacion.costoDiseno,
+              descripcionInsumosEspeciales:
+                estimacion.descripcionInsumosEspeciales,
+              montoInsumosEspeciales: estimacion.montoInsumosEspeciales,
+              horasManoObra: estimacion.horasManoObra,
+              valorHoraAplicado: estimacion.valorHoraAplicado,
+              manoObra: presupuesto.manoObra,
+              subtotal: presupuesto.subtotalEstimacion,
+            }
+          : null,
+    };
+  }
+
+  private piso(piso: PisoTorta) {
+    return {
+      numeroPiso: piso.numeroPiso,
+      forma:
+        piso.forma === FormaTorta.Otra && piso.formaPersonalizada
+          ? piso.formaPersonalizada
+          : ETIQUETAS_FORMA[piso.forma],
+      tamano: ETIQUETAS_TAMANO[piso.tamano] ?? piso.tamano,
+      pesoKg: piso.pesoKg,
+      porciones: porcionesDePeso(piso.pesoKg),
+      sabor:
+        piso.sabor === SaborTorta.Otro && piso.saborPersonalizado
+          ? piso.saborPersonalizado
+          : ETIQUETAS_SABOR[piso.sabor],
+      relleno:
+        piso.relleno === RellenoTorta.Otro && piso.rellenoPersonalizado
+          ? piso.rellenoPersonalizado
+          : ETIQUETAS_RELLENO[piso.relleno],
+    };
+  }
+
+  private mesaDulce(pedido: Pedido): DetalleDePedidoNegocio['mesaDulce'] {
+    if (!incluyeMesaDulce(pedido.tipoPedido)) return null;
+    const items = pedido.detalles
+      .map((detalle) => ({
+        nombre: detalle.producto.nombre,
+        ...calcularLineaDeMesaDulce(detalle.cantidad, detalle.precioUnitario),
+      }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    return { items, subtotal: sumarSubtotales(items) };
+  }
+
+  /** La línea de tiempo de estados, con el estado anterior de cada cambio y quién lo hizo. */
+  private historial(pedido: Pedido): CambioDeEstadoVista[] {
+    return pedido.cambios.map((cambio, indice) => {
+      const anterior = indice > 0 ? pedido.cambios[indice - 1].estado : null;
+      return {
+        estado: cambio.estado.nombre,
+        estadoEtiqueta: ETIQUETAS_ESTADO_PEDIDO[cambio.estado.nombre],
+        estadoAnteriorEtiqueta: anterior
+          ? ETIQUETAS_ESTADO_PEDIDO[anterior.nombre]
+          : null,
+        fechaHora: cambio.fechaHora,
+        usuario: cambio.usuario ? nombreCompleto(cambio.usuario.persona) : null,
+      };
+    });
+  }
+
+  /** Las imágenes con un enlace temporal; una que no se puede firmar se omite en vez de romper el detalle. */
+  private async firmarImagenes(
+    rutas: string[],
+  ): Promise<{ ruta: string; url: string }[]> {
+    const firmadas = await Promise.allSettled(
+      rutas.map(async (ruta) => ({
+        ruta,
+        url: await this.almacenamiento.urlFirmada(ruta),
+      })),
+    );
+    return firmadas.flatMap((f) => (f.status === 'fulfilled' ? [f.value] : []));
+  }
+}

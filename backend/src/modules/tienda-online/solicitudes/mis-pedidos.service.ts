@@ -10,6 +10,7 @@ import {
   calcularMontoAbonado,
   calcularSaldoPendiente,
 } from '../../pedidos-produccion/pedidos/pedidos.calculos';
+import { ETIQUETAS_ESTADO_PEDIDO } from '../../pedidos-produccion/pedidos/pedidos.opciones';
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
 import { ETIQUETAS_TIPO_PEDIDO } from '../../pedidos-produccion/solicitudes-negocio/solicitudes.opciones';
 import {
@@ -73,15 +74,6 @@ export interface PedidoPropio {
 /** Lo que se le dice al cliente que desiste antes de pagar la seña. */
 const AVISO_CANCELACION_SIN_CARGO =
   'Todavía no pagaste la seña, así que el pedido se cancela sin ningún cargo. Para volver a pedirlo tendrías que enviar una solicitud nueva.';
-
-const ETIQUETAS_ESTADO_PEDIDO: Record<NombreEstadoPedido, string> = {
-  [NombreEstadoPedido.PendienteDeSena]: 'Pendiente de seña',
-  [NombreEstadoPedido.Senado]: 'Señado',
-  [NombreEstadoPedido.EnProduccion]: 'En producción',
-  [NombreEstadoPedido.ListoParaEntrega]: 'Listo para retirar',
-  [NombreEstadoPedido.Entregado]: 'Entregado',
-  [NombreEstadoPedido.Cancelado]: 'Cancelado',
-};
 
 const ETIQUETAS_ESTADO_SOLICITUD: Record<string, string> = {
   Pendiente: 'Pendiente',

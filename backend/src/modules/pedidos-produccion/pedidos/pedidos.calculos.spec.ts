@@ -4,6 +4,8 @@ import {
 } from '../../punto-venta/pagos/entities/pago.entity';
 import { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
 import {
+  EstadoDePago,
+  calcularEstadoDePago,
   calcularFechaLimiteCancelacion,
   calcularMontoAbonado,
   calcularSaldoPendiente,
@@ -67,5 +69,30 @@ describe('montos del pedido', () => {
     expect(
       calcularSaldoPendiente(100.3, [pago(0.1, EstadoPago.Completado)]),
     ).toBe(100.2);
+  });
+});
+
+describe('calcularEstadoDePago', () => {
+  it('sin pagos completados: sin pagos', () => {
+    expect(
+      calcularEstadoDePago(10000, [
+        pago(5000, EstadoPago.PendienteConfirmacion),
+      ]),
+    ).toBe(EstadoDePago.SinPagos);
+  });
+
+  it('con la seña pagada y saldo pendiente: seña pagada', () => {
+    expect(
+      calcularEstadoDePago(10000, [pago(5000, EstadoPago.Completado)]),
+    ).toBe(EstadoDePago.SenaPagada);
+  });
+
+  it('con el total cubierto: pagado completo', () => {
+    expect(
+      calcularEstadoDePago(10000, [
+        pago(5000, EstadoPago.Completado),
+        pago(5000, EstadoPago.Completado),
+      ]),
+    ).toBe(EstadoDePago.PagadoCompleto);
   });
 });

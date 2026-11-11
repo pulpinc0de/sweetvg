@@ -70,7 +70,13 @@ describe("ResultadoCompra", () => {
   });
 
   it("mientras espera la confirmación lo explica y vuelve a preguntar solo hasta que se confirma", async () => {
-    const simulado = simularRespuestas(respuesta(pendiente()), respuesta(compra()));
+    // Cada vuelta de espera lee la compra y le pide al servidor que consulte el pago.
+    const simulado = simularRespuestas(
+      respuesta(pendiente()),
+      respuesta(pendiente()),
+      respuesta(pendiente()),
+      respuesta(compra()),
+    );
     renderConProveedores(<ResultadoCompra id="v1" />);
 
     expect(await screen.findByText(/esperando la confirmación de tu pago/)).toBeInTheDocument();
@@ -78,8 +84,29 @@ describe("ResultadoCompra", () => {
 
     // Pasados unos segundos, la pantalla consulta de nuevo y encuentra el pago confirmado.
     expect(await screen.findByRole("heading", { name: "¡Tu pago se confirmó!" }, { timeout: 8000 })).toBeInTheDocument();
-    expect(simulado).toHaveBeenCalledTimes(2);
+    expect(simulado).toHaveBeenCalledTimes(4);
   }, 15_000);
+
+  it("no espera la notificación: apenas ve que el pago está pendiente le pide al servidor que lo verifique", async () => {
+    const simulado = simularRespuestas(respuesta(pendiente()), respuesta(compra()));
+    renderConProveedores(<ResultadoCompra id="v1" />);
+
+    // Se confirma en la primera vuelta, sin esperar los segundos entre consultas.
+    expect(await screen.findByRole("heading", { name: "¡Tu pago se confirmó!" })).toBeInTheDocument();
+    expect(simulado.mock.calls[1][0]).toBe("/api/compras/v1/verificar-pago");
+    expect(simulado.mock.calls[1][1].method).toBe("POST");
+  });
+
+  it("si la verificación falla (por ejemplo, MercadoPago no responde), sigue esperando sin mostrar un error", async () => {
+    simularRespuestas(
+      respuesta(pendiente()),
+      errorDelServidor(503, { erroresGenerales: ["No pudimos comunicarnos con MercadoPago."] }),
+    );
+    renderConProveedores(<ResultadoCompra id="v1" />);
+
+    expect(await screen.findByText(/esperando la confirmación de tu pago/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 
   it("pasado el tiempo de espera ofrece verificar el pago o volver al carrito", async () => {
     simularRespuestas(respuesta(pendiente({ esperandoConfirmacion: false })));

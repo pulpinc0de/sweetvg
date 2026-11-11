@@ -26,12 +26,7 @@ async function enOtraSesion(browser: Browser) {
 
 test.describe("acceso al panel", () => {
   test("sin sesión las pantallas internas llevan al ingreso", async ({ page }) => {
-    for (const ruta of [
-      "/panel",
-      "/panel/empleados",
-      "/panel/empleados/nuevo",
-      "/panel/cambiar-contrasena",
-    ]) {
+    for (const ruta of ["/panel", "/panel/empleados", "/panel/empleados/nuevo", "/panel/cambiar-contrasena"]) {
       await page.goto(ruta);
       await expect(page).toHaveURL(/\/panel\/ingresar$/);
     }
@@ -46,14 +41,8 @@ test.describe("acceso al panel", () => {
     await expect(page).toHaveURL(/\/panel\/ingresar$/);
   });
 
-  test("con la contraseña provisoria solo se puede cambiarla; después queda habilitado el panel", async ({
-    page,
-  }) => {
-    const { email } = await crearCuenta({
-      nombre: "Adminuno",
-      rol: "Administrador",
-      primerLogin: true,
-    });
+  test("con la contraseña provisoria solo se puede cambiarla; después queda habilitado el panel", async ({ page }) => {
+    const { email } = await crearCuenta({ nombre: "Adminuno", rol: "Administrador", primerLogin: true });
     await ingresarAlPanel(page, email);
 
     await expect(page).toHaveURL(/\/panel\/cambiar-contrasena$/);
@@ -106,10 +95,7 @@ test.describe("acceso al panel", () => {
 });
 
 test.describe("gestión de usuarios", () => {
-  test("alta, búsqueda, edición, restablecer contraseña, baja y reactivación", async ({
-    page,
-    browser,
-  }) => {
+  test("alta, búsqueda, edición, restablecer contraseña, baja y reactivación", async ({ page, browser }) => {
     const { email: emailAdmin } = await crearCuenta({ nombre: "Adminuno", rol: "Administrador" });
     await ingresarAlPanel(page, emailAdmin);
     await page.getByRole("link", { name: "Usuarios" }).first().click();
@@ -153,9 +139,7 @@ test.describe("gestión de usuarios", () => {
 
     // Baja: cancelar no cambia nada
     await page.getByRole("button", { name: "Desactivar cuenta" }).click();
-    await expect(page.getByRole("dialog")).toContainText(
-      "Su acceso al sistema será revocado de forma inmediata",
-    );
+    await expect(page.getByRole("dialog")).toContainText("Su acceso al sistema será revocado de forma inmediata");
     await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText("Activo", { exact: true }).filter({ visible: true })).toBeVisible();
@@ -164,9 +148,7 @@ test.describe("gestión de usuarios", () => {
     await page.getByRole("button", { name: "Desactivar cuenta" }).click();
     await page.getByRole("button", { name: "Confirmar desactivación" }).click();
     await expect(page.getByText(/La cuenta se desactivó/)).toBeVisible();
-    await expect(
-      page.getByText("Desactivado", { exact: true }).filter({ visible: true }),
-    ).toBeVisible();
+    await expect(page.getByText("Desactivado", { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Reactivar cuenta" })).toBeVisible();
 
     // La persona desactivada ya no puede ingresar (desde su propio navegador).
@@ -199,9 +181,7 @@ test.describe("gestión de usuarios", () => {
     await campo(page, /^Contraseña provisoria/).fill("Provisoria2026");
     await page.getByRole("button", { name: "Guardar cuenta" }).click();
 
-    await expect(
-      page.getByText("El correo electrónico ya pertenece a otro usuario del sistema."),
-    ).toBeVisible();
+    await expect(page.getByText("El correo electrónico ya pertenece a otro usuario del sistema.")).toBeVisible();
     await expect(campo(page, /^Correo electrónico/)).toHaveAttribute("aria-invalid", "true");
     await expect(page).toHaveURL(/\/panel\/empleados\/nuevo$/);
   });

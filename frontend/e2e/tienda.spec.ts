@@ -6,9 +6,7 @@ test.beforeEach(borrarDatosDePrueba);
 test.afterAll(borrarDatosDePrueba);
 
 test.describe("tienda online", () => {
-  test("un cliente nuevo se registra, queda con la sesión iniciada y puede cerrarla", async ({
-    page,
-  }) => {
+  test("un cliente nuevo se registra, queda con la sesión iniciada y puede cerrarla", async ({ page }) => {
     await page.goto("/registro");
     await expect(page.getByRole("heading", { name: "Crear cuenta" })).toBeVisible();
 
@@ -54,15 +52,11 @@ test.describe("tienda online", () => {
 
     await expect(campo(page, /^Teléfono/)).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByText(/Ingresá solo números, entre 8 y 15/)).toBeVisible();
-    await expect(
-      page.getByText(/al menos 8 caracteres, con al menos una letra y un número\.$/).last(),
-    ).toBeVisible();
+    await expect(page.getByText(/al menos 8 caracteres, con al menos una letra y un número\.$/).last()).toBeVisible();
     await expect(page).toHaveURL(/\/registro$/);
   });
 
-  test("ingresar con datos incorrectos avisa sin dar pistas y con los correctos entra", async ({
-    page,
-  }) => {
+  test("ingresar con datos incorrectos avisa sin dar pistas y con los correctos entra", async ({ page }) => {
     const { email } = await crearCuenta({ nombre: "Cliente", rol: "Cliente" });
     await page.goto("/ingresar");
 
@@ -115,9 +109,7 @@ test.describe("tienda online", () => {
 
     await campo(page, /^Correo electrónico/).fill(correo("nadie"));
     await page.getByRole("button", { name: "Enviar enlace de recuperación" }).click();
-    await expect(
-      page.getByText("Si el correo está registrado, recibirás un enlace en breve."),
-    ).toBeVisible();
+    await expect(page.getByText("Si el correo está registrado, recibirás un enlace en breve.")).toBeVisible();
   });
 
   test("un enlace de recuperación inválido ofrece pedir uno nuevo", async ({ page }) => {
@@ -128,9 +120,7 @@ test.describe("tienda online", () => {
 
   test("un enlace de confirmación inválido ofrece pedir uno nuevo", async ({ page }) => {
     await page.goto("/verificar-correo?token=esto-no-sirve");
-    await expect(
-      page.getByRole("heading", { name: "No pudimos confirmar tu correo" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No pudimos confirmar tu correo" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Enviarme un enlace nuevo" })).toBeVisible();
   });
 });

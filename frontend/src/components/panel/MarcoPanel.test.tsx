@@ -96,6 +96,7 @@ describe("MarcoPanel", () => {
     expect(screen.queryByRole("link", { name: "Usuarios" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Parámetros" })).toBeNull();
     expect(screen.getByRole("link", { name: "Solicitudes" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Pedidos" })).toHaveAttribute("href", "/panel/pedidos");
   });
 
   it("si falla la consulta ofrece reintentar", async () => {

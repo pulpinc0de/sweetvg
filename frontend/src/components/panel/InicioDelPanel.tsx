@@ -26,6 +26,17 @@ export function InicioDelPanel() {
             </span>
           </Link>
         </li>
+        <li>
+          <Link
+            href="/panel/pedidos"
+            className="flex h-full flex-col gap-1 rounded-xl border border-line bg-paper p-5 hover:border-terracotta"
+          >
+            <span className="font-serif text-xl">Pedidos</span>
+            <span className="text-sm text-ink-soft">
+              La agenda de los pedidos en curso, buscar cualquier pedido y ver su detalle completo.
+            </span>
+          </Link>
+        </li>
         {/* Mostrar u ocultar según el rol es solo comodidad: el servidor decide los permisos. */}
         {perfil.rol === "Administrador" && (
           <>

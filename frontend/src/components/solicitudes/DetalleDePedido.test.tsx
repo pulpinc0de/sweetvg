@@ -12,10 +12,12 @@ const sena = (cambios = {}) => ({
   puedePagar: true,
   esperandoConfirmacion: false,
   aviso: AVISO,
-  puedeCancelar: true,
-  avisoCancelacion: "Todavía no pagaste la seña, así que el pedido se cancela sin ningún cargo.",
   ...cambios,
 });
+
+const AVISO_SIN_CARGO = "Todavía no pagaste la seña, así que el pedido se cancela sin ningún cargo.";
+const AVISO_CON_SENA =
+  "La seña de $ 20.000 que pagaste no será reintegrada. Para volver a pedirlo tendrías que enviar una solicitud nueva.";
 
 const pedido = (cambios = {}) => ({
   tipo: "Pedido",
@@ -33,6 +35,7 @@ const pedido = (cambios = {}) => ({
   saldoPendiente: 40000,
   fechaLimiteCancelacion: null,
   sena: sena(),
+  cancelacion: { aviso: AVISO_SIN_CARGO },
   ...cambios,
 });
 
@@ -45,6 +48,7 @@ const senado = (cambios = {}) =>
     fechaLimiteCancelacion: "2026-11-12T12:00:00.000Z",
     mensaje: `Recibimos tu seña. ${AVISO}`,
     sena: null,
+    cancelacion: { aviso: AVISO_CON_SENA },
     ...cambios,
   });
 
@@ -181,7 +185,7 @@ describe("DetalleDePedido", () => {
     expect(screen.getByText(/Recibimos tu seña/)).toBeInTheDocument();
     expect(screen.getByText("Saldo a pagar al retirar")).toBeInTheDocument();
     expect(screen.getByText("12/11/2026 09:00 hs")).toBeInTheDocument();
-    expect(screen.getByText(/no será reintegrada/)).toBeInTheDocument();
+    expect(screen.getAllByText(/no será reintegrada/).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Pagar la seña" })).not.toBeInTheDocument();
   });
 
@@ -194,6 +198,7 @@ describe("DetalleDePedido", () => {
           mensaje: "No se pagó la seña a tiempo.",
           saldoPendiente: 40000,
           sena: null,
+          cancelacion: null,
         }),
       ),
     );
@@ -202,6 +207,7 @@ describe("DetalleDePedido", () => {
     expect(await screen.findByText("No se pagó la seña a tiempo.")).toBeInTheDocument();
     expect(screen.queryByText("Saldo a pagar al retirar")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pagar la seña" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancelar pedido" })).not.toBeInTheDocument();
   });
 
   it("un pedido que no existe no ofrece reintentar", async () => {
@@ -250,6 +256,7 @@ describe("DetalleDePedido", () => {
             estadoEtiqueta: "Cancelado",
             mensaje: "El cliente canceló el pedido antes de pagar la seña.",
             sena: null,
+            cancelacion: null,
           }),
         ),
       );
@@ -264,6 +271,8 @@ describe("DetalleDePedido", () => {
       expect(screen.queryByRole("button", { name: "Cancelar pedido" })).not.toBeInTheDocument();
       expect(simulado.mock.calls[1][0]).toBe("/api/mis-pedidos/pedidos/p1/cancelar");
       expect(simulado.mock.calls[1][1].method).toBe("POST");
+      // Confirma lo que vio: el servidor no cancela si el pedido cambió de estado mientras tanto.
+      expect(JSON.parse(simulado.mock.calls[1][1].body)).toEqual({ estadoVisto: "PendienteDeSena" });
     });
 
     it("volver atrás no cancela nada", async () => {
@@ -305,13 +314,66 @@ describe("DetalleDePedido", () => {
       expect(await screen.findByRole("button", { name: "Cancelar pedido" })).toBeInTheDocument();
     });
 
-    it("si el servidor no lo permite (no hay seña pendiente), no ofrece cancelar", async () => {
-      simularRespuestas(respuesta(senado()));
+    it("si el servidor no lo permite (venció el plazo o ya está en producción), no ofrece cancelar", async () => {
+      simularRespuestas(respuesta(senado({ cancelacion: null })));
       renderConProveedores(<DetalleDePedido id="p1" />);
 
       await screen.findByText("Señado");
 
       expect(screen.queryByRole("button", { name: "Cancelar pedido" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("cancelar un pedido ya señado", () => {
+    it("ofrece cancelar con el aviso del servidor de que la seña no se reintegra", async () => {
+      simularRespuestas(respuesta(senado()));
+      renderConProveedores(<DetalleDePedido id="p1" />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
+
+      const dialogo = await screen.findByRole("dialog");
+      expect(within(dialogo).getByText(AVISO_CON_SENA)).toBeInTheDocument();
+    });
+
+    it("al confirmar manda el estado señado y muestra el pedido cancelado, con la seña como abonada", async () => {
+      const simulado = simularRespuestas(
+        respuesta(senado()),
+        respuesta(
+          senado({
+            estado: "Cancelado",
+            estadoEtiqueta: "Cancelado",
+            mensaje: "El cliente canceló el pedido. La seña no se reintegra.",
+            cancelacion: null,
+          }),
+        ),
+      );
+      renderConProveedores(<DetalleDePedido id="p1" />);
+      await userEvent.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
+      const dialogo = await screen.findByRole("dialog");
+
+      await userEvent.click(within(dialogo).getByRole("button", { name: "Sí, cancelar el pedido" }));
+
+      expect(await screen.findByText("El cliente canceló el pedido. La seña no se reintegra.")).toBeInTheDocument();
+      expect(JSON.parse(simulado.mock.calls[1][1].body)).toEqual({ estadoVisto: "Senado" });
+      expect(screen.queryByRole("button", { name: "Cancelar pedido" })).not.toBeInTheDocument();
+    });
+
+    it("si venció el plazo mientras miraba, muestra el motivo del servidor", async () => {
+      simularRespuestas(
+        respuesta(senado()),
+        errorDelServidor(409, {
+          codigo: "REGLA_DE_NEGOCIO",
+          erroresGenerales: ["Ya pasó el plazo para cancelar este pedido."],
+        }),
+        respuesta(senado({ cancelacion: null })),
+      );
+      renderConProveedores(<DetalleDePedido id="p1" />);
+      await userEvent.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
+      const dialogo = await screen.findByRole("dialog");
+
+      await userEvent.click(within(dialogo).getByRole("button", { name: "Sí, cancelar el pedido" }));
+
+      expect(await within(dialogo).findByRole("alert")).toHaveTextContent("Ya pasó el plazo");
     });
   });
 });

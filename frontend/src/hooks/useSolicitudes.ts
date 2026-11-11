@@ -167,7 +167,12 @@ export function usePagarSena(id: string) {
 export function useCancelarPedido(id: string) {
   const clienteDeConsultas = useQueryClient();
   return useMutation({
-    mutationFn: () => api<PedidoPropio>(`mis-pedidos/pedidos/${id}/cancelar`, { metodo: "POST" }),
+    // Se manda el estado que el cliente vio: el aviso que confirmó depende de él.
+    mutationFn: (estadoVisto: string) =>
+      api<PedidoPropio>(`mis-pedidos/pedidos/${id}/cancelar`, {
+        metodo: "POST",
+        cuerpo: { estadoVisto },
+      }),
     onSuccess: (pedido) => {
       clienteDeConsultas.setQueryData(clavePedido(id), pedido);
       void clienteDeConsultas.invalidateQueries({ queryKey: ["mis-pedidos"] });

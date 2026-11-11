@@ -113,6 +113,14 @@ function Contenido({
       </dl>
 
       {sena && <PagoDeSena pedido={pedido} sena={sena} alRedirigir={alRedirigir} />}
+      {/* Con la seña pagada, cancelar es posible solo dentro del plazo: lo decide el servidor. */}
+      {!sena && pedido.cancelacion && (
+        <div className="flex flex-col gap-2 rounded-xl border border-line p-5">
+          <h2 className="font-serif text-2xl">¿Necesitás cancelar el pedido?</h2>
+          <p className="text-ink-soft">{pedido.cancelacion.aviso}</p>
+          <CancelarPedido pedido={pedido} cancelacion={pedido.cancelacion} />
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-3">
         <Link href="/mis-pedidos" className={ENLACE_PRIMARIO}>
@@ -162,7 +170,7 @@ function PagoDeSena({
         >
           Verificar el pago ahora
         </Boton>
-        {sena.puedeCancelar && <CancelarPedido pedido={pedido} sena={sena} />}
+        {pedido.cancelacion && <CancelarPedido pedido={pedido} cancelacion={pedido.cancelacion} />}
       </div>
     );
   }
@@ -191,7 +199,7 @@ function PagoDeSena({
         </Alerta>
       )}
 
-      {sena.puedeCancelar && <CancelarPedido pedido={pedido} sena={sena} />}
+      {pedido.cancelacion && <CancelarPedido pedido={pedido} cancelacion={pedido.cancelacion} />}
 
       <Dialogo
         abierto={confirmando}
@@ -218,13 +226,16 @@ function PagoDeSena({
   );
 }
 
-/** Desistir de un pedido que todavía no se pagó: se cancela sin cargo, previa confirmación. */
+/**
+ * Cancelar el pedido, previa confirmación. El aviso lo escribe el servidor según el caso: sin
+ * cargo si todavía no pagó la seña, o con la seña sin reintegro si ya la pagó.
+ */
 function CancelarPedido({
   pedido,
-  sena,
+  cancelacion,
 }: {
   pedido: PedidoPropio;
-  sena: NonNullable<PedidoPropio["sena"]>;
+  cancelacion: NonNullable<PedidoPropio["cancelacion"]>;
 }) {
   const [confirmando, setConfirmando] = useState(false);
   const cancelar = useCancelarPedido(pedido.id);
@@ -246,7 +257,7 @@ function CancelarPedido({
         <p>
           Vas a cancelar el pedido N° {pedido.numero}.
         </p>
-        <Alerta tono="info">{sena.avisoCancelacion}</Alerta>
+        <Alerta tono="info">{cancelacion.aviso}</Alerta>
         <Alerta tono="error" mensajes={error?.mensajes ?? []} />
         <div className="flex flex-wrap justify-end gap-3">
           <Boton
@@ -256,7 +267,7 @@ function CancelarPedido({
           >
             No, volver
           </Boton>
-          <Boton variante="peligro" cargando={cancelar.isPending} onClick={() => cancelar.mutate()}>
+          <Boton variante="peligro" cargando={cancelar.isPending} onClick={() => cancelar.mutate(pedido.estado)}>
             Sí, cancelar el pedido
           </Boton>
         </div>

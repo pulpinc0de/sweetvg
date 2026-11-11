@@ -18,6 +18,7 @@ import {
 import { EstimacionCostoTorta } from './entities/estimacion-costo-torta.entity';
 import { CanalOrigenPedido, Pedido } from './entities/pedido.entity';
 import { PisoTorta } from './entities/piso-torta.entity';
+import { calcularFechaLimiteCancelacion } from './pedidos.calculos';
 
 /** Lo que el negocio suma al precio base de una torta al confirmar la solicitud. */
 export interface DatosDeEstimacion {
@@ -48,6 +49,8 @@ export interface DatosNuevoPedido {
 export const MOTIVO_SENA_IMPAGA = 'No se pagó la seña a tiempo.';
 export const MOTIVO_DESISTIMIENTO =
   'El cliente canceló el pedido antes de pagar la seña.';
+export const MOTIVO_CANCELACION_CON_SENA =
+  'El cliente canceló el pedido. La seña no se reintegra.';
 
 /** Qué pasó al intentar acreditar la seña de un pedido. */
 export interface ResultadoAcreditacion {
@@ -324,16 +327,21 @@ export class PedidosService {
   }
 
   /**
-   * El cliente desiste de un pedido que todavía espera la seña: se cancela sin cargo, porque no
-   * pagó nada. Con el pedido bloqueado verifica que sea suyo y que siga esperando la seña (puede
-   * haberse pagado en el medio). Queda anotado quién lo cambió.
+   * El cliente cancela su pedido. Con el pedido bloqueado verifica que sea suyo y en qué estado
+   * está (puede haber cambiado en el medio):
+   * - Si todavía espera la seña, se cancela sin cargo: no pagó nada.
+   * - Si ya está señado, se cancela solo dentro del plazo desde que se acreditó la seña. La seña
+   *   no se reintegra, y la orden de producción, que todavía no empezó, se elimina.
+   * - Si ya entró en producción, no se puede cancelar desde acá.
+   * Queda anotado quién lo cambió.
    */
-  async desistirAntesDeLaSena(
+  async cancelarPorElCliente(
     manager: EntityManager,
     pedidoId: string,
     clienteId: string,
     usuarioId: string,
     ahora: Date,
+    estadoVisto: NombreEstadoPedido,
   ): Promise<Pedido> {
     const pedido = await manager
       .getRepository(Pedido)
@@ -356,18 +364,50 @@ export class PedidosService {
     if (pedido.estado.nombre === NombreEstadoPedido.Cancelado) {
       throw new ErrorDeNegocio('Este pedido ya está cancelado.', 409);
     }
-    if (pedido.estado.nombre !== NombreEstadoPedido.PendienteDeSena) {
+    // Lo que el cliente confirmó es lo que vio: si el pedido cambió (por ejemplo, se acreditó la
+    // seña), no se cancela con un aviso que ya no vale.
+    if (pedido.estado.nombre !== estadoVisto) {
       throw new ErrorDeNegocio(
-        'Este pedido ya no espera la seña, así que no se puede cancelar desde acá.',
+        'El estado de tu pedido cambió mientras lo mirabas. Revisalo y, si todavía querés cancelarlo, volvé a intentarlo.',
         409,
       );
+    }
+
+    let motivo: string;
+    switch (pedido.estado.nombre) {
+      case NombreEstadoPedido.PendienteDeSena:
+        motivo = MOTIVO_DESISTIMIENTO;
+        break;
+      case NombreEstadoPedido.Senado: {
+        const limite = calcularFechaLimiteCancelacion(
+          pedido.tipoPedido,
+          pedido.fechaAcreditacionSena,
+        );
+        if (!limite || ahora >= limite) {
+          throw new ErrorDeNegocio(
+            'Ya pasó el plazo para cancelar este pedido. Si necesitás hacer un cambio, comunicate con el local.',
+            409,
+          );
+        }
+        motivo = MOTIVO_CANCELACION_CON_SENA;
+        break;
+      }
+      case NombreEstadoPedido.Entregado:
+        throw new ErrorDeNegocio('Este pedido ya fue entregado.', 409);
+      default:
+        throw new ErrorDeNegocio(
+          'Este pedido ya entró en producción, así que no se puede cancelar. Si necesitás hacer un cambio, comunicate con el local.',
+          409,
+        );
     }
 
     const cancelado = await this.estado(manager, NombreEstadoPedido.Cancelado);
     await manager.getRepository(Pedido).update(pedidoId, {
       estado: { id: cancelado.id },
-      motivoCancelacion: MOTIVO_DESISTIMIENTO,
+      motivoCancelacion: motivo,
     });
+    // La seña se queda como lo abonado; lo único que se deshace es la orden que todavía no empezó.
+    await this.produccion.eliminarOrden(manager, pedidoId);
     await this.registrarCambioDeEstado(
       manager,
       pedidoId,

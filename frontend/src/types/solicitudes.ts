@@ -181,10 +181,11 @@ export interface SenaPropia {
   esperandoConfirmacion: boolean;
   /** El aviso que el cliente tiene que ver antes de pagar. */
   aviso: string;
-  /** Mientras no pagó la seña, el cliente puede desistir del pedido: se cancela sin cargo. */
-  puedeCancelar: boolean;
-  /** Lo que se le explica antes de confirmar que cancela. */
-  avisoCancelacion: string;
+}
+
+/** Cancelar el pedido es posible ahora, y esto es lo que se le explica antes de confirmar. */
+export interface CancelacionPropia {
+  aviso: string;
 }
 
 /** El cobro de la seña, listo para mandar al cliente al checkout. */
@@ -217,4 +218,6 @@ export interface PedidoPropio {
   fechaLimiteCancelacion: string | null;
   /** Solo en los pedidos confirmados que esperan la seña. */
   sena: SenaPropia | null;
+  /** Presente solo si el cliente puede cancelar el pedido ahora (sin pagar la seña o dentro del plazo). */
+  cancelacion: CancelacionPropia | null;
 }

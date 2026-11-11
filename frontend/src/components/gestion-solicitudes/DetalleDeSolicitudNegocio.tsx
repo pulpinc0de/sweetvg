@@ -359,7 +359,8 @@ function Respuesta({
                 registro={register("costoDiseno", { validate: soloNumero })}
               />
               <CampoNumerico
-                etiqueta="Horas de trabajo"
+                etiqueta="Horas de trabajo que lleva esta torta"
+                ayuda="Cuántas horas te lleva prepararla. Se multiplican por el valor de la hora."
                 requerido
                 error={errors.horasManoObra?.message}
                 registro={register("horasManoObra", {
@@ -455,16 +456,19 @@ function CampoNumerico({
   etiqueta,
   error,
   requerido,
+  ayuda,
   registro,
 }: {
   etiqueta: string;
   error?: string;
   requerido?: boolean;
+  ayuda?: string;
   registro: UseFormRegisterReturn;
 }) {
   return (
     <CampoTexto
       etiqueta={etiqueta}
+      ayuda={ayuda}
       inputMode="decimal"
       autoComplete="off"
       required={requerido}

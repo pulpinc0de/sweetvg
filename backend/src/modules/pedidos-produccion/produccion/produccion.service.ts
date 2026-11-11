@@ -49,6 +49,16 @@ export class ProduccionService {
     );
   }
 
+  /**
+   * Quita la orden de un pedido que se canceló antes de empezar a prepararse: no tiene sentido
+   * que siga en la agenda de producción. No hace nada si el pedido no tiene orden.
+   */
+  async eliminarOrden(manager: EntityManager, pedidoId: string): Promise<void> {
+    await manager
+      .getRepository(OrdenDeProduccion)
+      .delete({ pedido: { id: pedidoId } });
+  }
+
   private async calendario(ahora: Date): Promise<CalendarioLaborable> {
     const [tramos, periodos] = await Promise.all([
       this.configuracion.horariosDeAtencion(),

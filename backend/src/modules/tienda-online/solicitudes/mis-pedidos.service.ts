@@ -34,10 +34,11 @@ export interface SenaPropia {
   esperandoConfirmacion: boolean;
   /** El aviso que el cliente tiene que ver antes de pagar. */
   aviso: string;
-  /** Mientras no pagó, puede desistir del pedido: se cancela sin cargo. */
-  puedeCancelar: boolean;
-  /** Lo que se le explica antes de confirmar que cancela. */
-  avisoCancelacion: string;
+}
+
+/** Cancelar el pedido es posible ahora, y esto es lo que se le explica antes de confirmar. */
+export interface CancelacionPropia {
+  aviso: string;
 }
 
 /** Una fila de "Mis Pedidos": una solicitud, un pedido confirmado o una compra, lista para mostrar. */
@@ -65,6 +66,8 @@ export interface PedidoPropio {
   fechaLimiteCancelacion: Date | null;
   /** Solo en los pedidos confirmados que esperan la seña. */
   sena: SenaPropia | null;
+  /** Presente solo si el cliente puede cancelar el pedido ahora: sin pagar la seña o dentro del plazo. */
+  cancelacion: CancelacionPropia | null;
 }
 
 /** Lo que se le dice al cliente que desiste antes de pagar la seña. */
@@ -140,6 +143,7 @@ export class MisPedidosService {
         saldoPendiente: null,
         fechaLimiteCancelacion: null,
         sena: null,
+        cancelacion: null,
       })),
     ];
     // Primero lo que se retira antes; lo que no tiene fecha, al final.
@@ -165,12 +169,13 @@ export class MisPedidosService {
     return this.dePedido(pedido, config.minutosEsperaPago, new Date());
   }
 
-  /** El cliente desiste de un pedido que espera la seña. Devuelve el pedido como quedó. */
+  /** El cliente cancela su pedido. Devuelve el pedido como quedó. */
   async cancelarPedido(
     usuarioId: string,
     pedidoId: string,
+    estadoVisto: NombreEstadoPedido,
   ): Promise<PedidoPropio> {
-    await this.desistir.desistir(usuarioId, pedidoId);
+    await this.desistir.desistir(usuarioId, pedidoId, estadoVisto);
     return this.verPedido(usuarioId, pedidoId);
   }
 
@@ -229,11 +234,30 @@ export class MisPedidosService {
               puedePagar: enPlazo && !esperandoConfirmacion,
               esperandoConfirmacion,
               aviso: AVISO_SENA_NO_REINTEGRABLE,
-              puedeCancelar: true,
-              avisoCancelacion: AVISO_CANCELACION_SIN_CARGO,
             }
           : null,
+      cancelacion: this.cancelacionDe(pedido, fechaLimiteCancelacion, ahora),
     };
+  }
+
+  /** Cuándo el cliente puede cancelar y qué se le avisa: el servidor decide, igual que al cancelar. */
+  private cancelacionDe(
+    pedido: Pedido,
+    fechaLimiteCancelacion: Date | null,
+    ahora: Date,
+  ): CancelacionPropia | null {
+    switch (pedido.estado.nombre) {
+      case NombreEstadoPedido.PendienteDeSena:
+        return { aviso: AVISO_CANCELACION_SIN_CARGO };
+      case NombreEstadoPedido.Senado:
+        return fechaLimiteCancelacion && ahora < fechaLimiteCancelacion
+          ? {
+              aviso: `La seña de ${formatearMonto(calcularMontoAbonado(pedido.pagos))} que pagaste no será reintegrada. Para volver a pedirlo tendrías que enviar una solicitud nueva.`,
+            }
+          : null;
+      default:
+        return null;
+    }
   }
 
   private mensajeDePedido(
@@ -284,6 +308,7 @@ export class MisPedidosService {
       saldoPendiente: null,
       fechaLimiteCancelacion: null,
       sena: null,
+      cancelacion: null,
     };
   }
 

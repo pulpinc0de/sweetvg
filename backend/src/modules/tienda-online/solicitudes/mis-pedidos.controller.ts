@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -10,6 +11,7 @@ import { Roles } from '../../../common/decorators/roles.decorator';
 import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../../../common/guards/usuario-autenticado';
 import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
+import { CancelarPedidoDto } from './dto/cancelar-pedido.dto';
 import { MisPedidosService, type PedidoPropio } from './mis-pedidos.service';
 
 /** "Mis Pedidos": solo el cliente, y siempre los suyos. */
@@ -34,13 +36,17 @@ export class MisPedidosController {
     return this.misPedidos.verPedido(usuario.id, id);
   }
 
-  /** El cliente desiste de un pedido que todavía espera la seña: se cancela sin cargo. */
+  /**
+   * El cliente cancela un pedido: sin cargo si todavía espera la seña, y sin reintegro de la
+   * seña si ya la pagó y está dentro del plazo.
+   */
   @Post('pedidos/:id/cancelar')
   @HttpCode(200)
   cancelarPedido(
     @UsuarioActual() usuario: UsuarioAutenticado,
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelarPedidoDto,
   ): Promise<PedidoPropio> {
-    return this.misPedidos.cancelarPedido(usuario.id, id);
+    return this.misPedidos.cancelarPedido(usuario.id, id, dto.estadoVisto);
   }
 }

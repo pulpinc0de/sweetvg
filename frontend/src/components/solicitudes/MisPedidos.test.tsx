@@ -19,6 +19,7 @@ const solicitud = (cambios = {}) => ({
   saldoPendiente: null,
   fechaLimiteCancelacion: null,
   sena: null,
+  cancelacion: null,
   ...cambios,
 });
 
@@ -41,9 +42,8 @@ const pedido = (cambios = {}) => ({
     puedePagar: true,
     esperandoConfirmacion: false,
     aviso: "Si cancelás este pedido, la seña abonada no será reintegrada.",
-    puedeCancelar: true,
-    avisoCancelacion: "Todavía no pagaste la seña, así que el pedido se cancela sin ningún cargo.",
   },
+  cancelacion: { aviso: "Todavía no pagaste la seña, así que el pedido se cancela sin ningún cargo." },
   ...cambios,
 });
 
@@ -61,6 +61,7 @@ const compra = (cambios = {}) => ({
   saldoPendiente: null,
   fechaLimiteCancelacion: null,
   sena: null,
+  cancelacion: null,
   ...cambios,
 });
 
@@ -148,6 +149,7 @@ describe("MisPedidos", () => {
           saldoPendiente: 20000,
           fechaLimiteCancelacion: "2026-11-12T12:00:00.000Z",
           sena: null,
+          cancelacion: { aviso: "La seña de $ 20.000 que pagaste no será reintegrada." },
         }),
       ],
     });

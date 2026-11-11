@@ -639,17 +639,37 @@ describe('Seña de un pedido (e2e)', () => {
   });
 
   describe('desistir antes de pagar la seña', () => {
-    const desistir = (pedidoId: string, token = tokenA) =>
+    const desistir = (
+      pedidoId: string,
+      token = tokenA,
+      estadoVisto: string = NombreEstadoPedido.PendienteDeSena,
+    ) =>
       http()
         .post(`/api/mis-pedidos/pedidos/${pedidoId}/cancelar`)
-        .set(como(token));
+        .set(como(token))
+        .send({ estadoVisto });
 
     it('hace falta tener sesión', async () => {
       const pedido = await crearPedido();
 
       await http()
         .post(`/api/mis-pedidos/pedidos/${pedido.id}/cancelar`)
+        .send({ estadoVisto: 'PendienteDeSena' })
         .expect(401);
+    });
+
+    it('exige decir qué estado vio el cliente', async () => {
+      const pedido = await crearPedido();
+
+      await http()
+        .post(`/api/mis-pedidos/pedidos/${pedido.id}/cancelar`)
+        .set(como(tokenA))
+        .send({})
+        .expect(400);
+
+      expect((await verPedido(pedido.id)).estado.nombre).toBe(
+        NombreEstadoPedido.PendienteDeSena,
+      );
     });
 
     it('cancela el pedido sin cargo, anota al cliente como quien lo hizo y devuelve el pedido', async () => {
@@ -707,27 +727,17 @@ describe('Seña de un pedido (e2e)', () => {
       );
     });
 
-    it('si el cliente ya había pagado y el aviso no llegó, no cancela: el pedido queda señado', async () => {
+    it('si el cliente ya había pagado y el aviso no llegó, no cancela con el aviso "sin cargo": el pedido queda señado', async () => {
       const pedido = await crearPedido();
       await pagarSena(pedido.id).expect(200);
       mercadoPagoInforma(pagada());
 
       const { body } = await desistir(pedido.id).expect(409);
 
-      expect(body.erroresGenerales[0]).toContain('ya no espera la seña');
-      expect((await verPedido(pedido.id)).estado.nombre).toBe(
-        NombreEstadoPedido.Senado,
-      );
-    });
-
-    it('un pedido ya señado no se cancela desde acá', async () => {
-      const pedido = await crearPedido({ estado: NombreEstadoPedido.Senado });
-
-      await desistir(pedido.id).expect(409);
-
-      expect((await verPedido(pedido.id)).estado.nombre).toBe(
-        NombreEstadoPedido.Senado,
-      );
+      expect(body.erroresGenerales[0]).toContain('cambió mientras lo mirabas');
+      const actual = await verPedido(pedido.id);
+      expect(actual.estado.nombre).toBe(NombreEstadoPedido.Senado);
+      expect(actual.ordenDeProduccion).not.toBeNull();
     });
 
     it('un pedido ya cancelado avisa que ya está cancelado', async () => {
@@ -735,6 +745,140 @@ describe('Seña de un pedido (e2e)', () => {
       await desistir(pedido.id).expect(200);
 
       const { body } = await desistir(pedido.id).expect(409);
+
+      expect(body.erroresGenerales).toEqual(['Este pedido ya está cancelado.']);
+    });
+  });
+
+  describe('cancelar un pedido ya señado', () => {
+    const cancelar = (pedidoId: string, token = tokenA) =>
+      http()
+        .post(`/api/mis-pedidos/pedidos/${pedidoId}/cancelar`)
+        .set(como(token))
+        .send({ estadoVisto: NombreEstadoPedido.Senado });
+
+    /** Un pedido que el cliente pagó de verdad, por el mismo camino que en producción. */
+    async function crearPedidoSenado() {
+      const pedido = await crearPedido();
+      await pagarSena(pedido.id).expect(200);
+      mercadoPagoInforma(pagada());
+      await notificar(mercadoPago.ultimaOrden).expect(200);
+      return pedido;
+    }
+
+    const pasarA = async (pedidoId: string, nombre: NombreEstadoPedido) => {
+      const estado = await dataSource
+        .getRepository(EstadoPedido)
+        .findOneByOrFail({ nombre });
+      await dataSource
+        .getRepository(Pedido)
+        .update(pedidoId, { estado: { id: estado.id } });
+    };
+
+    it('dentro del plazo lo cancela, la seña no se reintegra y la orden de producción se elimina', async () => {
+      const pedido = await crearPedidoSenado();
+      expect((await verPedido(pedido.id)).ordenDeProduccion).not.toBeNull();
+
+      const { body } = await cancelar(pedido.id).expect(200);
+
+      expect(body).toMatchObject({
+        estado: 'Cancelado',
+        // La seña sigue contando como pagada: no hay reintegro.
+        montoAbonado: SENA,
+        mensaje: 'El cliente canceló el pedido. La seña no se reintegra.',
+        cancelacion: null,
+      });
+      const actual = await verPedido(pedido.id);
+      expect(actual.estado.nombre).toBe(NombreEstadoPedido.Cancelado);
+      expect(actual.ordenDeProduccion).toBeNull();
+      const cambio = actual.cambios.find(
+        (c) => c.estado.nombre === NombreEstadoPedido.Cancelado,
+      );
+      expect(cambio?.usuario).not.toBeNull();
+      const pagos = await pagosDe(pedido.id);
+      expect(pagos).toHaveLength(1);
+      expect(pagos[0].estado).toBe(EstadoPago.Completado);
+    });
+
+    it('mientras está en plazo, Mis Pedidos ofrece cancelar y avisa que la seña no se reintegra', async () => {
+      const pedido = await crearPedidoSenado();
+
+      const { body } = await http()
+        .get(`/api/mis-pedidos/pedidos/${pedido.id}`)
+        .set(como(tokenA))
+        .expect(200);
+
+      expect(body.cancelacion.aviso).toContain('no será reintegrada');
+      expect(body.cancelacion.aviso).toContain('25.000');
+    });
+
+    it('pasado el plazo no lo cancela y deja el pedido como estaba', async () => {
+      const pedido = await crearPedidoSenado();
+      // Solo torta: el plazo es de 24 horas desde la acreditación.
+      await dataSource.getRepository(Pedido).update(pedido.id, {
+        fechaAcreditacionSena: new Date(Date.now() - 25 * HORA),
+      });
+
+      const { body } = await cancelar(pedido.id).expect(409);
+
+      expect(body.erroresGenerales[0]).toContain('Ya pasó el plazo');
+      const actual = await verPedido(pedido.id);
+      expect(actual.estado.nombre).toBe(NombreEstadoPedido.Senado);
+      expect(actual.ordenDeProduccion).not.toBeNull();
+      const vista = await http()
+        .get(`/api/mis-pedidos/pedidos/${pedido.id}`)
+        .set(como(tokenA))
+        .expect(200);
+      expect(vista.body.cancelacion).toBeNull();
+    });
+
+    it('un pedido que ya entró en producción no se cancela', async () => {
+      const pedido = await crearPedidoSenado();
+      await pasarA(pedido.id, NombreEstadoPedido.EnProduccion);
+
+      const { body } = await cancelar(pedido.id)
+        // El cliente vio el pedido señado y entre tanto empezó la producción.
+        .expect(409);
+
+      expect(body.erroresGenerales[0]).toContain('cambió mientras lo mirabas');
+      const vista = await http()
+        .get(`/api/mis-pedidos/pedidos/${pedido.id}`)
+        .set(como(tokenA))
+        .expect(200);
+      expect(vista.body.cancelacion).toBeNull();
+    });
+
+    it('si el cliente sabía que estaba en producción, el servidor igual lo rechaza', async () => {
+      const pedido = await crearPedidoSenado();
+      await pasarA(pedido.id, NombreEstadoPedido.EnProduccion);
+
+      const { body } = await http()
+        .post(`/api/mis-pedidos/pedidos/${pedido.id}/cancelar`)
+        .set(como(tokenA))
+        .send({ estadoVisto: NombreEstadoPedido.EnProduccion })
+        .expect(409);
+
+      expect(body.erroresGenerales[0]).toContain('ya entró en producción');
+      expect((await verPedido(pedido.id)).estado.nombre).toBe(
+        NombreEstadoPedido.EnProduccion,
+      );
+    });
+
+    it('no deja cancelar el pedido señado de otro cliente', async () => {
+      const pedido = await crearPedidoSenado();
+
+      await cancelar(pedido.id, tokenB).expect(404);
+
+      expect((await verPedido(pedido.id)).estado.nombre).toBe(
+        NombreEstadoPedido.Senado,
+      );
+    });
+
+    it('un pedido ya cancelado no se puede cancelar de nuevo', async () => {
+      const pedido = await crearPedidoSenado();
+      await cancelar(pedido.id).expect(200);
+
+      const { body } = await cancelar(pedido.id).expect(409);
 
       expect(body.erroresGenerales).toEqual(['Este pedido ya está cancelado.']);
     });
@@ -765,9 +909,8 @@ describe('Seña de un pedido (e2e)', () => {
         puedePagar: true,
         esperandoConfirmacion: false,
         aviso: 'Si cancelás este pedido, la seña abonada no será reintegrada.',
-        puedeCancelar: true,
       });
-      expect(fila.sena.avisoCancelacion).toContain('sin ningún cargo');
+      expect(fila.cancelacion.aviso).toContain('sin ningún cargo');
     });
 
     it('mientras el pago espera su confirmación no deja pagar de nuevo', async () => {

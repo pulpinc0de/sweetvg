@@ -131,6 +131,31 @@ export class SolicitudesNegocioService {
     });
   }
 
+  /**
+   * Pasa a "Vencida" las solicitudes pendientes cuyo plazo de respuesta ya terminó y devuelve
+   * solo las que cambió en esta corrida (con su cliente y su correo), así cada una se avisa una
+   * sola vez aunque el proceso corra seguido. Es una acción automática: no tiene usuario.
+   */
+  async marcarVencidas(ahora: Date): Promise<SolicitudPedidoOnline[]> {
+    const resultado = await this.solicitudes
+      .createQueryBuilder()
+      .update(SolicitudPedidoOnline)
+      .set({ estado: EstadoSolicitud.Vencida })
+      .where('"estado" = :pendiente AND "fechaLimiteRespuesta" < :ahora', {
+        pendiente: EstadoSolicitud.Pendiente,
+        ahora,
+      })
+      .returning('id')
+      .execute();
+    const ids = (resultado.raw as { id: string }[]).map((fila) => fila.id);
+    if (ids.length === 0) return [];
+    return this.solicitudes.find({
+      where: { id: In(ids) },
+      relations: { cliente: { persona: true } },
+      order: { fechaSolicitud: 'ASC' },
+    });
+  }
+
   /** Las solicitudes de un cliente, de la más reciente a la más antigua. */
   listarDelCliente(clienteId: string): Promise<SolicitudPedidoOnline[]> {
     return this.solicitudes.find({

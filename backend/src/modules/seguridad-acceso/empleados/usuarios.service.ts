@@ -55,6 +55,19 @@ export class UsuariosService {
     return this.roles.findOneByOrFail({ nombre });
   }
 
+  /** Los Administradores con la cuenta activa y un correo al cual escribirles. */
+  async listarAdministradoresActivos(): Promise<
+    { nombre: string; email: string }[]
+  > {
+    const administradores = await this.usuarios.find({
+      where: { activo: true, rol: { nombre: NombreRol.Administrador } },
+      relations: { persona: true },
+    });
+    return administradores.flatMap(({ persona }) =>
+      persona.email ? [{ nombre: persona.nombre, email: persona.email }] : [],
+    );
+  }
+
   buscarPorPersonaId(personaId: string): Promise<Usuario | null> {
     return this.usuarios.findOne({
       where: { persona: { id: personaId } },

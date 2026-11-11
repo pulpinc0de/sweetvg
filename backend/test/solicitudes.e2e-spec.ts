@@ -6,6 +6,11 @@ import { AppModule } from '../src/app.module';
 import { ErrorDeNegocio } from '../src/common/errores/excepciones';
 import { hashearContrasena } from '../src/common/utils/contrasena';
 import { fechaLocalISO, sumarDias } from '../src/common/utils/fechas';
+import {
+  CorreoService,
+  type MensajeCorreo,
+} from '../src/integraciones/correo/correo.service';
+import { VencimientoDeSolicitudesService } from '../src/modules/pedidos-produccion/solicitudes-negocio/vencimiento-solicitudes.service';
 import { AlmacenamientoService } from '../src/integraciones/almacenamiento/almacenamiento.service';
 import { catalogoSeed } from '../src/database/seeds/catalogo.seed';
 import { configuracionSeed } from '../src/database/seeds/configuracion.seed';
@@ -77,6 +82,7 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
   let idA: string;
   let opciones: Opciones;
   const almacenamiento = new AlmacenamientoDePrueba();
+  let correos: MensajeCorreo[] = [];
 
   const http = () => request(app.getHttpServer());
   const como = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -167,6 +173,14 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
     })
       .overrideProvider(AlmacenamientoService)
       .useValue(almacenamiento)
+      // Sin salir a internet: los correos se guardan para revisarlos.
+      .overrideProvider(CorreoService)
+      .useValue({
+        enviar: (mensaje: MensajeCorreo) => {
+          correos.push(mensaje);
+          return Promise.resolve();
+        },
+      })
       .compile();
     app = modulo.createNestApplication();
     app.setGlobalPrefix('api');
@@ -198,6 +212,7 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
   beforeEach(async () => {
     await limpiarSolicitudes();
     almacenamiento.archivos.clear();
+    correos = [];
     almacenamiento.caido = false;
   });
 
@@ -656,6 +671,120 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       ).expect(201);
 
       expect(body.cantidadImagenes).toBe(2);
+    });
+  });
+
+  describe('vencimiento de solicitudes sin respuesta', () => {
+    const vencer = () =>
+      app.get(VencimientoDeSolicitudesService).vencerSolicitudesSinRespuesta();
+
+    /** Hace que el plazo de respuesta de la solicitud ya haya pasado (o no). */
+    const ponerPlazo = (id: string, intervalo: string) =>
+      dataSource.query(
+        `UPDATE "solicitud_pedido_online" SET "fechaLimiteRespuesta" = now() + $2::interval WHERE "id" = $1`,
+        [id, intervalo],
+      );
+
+    const estadoDe = async (id: string) =>
+      (
+        await dataSource.query(
+          `SELECT "estado" FROM "solicitud_pedido_online" WHERE "id" = $1`,
+          [id],
+        )
+      )[0].estado;
+
+    const administradoresActivos = async (): Promise<string[]> =>
+      (
+        await dataSource.query(
+          `SELECT p."email" FROM "usuario" u
+           JOIN "rol" r ON r."id" = u."rolId" AND r."nombre" = 'Administrador'
+           JOIN "persona" p ON p."id" = u."personaId"
+           WHERE u."activo" = true AND p."email" IS NOT NULL`,
+        )
+      ).map((fila: { email: string }) => fila.email);
+
+    it('una solicitud pendiente con el plazo vencido pasa a "Vencida" y se lo ve en Mis Pedidos', async () => {
+      const { body: creada } = await crear(tokenA, await tortaValida()).expect(
+        201,
+      );
+      await ponerPlazo(creada.id, '-1 minute');
+
+      const cantidad = await vencer();
+
+      expect(cantidad).toBeGreaterThanOrEqual(1);
+      expect(await estadoDe(creada.id)).toBe('Vencida');
+      const { body } = await http()
+        .get('/api/mis-pedidos')
+        .set(como(tokenA))
+        .expect(200);
+      expect(body[0]).toMatchObject({
+        estado: 'Vencida',
+        mensaje: expect.stringContaining('No pudimos responderla a tiempo'),
+      });
+    });
+
+    it('le avisa al cliente por correo y al Administrador con un solo correo por cuenta', async () => {
+      const { body: creada } = await crear(tokenA, await tortaValida()).expect(
+        201,
+      );
+      await ponerPlazo(creada.id, '-1 minute');
+
+      await vencer();
+
+      const alCliente = correos.filter((c) => c.para === CORREO_A);
+      expect(alCliente).toHaveLength(1);
+      expect(alCliente[0].asunto).toContain(`N° ${creada.numeroSolicitud}`);
+      expect(alCliente[0].texto).toContain('/mis-pedidos');
+      for (const email of await administradoresActivos()) {
+        const alAdministrador = correos.filter((c) => c.para === email);
+        expect(alAdministrador).toHaveLength(1);
+        expect(alAdministrador[0].texto).toContain(
+          `N° ${creada.numeroSolicitud}`,
+        );
+      }
+    });
+
+    it('si el proceso corre otra vez, no vuelve a avisar por la misma solicitud', async () => {
+      const { body: creada } = await crear(tokenA, await tortaValida()).expect(
+        201,
+      );
+      await ponerPlazo(creada.id, '-1 minute');
+      await vencer();
+      correos = [];
+
+      await vencer();
+
+      expect(correos.filter((c) => c.para === CORREO_A)).toEqual([]);
+    });
+
+    it('una solicitud que todavía está en plazo no se toca', async () => {
+      const { body: creada } = await crear(tokenA, await tortaValida()).expect(
+        201,
+      );
+
+      await vencer();
+
+      expect(await estadoDe(creada.id)).toBe('Pendiente');
+      expect(correos.filter((c) => c.para === CORREO_A)).toEqual([]);
+    });
+
+    it('una solicitud ya respondida (confirmada o rechazada) no se vence aunque haya pasado el plazo', async () => {
+      for (const estado of ['Confirmada', 'Rechazada']) {
+        await limpiarSolicitudes();
+        const { body: creada } = await crear(
+          tokenA,
+          await tortaValida(),
+        ).expect(201);
+        await dataSource.query(
+          `UPDATE "solicitud_pedido_online" SET "estado" = $2 WHERE "id" = $1`,
+          [creada.id, estado],
+        );
+        await ponerPlazo(creada.id, '-1 day');
+
+        await vencer();
+
+        expect(await estadoDe(creada.id)).toBe(estado);
+      }
     });
   });
 

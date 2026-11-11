@@ -27,7 +27,9 @@ import {
   Producto,
   TipoProducto,
 } from '../src/modules/inventario-catalogo/productos/entities/producto.entity';
+import { ComprasService } from '../src/modules/tienda-online/compras/compras.service';
 import { StockVidriera } from '../src/modules/inventario-catalogo/stock-vidriera/entities/stock-vidriera.entity';
+import { Empleado } from '../src/modules/seguridad-acceso/empleados/entities/empleado.entity';
 import { Persona } from '../src/modules/seguridad-acceso/empleados/entities/persona.entity';
 import { Rol } from '../src/modules/seguridad-acceso/empleados/entities/rol.entity';
 import { Usuario } from '../src/modules/seguridad-acceso/empleados/entities/usuario.entity';
@@ -35,6 +37,7 @@ import { Usuario } from '../src/modules/seguridad-acceso/empleados/entities/usua
 const PREFIJO = 'Prueba E2E Compra';
 const CORREO_A = 'compra.a.e2e@sweetvg.test';
 const CORREO_B = 'compra.b.e2e@sweetvg.test';
+const CORREO_EMPLEADO = 'compra.empleado.e2e@sweetvg.test';
 const CLAVE = 'Clave2026';
 const SECRETO = 'secreto-de-prueba-del-webhook';
 
@@ -86,6 +89,11 @@ class MercadoPagoDePrueba extends MercadoPagoService {
 
   override cancelarOrden(id: string): Promise<void> {
     this.canceladas.push(id);
+    // Como MercadoPago: una orden abierta que se cancela deja de poder pagarse.
+    const orden = this.ordenes.get(id);
+    if (orden?.estado === 'pendiente') {
+      this.ordenes.set(id, { ...orden, estado: 'rechazado' });
+    }
     return Promise.resolve();
   }
 }
@@ -101,13 +109,14 @@ describe('Compra online (e2e)', () => {
   let entera: ModalidadProducto;
   let tokenA: string;
   let tokenB: string;
+  let tokenEmpleado: string;
   let clienteAId: string;
 
   const http = () => request(app.getHttpServer());
   const como = (token: string) => ({ Authorization: `Bearer ${token}` });
 
   async function limpiarCompras() {
-    const personas = `SELECT "id" FROM "persona" WHERE "email" IN ('${CORREO_A}', '${CORREO_B}')`;
+    const personas = `SELECT "id" FROM "persona" WHERE "email" IN ('${CORREO_A}', '${CORREO_B}', '${CORREO_EMPLEADO}')`;
     const ventas = `SELECT "id" FROM "venta" WHERE "clienteId" IN (${personas})`;
     await dataSource.query(`DELETE FROM "pago" WHERE "ventaId" IN (${ventas})`);
     await dataSource.query(
@@ -123,10 +132,13 @@ describe('Compra online (e2e)', () => {
 
   async function limpiarTodo() {
     await limpiarCompras();
-    const personas = `SELECT "id" FROM "persona" WHERE "email" IN ('${CORREO_A}', '${CORREO_B}')`;
+    const personas = `SELECT "id" FROM "persona" WHERE "email" IN ('${CORREO_A}', '${CORREO_B}', '${CORREO_EMPLEADO}')`;
     const productos = `SELECT "id" FROM "producto" WHERE "nombre" LIKE '${PREFIJO}%'`;
     await dataSource.query(
       `DELETE FROM "usuario" WHERE "personaId" IN (${personas})`,
+    );
+    await dataSource.query(
+      `DELETE FROM "empleado" WHERE "id" IN (${personas})`,
     );
     await dataSource.query(`DELETE FROM "cliente" WHERE "id" IN (${personas})`);
     await dataSource.query(`DELETE FROM "persona" WHERE "id" IN (${personas})`);
@@ -168,6 +180,33 @@ describe('Compra online (e2e)', () => {
       .send({ email, contrasena: CLAVE })
       .expect(200);
     return { id: persona.id, token: body.token as string };
+  }
+
+  /** Un empleado del local, que es quien entrega las compras en el mostrador. */
+  async function crearEmpleado() {
+    const rol = await dataSource
+      .getRepository(Rol)
+      .findOneByOrFail({ nombre: 'Empleado' });
+    const persona = await dataSource.getRepository(Persona).save({
+      nombre: 'Eli',
+      apellido: 'Mostrador',
+      telefono: null,
+      email: CORREO_EMPLEADO,
+    });
+    await dataSource.getRepository(Usuario).save({
+      persona,
+      rol,
+      contrasena: await hashearContrasena(CLAVE),
+      activo: true,
+    });
+    await dataSource
+      .getRepository(Empleado)
+      .save({ id: persona.id, fechaAlta: '2026-01-01', primerLogin: false });
+    const { body } = await http()
+      .post('/api/auth/panel/login')
+      .send({ email: CORREO_EMPLEADO, contrasena: CLAVE })
+      .expect(200);
+    return body.token as string;
   }
 
   const agregar = (token: string, modalidadId: string, cantidad: number) =>
@@ -310,6 +349,7 @@ describe('Compra online (e2e)', () => {
     tokenA = a.token;
     clienteAId = a.id;
     tokenB = (await crearCliente(CORREO_B, 'Beto')).token;
+    tokenEmpleado = await crearEmpleado();
   }, 60_000);
 
   afterAll(async () => {
@@ -737,6 +777,181 @@ describe('Compra online (e2e)', () => {
         .expect(200);
 
       expect(body.estado).toBe('PendienteDePago');
+    });
+  });
+
+  describe('cobros abandonados', () => {
+    /** El cobro se inició hace `minutos`: así se simula que el cliente nunca terminó de pagar. */
+    const envejecerCobro = (ventaId: string, minutos: number) =>
+      dataSource.query(
+        `UPDATE "pago" SET "fechaHora" = now() - make_interval(mins => $2) WHERE "ventaId" = $1`,
+        [ventaId, minutos],
+      );
+
+    const cerrarAbandonadas = () =>
+      app.get(ComprasService).cerrarComprasAbandonadas();
+
+    const sinTerminar = (
+      idOrden: string,
+      referencia: string,
+    ): OrdenExterna => ({
+      id: idOrden,
+      estado: 'pendiente',
+      montoPagado: 0,
+      referenciaExterna: referencia,
+    });
+
+    it('un cobro reciente no se toca: el cliente todavía puede estar pagando', async () => {
+      const { ventaId, referencia, idOrden } = await compraPendiente();
+      mercadoPagoInforma(sinTerminar(idOrden, referencia));
+      await envejecerCobro(ventaId, 5);
+
+      await cerrarAbandonadas();
+
+      const { body } = await verCompra(ventaId).expect(200);
+      expect(body.pago.estado).toBe('PendienteConfirmacion');
+      expect(mercadoPago.canceladas).not.toContain(idOrden);
+    });
+
+    it('un cobro abandonado se cierra: se cancela la orden y la compra queda pendiente, sin tocar el stock', async () => {
+      const { ventaId, referencia, idOrden } = await compraPendiente();
+      mercadoPagoInforma(sinTerminar(idOrden, referencia));
+      await envejecerCobro(ventaId, 30);
+
+      await cerrarAbandonadas();
+
+      expect(mercadoPago.canceladas).toContain(idOrden);
+      const { body } = await verCompra(ventaId).expect(200);
+      expect(body.pago.estado).toBe('Rechazado');
+      expect(body.estado).toBe('PendienteDePago');
+      expect(await stockActual()).toBe(20);
+    });
+
+    it('después de cerrarse, el cliente retoma la compra con el mismo carrito y la misma venta', async () => {
+      const { ventaId, referencia, idOrden } = await compraPendiente();
+      mercadoPagoInforma(sinTerminar(idOrden, referencia));
+      await envejecerCobro(ventaId, 30);
+      await cerrarAbandonadas();
+
+      const reintento = await comprar();
+
+      expect(reintento.status).toBe(200);
+      expect(reintento.body.ventaId).toBe(ventaId);
+      const { body } = await verCompra(ventaId).expect(200);
+      expect(body.pago.estado).toBe('PendienteConfirmacion');
+    });
+
+    it('si en realidad se había pagado y la notificación no llegó, confirma la compra en vez de cerrarla', async () => {
+      const { ventaId, referencia, idOrden } = await compraPendiente();
+      mercadoPagoInforma(pagada(idOrden, referencia));
+      await envejecerCobro(ventaId, 30);
+
+      await cerrarAbandonadas();
+
+      const { body } = await verCompra(ventaId).expect(200);
+      expect(body.estado).toBe('PagadoPendienteDeRetiro');
+      expect(mercadoPago.canceladas).not.toContain(idOrden);
+      expect(await stockActual()).toBe(18);
+    });
+
+    it('un cobro que nunca llegó a crear la orden también se cierra', async () => {
+      const { ventaId } = await compraPendiente();
+      await dataSource.query(
+        `UPDATE "pago" SET "idOperacionExterno" = NULL WHERE "ventaId" = $1`,
+        [ventaId],
+      );
+      await envejecerCobro(ventaId, 30);
+
+      await cerrarAbandonadas();
+
+      const { body } = await verCompra(ventaId).expect(200);
+      expect(body.pago.estado).toBe('Rechazado');
+    });
+  });
+
+  describe('retiro e historial de compras', () => {
+    /** Una compra de 2 porciones que ya se pagó. */
+    async function compraPagada() {
+      const compra = await compraPendiente();
+      mercadoPagoInforma(pagada(compra.idOrden, compra.referencia));
+      await notificar(compra.idOrden).expect(200);
+      return compra.ventaId;
+    }
+
+    const retirar = (ventaId: string, token = tokenEmpleado) =>
+      http().post(`/api/ventas/${ventaId}/retirar`).set(como(token));
+
+    const historial = (token = tokenA) =>
+      http().get('/api/compras/historial').set(como(token));
+
+    it('hace falta tener sesión', async () => {
+      await http().get('/api/compras/historial').expect(401);
+    });
+
+    it('sin compras retiradas, el historial está vacío', async () => {
+      const { body } = await historial().expect(200);
+      expect(body).toEqual([]);
+    });
+
+    it('una compra pagada todavía no figura en el historial: falta que la retire', async () => {
+      await compraPagada();
+
+      const { body } = await historial().expect(200);
+      expect(body).toEqual([]);
+    });
+
+    it('cuando el empleado la marca como retirada, aparece con su resumen y su total', async () => {
+      const ventaId = await compraPagada();
+
+      const retiro = await retirar(ventaId).expect(200);
+      expect(retiro.body).toEqual({ id: ventaId, estado: 'Retirada' });
+
+      const { body } = await historial().expect(200);
+      expect(body).toHaveLength(1);
+      expect(body[0]).toMatchObject({
+        id: ventaId,
+        tipo: 'Compra estándar',
+        resumen: `2 × ${PREFIJO} Torta (Porción)`,
+        montoTotal: 6000,
+      });
+      // El detalle es el mismo comprobante de siempre.
+      const detalle = await verCompra(ventaId).expect(200);
+      expect(detalle.body).toMatchObject({
+        estado: 'Retirada',
+        pago: { estado: 'Completado' },
+      });
+    });
+
+    it('cada cliente ve solo sus compras', async () => {
+      const ventaId = await compraPagada();
+      await retirar(ventaId).expect(200);
+
+      const { body } = await historial(tokenB).expect(200);
+      expect(body).toEqual([]);
+    });
+
+    it('un cliente no puede marcar una compra como retirada', async () => {
+      const ventaId = await compraPagada();
+
+      await retirar(ventaId, tokenA).expect(403);
+    });
+
+    it('no se puede marcar como retirada una compra que no se pagó', async () => {
+      const { ventaId } = await compraPendiente();
+
+      const { body } = await retirar(ventaId).expect(409);
+      expect(body.erroresGenerales[0]).toMatch(/ya pagada/);
+    });
+
+    it('una compra que ya figura como retirada no se vuelve a retirar', async () => {
+      const ventaId = await compraPagada();
+      await retirar(ventaId).expect(200);
+
+      await retirar(ventaId).expect(409);
+    });
+
+    it('una compra que no existe responde "no encontrada"', async () => {
+      await retirar(randomUUID()).expect(404);
     });
   });
 

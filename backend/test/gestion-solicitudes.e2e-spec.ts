@@ -1017,7 +1017,7 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
         .set(como(tokenAdmin))
         .expect(200);
 
-      expect(body).toMatchObject({
+      expect(valoresDe(body)).toMatchObject({
         costoManoObraHora: VALOR_HORA,
         plazoRespuestaDias: 2,
         plazoPagoSenaHoras: 48,
@@ -1039,7 +1039,7 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
           horasManoObra: 2,
         }).expect(200);
 
-        expect(body.costoManoObraHora).toBe(5000);
+        expect(valoresDe(body).costoManoObraHora).toBe(5000);
         expect(estimado.body.manoObra).toBe(10000);
       } finally {
         await dataSource.query(
@@ -1047,6 +1047,119 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
           [VALOR_HORA],
         );
       }
+    });
+
+    it('devuelve todos los parámetros con su explicación, su unidad y el rango permitido', async () => {
+      const { body } = await http()
+        .get('/api/configuracion')
+        .set(como(tokenAdmin))
+        .expect(200);
+
+      expect(body).toHaveLength(15);
+      expect(
+        body.find((p: { clave: string }) => p.clave === 'horasTrabajoPorDia'),
+      ).toMatchObject({
+        grupo: 'Precios y producción',
+        etiqueta: 'Horas de trabajo por día',
+        unidad: 'horas',
+        entero: true,
+        minimo: 1,
+        maximo: 24,
+        valor: 8,
+      });
+      // Mientras el Administrador no lo habilite, el Empleado no puede dar descuentos.
+      expect(valoresDe(body).porcentajeDescuentoMaximoEmpleado).toBe(0);
+      for (const parametro of body) {
+        expect(parametro.descripcion.length).toBeGreaterThan(10);
+      }
+    });
+
+    it('cambia varios parámetros a la vez y deja los demás como estaban', async () => {
+      const antes = valoresDe(
+        (await http().get('/api/configuracion').set(como(tokenAdmin))).body,
+      );
+
+      try {
+        const { body } = await http()
+          .patch('/api/configuracion')
+          .set(como(tokenAdmin))
+          .send({
+            horasTrabajoPorDia: 6,
+            porcentajeDescuentoMaximoEmpleado: 12.5,
+            plazoPagoSenaHoras: 24,
+          })
+          .expect(200);
+
+        expect(valoresDe(body)).toEqual({
+          ...antes,
+          horasTrabajoPorDia: 6,
+          porcentajeDescuentoMaximoEmpleado: 12.5,
+          plazoPagoSenaHoras: 24,
+        });
+        // Quedó guardado: una lectura nueva lo devuelve igual.
+        const leido = await http()
+          .get('/api/configuracion')
+          .set(como(tokenAdmin))
+          .expect(200);
+        expect(valoresDe(leido.body).horasTrabajoPorDia).toBe(6);
+      } finally {
+        await dataSource.query(
+          `UPDATE "configuracion_sistema" SET "horasTrabajoPorDia" = $1, "porcentajeDescuentoMaximoEmpleado" = $2, "plazoPagoSenaHoras" = $3`,
+          [
+            antes.horasTrabajoPorDia,
+            antes.porcentajeDescuentoMaximoEmpleado,
+            antes.plazoPagoSenaHoras,
+          ],
+        );
+      }
+    });
+
+    it('rechaza cada valor fuera de rango junto a su campo y no cambia nada', async () => {
+      const antes = (
+        await http().get('/api/configuracion').set(como(tokenAdmin))
+      ).body;
+
+      const { body } = await http()
+        .patch('/api/configuracion')
+        .set(como(tokenAdmin))
+        .send({
+          horasTrabajoPorDia: 25,
+          porcentajeDescuentoMaximoEmpleado: 101,
+          capacidadMaxSemanal: 2.5,
+          porcentajeSenaDefecto: 0,
+          plazoRespuestaDias: '3',
+        })
+        .expect(400);
+
+      expect(body.errores).toEqual({
+        horasTrabajoPorDia: ['Ingresá un valor entre 1 y 24.'],
+        porcentajeDescuentoMaximoEmpleado: ['Ingresá un valor entre 0 y 100.'],
+        capacidadMaxSemanal: ['Ingresá un número entero.'],
+        porcentajeSenaDefecto: ['Ingresá un valor entre 1 y 100.'],
+        plazoRespuestaDias: ['Ingresá un número entero.'],
+      });
+      const despues = (
+        await http().get('/api/configuracion').set(como(tokenAdmin))
+      ).body;
+      expect(despues).toEqual(antes);
+    });
+
+    it('rechaza un pedido sin ningún parámetro y los campos que no existen', async () => {
+      const vacio = await http()
+        .patch('/api/configuracion')
+        .set(como(tokenAdmin))
+        .send({})
+        .expect(400);
+      const desconocido = await http()
+        .patch('/api/configuracion')
+        .set(como(tokenAdmin))
+        .send({ campoInventado: 1 })
+        .expect(400);
+
+      expect(vacio.body.erroresGenerales).toEqual([
+        'Indicá al menos un parámetro para cambiar.',
+      ]);
+      expect(desconocido.body.errores.campoInventado).toBeDefined();
     });
 
     it('un empleado no puede cambiarlo, y un valor negativo se rechaza junto al campo', async () => {
@@ -1062,10 +1175,17 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
         .expect(400);
 
       expect(body.errores.costoManoObraHora).toEqual([
-        'El valor de la hora no puede ser negativo.',
+        'Ingresá un valor entre 0 y 9.999.999.',
       ]);
     });
   });
+
+  /** Los parámetros que devuelve la API, como un mapa clave → valor. */
+  function valoresDe(
+    parametros: { clave: string; valor: number }[],
+  ): Record<string, number> {
+    return Object.fromEntries(parametros.map((p) => [p.clave, p.valor]));
+  }
 
   async function estadoDeSolicitud(id: string): Promise<string> {
     return (

@@ -19,6 +19,7 @@ const NUMERICO_PORCENTAJE = {
 @Entity('configuracion_sistema')
 @Check(`"id" = ${ID_CONFIGURACION}`)
 @Check('"horasTrabajoPorDia" BETWEEN 1 AND 24')
+@Check('"porcentajeDescuentoMaximoEmpleado" BETWEEN 0 AND 100')
 export class ConfiguracionSistema {
   @PrimaryColumn({ type: 'integer', default: ID_CONFIGURACION })
   id!: number;
@@ -75,4 +76,11 @@ export class ConfiguracionSistema {
   /** Horas de trabajo que rinde un día de producción: convierte las horas de una orden en días. */
   @Column({ type: 'integer', default: 8 })
   horasTrabajoPorDia!: number;
+
+  /**
+   * Hasta qué porcentaje puede descontar un Empleado en el mostrador. Con 0 no puede dar
+   * descuentos: el Administrador lo habilita. El Administrador puede aplicar cualquier porcentaje.
+   */
+  @Column({ ...NUMERICO_PORCENTAJE, default: 0 })
+  porcentajeDescuentoMaximoEmpleado!: number;
 }

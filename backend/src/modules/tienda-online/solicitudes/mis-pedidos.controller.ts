@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../../../common/guards/usuario-autenticado';
@@ -16,5 +16,14 @@ export class MisPedidosController {
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<PedidoPropio[]> {
     return this.misPedidos.listar(usuario.id);
+  }
+
+  /** Un pedido confirmado, para pagar su seña o ver cómo va. */
+  @Get('pedidos/:id')
+  verPedido(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<PedidoPropio> {
+    return this.misPedidos.verPedido(usuario.id, id);
   }
 }

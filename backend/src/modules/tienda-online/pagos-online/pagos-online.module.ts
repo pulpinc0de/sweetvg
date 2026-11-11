@@ -9,6 +9,7 @@ import { VentasModule } from '../../punto-venta/ventas/ventas.module';
 import { EmpleadosModule } from '../../seguridad-acceso/empleados/empleados.module';
 import { CarritoModule } from '../carrito/carrito.module';
 import { ConfirmacionDeSenaService } from './confirmacion-sena.service';
+import { DesistirPedidoService } from './desistir-pedido.service';
 import { PagosOnlineController } from './pagos-online.controller';
 import { PagosOnlineService } from './pagos-online.service';
 import { PagosSenaService } from './pagos-sena.service';
@@ -32,7 +33,8 @@ import { SenaImpagaService } from './sena-impaga.service';
     ConfirmacionDeSenaService,
     PagosSenaService,
     SenaImpagaService,
+    DesistirPedidoService,
   ],
-  exports: [PagosOnlineService, SenaImpagaService],
+  exports: [PagosOnlineService, SenaImpagaService, DesistirPedidoService],
 })
 export class PagosOnlineModule {}

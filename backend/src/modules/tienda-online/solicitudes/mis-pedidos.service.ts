@@ -20,6 +20,7 @@ import { ConfiguracionService } from '../../reportes-automatizaciones/configurac
 import { CarritoService } from '../carrito/carrito.service';
 import { ComprasService } from '../compras/compras.service';
 import type { SolicitudVista } from './dto/respuesta-solicitud.dto';
+import { DesistirPedidoService } from '../pagos-online/desistir-pedido.service';
 import { SolicitudesService } from './solicitudes.service';
 
 /** La seña de un pedido que el negocio confirmó, con lo que hace falta para pagarla. */
@@ -33,6 +34,10 @@ export interface SenaPropia {
   esperandoConfirmacion: boolean;
   /** El aviso que el cliente tiene que ver antes de pagar. */
   aviso: string;
+  /** Mientras no pagó, puede desistir del pedido: se cancela sin cargo. */
+  puedeCancelar: boolean;
+  /** Lo que se le explica antes de confirmar que cancela. */
+  avisoCancelacion: string;
 }
 
 /** Una fila de "Mis Pedidos": una solicitud, un pedido confirmado o una compra, lista para mostrar. */
@@ -62,6 +67,10 @@ export interface PedidoPropio {
   sena: SenaPropia | null;
 }
 
+/** Lo que se le dice al cliente que desiste antes de pagar la seña. */
+const AVISO_CANCELACION_SIN_CARGO =
+  'Todavía no pagaste la seña, así que el pedido se cancela sin ningún cargo. Para volver a pedirlo tendrías que enviar una solicitud nueva.';
+
 const ETIQUETAS_ESTADO_PEDIDO: Record<NombreEstadoPedido, string> = {
   [NombreEstadoPedido.PendienteDeSena]: 'Pendiente de seña',
   [NombreEstadoPedido.Senado]: 'Señado',
@@ -90,6 +99,7 @@ export class MisPedidosService {
     private readonly carrito: CarritoService,
     private readonly pedidos: PedidosService,
     private readonly configuracion: ConfiguracionService,
+    private readonly desistir: DesistirPedidoService,
   ) {}
 
   async listar(usuarioId: string): Promise<PedidoPropio[]> {
@@ -155,6 +165,15 @@ export class MisPedidosService {
     return this.dePedido(pedido, config.minutosEsperaPago, new Date());
   }
 
+  /** El cliente desiste de un pedido que espera la seña. Devuelve el pedido como quedó. */
+  async cancelarPedido(
+    usuarioId: string,
+    pedidoId: string,
+  ): Promise<PedidoPropio> {
+    await this.desistir.desistir(usuarioId, pedidoId);
+    return this.verPedido(usuarioId, pedidoId);
+  }
+
   private dePedido(
     pedido: Pedido,
     minutosEsperaPago: number,
@@ -210,6 +229,8 @@ export class MisPedidosService {
               puedePagar: enPlazo && !esperandoConfirmacion,
               esperandoConfirmacion,
               aviso: AVISO_SENA_NO_REINTEGRABLE,
+              puedeCancelar: true,
+              avisoCancelacion: AVISO_CANCELACION_SIN_CARGO,
             }
           : null,
     };

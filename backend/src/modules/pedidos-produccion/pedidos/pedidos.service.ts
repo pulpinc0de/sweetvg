@@ -46,6 +46,8 @@ export interface DatosNuevoPedido {
 
 /** Por qué se cancela un pedido cuya seña no se pagó a tiempo. */
 export const MOTIVO_SENA_IMPAGA = 'No se pagó la seña a tiempo.';
+export const MOTIVO_DESISTIMIENTO =
+  'El cliente canceló el pedido antes de pagar la seña.';
 
 /** Qué pasó al intentar acreditar la seña de un pedido. */
 export interface ResultadoAcreditacion {
@@ -316,6 +318,61 @@ export class PedidosService {
       pedidoId,
       cancelado,
       null,
+      ahora,
+    );
+    return this.cargarCompleto(manager, pedidoId);
+  }
+
+  /**
+   * El cliente desiste de un pedido que todavía espera la seña: se cancela sin cargo, porque no
+   * pagó nada. Con el pedido bloqueado verifica que sea suyo y que siga esperando la seña (puede
+   * haberse pagado en el medio). Queda anotado quién lo cambió.
+   */
+  async desistirAntesDeLaSena(
+    manager: EntityManager,
+    pedidoId: string,
+    clienteId: string,
+    usuarioId: string,
+    ahora: Date,
+  ): Promise<Pedido> {
+    const pedido = await manager
+      .getRepository(Pedido)
+      .createQueryBuilder('pedido')
+      .innerJoinAndSelect('pedido.estado', 'estado')
+      .innerJoin('pedido.cliente', 'cliente')
+      .setLock('pessimistic_write', undefined, ['pedido'])
+      .where('pedido.id = :pedidoId AND cliente.id = :clienteId', {
+        pedidoId,
+        clienteId,
+      })
+      .getOne();
+    if (!pedido) {
+      throw new ErrorDeNegocio(
+        'No encontramos ese pedido.',
+        404,
+        'NO_ENCONTRADO',
+      );
+    }
+    if (pedido.estado.nombre === NombreEstadoPedido.Cancelado) {
+      throw new ErrorDeNegocio('Este pedido ya está cancelado.', 409);
+    }
+    if (pedido.estado.nombre !== NombreEstadoPedido.PendienteDeSena) {
+      throw new ErrorDeNegocio(
+        'Este pedido ya no espera la seña, así que no se puede cancelar desde acá.',
+        409,
+      );
+    }
+
+    const cancelado = await this.estado(manager, NombreEstadoPedido.Cancelado);
+    await manager.getRepository(Pedido).update(pedidoId, {
+      estado: { id: cancelado.id },
+      motivoCancelacion: MOTIVO_DESISTIMIENTO,
+    });
+    await this.registrarCambioDeEstado(
+      manager,
+      pedidoId,
+      cancelado,
+      usuarioId,
       ahora,
     );
     return this.cargarCompleto(manager, pedidoId);

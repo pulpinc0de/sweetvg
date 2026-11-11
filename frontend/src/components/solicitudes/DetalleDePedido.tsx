@@ -8,7 +8,7 @@ import { Boton } from "@/components/ui/Boton";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
-import { usePagarSena, usePedido, useVerificarSena } from "@/hooks/useSolicitudes";
+import { useCancelarPedido, usePagarSena, usePedido, useVerificarSena } from "@/hooks/useSolicitudes";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearMomento, formatearPrecio } from "@/lib/formatos";
 import type { PedidoPropio } from "@/types/solicitudes";
@@ -162,6 +162,7 @@ function PagoDeSena({
         >
           Verificar el pago ahora
         </Boton>
+        {sena.puedeCancelar && <CancelarPedido pedido={pedido} sena={sena} />}
       </div>
     );
   }
@@ -190,6 +191,8 @@ function PagoDeSena({
         </Alerta>
       )}
 
+      {sena.puedeCancelar && <CancelarPedido pedido={pedido} sena={sena} />}
+
       <Dialogo
         abierto={confirmando}
         titulo="Antes de pagar la seña"
@@ -212,5 +215,52 @@ function PagoDeSena({
         </div>
       </Dialogo>
     </div>
+  );
+}
+
+/** Desistir de un pedido que todavía no se pagó: se cancela sin cargo, previa confirmación. */
+function CancelarPedido({
+  pedido,
+  sena,
+}: {
+  pedido: PedidoPropio;
+  sena: NonNullable<PedidoPropio["sena"]>;
+}) {
+  const [confirmando, setConfirmando] = useState(false);
+  const cancelar = useCancelarPedido(pedido.id);
+  const error = cancelar.error ? comoErrorDeApi(cancelar.error) : null;
+
+  return (
+    <>
+      <div className="flex">
+        <Boton variante="texto" onClick={() => setConfirmando(true)}>
+          Cancelar pedido
+        </Boton>
+      </div>
+      <Dialogo
+        abierto={confirmando}
+        titulo="¿Cancelar el pedido?"
+        alCerrar={() => setConfirmando(false)}
+        bloqueado={cancelar.isPending}
+      >
+        <p>
+          Vas a cancelar el pedido N° {pedido.numero}.
+        </p>
+        <Alerta tono="info">{sena.avisoCancelacion}</Alerta>
+        <Alerta tono="error" mensajes={error?.mensajes ?? []} />
+        <div className="flex flex-wrap justify-end gap-3">
+          <Boton
+            variante="secundario"
+            disabled={cancelar.isPending}
+            onClick={() => setConfirmando(false)}
+          >
+            No, volver
+          </Boton>
+          <Boton variante="peligro" cargando={cancelar.isPending} onClick={() => cancelar.mutate()}>
+            Sí, cancelar el pedido
+          </Boton>
+        </div>
+      </Dialogo>
+    </>
   );
 }

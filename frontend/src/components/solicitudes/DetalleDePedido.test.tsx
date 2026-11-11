@@ -12,6 +12,8 @@ const sena = (cambios = {}) => ({
   puedePagar: true,
   esperandoConfirmacion: false,
   aviso: AVISO,
+  puedeCancelar: true,
+  avisoCancelacion: "Todavía no pagaste la seña, así que el pedido se cancela sin ningún cargo.",
   ...cambios,
 });
 
@@ -224,5 +226,92 @@ describe("DetalleDePedido", () => {
 
     expect(await screen.findByRole("heading", { name: "Pedido N° 21" })).toBeInTheDocument();
     expect(simulado).toHaveBeenCalledTimes(2);
+  });
+
+  describe("cancelar el pedido antes de pagar", () => {
+    it("ofrece cancelar y pide confirmar, explicando que no hay cargo", async () => {
+      const simulado = simularRespuestas(respuesta(pedido()));
+      renderConProveedores(<DetalleDePedido id="p1" />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
+
+      const dialogo = await screen.findByRole("dialog");
+      expect(within(dialogo).getByText(/sin ningún cargo/)).toBeInTheDocument();
+      // Todavía no se pidió nada al servidor: solo se leyó el pedido.
+      expect(simulado).toHaveBeenCalledTimes(1);
+    });
+
+    it("al confirmar cancela y muestra el pedido cancelado con su motivo", async () => {
+      const simulado = simularRespuestas(
+        respuesta(pedido()),
+        respuesta(
+          pedido({
+            estado: "Cancelado",
+            estadoEtiqueta: "Cancelado",
+            mensaje: "El cliente canceló el pedido antes de pagar la seña.",
+            sena: null,
+          }),
+        ),
+      );
+      renderConProveedores(<DetalleDePedido id="p1" />);
+      await userEvent.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
+      const dialogo = await screen.findByRole("dialog");
+
+      await userEvent.click(within(dialogo).getByRole("button", { name: "Sí, cancelar el pedido" }));
+
+      expect(await screen.findByText("El cliente canceló el pedido antes de pagar la seña.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Pagar la seña" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Cancelar pedido" })).not.toBeInTheDocument();
+      expect(simulado.mock.calls[1][0]).toBe("/api/mis-pedidos/pedidos/p1/cancelar");
+      expect(simulado.mock.calls[1][1].method).toBe("POST");
+    });
+
+    it("volver atrás no cancela nada", async () => {
+      const simulado = simularRespuestas(respuesta(pedido()));
+      renderConProveedores(<DetalleDePedido id="p1" />);
+      await userEvent.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
+
+      await userEvent.click(await screen.findByRole("button", { name: "No, volver" }));
+
+      expect(simulado).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("button", { name: "Pagar la seña" })).toBeInTheDocument();
+    });
+
+    it("si el servidor no deja cancelar, muestra el motivo en el diálogo", async () => {
+      simularRespuestas(
+        respuesta(pedido()),
+        errorDelServidor(409, {
+          codigo: "REGLA_DE_NEGOCIO",
+          erroresGenerales: ["Este pedido ya no espera la seña, así que no se puede cancelar desde acá."],
+        }),
+        respuesta(senado()),
+      );
+      renderConProveedores(<DetalleDePedido id="p1" />);
+      await userEvent.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
+      const dialogo = await screen.findByRole("dialog");
+
+      await userEvent.click(within(dialogo).getByRole("button", { name: "Sí, cancelar el pedido" }));
+
+      expect(await within(dialogo).findByRole("alert")).toHaveTextContent("ya no espera la seña");
+    });
+
+    it("mientras espera la confirmación de un pago también se puede cancelar", async () => {
+      simularRespuestas(
+        respuesta(pedido({ sena: sena({ puedePagar: false, esperandoConfirmacion: true }) })),
+        errorDelServidor(503, { erroresGenerales: ["No pudimos comunicarnos con MercadoPago."] }),
+      );
+      renderConProveedores(<DetalleDePedido id="p1" />);
+
+      expect(await screen.findByRole("button", { name: "Cancelar pedido" })).toBeInTheDocument();
+    });
+
+    it("si el servidor no lo permite (no hay seña pendiente), no ofrece cancelar", async () => {
+      simularRespuestas(respuesta(senado()));
+      renderConProveedores(<DetalleDePedido id="p1" />);
+
+      await screen.findByText("Señado");
+
+      expect(screen.queryByRole("button", { name: "Cancelar pedido" })).not.toBeInTheDocument();
+    });
   });
 });

@@ -8,6 +8,7 @@ import { ConfiguracionModule } from '../../reportes-automatizaciones/configuraci
 import { EmpleadosModule } from '../../seguridad-acceso/empleados/empleados.module';
 import { CarritoModule } from '../carrito/carrito.module';
 import { ComprasModule } from '../compras/compras.module';
+import { PagosOnlineModule } from '../pagos-online/pagos-online.module';
 import { MisPedidosController } from './mis-pedidos.controller';
 import { MisPedidosService } from './mis-pedidos.service';
 import { SolicitudesController } from './solicitudes.controller';
@@ -24,6 +25,7 @@ import { SolicitudesService } from './solicitudes.service';
     SolicitudesNegocioModule,
     CarritoModule,
     PedidosModule,
+    PagosOnlineModule,
   ],
   controllers: [SolicitudesController, MisPedidosController],
   providers: [SolicitudesService, MisPedidosService],

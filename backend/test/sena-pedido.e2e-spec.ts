@@ -638,6 +638,108 @@ describe('Seña de un pedido (e2e)', () => {
     });
   });
 
+  describe('desistir antes de pagar la seña', () => {
+    const desistir = (pedidoId: string, token = tokenA) =>
+      http()
+        .post(`/api/mis-pedidos/pedidos/${pedidoId}/cancelar`)
+        .set(como(token));
+
+    it('hace falta tener sesión', async () => {
+      const pedido = await crearPedido();
+
+      await http()
+        .post(`/api/mis-pedidos/pedidos/${pedido.id}/cancelar`)
+        .expect(401);
+    });
+
+    it('cancela el pedido sin cargo, anota al cliente como quien lo hizo y devuelve el pedido', async () => {
+      const pedido = await crearPedido();
+
+      const { body } = await desistir(pedido.id).expect(200);
+
+      expect(body).toMatchObject({
+        estado: 'Cancelado',
+        estadoEtiqueta: 'Cancelado',
+        montoAbonado: 0,
+        sena: null,
+        mensaje: 'El cliente canceló el pedido antes de pagar la seña.',
+      });
+      const actual = await verPedido(pedido.id);
+      expect(actual.estado.nombre).toBe(NombreEstadoPedido.Cancelado);
+      expect(actual.ordenDeProduccion).toBeNull();
+      const cambio = actual.cambios.find(
+        (c) => c.estado.nombre === NombreEstadoPedido.Cancelado,
+      );
+      expect(cambio?.usuario).not.toBeNull();
+      // No se cobró nada.
+      expect(await pagosDe(pedido.id)).toHaveLength(0);
+    });
+
+    it('después de cancelar, la seña ya no se puede pagar', async () => {
+      const pedido = await crearPedido();
+      await desistir(pedido.id).expect(200);
+
+      const { body } = await pagarSena(pedido.id).expect(409);
+
+      expect(body.erroresGenerales[0]).toContain('se canceló');
+    });
+
+    it('no deja cancelar el pedido de otro cliente', async () => {
+      const pedido = await crearPedido();
+
+      await desistir(pedido.id, tokenB).expect(404);
+
+      expect((await verPedido(pedido.id)).estado.nombre).toBe(
+        NombreEstadoPedido.PendienteDeSena,
+      );
+    });
+
+    it('si había un cobro abierto, cierra la orden para que no se pueda pagar después', async () => {
+      const pedido = await crearPedido();
+      await pagarSena(pedido.id).expect(200);
+      mercadoPagoInforma({ ...pagada(0), estado: 'pendiente' });
+
+      await desistir(pedido.id).expect(200);
+
+      expect(mercadoPago.canceladas).toContain(mercadoPago.ultimaOrden);
+      expect((await verPedido(pedido.id)).estado.nombre).toBe(
+        NombreEstadoPedido.Cancelado,
+      );
+    });
+
+    it('si el cliente ya había pagado y el aviso no llegó, no cancela: el pedido queda señado', async () => {
+      const pedido = await crearPedido();
+      await pagarSena(pedido.id).expect(200);
+      mercadoPagoInforma(pagada());
+
+      const { body } = await desistir(pedido.id).expect(409);
+
+      expect(body.erroresGenerales[0]).toContain('ya no espera la seña');
+      expect((await verPedido(pedido.id)).estado.nombre).toBe(
+        NombreEstadoPedido.Senado,
+      );
+    });
+
+    it('un pedido ya señado no se cancela desde acá', async () => {
+      const pedido = await crearPedido({ estado: NombreEstadoPedido.Senado });
+
+      await desistir(pedido.id).expect(409);
+
+      expect((await verPedido(pedido.id)).estado.nombre).toBe(
+        NombreEstadoPedido.Senado,
+      );
+    });
+
+    it('un pedido ya cancelado avisa que ya está cancelado', async () => {
+      const pedido = await crearPedido();
+      await desistir(pedido.id).expect(200);
+
+      const { body } = await desistir(pedido.id).expect(409);
+
+      expect(body.erroresGenerales).toEqual(['Este pedido ya está cancelado.']);
+    });
+  });
+
   describe('Mis Pedidos', () => {
     it('muestra el pedido pendiente de seña con lo necesario para pagarla', async () => {
       const pedido = await crearPedido();
@@ -663,7 +765,9 @@ describe('Seña de un pedido (e2e)', () => {
         puedePagar: true,
         esperandoConfirmacion: false,
         aviso: 'Si cancelás este pedido, la seña abonada no será reintegrada.',
+        puedeCancelar: true,
       });
+      expect(fila.sena.avisoCancelacion).toContain('sin ningún cargo');
     });
 
     it('mientras el pago espera su confirmación no deja pagar de nuevo', async () => {

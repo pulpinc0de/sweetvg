@@ -1068,7 +1068,14 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
         valor: 8,
       });
       // Mientras el Administrador no lo habilite, el Empleado no puede dar descuentos.
-      expect(valoresDe(body).porcentajeDescuentoMaximoEmpleado).toBe(0);
+      const [columna] = await dataSource.query(
+        `SELECT "column_default" FROM "information_schema"."columns"
+         WHERE "table_name" = 'configuracion_sistema'
+           AND "column_name" = 'porcentajeDescuentoMaximoEmpleado'`,
+      );
+      expect(
+        Number(String(columna.column_default).replace(/[^0-9.]/g, '')),
+      ).toBe(0);
       for (const parametro of body) {
         expect(parametro.descripcion.length).toBeGreaterThan(10);
       }

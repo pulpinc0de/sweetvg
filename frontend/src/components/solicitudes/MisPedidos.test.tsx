@@ -41,6 +41,8 @@ const pedido = (cambios = {}) => ({
     puedePagar: true,
     esperandoConfirmacion: false,
     aviso: "Si cancelás este pedido, la seña abonada no será reintegrada.",
+    puedeCancelar: true,
+    avisoCancelacion: "Todavía no pagaste la seña, así que el pedido se cancela sin ningún cargo.",
   },
   ...cambios,
 });

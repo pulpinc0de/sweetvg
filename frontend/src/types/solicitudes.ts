@@ -181,6 +181,10 @@ export interface SenaPropia {
   esperandoConfirmacion: boolean;
   /** El aviso que el cliente tiene que ver antes de pagar. */
   aviso: string;
+  /** Mientras no pagó la seña, el cliente puede desistir del pedido: se cancela sin cargo. */
+  puedeCancelar: boolean;
+  /** Lo que se le explica antes de confirmar que cancela. */
+  avisoCancelacion: string;
 }
 
 /** El cobro de la seña, listo para mandar al cliente al checkout. */

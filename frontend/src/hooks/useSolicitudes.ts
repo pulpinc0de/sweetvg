@@ -163,6 +163,20 @@ export function usePagarSena(id: string) {
   });
 }
 
+/** El cliente desiste de un pedido que espera la seña: se cancela sin cargo. */
+export function useCancelarPedido(id: string) {
+  const clienteDeConsultas = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<PedidoPropio>(`mis-pedidos/pedidos/${id}/cancelar`, { metodo: "POST" }),
+    onSuccess: (pedido) => {
+      clienteDeConsultas.setQueryData(clavePedido(id), pedido);
+      void clienteDeConsultas.invalidateQueries({ queryKey: ["mis-pedidos"] });
+    },
+    // Si el servidor la rechazó (por ejemplo, la seña se acreditó justo antes), el pedido cambió.
+    onError: () => void clienteDeConsultas.invalidateQueries({ queryKey: clavePedido(id) }),
+  });
+}
+
 /** Para cuando la confirmación no llegó: le pide al servidor que consulte cómo quedó el pago. */
 export function useVerificarSena(id: string) {
   const clienteDeConsultas = useQueryClient();

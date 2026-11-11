@@ -68,7 +68,7 @@ import {
   pesosPorPiso,
   PRESENTACION_POR_KILO,
   PRODUCTO_DE_CUBIERTA,
-} from './solicitudes.opciones';
+} from '../../pedidos-produccion/solicitudes-negocio/solicitudes.opciones';
 import {
   calcularLineaDeMesaDulce,
   calcularSena,
@@ -81,7 +81,7 @@ import {
   PORCIONES_POR_KILO,
   precioPorUnidad,
   sumarSubtotales,
-} from './solicitudes.calculos';
+} from '../../pedidos-produccion/solicitudes-negocio/solicitudes.calculos';
 
 import { detectarImagen, type ArchivoSubido } from './solicitudes.imagenes';
 

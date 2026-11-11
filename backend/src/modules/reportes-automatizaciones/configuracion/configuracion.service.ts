@@ -24,6 +24,16 @@ export class ConfiguracionService {
     return this.configuracion.findOneByOrFail({ id: ID_CONFIGURACION });
   }
 
+  /** Cambia el valor de la hora de trabajo con el que se estiman las tortas. */
+  async actualizarCostoManoObraHora(
+    valor: number,
+  ): Promise<ConfiguracionSistema> {
+    await this.configuracion.update(ID_CONFIGURACION, {
+      costoManoObraHora: valor,
+    });
+    return this.obtener();
+  }
+
   /** Los tramos de atención, por día de la semana y hora. */
   horariosDeAtencion(): Promise<HorarioAtencion[]> {
     return this.horarios.find({

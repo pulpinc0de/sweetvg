@@ -2,7 +2,7 @@ import { multiplicarMonto, sumarMontos } from '../../../common/utils/dinero';
 import {
   TipoPedido,
   type TipoPedido as TipoPedidoTipo,
-} from '../../pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
+} from './entities/solicitud-pedido-online.entity';
 
 /** Por cada persona se calculan 100 g de torta: 10 porciones por kilo. */
 export const PORCIONES_POR_KILO = 10;
@@ -98,4 +98,59 @@ export function calcularSena(total: number, porcentaje: number): number {
 /** Hasta cuándo tiene el negocio para responder: días corridos desde el envío. */
 export function fechaLimiteDeRespuesta(enviada: Date, plazoDias: number): Date {
   return new Date(enviada.getTime() + plazoDias * MS_POR_DIA);
+}
+
+export interface CostosDeTorta {
+  costoDiseno: number;
+  montoInsumosEspeciales: number;
+  horasManoObra: number;
+}
+
+export interface Presupuesto {
+  /** Horas de trabajo por el valor de la hora vigente. */
+  manoObra: number;
+  /** Diseño + insumos especiales + mano de obra (lo que el negocio suma al precio base). */
+  subtotalEstimacion: number;
+  /** Peso por precio del kilo, más la estimación. Cero si no hay torta. */
+  totalTorta: number;
+  totalMesaDulce: number;
+  total: number;
+  sena: number;
+  saldo: number;
+}
+
+/**
+ * El precio de un pedido: la torta (precio base más lo que estima el negocio) y la mesa dulce,
+ * con la seña y el saldo. Sin torta (`precioBaseTorta` nulo) no hay estimación.
+ */
+export function calcularPresupuesto(datos: {
+  precioBaseTorta: number | null;
+  costos: CostosDeTorta | null;
+  valorHora: number;
+  subtotalMesaDulce: number | null;
+  porcentajeSena: number;
+}): Presupuesto {
+  const { precioBaseTorta, costos, valorHora, subtotalMesaDulce } = datos;
+  const manoObra = costos
+    ? redondearCentavos(costos.horasManoObra * valorHora)
+    : 0;
+  const subtotalEstimacion = costos
+    ? sumarMontos([costos.costoDiseno, costos.montoInsumosEspeciales, manoObra])
+    : 0;
+  const totalTorta =
+    precioBaseTorta === null
+      ? 0
+      : sumarMontos([precioBaseTorta, subtotalEstimacion]);
+  const totalMesaDulce = subtotalMesaDulce ?? 0;
+  const total = sumarMontos([totalTorta, totalMesaDulce]);
+  const sena = calcularSena(total, datos.porcentajeSena);
+  return {
+    manoObra,
+    subtotalEstimacion,
+    totalTorta,
+    totalMesaDulce,
+    total,
+    sena,
+    saldo: sumarMontos([total, -sena]),
+  };
 }

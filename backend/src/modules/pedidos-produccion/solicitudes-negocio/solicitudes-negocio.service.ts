@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, IsNull, Not, Repository } from 'typeorm';
+import {
+  EntityManager,
+  In,
+  IsNull,
+  MoreThanOrEqual,
+  Not,
+  Repository,
+} from 'typeorm';
 import type { Cliente } from '../../clientes/entities/cliente.entity';
 import type { ModalidadProducto } from '../../inventario-catalogo/productos/entities/modalidad-producto.entity';
 import type { Producto } from '../../inventario-catalogo/productos/entities/producto.entity';
@@ -11,6 +18,8 @@ import type {
   TamanoTorta,
 } from '../pedidos/entities/piso-torta.entity';
 import { PisoTorta } from '../pedidos/entities/piso-torta.entity';
+import type { Usuario } from '../../seguridad-acceso/empleados/entities/usuario.entity';
+import { PedidosService } from '../pedidos/pedidos.service';
 import { ItemSolicitud } from './entities/item-solicitud.entity';
 import {
   EstadoSolicitud,
@@ -51,11 +60,11 @@ export interface DatosDeSolicitud {
   }[];
 }
 
-/** Las solicitudes que todavía cuentan para el límite de pedidos personalizados del cliente. */
-const ESTADOS_ACTIVOS: EstadoSolicitud[] = [
-  EstadoSolicitud.Pendiente,
-  EstadoSolicitud.Confirmada,
-];
+/**
+ * Las solicitudes que todavía cuentan para el límite de pedidos personalizados del cliente. Una
+ * solicitud confirmada ya es un pedido, que se cuenta aparte mientras siga en curso.
+ */
+const ESTADOS_ACTIVOS: EstadoSolicitud[] = [EstadoSolicitud.Pendiente];
 
 const RELACIONES_COMPLETAS = {
   items: { producto: true, modalidad: true },
@@ -71,6 +80,7 @@ export class SolicitudesNegocioService {
   constructor(
     @InjectRepository(SolicitudPedidoOnline)
     private readonly solicitudes: Repository<SolicitudPedidoOnline>,
+    private readonly pedidos: PedidosService,
   ) {}
 
   /**
@@ -86,14 +96,18 @@ export class SolicitudesNegocioService {
     ]);
   }
 
-  /** Cuántas solicitudes del cliente siguen en curso (pendientes o confirmadas). */
-  contarActivasDelCliente(
+  /** Cuántos pedidos personalizados tiene en curso el cliente: solicitudes pendientes y pedidos sin entregar ni cancelar. */
+  async contarActivasDelCliente(
     manager: EntityManager,
     clienteId: string,
   ): Promise<number> {
-    return manager.getRepository(SolicitudPedidoOnline).count({
-      where: { cliente: { id: clienteId }, estado: In(ESTADOS_ACTIVOS) },
-    });
+    const [solicitudes, pedidos] = await Promise.all([
+      manager.getRepository(SolicitudPedidoOnline).count({
+        where: { cliente: { id: clienteId }, estado: In(ESTADOS_ACTIVOS) },
+      }),
+      this.pedidos.contarActivosDelCliente(manager, clienteId),
+    ]);
+    return solicitudes + pedidos;
   }
 
   /** Guarda la solicitud con sus pisos e ítems, en estado "Pendiente". */
@@ -204,6 +218,82 @@ export class SolicitudesNegocioService {
           : [],
       ),
     );
+  }
+
+  /** Las solicitudes pendientes que todavía están en plazo, de la que se envió antes a la que se envió después. */
+  listarPendientesEnPlazo(ahora: Date): Promise<SolicitudPedidoOnline[]> {
+    return this.solicitudes.find({
+      where: {
+        estado: EstadoSolicitud.Pendiente,
+        fechaLimiteRespuesta: MoreThanOrEqual(ahora),
+      },
+      relations: { cliente: { persona: true } },
+      order: { fechaSolicitud: 'ASC' },
+    });
+  }
+
+  /** Una solicitud con todo lo que hace falta para revisarla: cliente, pisos y productos. */
+  buscarCompleta(id: string): Promise<SolicitudPedidoOnline | null> {
+    return this.solicitudes.findOne({
+      where: { id },
+      relations: {
+        cliente: { persona: true },
+        items: { producto: true, modalidad: true },
+        pisos: true,
+      },
+      order: { pisos: { numeroPiso: 'ASC' } },
+    });
+  }
+
+  /**
+   * Toma la solicitud para procesarla y frena a cualquier otro que quiera hacerlo al mismo tiempo
+   * hasta que termine la transacción. Devuelve null si ya no está pendiente (alguien más la procesó).
+   */
+  async tomarPendiente(
+    manager: EntityManager,
+    id: string,
+  ): Promise<SolicitudPedidoOnline | null> {
+    const solicitud = await manager
+      .getRepository(SolicitudPedidoOnline)
+      .findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+    return solicitud?.estado === EstadoSolicitud.Pendiente ? solicitud : null;
+  }
+
+  /** La solicitud queda confirmada por este usuario y a esta hora. */
+  async marcarConfirmada(
+    manager: EntityManager,
+    id: string,
+    usuarioId: string,
+    ahora: Date,
+  ): Promise<void> {
+    await manager.getRepository(SolicitudPedidoOnline).update(id, {
+      estado: EstadoSolicitud.Confirmada,
+      procesadaPor: { id: usuarioId } as Usuario,
+      fechaProcesamiento: ahora,
+    });
+  }
+
+  /** La solicitud queda rechazada, con su motivo, por este usuario y a esta hora. */
+  async marcarRechazada(
+    manager: EntityManager,
+    id: string,
+    datos: {
+      usuarioId: string;
+      ahora: Date;
+      motivo: string;
+      mensaje: string | null;
+    },
+  ): Promise<void> {
+    await manager.getRepository(SolicitudPedidoOnline).update(id, {
+      estado: EstadoSolicitud.Rechazada,
+      procesadaPor: { id: datos.usuarioId } as Usuario,
+      fechaProcesamiento: datos.ahora,
+      motivoRechazo: datos.motivo,
+      mensajeRechazo: datos.mensaje,
+    });
   }
 
   /** Las solicitudes de un cliente, de la más reciente a la más antigua. */

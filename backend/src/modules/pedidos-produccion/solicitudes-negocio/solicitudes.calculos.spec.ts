@@ -1,5 +1,6 @@
 import {
   calcularLineaDeMesaDulce,
+  calcularPresupuesto,
   calcularSena,
   calcularTorta,
   fechaLimiteDeRespuesta,
@@ -109,6 +110,101 @@ describe('solicitudes.calculos', () => {
       );
 
       expect(limite).toEqual(new Date('2026-11-12T15:30:00Z'));
+    });
+  });
+
+  describe('calcularPresupuesto', () => {
+    it('una torta suma al precio base el diseño, los insumos especiales y la mano de obra', () => {
+      const presupuesto = calcularPresupuesto({
+        precioBaseTorta: 152000,
+        costos: {
+          costoDiseno: 8000,
+          montoInsumosEspeciales: 5000,
+          horasManoObra: 3,
+        },
+        valorHora: 4000,
+        subtotalMesaDulce: null,
+        porcentajeSena: 50,
+      });
+
+      expect(presupuesto).toEqual({
+        manoObra: 12000,
+        subtotalEstimacion: 25000,
+        totalTorta: 177000,
+        totalMesaDulce: 0,
+        total: 177000,
+        sena: 88500,
+        saldo: 88500,
+      });
+    });
+
+    it('las horas pueden tener decimales y la mano de obra se redondea al centavo', () => {
+      const presupuesto = calcularPresupuesto({
+        precioBaseTorta: 38000,
+        costos: {
+          costoDiseno: 0,
+          montoInsumosEspeciales: 0,
+          horasManoObra: 1.5,
+        },
+        valorHora: 3333.33,
+        subtotalMesaDulce: null,
+        porcentajeSena: 50,
+      });
+
+      expect(presupuesto.manoObra).toBe(5000);
+      expect(presupuesto.total).toBe(43000);
+    });
+
+    it('una mesa dulce sola no tiene estimación: el total sale de los productos', () => {
+      const presupuesto = calcularPresupuesto({
+        precioBaseTorta: null,
+        costos: null,
+        valorHora: 4000,
+        subtotalMesaDulce: 21600,
+        porcentajeSena: 50,
+      });
+
+      expect(presupuesto).toMatchObject({
+        manoObra: 0,
+        subtotalEstimacion: 0,
+        totalTorta: 0,
+        total: 21600,
+        sena: 10800,
+        saldo: 10800,
+      });
+    });
+
+    it('una torta con mesa dulce suma las dos partes', () => {
+      const presupuesto = calcularPresupuesto({
+        precioBaseTorta: 76000,
+        costos: {
+          costoDiseno: 4000,
+          montoInsumosEspeciales: 0,
+          horasManoObra: 2,
+        },
+        valorHora: 4000,
+        subtotalMesaDulce: 10800,
+        porcentajeSena: 50,
+      });
+
+      expect(presupuesto.totalTorta).toBe(88000);
+      expect(presupuesto.total).toBe(98800);
+      expect(presupuesto.sena).toBe(49400);
+    });
+
+    it('la seña y el saldo siempre suman el total, aunque haya que redondear', () => {
+      const presupuesto = calcularPresupuesto({
+        precioBaseTorta: 100.01,
+        costos: null,
+        valorHora: 0,
+        subtotalMesaDulce: null,
+        porcentajeSena: 50,
+      });
+
+      expect(presupuesto.sena + presupuesto.saldo).toBeCloseTo(
+        presupuesto.total,
+        2,
+      );
     });
   });
 });

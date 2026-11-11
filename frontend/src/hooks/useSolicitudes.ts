@@ -12,6 +12,7 @@ import type {
   ImagenSubida,
   OpcionesDeSolicitud,
   PedidoPropio,
+  SenaIniciada,
   Solicitud,
   TipoPedido,
 } from "@/types/solicitudes";
@@ -131,5 +132,57 @@ export function useMisPedidos() {
   return useQuery({
     queryKey: ["mis-pedidos"] as const,
     queryFn: ({ signal }) => api<PedidoPropio[]>("mis-pedidos", { signal }),
+  });
+}
+
+const clavePedido = (id: string) => ["pedido", id] as const;
+
+/** Cada cuánto se vuelve a preguntar si la seña ya se confirmó, mientras se la espera. */
+const ESPERA_ENTRE_CONSULTAS_MS = 4_000;
+
+/**
+ * Un pedido propio con su estado, su seña y su plazo de cancelación. Mientras el servidor informa
+ * que espera la confirmación del pago, le pide que consulte a MercadoPago y vuelve a preguntar
+ * cada pocos segundos: así no se depende de que llegue la notificación (webhook).
+ */
+export function usePedido(id: string) {
+  return useQuery({
+    queryKey: clavePedido(id),
+    queryFn: async ({ signal }) => {
+      let pedido = await api<PedidoPropio>(`mis-pedidos/pedidos/${id}`, { signal });
+      if (pedido.sena?.esperandoConfirmacion) {
+        try {
+          await api<void>(`pagos-online/pedidos/${id}/verificar-sena`, { metodo: "POST", signal });
+          pedido = await api<PedidoPropio>(`mis-pedidos/pedidos/${id}`, { signal });
+        } catch {
+          // Si la consulta falla (por ejemplo, MercadoPago no responde), se sigue con lo que había.
+        }
+      }
+      return pedido;
+    },
+    refetchInterval: (consulta) =>
+      consulta.state.data?.sena?.esperandoConfirmacion ? ESPERA_ENTRE_CONSULTAS_MS : false,
+  });
+}
+
+/** Inicia el pago de la seña: el servidor revisa todo y devuelve la dirección del checkout. */
+export function usePagarSena(id: string) {
+  const clienteDeConsultas = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<SenaIniciada>(`pagos-online/pedidos/${id}/sena`, { metodo: "POST" }),
+    // Si el servidor la rechazó (plazo vencido, ya pagada…), el pedido cambió: se vuelve a leer.
+    onError: () => void clienteDeConsultas.invalidateQueries({ queryKey: clavePedido(id) }),
+  });
+}
+
+/** Para cuando la confirmación no llegó: le pide al servidor que consulte cómo quedó el pago. */
+export function useVerificarSena(id: string) {
+  const clienteDeConsultas = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>(`pagos-online/pedidos/${id}/verificar-sena`, { metodo: "POST" }),
+    onSuccess: () => {
+      void clienteDeConsultas.invalidateQueries({ queryKey: clavePedido(id) });
+      void clienteDeConsultas.invalidateQueries({ queryKey: ["mis-pedidos"] });
+    },
   });
 }

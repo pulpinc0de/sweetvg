@@ -1,0 +1,228 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
+import { DetalleDePedido } from "./DetalleDePedido";
+
+const AVISO = "Si cancelás este pedido, la seña abonada no será reintegrada.";
+
+const sena = (cambios = {}) => ({
+  monto: 20000,
+  fechaLimite: "2026-11-13T12:00:00.000Z",
+  puedePagar: true,
+  esperandoConfirmacion: false,
+  aviso: AVISO,
+  ...cambios,
+});
+
+const pedido = (cambios = {}) => ({
+  tipo: "Pedido",
+  id: "p1",
+  numero: 21,
+  tipoEtiqueta: "Torta personalizada",
+  fechaRetiro: "2026-12-05T12:00:00.000Z",
+  montoTotal: 40000,
+  montoAbonado: 0,
+  estado: "PendienteDeSena",
+  estadoEtiqueta: "Pendiente de seña",
+  mensaje: "Confirmamos tu pedido. Pagá la seña antes del viernes.",
+  puedeReenviar: false,
+  reenviadaComo: null,
+  saldoPendiente: 40000,
+  fechaLimiteCancelacion: null,
+  sena: sena(),
+  ...cambios,
+});
+
+const senado = (cambios = {}) =>
+  pedido({
+    estado: "Senado",
+    estadoEtiqueta: "Señado",
+    montoAbonado: 20000,
+    saldoPendiente: 20000,
+    fechaLimiteCancelacion: "2026-11-12T12:00:00.000Z",
+    mensaje: `Recibimos tu seña. ${AVISO}`,
+    sena: null,
+    ...cambios,
+  });
+
+const respuesta = (cuerpo: unknown) => ({ status: 200, cuerpo });
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe("DetalleDePedido", () => {
+  it("muestra la carga y después el pedido con los montos y el retiro que informa el servidor", async () => {
+    simularRespuestas(respuesta(pedido()));
+    renderConProveedores(<DetalleDePedido id="p1" />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("Buscando tu pedido");
+    expect(await screen.findByRole("heading", { name: "Pedido N° 21" })).toBeInTheDocument();
+    expect(screen.getByText("Pendiente de seña")).toBeInTheDocument();
+    expect(screen.getByText("Confirmamos tu pedido. Pagá la seña antes del viernes.")).toBeInTheDocument();
+    // El total y el saldo: todavía no se pagó nada.
+    expect(screen.getAllByText(/40\.000/, { selector: "dd" })).toHaveLength(2);
+    // El retiro se muestra en hora de Argentina (12:00 UTC = 09:00).
+    expect(screen.getByText("05/12/2026 09:00 hs")).toBeInTheDocument();
+  });
+
+  it("un pedido que espera la seña la muestra con su plazo y el aviso de que no se reintegra", async () => {
+    simularRespuestas(respuesta(pedido()));
+    renderConProveedores(<DetalleDePedido id="p1" />);
+
+    expect(await screen.findByRole("heading", { name: "Seña para reservar tu pedido" })).toBeInTheDocument();
+    expect(screen.getByText(AVISO)).toBeInTheDocument();
+    expect(screen.getByText(/Hasta el 13\/11\/2026 09:00 hs/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pagar la seña" })).toBeEnabled();
+  });
+
+  it("antes de ir a pagar pide confirmar, con el aviso a la vista, y recién entonces inicia el pago", async () => {
+    const irAPagar = vi.fn();
+    const simulado = simularRespuestas(
+      respuesta(pedido()),
+      respuesta({
+        pedidoId: "p1",
+        numeroPedido: 21,
+        montoSena: 20000,
+        urlPago: "https://mercadopago.example/checkout/sena",
+      }),
+    );
+    renderConProveedores(<DetalleDePedido id="p1" alRedirigir={irAPagar} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Pagar la seña" }));
+
+    const dialogo = await screen.findByRole("dialog");
+    expect(within(dialogo).getByText(AVISO)).toBeInTheDocument();
+    // Todavía no se pidió nada al servidor: solo se leyó el pedido.
+    expect(simulado).toHaveBeenCalledTimes(1);
+    expect(irAPagar).not.toHaveBeenCalled();
+
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Entiendo, ir a pagar" }));
+
+    await vi.waitFor(() => expect(irAPagar).toHaveBeenCalledWith("https://mercadopago.example/checkout/sena"));
+    expect(simulado.mock.calls[1][0]).toBe("/api/pagos-online/pedidos/p1/sena");
+    expect(simulado.mock.calls[1][1].method).toBe("POST");
+  });
+
+  it("si el servidor rechaza el pago, muestra el motivo y no redirige", async () => {
+    const irAPagar = vi.fn();
+    simularRespuestas(
+      respuesta(pedido()),
+      errorDelServidor(409, {
+        codigo: "CONFLICTO",
+        erroresGenerales: ["El plazo para pagar la seña ya venció."],
+      }),
+      respuesta(pedido({ sena: sena({ puedePagar: false }) })),
+    );
+    renderConProveedores(<DetalleDePedido id="p1" alRedirigir={irAPagar} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Pagar la seña" }));
+
+    const dialogo = await screen.findByRole("dialog");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Entiendo, ir a pagar" }));
+
+    expect(await within(dialogo).findByRole("alert")).toHaveTextContent(
+      "El plazo para pagar la seña ya venció.",
+    );
+    expect(irAPagar).not.toHaveBeenCalled();
+  });
+
+  it("el cliente puede volver atrás sin pagar", async () => {
+    const simulado = simularRespuestas(respuesta(pedido()));
+    renderConProveedores(<DetalleDePedido id="p1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Pagar la seña" }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Volver" }));
+
+    expect(simulado).toHaveBeenCalledTimes(1);
+  });
+
+  it("si el plazo de la seña venció, no deja pagarla y lo explica", async () => {
+    simularRespuestas(respuesta(pedido({ sena: sena({ puedePagar: false }) })));
+    renderConProveedores(<DetalleDePedido id="p1" />);
+
+    expect(await screen.findByText(/El plazo para pagar la seña venció/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pagar la seña" })).not.toBeInTheDocument();
+  });
+
+  it("mientras espera la confirmación pide al servidor que verifique el pago y se actualiza cuando se acredita", async () => {
+    const simulado = simularRespuestas(
+      respuesta(pedido({ sena: sena({ puedePagar: false, esperandoConfirmacion: true }) })),
+      respuesta(undefined),
+      respuesta(senado()),
+    );
+    renderConProveedores(<DetalleDePedido id="p1" />);
+
+    // En la primera vuelta ya se acreditó: no hace falta esperar a la notificación.
+    expect(await screen.findByText("Señado")).toBeInTheDocument();
+    expect(simulado.mock.calls[1][0]).toBe("/api/pagos-online/pedidos/p1/verificar-sena");
+    expect(simulado.mock.calls[1][1].method).toBe("POST");
+    expect(screen.queryByText(/esperando la confirmación/)).not.toBeInTheDocument();
+  });
+
+  it("si la verificación falla, sigue mostrando la espera sin un error", async () => {
+    simularRespuestas(
+      respuesta(pedido({ sena: sena({ puedePagar: false, esperandoConfirmacion: true }) })),
+      errorDelServidor(503, { erroresGenerales: ["No pudimos comunicarnos con MercadoPago."] }),
+    );
+    renderConProveedores(<DetalleDePedido id="p1" />);
+
+    expect(await screen.findByText(/esperando la confirmación de tu pago/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("un pedido señado confirma lo abonado, el saldo y hasta cuándo se puede cancelar, sin ofrecer pagar la seña", async () => {
+    simularRespuestas(respuesta(senado()));
+    renderConProveedores(<DetalleDePedido id="p1" />);
+
+    expect(await screen.findByText("Señado")).toBeInTheDocument();
+    expect(screen.getByText(/Recibimos tu seña/)).toBeInTheDocument();
+    expect(screen.getByText("Saldo a pagar al retirar")).toBeInTheDocument();
+    expect(screen.getByText("12/11/2026 09:00 hs")).toBeInTheDocument();
+    expect(screen.getByText(/no será reintegrada/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pagar la seña" })).not.toBeInTheDocument();
+  });
+
+  it("un pedido cancelado muestra el motivo y no ofrece pagar ni cancelar", async () => {
+    simularRespuestas(
+      respuesta(
+        pedido({
+          estado: "Cancelado",
+          estadoEtiqueta: "Cancelado",
+          mensaje: "No se pagó la seña a tiempo.",
+          saldoPendiente: 40000,
+          sena: null,
+        }),
+      ),
+    );
+    renderConProveedores(<DetalleDePedido id="p1" />);
+
+    expect(await screen.findByText("No se pagó la seña a tiempo.")).toBeInTheDocument();
+    expect(screen.queryByText("Saldo a pagar al retirar")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pagar la seña" })).not.toBeInTheDocument();
+  });
+
+  it("un pedido que no existe no ofrece reintentar", async () => {
+    simularRespuestas(
+      errorDelServidor(404, { codigo: "NO_ENCONTRADO", erroresGenerales: ["No encontramos ese pedido."] }),
+    );
+    renderConProveedores(<DetalleDePedido id="otro" />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("No encontramos ese pedido.");
+    expect(screen.queryByRole("button", { name: "Intentar de nuevo" })).not.toBeInTheDocument();
+  });
+
+  it("si falla la carga, muestra el mensaje del servidor y deja reintentar", async () => {
+    const simulado = simularRespuestas(
+      errorDelServidor(500, { erroresGenerales: ["No pudimos cargar tu pedido."] }),
+      respuesta(pedido()),
+    );
+    renderConProveedores(<DetalleDePedido id="p1" />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos cargar tu pedido.");
+    await userEvent.click(screen.getByRole("button", { name: "Intentar de nuevo" }));
+
+    expect(await screen.findByRole("heading", { name: "Pedido N° 21" })).toBeInTheDocument();
+    expect(simulado).toHaveBeenCalledTimes(2);
+  });
+});

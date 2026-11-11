@@ -2,6 +2,7 @@ import dataSource from '../data-source';
 import { administradorSeed } from './administrador.seed';
 import { catalogoSeed } from './catalogo.seed';
 import { configuracionSeed } from './configuracion.seed';
+import { estadosPedidoSeed } from './estados-pedido.seed';
 import { mediosPagoSeed } from './medios-pago.seed';
 import { rolesSeed } from './roles.seed';
 import { Seed } from './seed.interface';
@@ -12,6 +13,7 @@ const seeds: Seed[] = [
   administradorSeed,
   configuracionSeed,
   mediosPagoSeed,
+  estadosPedidoSeed,
   catalogoSeed,
 ];
 

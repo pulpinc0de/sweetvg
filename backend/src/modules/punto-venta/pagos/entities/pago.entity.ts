@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { transformadorNumerico } from '../../../../common/utils/dinero';
+import { Pedido } from '../../../pedidos-produccion/pedidos/entities/pedido.entity';
 import { Venta } from '../../ventas/entities/venta.entity';
 import { MedioPago } from './medio-pago.entity';
 
@@ -27,12 +28,10 @@ export const EstadoPago = {
 } as const;
 export type EstadoPago = (typeof EstadoPago)[keyof typeof EstadoPago];
 
-/**
- * Un pago pertenece a una venta o (más adelante) a un pedido, nunca a ambos. Por ahora solo
- * está la venta; la relación con el pedido y la regla de exclusión llegan con los pedidos.
- */
+/** Un pago pertenece a una venta o a un pedido (la seña o el saldo), nunca a ambos ni a ninguno. */
 @Entity('pago')
 @Check('"monto" > 0')
+@Check('("ventaId" IS NULL) <> ("pedidoId" IS NULL)')
 export class Pago {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -81,4 +80,11 @@ export class Pago {
   })
   @JoinColumn({ name: 'ventaId' })
   venta!: Venta | null;
+
+  /** El pedido del que este pago es la seña o el saldo. */
+  @ManyToOne(() => Pedido, (pedido) => pedido.pagos, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  pedido!: Pedido | null;
 }

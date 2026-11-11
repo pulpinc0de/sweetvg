@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import {
   ErrorDeCampo,
@@ -9,6 +10,7 @@ import {
   instanteLocal,
   sumarDias,
 } from '../../../common/utils/fechas';
+import { AlmacenamientoService } from '../../../integraciones/almacenamiento/almacenamiento.service';
 import { ProductosService } from '../../inventario-catalogo/productos/productos.service';
 import { Cliente, EstadoCliente } from '../../clientes/entities/cliente.entity';
 import { ClientesService } from '../../clientes/clientes.service';
@@ -43,6 +45,7 @@ import type {
 import type {
   EstimacionVista,
   HorariosDeSolicitud,
+  ImagenVista,
   ItemEstimado,
   OpcionesDeSolicitud,
   SolicitudVista,
@@ -70,6 +73,8 @@ import {
   precioPorUnidad,
   sumarSubtotales,
 } from './solicitudes.calculos';
+
+import { detectarImagen, type ArchivoSubido } from './solicitudes.imagenes';
 
 const MAXIMO_PISOS = 5;
 const PESO_MINIMO_POR_PISO_KG = 1;
@@ -106,6 +111,8 @@ interface Estimacion {
  */
 @Injectable()
 export class SolicitudesService {
+  private readonly logger = new Logger(SolicitudesService.name);
+
   constructor(
     private readonly dataSource: DataSource,
     private readonly usuarios: UsuariosService,
@@ -113,6 +120,7 @@ export class SolicitudesService {
     private readonly productos: ProductosService,
     private readonly configuracion: ConfiguracionService,
     private readonly negocio: SolicitudesNegocioService,
+    private readonly almacenamiento: AlmacenamientoService,
   ) {}
 
   /** Las opciones del formulario (cubiertas con su precio, formas, sabores, mesa dulce) y sus reglas. */
@@ -301,11 +309,63 @@ export class SolicitudesService {
     const solicitud = await this.negocio.buscarDelCliente(id, cliente.id);
     if (!solicitud) throw solicitudNoEncontrada();
     const config = await this.configuracion.obtener();
-    return this.armarVista(
+    const vista = this.armarVista(
       solicitud,
       solicitud.cubierta ? await this.precioPorKilo(solicitud.cubierta) : null,
       config.porcentajeSenaDefecto,
     );
+    return {
+      ...vista,
+      imagenes: await this.firmarImagenes(solicitud.imagenesReferencia),
+    };
+  }
+
+  /**
+   * Guarda una imagen de referencia (de a una, para que si una falla no se frene el resto del
+   * formulario) y devuelve su ruta, que después se adjunta a la solicitud, y una dirección para
+   * verla. El formato se verifica por el contenido del archivo.
+   */
+  async subirImagen(
+    usuarioId: string,
+    archivo: ArchivoSubido | undefined,
+  ): Promise<ImagenVista> {
+    const cliente = await this.clienteActivo(usuarioId);
+    if (!archivo || archivo.size === 0) {
+      throw new ErrorDeCampo('imagen', 'Elegí una imagen para adjuntar.');
+    }
+    if (archivo.size > TAMANO_MAXIMO_IMAGEN_BYTES) {
+      throw new ErrorDeCampo(
+        'imagen',
+        'La imagen supera los 5 MB. Elegí una más liviana.',
+      );
+    }
+    const tipo = detectarImagen(archivo.buffer);
+    if (!tipo) {
+      throw new ErrorDeCampo(
+        'imagen',
+        'Solo se aceptan imágenes en formato JPG, PNG o WebP.',
+      );
+    }
+    // El nombre lo pone el servidor: el que trae el archivo no se usa para nada.
+    const ruta = `solicitudes/${cliente.id}/${randomUUID()}.${tipo.extension}`;
+    await this.almacenamiento.guardar(ruta, archivo.buffer, tipo.tipoContenido);
+    return { ruta, url: await this.almacenamiento.urlFirmada(ruta) };
+  }
+
+  /** Las direcciones para ver las imágenes. Si el almacenamiento falla, la solicitud se muestra igual, sin imágenes. */
+  private async firmarImagenes(rutas: string[]): Promise<ImagenVista[]> {
+    const firmadas = await Promise.allSettled(
+      rutas.map(async (ruta) => ({
+        ruta,
+        url: await this.almacenamiento.urlFirmada(ruta),
+      })),
+    );
+    const imagenes: ImagenVista[] = [];
+    for (const firmada of firmadas) {
+      if (firmada.status === 'fulfilled') imagenes.push(firmada.value);
+      else this.logger.warn('No se pudo firmar una imagen de referencia.');
+    }
+    return imagenes;
   }
 
   private async clienteActivo(usuarioId: string): Promise<Cliente> {
@@ -573,6 +633,7 @@ export class SolicitudesService {
       tematica: solicitud.tematica,
       dedicatoria: solicitud.dedicatoria,
       cantidadImagenes: solicitud.imagenesReferencia.length,
+      imagenes: [],
       pisos: pisos.map((piso) => this.armarPiso(piso)),
       estimacion,
       motivoRechazo: solicitud.motivoRechazo,

@@ -85,6 +85,12 @@ export interface PisoVista {
   relleno: string;
 }
 
+/** Una imagen de referencia: su ruta en el almacenamiento y una dirección con vencimiento para verla. */
+export interface ImagenVista {
+  ruta: string;
+  url: string;
+}
+
 /** Una solicitud propia, lista para mostrar. */
 export interface SolicitudVista {
   id: string;
@@ -100,6 +106,8 @@ export interface SolicitudVista {
   tematica: string | null;
   dedicatoria: string | null;
   cantidadImagenes: number;
+  /** Con sus direcciones para verlas: solo en el detalle de una solicitud, no en el listado. */
+  imagenes: ImagenVista[];
   pisos: PisoVista[];
   estimacion: EstimacionVista;
   motivoRechazo: string | null;

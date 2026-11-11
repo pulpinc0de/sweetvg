@@ -3,8 +3,10 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
+import { ErrorDeNegocio } from '../src/common/errores/excepciones';
 import { hashearContrasena } from '../src/common/utils/contrasena';
 import { fechaLocalISO, sumarDias } from '../src/common/utils/fechas';
+import { AlmacenamientoService } from '../src/integraciones/almacenamiento/almacenamiento.service';
 import { catalogoSeed } from '../src/database/seeds/catalogo.seed';
 import { configuracionSeed } from '../src/database/seeds/configuracion.seed';
 import { Cliente } from '../src/modules/clientes/entities/cliente.entity';
@@ -30,6 +32,43 @@ const piso = (cambios: Record<string, unknown> = {}) => ({
   ...cambios,
 });
 
+/** Un almacenamiento en memoria: no sale a internet y permite revisar qué se guardó. */
+class AlmacenamientoDePrueba {
+  archivos = new Map<string, { contenido: Buffer; tipo: string }>();
+  caido = false;
+
+  guardar(ruta: string, contenido: Buffer, tipo: string): Promise<void> {
+    if (this.caido) {
+      return Promise.reject(
+        new ErrorDeNegocio(
+          'No pudimos guardar el archivo. Intentá de nuevo en unos minutos.',
+          503,
+          'SERVICIO_NO_DISPONIBLE',
+        ),
+      );
+    }
+    this.archivos.set(ruta, { contenido, tipo });
+    return Promise.resolve();
+  }
+
+  urlFirmada(ruta: string): Promise<string> {
+    return Promise.resolve(
+      `https://almacenamiento.example/${ruta}?token=firmado`,
+    );
+  }
+
+  eliminar(rutas: string[]): Promise<void> {
+    rutas.forEach((ruta) => this.archivos.delete(ruta));
+    return Promise.resolve();
+  }
+}
+
+/** Una imagen PNG mínima (la firma del formato y relleno). */
+const PNG = Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  Buffer.alloc(64),
+]);
+
 describe('Solicitudes de torta y mesa dulce (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
@@ -37,6 +76,7 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
   let tokenB: string;
   let idA: string;
   let opciones: Opciones;
+  const almacenamiento = new AlmacenamientoDePrueba();
 
   const http = () => request(app.getHttpServer());
   const como = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -121,7 +161,10 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
   beforeAll(async () => {
     const modulo = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(AlmacenamientoService)
+      .useValue(almacenamiento)
+      .compile();
     app = modulo.createNestApplication();
     app.setGlobalPrefix('api');
     await app.init();
@@ -149,7 +192,11 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
     await app.close();
   });
 
-  beforeEach(limpiarSolicitudes);
+  beforeEach(async () => {
+    await limpiarSolicitudes();
+    almacenamiento.archivos.clear();
+    almacenamiento.caido = false;
+  });
 
   describe('opciones y horarios', () => {
     it('hace falta tener sesión', async () => {
@@ -561,6 +608,107 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       ).expect(201);
 
       expect(body.cantidadImagenes).toBe(2);
+    });
+  });
+
+  describe('imágenes de referencia', () => {
+    const subir = (
+      contenido: Buffer | null,
+      nombre = 'referencia.png',
+      token = tokenA,
+    ) => {
+      const pedido = http().post('/api/solicitudes/imagenes').set(como(token));
+      return contenido
+        ? pedido.attach('imagen', contenido, { filename: nombre })
+        : pedido;
+    };
+
+    it('hace falta tener sesión', async () => {
+      await http().post('/api/solicitudes/imagenes').expect(401);
+    });
+
+    it('guarda una imagen válida en la carpeta del cliente y devuelve una dirección para verla', async () => {
+      const { body } = await subir(PNG).expect(201);
+
+      expect(body.ruta).toMatch(
+        new RegExp(`^solicitudes/${idA}/[0-9a-f-]{36}\.png$`),
+      );
+      expect(body.url).toContain(body.ruta);
+      expect(almacenamiento.archivos.get(body.ruta)).toMatchObject({
+        tipo: 'image/png',
+      });
+    });
+
+    it('el nombre del archivo que trae el cliente no se usa: el servidor elige el suyo', async () => {
+      const { body } = await subir(PNG, '../../etc/passwd.png').expect(201);
+
+      expect(body.ruta).not.toContain('passwd');
+      expect(body.ruta.startsWith(`solicitudes/${idA}/`)).toBe(true);
+    });
+
+    it('el formato se verifica por el contenido: un texto renombrado como .png no pasa', async () => {
+      const { body } = await subir(
+        Buffer.from('no soy una imagen'),
+        'foto.png',
+      ).expect(422);
+
+      expect(body.errores.imagen).toEqual([
+        'Solo se aceptan imágenes en formato JPG, PNG o WebP.',
+      ]);
+      expect(almacenamiento.archivos.size).toBe(0);
+    });
+
+    it('una imagen de más de 5 MB se rechaza junto al campo', async () => {
+      const pesada = Buffer.concat([PNG, Buffer.alloc(6 * 1024 * 1024)]);
+
+      const { body } = await subir(pesada).expect(422);
+
+      expect(body.errores.imagen).toEqual([
+        'La imagen supera los 5 MB. Elegí una más liviana.',
+      ]);
+      expect(almacenamiento.archivos.size).toBe(0);
+    });
+
+    it('un archivo enorme (más de 10 MB) se corta con un mensaje claro', async () => {
+      const enorme = Buffer.concat([PNG, Buffer.alloc(11 * 1024 * 1024)]);
+
+      const { body } = await subir(enorme).expect(413);
+
+      expect(body.erroresGenerales[0]).toMatch(/demasiado grande/);
+    });
+
+    it('sin archivo, pide elegir una imagen', async () => {
+      const { body } = await subir(null).expect(422);
+
+      expect(body.errores.imagen).toEqual(['Elegí una imagen para adjuntar.']);
+    });
+
+    it('si el almacenamiento no responde, avisa sin dar detalles técnicos', async () => {
+      almacenamiento.caido = true;
+
+      const { body } = await subir(PNG).expect(503);
+
+      expect(body.erroresGenerales).toEqual([
+        'No pudimos guardar el archivo. Intentá de nuevo en unos minutos.',
+      ]);
+    });
+
+    it('la imagen subida se adjunta a la solicitud y se ve en su detalle con su dirección', async () => {
+      const { body: imagen } = await subir(PNG).expect(201);
+
+      const { body: creada } = await crear(
+        tokenA,
+        await tortaValida({ imagenes: [imagen.ruta] }),
+      ).expect(201);
+      const { body: detalle } = await http()
+        .get(`/api/solicitudes/${creada.id}`)
+        .set(como(tokenA))
+        .expect(200);
+
+      expect(creada.cantidadImagenes).toBe(1);
+      expect(detalle.imagenes).toEqual([
+        { ruta: imagen.ruta, url: imagen.url },
+      ]);
     });
   });
 

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AlmacenamientoModule } from '../../../integraciones/almacenamiento/almacenamiento.module';
 import { ClientesModule } from '../../clientes/clientes.module';
 import { ProductosModule } from '../../inventario-catalogo/productos/productos.module';
 import { SolicitudesNegocioModule } from '../../pedidos-produccion/solicitudes-negocio/solicitudes-negocio.module';
@@ -9,6 +10,7 @@ import { SolicitudesService } from './solicitudes.service';
 
 @Module({
   imports: [
+    AlmacenamientoModule,
     ClientesModule,
     EmpleadosModule,
     ProductosModule,

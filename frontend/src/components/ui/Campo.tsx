@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type Ref,
   type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
   useId,
   useState,
 } from "react";
@@ -187,5 +188,37 @@ export function CampoCasilla({ etiqueta, error, ...resto }: CampoCasillaProps) {
         </p>
       )}
     </div>
+  );
+}
+
+interface CampoAreaDeTextoProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  etiqueta: string;
+  error?: string;
+  ayuda?: string;
+  ref?: Ref<HTMLTextAreaElement>;
+}
+
+/** Texto de varias líneas, con la misma etiqueta, ayuda y error que los demás campos. */
+export function CampoAreaDeTexto({
+  etiqueta,
+  error,
+  ayuda,
+  required,
+  className = "",
+  ...resto
+}: CampoAreaDeTextoProps) {
+  const id = useId();
+  return (
+    <Envoltura id={id} etiqueta={etiqueta} error={error} ayuda={ayuda} obligatorio={required}>
+      <textarea
+        id={id}
+        rows={3}
+        aria-invalid={error ? true : undefined}
+        aria-required={required || undefined}
+        aria-describedby={describirPor(id, error, ayuda)}
+        className={`${CLASES_CONTROL} ${claseDeBorde(Boolean(error))} ${className}`}
+        {...resto}
+      />
+    </Envoltura>
   );
 }

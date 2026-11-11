@@ -85,6 +85,7 @@ describe("MarcoPanel", () => {
     expect(await screen.findByText("Contenido interno")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Usuarios" })).toHaveAttribute("href", "/panel/empleados");
     expect(screen.getByRole("link", { name: "Parámetros" })).toHaveAttribute("href", "/panel/parametros");
+    expect(screen.getByRole("link", { name: "Solicitudes" })).toHaveAttribute("href", "/panel/solicitudes");
     expect(screen.getByText("Vanesa Gamón")).toBeInTheDocument();
   });
 
@@ -94,6 +95,7 @@ describe("MarcoPanel", () => {
     expect(await screen.findByText("Contenido interno")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Usuarios" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Parámetros" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Solicitudes" })).toBeInTheDocument();
   });
 
   it("si falla la consulta ofrece reintentar", async () => {

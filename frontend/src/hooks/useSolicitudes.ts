@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useConEspera } from "@/hooks/useConEspera";
 import { api, subirArchivo } from "@/lib/api";
 import type {
   BorradorDeReenvio,
@@ -16,8 +16,6 @@ import type {
   Solicitud,
   TipoPedido,
 } from "@/types/solicitudes";
-
-const ESPERA_AL_ESCRIBIR_MS = 400;
 
 const claveSolicitud = (id: string) => ["solicitud", id] as const;
 
@@ -40,16 +38,6 @@ export function useHorariosDeSolicitud(tipo: TipoPedido) {
       }),
     staleTime: 30_000,
   });
-}
-
-/** Devuelve el valor recién cuando dejó de cambiar un instante (para no consultar con cada tecla). */
-function useConEspera<T>(valor: T, espera = ESPERA_AL_ESCRIBIR_MS): T {
-  const [conEspera, setConEspera] = useState(valor);
-  useEffect(() => {
-    const temporizador = setTimeout(() => setConEspera(valor), espera);
-    return () => clearTimeout(temporizador);
-  }, [valor, espera]);
-  return conEspera;
 }
 
 /**

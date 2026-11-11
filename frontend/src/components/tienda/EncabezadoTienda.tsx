@@ -9,8 +9,7 @@ import { useCerrarSesion, useSesion } from "@/hooks/useSesion";
 import { RUTAS } from "@/lib/rutas";
 import { esDelPanel } from "@/types/auth";
 
-const ENLACE =
-  "rounded-lg px-3 py-2 text-sm font-semibold text-terracotta-text hover:bg-paper";
+const ENLACE = "rounded-lg px-3 py-2 text-sm font-semibold text-terracotta-text hover:bg-paper";
 
 /** Encabezado de la tienda: según haya sesión o no, ofrece ingresar o el menú de la persona. */
 export function EncabezadoTienda() {
@@ -54,6 +53,11 @@ export function EncabezadoTienda() {
                       {unidades}
                     </span>
                   )}
+                </Link>
+              )}
+              {esCliente && (
+                <Link href="/mis-pedidos" className={ENLACE}>
+                  Mis pedidos
                 </Link>
               )}
               {esCliente && (

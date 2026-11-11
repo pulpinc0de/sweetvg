@@ -1,0 +1,97 @@
+"use client";
+
+import Link from "next/link";
+import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
+import { Insignia } from "@/components/ui/Insignia";
+import { useMisPedidos } from "@/hooks/useSolicitudes";
+import { comoErrorDeApi } from "@/lib/errores";
+import { formatearMomento, formatearPrecio } from "@/lib/formatos";
+import type { PedidoPropio } from "@/types/solicitudes";
+
+const ENLACE_PRIMARIO =
+  "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold bg-terracotta text-white hover:bg-terracotta-dark";
+
+type Tono = "ok" | "apagado" | "aviso";
+
+/** Cómo se ve cada estado: el texto lo define el servidor, acá solo se elige el color. */
+function tonoDe(estado: string): Tono {
+  if (estado === "Pendiente") return "aviso";
+  if (estado === "Rechazada" || estado === "Vencida") return "apagado";
+  return "ok";
+}
+
+/** A dónde lleva cada fila: la solicitud o la compra tienen su propia pantalla de detalle. */
+function destinoDe(pedido: PedidoPropio): string {
+  return pedido.tipo === "Solicitud" ? `/solicitud/${pedido.id}` : `/compra/${pedido.id}`;
+}
+
+/** "Mis Pedidos": las solicitudes y las compras del cliente que siguen en curso, por fecha de retiro. */
+export function MisPedidos() {
+  const consulta = useMisPedidos();
+
+  if (consulta.isPending) return <Cargando texto="Buscando tus pedidos…" />;
+  if (consulta.isError) {
+    return (
+      <EstadoError
+        mensajes={comoErrorDeApi(consulta.error).mensajes}
+        alReintentar={() => void consulta.refetch()}
+      />
+    );
+  }
+
+  const pedidos = consulta.data;
+  if (pedidos.length === 0) {
+    return (
+      <EstadoVacio
+        titulo="No tenés pedidos ni compras activas en este momento."
+        texto="Cuando hagas una solicitud o una compra, la vas a ver acá."
+        accion={
+          <Link href="/" className={ENLACE_PRIMARIO}>
+            Ver la tienda
+          </Link>
+        }
+      />
+    );
+  }
+
+  return (
+    <ul className="flex flex-col gap-3">
+      {pedidos.map((pedido) => (
+        <li key={`${pedido.tipo}-${pedido.id}`}>
+          <Link
+            href={destinoDe(pedido)}
+            className="flex flex-col gap-3 rounded-xl border border-line bg-white p-4 hover:bg-paper"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-serif text-xl">
+                {pedido.tipoEtiqueta} · N° {pedido.numero}
+              </span>
+              <Insignia tono={tonoDe(pedido.estado)}>{pedido.estadoEtiqueta}</Insignia>
+            </div>
+
+            <dl className="grid gap-3 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-ink-soft">Retiro</dt>
+                <dd className="font-semibold">
+                  {pedido.fechaRetiro ? `${formatearMomento(pedido.fechaRetiro)} hs` : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-ink-soft">Monto total</dt>
+                <dd className="font-semibold">
+                  {pedido.montoTotal === null ? "A confirmar" : formatearPrecio(pedido.montoTotal)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-ink-soft">Abonado</dt>
+                <dd className="font-semibold">{formatearPrecio(pedido.montoAbonado)}</dd>
+              </div>
+            </dl>
+
+            {pedido.mensaje && <p className="text-sm text-ink-soft">{pedido.mensaje}</p>}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}

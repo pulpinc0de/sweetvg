@@ -1,4 +1,5 @@
 import { CatalogoTienda } from "@/components/catalogo/CatalogoTienda";
+import { PedidosPersonalizados } from "@/components/tienda/PedidosPersonalizados";
 
 export default function InicioDeLaTienda() {
   return (
@@ -9,6 +10,7 @@ export default function InicioDeLaTienda() {
           Tortas, porciones, cajas dulces y mesas dulces hechas a mano en Eldorado, Misiones.
         </p>
       </section>
+      <PedidosPersonalizados />
       <CatalogoTienda />
     </div>
   );

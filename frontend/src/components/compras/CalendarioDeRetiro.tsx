@@ -64,7 +64,13 @@ export function CalendarioDeRetiro({
   const conLugar = new Set(dias.filter((dia) => dia.horas.length > 0).map((dia) => dia.fecha));
   const meses = [...new Set([hoy, ...dias.map((dia) => dia.fecha)].map(mesDe))].sort();
   const mesDelValor = valor ? meses.indexOf(mesDe(valor)) : -1;
-  const [indiceElegido, setIndice] = useState(mesDelValor >= 0 ? mesDelValor : 0);
+  // Sin un día elegido, se abre en el primer mes donde hay lugar: con una anticipación larga
+  // (30 o 60 días) el mes de hoy no tiene ningún día para elegir.
+  const primerDiaConLugar = dias.find((dia) => dia.horas.length > 0);
+  const mesDelPrimerLugar = primerDiaConLugar ? meses.indexOf(mesDe(primerDiaConLugar.fecha)) : -1;
+  const [indiceElegido, setIndice] = useState(
+    mesDelValor >= 0 ? mesDelValor : Math.max(mesDelPrimerLugar, 0),
+  );
   const indice = Math.min(indiceElegido, Math.max(meses.length - 1, 0));
 
   const [anio, mes] = (meses[indice] ?? "1970-01").split("-").map(Number);

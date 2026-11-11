@@ -54,6 +54,22 @@ function Contenido({ solicitud }: { solicitud: Solicitud }) {
           Pedido: {solicitud.tipoPedidoEtiqueta} · Enviada el{" "}
           {formatearMomento(solicitud.fechaSolicitud)}
         </p>
+        {solicitud.puedeReenviar && (
+          <Alerta tono="info">
+            No pudimos responderla a tiempo. Podés reenviarla con los mismos datos.
+          </Alerta>
+        )}
+        {solicitud.reenviadaComo && (
+          <Alerta tono="info">
+            Esta solicitud ya fue reenviada.{" "}
+            <Link
+              href={`/solicitud/${solicitud.reenviadaComo.id}`}
+              className="font-semibold underline"
+            >
+              Ver la solicitud N° {solicitud.reenviadaComo.numero}
+            </Link>
+          </Alerta>
+        )}
         {solicitud.motivoRechazo && (
           <Alerta
             tono="error"
@@ -201,7 +217,12 @@ function Contenido({ solicitud }: { solicitud: Solicitud }) {
       </p>
 
       <div className="flex flex-wrap gap-3">
-        <Link href="/mis-pedidos" className={ENLACE}>
+        {solicitud.puedeReenviar && (
+          <Link href={`/solicitud/${solicitud.id}/reenviar`} className={ENLACE}>
+            Reenviar solicitud
+          </Link>
+        )}
+        <Link href="/mis-pedidos" className={solicitud.puedeReenviar ? ENLACE_SECUNDARIO : ENLACE}>
           Ver mis pedidos
         </Link>
         <Link href="/" className={ENLACE_SECUNDARIO}>

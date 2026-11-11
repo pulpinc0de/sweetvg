@@ -10,6 +10,8 @@ import type { PedidoPropio } from "@/types/solicitudes";
 
 const ENLACE_PRIMARIO =
   "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold bg-terracotta text-white hover:bg-terracotta-dark";
+const ENLACE_SECUNDARIO =
+  "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold border border-line-strong bg-white text-ink hover:bg-paper";
 
 type Tono = "ok" | "apagado" | "aviso";
 
@@ -57,10 +59,10 @@ export function MisPedidos() {
   return (
     <ul className="flex flex-col gap-3">
       {pedidos.map((pedido) => (
-        <li key={`${pedido.tipo}-${pedido.id}`}>
+        <li key={`${pedido.tipo}-${pedido.id}`} className="rounded-xl border border-line bg-white">
           <Link
             href={destinoDe(pedido)}
-            className="flex flex-col gap-3 rounded-xl border border-line bg-white p-4 hover:bg-paper"
+            className="flex flex-col gap-3 rounded-xl p-4 hover:bg-paper"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-serif text-xl">
@@ -90,6 +92,20 @@ export function MisPedidos() {
 
             {pedido.mensaje && <p className="text-sm text-ink-soft">{pedido.mensaje}</p>}
           </Link>
+          {(pedido.puedeReenviar || pedido.reenviadaComo) && (
+            <div className="flex flex-wrap gap-3 px-4 pb-4">
+              {pedido.puedeReenviar && (
+                <Link href={`/solicitud/${pedido.id}/reenviar`} className={ENLACE_PRIMARIO}>
+                  Reenviar solicitud
+                </Link>
+              )}
+              {pedido.reenviadaComo && (
+                <Link href={`/solicitud/${pedido.reenviadaComo.id}`} className={ENLACE_SECUNDARIO}>
+                  Ver la solicitud N° {pedido.reenviadaComo.numero}
+                </Link>
+              )}
+            </div>
+          )}
         </li>
       ))}
     </ul>

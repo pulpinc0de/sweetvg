@@ -97,6 +97,34 @@ describe("MisPedidos", () => {
     expect(screen.getByText("Fecha ocupada. Probá con otra fecha")).toBeInTheDocument();
   });
 
+  it("una solicitud vencida se puede reenviar desde su fila; una ya reenviada lleva a la nueva", async () => {
+    simularRespuestas({
+      status: 200,
+      cuerpo: [
+        solicitud({ estado: "Vencida", estadoEtiqueta: "Vencida", puedeReenviar: true }),
+        solicitud({
+          id: "s2",
+          numero: 10,
+          estado: "Vencida",
+          estadoEtiqueta: "Vencida",
+          puedeReenviar: false,
+          reenviadaComo: { id: "s3", numero: 12 },
+        }),
+      ],
+    });
+    renderConProveedores(<MisPedidos />);
+
+    expect(await screen.findByRole("link", { name: "Reenviar solicitud" })).toHaveAttribute(
+      "href",
+      "/solicitud/s1/reenviar",
+    );
+    expect(screen.getAllByRole("link", { name: "Reenviar solicitud" })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Ver la solicitud N° 12" })).toHaveAttribute(
+      "href",
+      "/solicitud/s3",
+    );
+  });
+
   it("sin pedidos ni compras activas, lo dice y ofrece ir a la tienda", async () => {
     simularRespuestas({ status: 200, cuerpo: [] });
     renderConProveedores(<MisPedidos />);

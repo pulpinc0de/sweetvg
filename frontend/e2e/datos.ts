@@ -115,3 +115,14 @@ export async function borrarDatosDePrueba(): Promise<void> {
     await db.query(`DELETE FROM persona WHERE id = ANY($1)`, [ids]);
   });
 }
+
+/** Hace que las solicitudes pendientes de una cuenta de prueba pasen a "Vencida", como si nadie las hubiera respondido. */
+export async function vencerSolicitudesDe(email: string): Promise<void> {
+  await conBase(async (db) => {
+    await db.query(
+      `UPDATE solicitud_pedido_online SET estado = 'Vencida'
+       WHERE estado = 'Pendiente' AND "clienteId" IN (SELECT id FROM persona WHERE email = $1)`,
+      [email],
+    );
+  });
+}

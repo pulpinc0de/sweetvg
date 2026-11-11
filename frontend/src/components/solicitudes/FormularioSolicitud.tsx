@@ -17,6 +17,7 @@ import {
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearFechaLarga, formatearPrecio } from "@/lib/formatos";
 import type {
+  BorradorDeReenvio,
   DatosDeEstimacion,
   DatosDePiso,
   ImagenSubida,
@@ -31,12 +32,14 @@ import { SeccionMesaDulce } from "./SeccionMesaDulce";
 interface Props {
   /** Desde dónde se entra: una torta (a la que se le puede sumar mesa dulce) o una mesa dulce sola. */
   tipoInicial: "Torta" | "MesaDulce";
+  /** Al reenviar una solicitud vencida: sus datos, que se precargan, y cuál era. */
+  borrador?: BorradorDeReenvio;
 }
 
 const TITULO_DE_SECCION = "font-serif text-2xl";
 
 /** Formulario para pedir una torta personalizada y/o una mesa dulce. El servidor valida y calcula todo. */
-export function FormularioSolicitud({ tipoInicial }: Props) {
+export function FormularioSolicitud({ tipoInicial, borrador }: Props) {
   const opciones = useOpcionesDeSolicitud();
 
   if (opciones.isPending) return <Cargando texto="Cargando las opciones…" />;
@@ -48,7 +51,7 @@ export function FormularioSolicitud({ tipoInicial }: Props) {
       />
     );
   }
-  return <Formulario opciones={opciones.data} tipoInicial={tipoInicial} />;
+  return <Formulario opciones={opciones.data} tipoInicial={tipoInicial} borrador={borrador} />;
 }
 
 function aDatosDePiso(piso: BorradorDePiso): DatosDePiso {
@@ -66,28 +69,41 @@ function aDatosDePiso(piso: BorradorDePiso): DatosDePiso {
   };
 }
 
+/** Los datos de un piso del borrador, en la forma en que el formulario los edita (el peso, como texto). */
+function aBorradorDePiso(piso: BorradorDeReenvio["pisos"][number]): BorradorDePiso {
+  return { ...piso, pesoKg: piso.pesoKg === null ? "" : String(piso.pesoKg) };
+}
+
 function Formulario({
   opciones,
   tipoInicial,
+  borrador,
 }: {
   opciones: OpcionesDeSolicitud;
   tipoInicial: Props["tipoInicial"];
+  borrador?: BorradorDeReenvio;
 }) {
   const router = useRouter();
-  const enviar = useEnviarSolicitud();
+  const enviar = useEnviarSolicitud(borrador?.solicitudOriginalId);
 
   const conTorta = tipoInicial === "Torta";
-  const [conMesa, setConMesa] = useState(tipoInicial === "MesaDulce");
+  const [conMesa, setConMesa] = useState(
+    tipoInicial === "MesaDulce" || borrador?.tipoPedido === "TortaConMesaDulce",
+  );
   const tipo: TipoPedido = conTorta ? (conMesa ? "TortaConMesaDulce" : "Torta") : "MesaDulce";
 
-  const [cubierta, setCubierta] = useState("");
-  const [pisos, setPisos] = useState<BorradorDePiso[]>([PISO_VACIO]);
-  const [cantidades, setCantidades] = useState<Record<string, number>>({});
-  const [tematica, setTematica] = useState("");
-  const [dedicatoria, setDedicatoria] = useState("");
-  const [imagenes, setImagenes] = useState<ImagenSubida[]>([]);
-  const [fecha, setFecha] = useState("");
-  const [hora, setHora] = useState("");
+  const [cubierta, setCubierta] = useState(borrador?.cubierta ?? "");
+  const [pisos, setPisos] = useState<BorradorDePiso[]>(() =>
+    borrador && borrador.pisos.length > 0 ? borrador.pisos.map(aBorradorDePiso) : [PISO_VACIO],
+  );
+  const [cantidades, setCantidades] = useState<Record<string, number>>(() =>
+    Object.fromEntries((borrador?.items ?? []).map((item) => [item.productoId, item.cantidad])),
+  );
+  const [tematica, setTematica] = useState(borrador?.tematica ?? "");
+  const [dedicatoria, setDedicatoria] = useState(borrador?.dedicatoria ?? "");
+  const [imagenes, setImagenes] = useState<ImagenSubida[]>(borrador?.imagenes ?? []);
+  const [fecha, setFecha] = useState(borrador?.fecha ?? "");
+  const [hora, setHora] = useState(borrador?.hora ?? "");
   const [aceptaTerminos, setAceptaTerminos] = useState(false);
 
   const horarios = useHorariosDeSolicitud(tipo);
@@ -168,6 +184,15 @@ function Formulario({
       className="grid gap-8 lg:grid-cols-[1fr_22rem] lg:items-start"
     >
       <div className="flex flex-col gap-10">
+        {borrador && (
+          <div className="flex flex-col gap-3">
+            <Alerta tono="info">
+              Cargamos los mismos datos de tu solicitud anterior. Revisalos, cambiá lo que quieras y
+              enviala de nuevo.
+            </Alerta>
+            <Alerta tono="info" mensajes={borrador.avisos} />
+          </div>
+        )}
         {conTorta && (
           <section aria-labelledby="titulo-cubierta" className="flex flex-col gap-3">
             <h2 id="titulo-cubierta" className={TITULO_DE_SECCION}>

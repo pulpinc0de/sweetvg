@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, subirArchivo } from "@/lib/api";
 import type {
+  BorradorDeReenvio,
   DatosDeEstimacion,
   DatosDeSolicitud,
   Estimacion,
@@ -83,15 +84,37 @@ export function useSubirImagen() {
   });
 }
 
-export function useEnviarSolicitud() {
+/** Envía una solicitud nueva o, con `solicitudOriginalId`, reenvía una vencida. */
+export function useEnviarSolicitud(solicitudOriginalId?: string) {
   const clienteDeConsultas = useQueryClient();
   return useMutation({
     mutationFn: (datos: DatosDeSolicitud) =>
-      api<Solicitud>("solicitudes", { metodo: "POST", cuerpo: datos }),
+      api<Solicitud>(
+        solicitudOriginalId ? `solicitudes/${solicitudOriginalId}/reenviar` : "solicitudes",
+        { metodo: "POST", cuerpo: datos },
+      ),
     onSuccess: (solicitud) => {
       clienteDeConsultas.setQueryData(claveSolicitud(solicitud.id), solicitud);
       void clienteDeConsultas.invalidateQueries({ queryKey: ["mis-pedidos"] });
+      if (solicitudOriginalId) {
+        // La vencida ya no se puede reenviar: su detalle tiene que volver a pedirse.
+        void clienteDeConsultas.invalidateQueries({
+          queryKey: claveSolicitud(solicitudOriginalId),
+        });
+      }
     },
+  });
+}
+
+/** Los datos de una solicitud vencida para precargar el formulario de reenvío (siempre frescos). */
+export function useBorradorDeReenvio(id: string) {
+  return useQuery({
+    queryKey: ["solicitud", id, "borrador-reenvio"] as const,
+    queryFn: ({ signal }) =>
+      api<BorradorDeReenvio>(`solicitudes/${id}/borrador-reenvio`, { signal }),
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
   });
 }
 

@@ -1,17 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
 import { avisos, campo } from "./ayudas";
-import { borrarDatosDePrueba, CLAVE, crearCuenta } from "./datos";
+import { borrarDatosDePrueba, CLAVE, crearCuenta, vencerSolicitudesDe } from "./datos";
 
 test.beforeEach(borrarDatosDePrueba);
 test.afterAll(borrarDatosDePrueba);
 
-async function ingresarComoCliente(page: Page) {
+async function ingresarComoCliente(page: Page): Promise<string> {
   const { email } = await crearCuenta({ nombre: "Sofia", rol: "Cliente" });
   await page.goto("/ingresar");
   await campo(page, /^Correo electrónico/).fill(email);
   await campo(page, /^Contraseña/).fill(CLAVE);
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
   await expect(page.getByText("Hola, Sofia")).toBeVisible();
+  return email;
 }
 
 /** Elige el primer día y la primera hora que ofrece el calendario. */
@@ -151,6 +152,60 @@ test.describe("solicitar torta personalizada y mesa dulce", () => {
 
     await expect(page.getByText(/Ya tenés un pedido personalizado en curso/)).toBeVisible();
     await expect(page).toHaveURL(/\/pedir-mesa-dulce$/);
+  });
+
+  test("una solicitud vencida se reenvía desde Mis Pedidos con los mismos datos, y queda vinculada", async ({
+    page,
+  }) => {
+    const email = await ingresarComoCliente(page);
+    await page.goto("/pedir-mesa-dulce");
+    await page
+      .getByRole("button", { name: /^Agregar 6 unidades de/ })
+      .first()
+      .click();
+    await page
+      .getByRole("button", { name: /^Agregar 6 unidades de/ })
+      .first()
+      .click();
+    await elegirPrimerRetiro(page);
+    await page.getByRole("checkbox", { name: /Leí y acepto los términos/ }).check();
+    await page.getByRole("button", { name: "Enviar solicitud" }).click();
+    await expect(page).toHaveURL(/\/solicitud\/[0-9a-f-]{36}$/);
+    const urlOriginal = page.url();
+
+    // Pasan los días y el negocio no responde: la solicitud vence.
+    await vencerSolicitudesDe(email);
+    await page.goto("/mis-pedidos");
+    await expect(
+      page.getByText(/No pudimos responderla a tiempo\. Podés reenviarla/),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Reenviar solicitud" }).click();
+
+    // El formulario sale con los mismos datos: 12 unidades y la fecha y la hora de antes.
+    await expect(page.getByRole("heading", { name: "Reenviá tu solicitud" })).toBeVisible();
+    await expect(
+      page.getByText(/Cargamos los mismos datos de tu solicitud anterior/),
+    ).toBeVisible();
+    await expect(page.getByLabel(/^Unidades de /).filter({ hasText: "12 u." })).toHaveCount(1);
+    const enviar = page.getByRole("button", { name: "Enviar solicitud" });
+    await expect(enviar).toBeEnabled();
+
+    await page.getByRole("checkbox", { name: /Leí y acepto los términos/ }).check();
+    await enviar.click();
+    await expect(page).toHaveURL(/\/solicitud\/[0-9a-f-]{36}$/);
+    expect(page.url()).not.toBe(urlOriginal);
+    await expect(page.getByText(/Recibimos tu solicitud/)).toBeVisible();
+
+    // La vencida ya no se puede reenviar y lleva a la nueva.
+    await page.goto("/mis-pedidos");
+    await expect(page.getByText(/Ya la reenviaste: es la solicitud N° \d+/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Reenviar solicitud" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^Ver la solicitud N° \d+/ })).toBeVisible();
+
+    // Intentar reenviarla otra vez desde la dirección lo explica.
+    await page.goto(urlOriginal + "/reenviar");
+    await expect(page.getByText(/ya fue reenviada/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Ir a Mis Pedidos" })).toBeVisible();
   });
 
   test("un archivo grande que no es una imagen se rechaza con el mensaje del servidor, sin guardar nada", async ({

@@ -17,5 +17,6 @@ import { ComprasService } from './compras.service';
   ],
   controllers: [ComprasController],
   providers: [ComprasService],
+  exports: [ComprasService],
 })
 export class ComprasModule {}

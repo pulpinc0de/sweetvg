@@ -117,6 +117,40 @@ export class PagosOnlineService {
     );
   }
 
+  /**
+   * Cierra un cobro que el cliente dejó sin terminar. Primero consulta cómo quedó en
+   * MercadoPago (puede que se haya pagado y la notificación no llegó). Si sigue abierto, cancela
+   * la orden para que no se pueda pagar más tarde con un precio o una hora de retiro vencidos, y
+   * vuelve a consultar por si se pagó justo antes de cancelar. La venta no se anula: el cliente
+   * puede retomarla con el mismo carrito.
+   */
+  async cerrarSiAbandonado(pago: Pago): Promise<void> {
+    if (!pago.idOperacionExterno) {
+      // Nunca llegó a crearse la orden (MercadoPago no respondió): no hay nada que cancelar.
+      await this.rechazarSiSigueEsperando(pago.id);
+      return;
+    }
+    await this.verificarEstado(pago);
+    if (!(await this.sigueEsperando(pago.id))) return;
+
+    await this.mercadoPago.cancelarOrden(pago.idOperacionExterno);
+    await this.verificarEstado(pago);
+  }
+
+  private async sigueEsperando(pagoId: string): Promise<boolean> {
+    const actual = await this.pagos.buscarPorId(pagoId);
+    return actual?.estado === EstadoPago.PendienteConfirmacion;
+  }
+
+  private async rechazarSiSigueEsperando(pagoId: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const pago = await this.pagos.buscarBloqueado(manager, pagoId);
+      if (pago?.estado === EstadoPago.PendienteConfirmacion) {
+        await this.pagos.rechazar(manager, pago);
+      }
+    });
+  }
+
   private async procesar(orden: OrdenExterna): Promise<void> {
     const referencia = orden.referenciaExterna;
     if (!referencia || !UUID.test(referencia)) {

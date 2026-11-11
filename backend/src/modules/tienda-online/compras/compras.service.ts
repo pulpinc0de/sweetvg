@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import {
   ErrorDeCampo,
@@ -24,9 +24,14 @@ import { calcularDiasDeRetiro } from './retiro.calculos';
 const compraNoEncontrada = () =>
   new ErrorDeNegocio('No encontramos esa compra.', 404, 'NO_ENCONTRADO');
 
+/** Cuántos cobros abandonados se revisan por corrida. */
+const LOTE_DE_COBROS_ABANDONADOS = 50;
+
 /** Cierre de la compra de productos estándar: del carrito al pago online. */
 @Injectable()
 export class ComprasService {
+  private readonly logger = new Logger(ComprasService.name);
+
   constructor(
     private readonly dataSource: DataSource,
     private readonly carrito: CarritoService,
@@ -89,16 +94,29 @@ export class ComprasService {
     return this.armarVista(venta, minutosEsperaPago);
   }
 
-  /** Cuando la confirmación del pago no llegó: consulta a la billetera virtual cómo quedó. */
-  async verificarPago(
-    usuarioId: string,
-    ventaId: string,
-  ): Promise<CompraVista> {
-    const venta = await this.buscarCompraPropia(usuarioId, ventaId);
-    if (venta.pago?.estado === EstadoPago.PendienteConfirmacion) {
-      await this.pagosOnline.verificarEstado(venta.pago);
+  /**
+   * Cierra los cobros que quedaron sin terminar: los que siguen esperando confirmación pasado
+   * el plazo de espera configurado. Devuelve cuántos revisó. Un cobro que falla no frena a los
+   * demás: se reintenta en la próxima corrida.
+   */
+  async cerrarComprasAbandonadas(): Promise<number> {
+    const { minutosEsperaPago } = await this.configuracion.obtener();
+    const limite = new Date(Date.now() - minutosEsperaPago * 60_000);
+    const pendientes = await this.pagos.pendientesDeConfirmarAntesDe(
+      limite,
+      LOTE_DE_COBROS_ABANDONADOS,
+    );
+    for (const pago of pendientes) {
+      try {
+        await this.pagosOnline.cerrarSiAbandonado(pago);
+      } catch (error) {
+        this.logger.error(
+          `No se pudo cerrar el cobro abandonado ${pago.id}: se reintenta en la próxima corrida.`,
+          error instanceof Error ? error.stack : undefined,
+        );
+      }
     }
-    return this.verCompra(usuarioId, ventaId);
+    return pendientes.length;
   }
 
   private async buscarCompraPropia(

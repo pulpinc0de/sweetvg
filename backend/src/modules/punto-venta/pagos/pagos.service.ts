@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, LessThan, Repository } from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
 import type { Venta } from '../ventas/entities/venta.entity';
 import { MedioPago, NombreMedioPago } from './entities/medio-pago.entity';
@@ -73,6 +73,26 @@ export class PagosService {
       fechaHora: new Date(),
       idOperacionExterno,
       comprobante: `Orden de MercadoPago N° ${idOperacionExterno}`,
+    });
+  }
+
+  /** Un pago por su identificador, o null si no existe. */
+  buscarPorId(id: string): Promise<Pago | null> {
+    return this.pagos.findOneBy({ id });
+  }
+
+  /**
+   * Los pagos online que siguen esperando confirmación desde antes del momento dado: los más
+   * viejos primero y de a tandas, para que una corrida no tarde demasiado.
+   */
+  pendientesDeConfirmarAntesDe(limite: Date, maximo: number): Promise<Pago[]> {
+    return this.pagos.find({
+      where: {
+        estado: EstadoPago.PendienteConfirmacion,
+        fechaHora: LessThan(limite),
+      },
+      order: { fechaHora: 'ASC' },
+      take: maximo,
     });
   }
 

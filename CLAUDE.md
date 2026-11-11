@@ -299,7 +299,7 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - **DetalleSdc:** cantidadSolicitada, precioCotizado
 
 **Configuración, campañas y auditoría**
-- **ConfiguracionSistema:** capacidadMaxSemanal, porcentajeAlertaCapacidad, anticipacionMinimaTortaDias, anticipacionMinimaMesaDulceDias, anticipacionMinimaTortaMesaDulceDias, limitePedidosPorCliente, plazoRespuestaDias, plazoPagoSenaHoras, minutosEsperaPago, porcentajeSenaDefecto, diasAlertaVencimiento, costoManoObraHora, redondeoPrecios, porcentajeDescuentoMaximoEmpleado
+- **ConfiguracionSistema:** capacidadMaxSemanal, porcentajeAlertaCapacidad, anticipacionMinimaTortaDias, anticipacionMinimaMesaDulceDias, anticipacionMinimaTortaMesaDulceDias, limitePedidosPorCliente, plazoRespuestaDias, plazoPagoSenaHoras, minutosEsperaPago, porcentajeSenaDefecto, diasAlertaVencimiento, costoManoObraHora, redondeoPrecios, porcentajeDescuentoMaximoEmpleado, horasTrabajoPorDia
 - **PeriodoNoLaborable:** fechaDesde, fechaHasta, motivo
 - **CampanaReactivacion:** umbralInactividadDias, plantillaCorreo, diaEjecucion, horaEjecucion, duracionCodigoDias, porcentajeDescuento, activa (los dos del código y del descuento están pendientes)
 - **EjecucionCampana:** fechaEjecucion, totalContactados, totalReactivados

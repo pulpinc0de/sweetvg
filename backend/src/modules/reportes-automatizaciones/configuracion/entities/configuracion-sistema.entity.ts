@@ -18,6 +18,7 @@ const NUMERICO_PORCENTAJE = {
  */
 @Entity('configuracion_sistema')
 @Check(`"id" = ${ID_CONFIGURACION}`)
+@Check('"horasTrabajoPorDia" BETWEEN 1 AND 24')
 export class ConfiguracionSistema {
   @PrimaryColumn({ type: 'integer', default: ID_CONFIGURACION })
   id!: number;
@@ -70,4 +71,8 @@ export class ConfiguracionSistema {
   /** Los precios se redondean a múltiplos de este valor (por ejemplo, 100). Con 0 no se redondea. */
   @Column({ type: 'integer', default: 0 })
   redondeoPrecios!: number;
+
+  /** Horas de trabajo que rinde un día de producción: convierte las horas de una orden en días. */
+  @Column({ type: 'integer', default: 8 })
+  horasTrabajoPorDia!: number;
 }

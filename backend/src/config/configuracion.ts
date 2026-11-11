@@ -23,6 +23,10 @@ export interface Configuracion {
   google: {
     clientId?: string;
   };
+  mercadoPago: {
+    accessToken?: string;
+    webhookSecret?: string;
+  };
 }
 
 export function armarConfiguracion(env: VariablesEntorno): Configuracion {
@@ -47,6 +51,10 @@ export function armarConfiguracion(env: VariablesEntorno): Configuracion {
     },
     google: {
       clientId: env.GOOGLE_CLIENT_ID || undefined,
+    },
+    mercadoPago: {
+      accessToken: env.MERCADOPAGO_ACCESS_TOKEN || undefined,
+      webhookSecret: env.MERCADOPAGO_WEBHOOK_SECRET || undefined,
     },
   };
 }

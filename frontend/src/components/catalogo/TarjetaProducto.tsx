@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { AgregarAlCarrito } from "@/components/carrito/AgregarAlCarrito";
 import { Insignia } from "@/components/ui/Insignia";
 import { formatearPrecio } from "@/lib/formatos";
 import type { ProductoCatalogo } from "@/types/catalogo";
@@ -6,7 +7,14 @@ import type { ProductoCatalogo } from "@/types/catalogo";
 const IMAGEN_POR_DEFECTO = "/catalogo/sin-imagen.svg";
 
 /** Un producto del catálogo: imagen, descripción y cada presentación con su precio y disponibilidad. */
-export function TarjetaProducto({ producto }: { producto: ProductoCatalogo }) {
+export function TarjetaProducto({
+  producto,
+  puedeComprar = false,
+}: {
+  producto: ProductoCatalogo;
+  /** Solo un cliente con sesión ve el botón de agregar al carrito. */
+  puedeComprar?: boolean;
+}) {
   const imagen = producto.imagenes[0] ?? IMAGEN_POR_DEFECTO;
 
   return (
@@ -36,15 +44,23 @@ export function TarjetaProducto({ producto }: { producto: ProductoCatalogo }) {
 
         <ul className="mt-auto flex flex-col divide-y divide-line border-t border-line">
           {producto.presentaciones.map((presentacion) => (
-            <li
-              key={presentacion.id}
-              className="flex items-center justify-between gap-3 py-2 text-sm"
-            >
-              <span className="font-medium">{presentacion.nombre}</span>
-              <span className="flex items-center gap-2">
-                {!presentacion.disponible && <Insignia tono="apagado">Sin stock</Insignia>}
-                <span className="font-semibold">{formatearPrecio(presentacion.precio)}</span>
-              </span>
+            <li key={presentacion.id} className="py-2 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-medium">{presentacion.nombre}</span>
+                <span className="flex items-center gap-2">
+                  {!presentacion.disponible && <Insignia tono="apagado">Sin stock</Insignia>}
+                  <span className="font-semibold">{formatearPrecio(presentacion.precio)}</span>
+                </span>
+              </div>
+              {puedeComprar && (
+                <div className="mt-2">
+                  <AgregarAlCarrito
+                    modalidadId={presentacion.id}
+                    etiqueta={`${producto.nombre}, ${presentacion.nombre}`}
+                    disponible={presentacion.disponible}
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ul>

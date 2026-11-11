@@ -1,8 +1,12 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
 import { CatalogoTienda } from "./CatalogoTienda";
+
+// Quién tiene la sesión se cambia en cada prueba; el catálogo no depende de cómo se consulta.
+const sesion = vi.hoisted(() => ({ data: null as unknown, isPending: false }));
+vi.mock("@/hooks/useSesion", () => ({ useSesion: () => sesion }));
 
 const presentacion = (cambios = {}) => ({
   id: "m1",
@@ -35,6 +39,10 @@ const catalogo = (productos: unknown[] = [producto()]) => ({
   },
 });
 
+beforeEach(() => {
+  sesion.data = null;
+  sesion.isPending = false;
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe("CatalogoTienda", () => {
@@ -143,5 +151,68 @@ describe("CatalogoTienda", () => {
     expect(await screen.findByRole("heading", { name: "Chocotorta" })).toBeInTheDocument();
     expect(screen.getByLabelText("Buscar un producto")).toHaveValue("");
     expect(simulado.mock.calls.at(-1)?.[0]).toBe("/api/catalogo");
+  });
+
+  describe("compra", () => {
+    it("a un visitante no le ofrece comprar: le propone ingresar o crear su cuenta", async () => {
+      simularRespuestas(catalogo());
+      renderConProveedores(<CatalogoTienda />);
+      await screen.findByRole("heading", { name: "Chocotorta" });
+
+      expect(screen.queryByRole("button", { name: /Agregar al carrito/ })).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "ingresá" })).toHaveAttribute("href", "/ingresar");
+      expect(screen.getByRole("link", { name: "creá tu cuenta" })).toHaveAttribute("href", "/registro");
+    });
+
+    it("a un cliente con sesión le muestra agregar al carrito en cada presentación, con la cantidad en cero", async () => {
+      sesion.data = { rol: "Cliente", nombre: "Ana" };
+      simularRespuestas(catalogo());
+      renderConProveedores(<CatalogoTienda />);
+      await screen.findByRole("heading", { name: "Chocotorta" });
+
+      expect(
+        screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Porción" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Entera" }),
+      ).toBeInTheDocument();
+      for (const campo of screen.getAllByRole("textbox", { name: /^Cantidad de Chocotorta/ })) {
+        expect(campo).toHaveValue("0");
+      }
+      expect(screen.queryByRole("link", { name: "ingresá" })).not.toBeInTheDocument();
+    });
+
+    it("una presentación sin stock no se puede agregar", async () => {
+      sesion.data = { rol: "Cliente", nombre: "Ana" };
+      simularRespuestas(
+        catalogo([
+          producto({
+            presentaciones: [
+              presentacion(),
+              presentacion({ id: "m2", nombre: "Entera", disponible: false }),
+            ],
+          }),
+        ]),
+      );
+      renderConProveedores(<CatalogoTienda />);
+      await screen.findByRole("heading", { name: "Chocotorta" });
+
+      expect(
+        screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Entera" }),
+      ).toBeDisabled();
+      // Sin stock tampoco se puede elegir cantidad; con stock sí.
+      expect(screen.getByRole("textbox", { name: "Cantidad de Chocotorta, Entera" })).toBeDisabled();
+      expect(screen.getByRole("textbox", { name: "Cantidad de Chocotorta, Porción" })).toBeEnabled();
+    });
+
+    it("el personal del panel no ve opciones de compra", async () => {
+      sesion.data = { rol: "Administrador", nombre: "Vanesa" };
+      simularRespuestas(catalogo());
+      renderConProveedores(<CatalogoTienda />);
+      await screen.findByRole("heading", { name: "Chocotorta" });
+
+      expect(screen.queryByRole("button", { name: /Agregar al carrito/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "ingresá" })).not.toBeInTheDocument();
+    });
   });
 });

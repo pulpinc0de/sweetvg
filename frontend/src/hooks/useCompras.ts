@@ -1,0 +1,79 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CLAVE_CARRITO } from "@/hooks/useCarrito";
+import { api } from "@/lib/api";
+import type {
+  Compra,
+  CompraDelHistorial,
+  CompraIniciada,
+  DatosDeRetiro,
+  HorariosDeRetiro,
+} from "@/types/compras";
+
+/** Cada cuánto se vuelve a preguntar si el pago ya se confirmó, mientras se lo espera. */
+const ESPERA_ENTRE_CONSULTAS_MS = 4_000;
+
+const claveCompra = (id: string) => ["compra", id] as const;
+
+/** Los días y horas en que se puede retirar, según el horario de atención. */
+export function useHorariosDeRetiro(habilitado = true) {
+  return useQuery({
+    queryKey: ["compras", "horarios-retiro"] as const,
+    queryFn: ({ signal }) => api<HorariosDeRetiro>("compras/horarios-retiro", { signal }),
+    enabled: habilitado,
+    // Las horas que ya pasaron dejan de ofrecerse: conviene consultarlas de nuevo al volver.
+    staleTime: 30_000,
+  });
+}
+
+/** Las compras que el cliente ya retiró, de la más reciente a la más antigua. */
+export function useHistorialDeCompras() {
+  return useQuery({
+    queryKey: ["compras", "historial"] as const,
+    queryFn: ({ signal }) => api<CompraDelHistorial[]>("compras/historial", { signal }),
+  });
+}
+
+/** Cierra la compra: el servidor revisa todo y devuelve la dirección del checkout de pago. */
+export function useIniciarCompra() {
+  return useMutation({
+    mutationFn: (retiro: DatosDeRetiro) =>
+      api<CompraIniciada>("compras", { metodo: "POST", cuerpo: retiro }),
+  });
+}
+
+/**
+ * Estado y comprobante de una compra. Mientras el servidor informa que se espera la
+ * confirmación del pago, se vuelve a consultar cada pocos segundos.
+ */
+export function useCompra(id: string) {
+  const clienteDeConsultas = useQueryClient();
+  return useQuery({
+    queryKey: claveCompra(id),
+    queryFn: async ({ signal }) => {
+      const compra = await api<Compra>(`compras/${id}`, { signal });
+      // Si el pago ya se acreditó, el carrito que se usó dejó de existir.
+      if (compra.estado === "PagadoPendienteDeRetiro") {
+        void clienteDeConsultas.invalidateQueries({ queryKey: CLAVE_CARRITO });
+      }
+      return compra;
+    },
+    refetchInterval: (consulta) =>
+      consulta.state.data?.esperandoConfirmacion ? ESPERA_ENTRE_CONSULTAS_MS : false,
+  });
+}
+
+/** Para cuando la confirmación no llegó: le pide al servidor que consulte cómo quedó el pago. */
+export function useVerificarPago(id: string) {
+  const clienteDeConsultas = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<Compra>(`compras/${id}/verificar-pago`, { metodo: "POST" }),
+    onSuccess: (compra) => {
+      clienteDeConsultas.setQueryData(claveCompra(id), compra);
+      if (compra.estado === "PagadoPendienteDeRetiro") {
+        void clienteDeConsultas.invalidateQueries({ queryKey: CLAVE_CARRITO });
+      }
+    },
+  });
+}

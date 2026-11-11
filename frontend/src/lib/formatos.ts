@@ -33,3 +33,24 @@ export function formatearMomento(momento: string | null | undefined, vacio = "â€
   }).format(fecha);
   return texto.replace(",", "");
 }
+
+/** `2026-11-10` -> `martes, 10 de noviembre de 2026`. */
+export function formatearFechaLarga(fecha: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return fecha;
+  return new Intl.DateTimeFormat("es-AR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${fecha}T12:00:00Z`));
+}
+
+/** AÃ±o y mes (`2026`, `11`) -> `noviembre de 2026`. */
+export function formatearMesYAnio(anio: number, mes: number): string {
+  return new Intl.DateTimeFormat("es-AR", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(anio, mes - 1, 15)));
+}

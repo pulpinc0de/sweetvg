@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatearFecha, formatearMomento, formatearPrecio } from "./formatos";
+import {
+  formatearFecha,
+  formatearFechaLarga,
+  formatearMesYAnio,
+  formatearMomento,
+  formatearPrecio,
+} from "./formatos";
 
 describe("formatearFecha", () => {
   it("da vuelta el orden sin depender de la zona horaria", () => {
@@ -43,5 +49,23 @@ describe("formatearPrecio", () => {
 
   it("muestra los centavos cuando el precio los tiene", () => {
     expect(texto(1250.5)).toBe("$ 1.250,50");
+  });
+});
+
+describe("formatearFechaLarga", () => {
+  it("escribe el día de la semana y el mes, sin correr la fecha por la zona horaria", () => {
+    expect(formatearFechaLarga("2026-11-02")).toBe("lunes, 2 de noviembre de 2026");
+    expect(formatearFechaLarga("2026-11-07")).toBe("sábado, 7 de noviembre de 2026");
+  });
+
+  it("si no es una fecha válida la devuelve tal cual", () => {
+    expect(formatearFechaLarga("mañana")).toBe("mañana");
+  });
+});
+
+describe("formatearMesYAnio", () => {
+  it("escribe el mes y el año", () => {
+    expect(formatearMesYAnio(2026, 11)).toBe("noviembre de 2026");
+    expect(formatearMesYAnio(2027, 1)).toBe("enero de 2027");
   });
 });

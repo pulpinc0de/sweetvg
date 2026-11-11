@@ -1,0 +1,57 @@
+import type { DiaDeRetiro } from '../retiro.calculos';
+
+/** Los días y horas en que se puede retirar. */
+export interface HorariosDeRetiro {
+  /** El día de hoy (`AAAA-MM-DD`) según el servidor, para que el calendario lo marque. */
+  hoy: string;
+  dias: DiaDeRetiro[];
+}
+
+export interface CompraIniciada {
+  ventaId: string;
+  numeroVenta: number;
+  /** Dirección del checkout de la billetera virtual, a la que hay que enviar al cliente. */
+  urlPago: string;
+}
+
+export interface ItemCompra {
+  nombre: string;
+  presentacion: string;
+  cantidad: number;
+  precioUnitario: number;
+  subtotal: number;
+}
+
+/** Comprobante y estado de una compra. Todo lo calcula el servidor. */
+export interface CompraVista {
+  id: string;
+  numeroVenta: number;
+  /** `PendienteDePago` o `PagadoPendienteDeRetiro`, entre otros. */
+  estado: string;
+  montoTotal: number;
+  fechaHora: Date;
+  fechaHoraRetiro: Date | null;
+  items: ItemCompra[];
+  pago: { estado: string; medio: string } | null;
+  /**
+   * Mientras el pago espera su confirmación, hasta cuándo se la espera (según los minutos de
+   * espera de la configuración).
+   */
+  confirmacionPendienteHasta: Date | null;
+  /**
+   * Verdadero mientras se espera la confirmación del pago dentro del plazo. Pasado el plazo sin
+   * novedades es falso y se ofrece verificar el estado o reintentar.
+   */
+  esperandoConfirmacion: boolean;
+}
+
+/** Una compra ya retirada, en el listado del historial. */
+export interface CompraDelHistorial {
+  id: string;
+  numeroVenta: number;
+  fechaHora: Date;
+  tipo: string;
+  /** Qué se compró, en una línea (por ejemplo `2 × Torta de chocolate (Entera)`). */
+  resumen: string;
+  montoTotal: number;
+}

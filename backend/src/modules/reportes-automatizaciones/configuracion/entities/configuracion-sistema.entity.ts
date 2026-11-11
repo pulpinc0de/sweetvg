@@ -1,0 +1,73 @@
+import { Check, Column, Entity, PrimaryColumn } from 'typeorm';
+import { transformadorNumerico } from '../../../../common/utils/dinero';
+
+/** Identificador de la única fila de configuración. */
+export const ID_CONFIGURACION = 1;
+
+const NUMERICO_PORCENTAJE = {
+  type: 'numeric',
+  precision: 5,
+  scale: 2,
+  transformer: transformadorNumerico,
+} as const;
+
+/**
+ * Parámetros del sistema que edita el Administrador. Hay una sola instancia: el identificador
+ * fijo en 1 hace que la base de datos no permita una segunda fila.
+ * Cada valor por defecto es el de la tabla de plazos y parámetros del proyecto.
+ */
+@Entity('configuracion_sistema')
+@Check(`"id" = ${ID_CONFIGURACION}`)
+export class ConfiguracionSistema {
+  @PrimaryColumn({ type: 'integer', default: ID_CONFIGURACION })
+  id!: number;
+
+  /** Informativa: no bloquea la toma de pedidos. */
+  @Column({ type: 'integer', default: 10 })
+  capacidadMaxSemanal!: number;
+
+  @Column({ ...NUMERICO_PORCENTAJE, default: 80 })
+  porcentajeAlertaCapacidad!: number;
+
+  @Column({ type: 'integer', default: 4 })
+  anticipacionMinimaTortaDias!: number;
+
+  @Column({ type: 'integer', default: 30 })
+  anticipacionMinimaMesaDulceDias!: number;
+
+  @Column({ type: 'integer', default: 60 })
+  anticipacionMinimaTortaMesaDulceDias!: number;
+
+  @Column({ type: 'integer', default: 1 })
+  limitePedidosPorCliente!: number;
+
+  @Column({ type: 'integer', default: 2 })
+  plazoRespuestaDias!: number;
+
+  @Column({ type: 'integer', default: 48 })
+  plazoPagoSenaHoras!: number;
+
+  /** Cuánto se espera la confirmación de un pago online antes de dejarlo pendiente. */
+  @Column({ type: 'integer', default: 15 })
+  minutosEsperaPago!: number;
+
+  @Column({ ...NUMERICO_PORCENTAJE, default: 50 })
+  porcentajeSenaDefecto!: number;
+
+  @Column({ type: 'integer', default: 15 })
+  diasAlertaVencimiento!: number;
+
+  /** Valor de la hora de trabajo para costear recetas. Lo completa el Administrador. */
+  @Column({
+    type: 'numeric',
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: transformadorNumerico,
+  })
+  costoManoObraHora!: number;
+
+  /** Los precios se redondean a múltiplos de este valor (por ejemplo, 100). Con 0 no se redondea. */
+  @Column({ type: 'integer', default: 0 })
+  redondeoPrecios!: number;
+}

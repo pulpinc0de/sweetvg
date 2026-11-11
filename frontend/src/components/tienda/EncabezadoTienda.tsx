@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Boton } from "@/components/ui/Boton";
 import { Logo } from "@/components/ui/Logo";
+import { useCarrito } from "@/hooks/useCarrito";
 import { useCerrarSesion, useSesion } from "@/hooks/useSesion";
 import { RUTAS } from "@/lib/rutas";
 import { esDelPanel } from "@/types/auth";
@@ -17,6 +18,9 @@ export function EncabezadoTienda() {
   const sesion = useSesion();
   const cerrarSesion = useCerrarSesion();
   const perfil = sesion.data;
+  const esCliente = perfil?.rol === "Cliente";
+  const carrito = useCarrito(esCliente);
+  const unidades = carrito.data?.cantidadTotal ?? 0;
 
   function salir() {
     cerrarSesion.mutate(undefined, {
@@ -37,6 +41,24 @@ export function EncabezadoTienda() {
               {esDelPanel(perfil.rol) && (
                 <Link href={RUTAS.panel.inicio} className={ENLACE}>
                   Ir al panel
+                </Link>
+              )}
+              {esCliente && (
+                <Link href="/carrito" className={ENLACE}>
+                  Carrito
+                  {unidades > 0 && (
+                    <span
+                      aria-label={`${unidades} ${unidades === 1 ? "unidad" : "unidades"} en el carrito`}
+                      className="ml-1.5 inline-block min-w-6 rounded-full bg-terracotta px-1.5 py-0.5 text-center text-xs font-bold text-white"
+                    >
+                      {unidades}
+                    </span>
+                  )}
+                </Link>
+              )}
+              {esCliente && (
+                <Link href="/cuenta/historial" className={ENLACE}>
+                  Historial de compras
                 </Link>
               )}
               <Link href="/cuenta/cambiar-contrasena" className={ENLACE}>

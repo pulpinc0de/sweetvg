@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
+import { ModalidadProducto } from './entities/modalidad-producto.entity';
 import { Producto } from './entities/producto.entity';
 
 @Injectable()
@@ -8,6 +9,8 @@ export class ProductosService {
   constructor(
     @InjectRepository(Producto)
     private readonly productos: Repository<Producto>,
+    @InjectRepository(ModalidadProducto)
+    private readonly modalidades: Repository<ModalidadProducto>,
   ) {}
 
   /**
@@ -32,5 +35,31 @@ export class ProductosService {
       .addOrderBy('producto.nombre', 'ASC')
       .addOrderBy('modalidad.unidadesBase', 'ASC')
       .getMany();
+  }
+
+  /**
+   * Presentación que hoy se puede vender en la vidriera: activa, de un producto activo que se
+   * vende ahí. Viene con su producto y, si es caja o pack, con sus componentes.
+   */
+  buscarPresentacionVendible(
+    modalidadId: string,
+  ): Promise<ModalidadProducto | null> {
+    return this.modalidades.findOne({
+      where: {
+        id: modalidadId,
+        activo: true,
+        producto: { activo: true, vendeEnVidriera: true },
+      },
+      relations: { producto: { componentes: { componente: true } } },
+    });
+  }
+
+  /** Los productos pedidos, con sus componentes cargados (para calcular sus existencias). */
+  listarConComponentes(ids: string[]): Promise<Producto[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return this.productos.find({
+      where: { id: In(ids) },
+      relations: { componentes: { componente: true } },
+    });
   }
 }

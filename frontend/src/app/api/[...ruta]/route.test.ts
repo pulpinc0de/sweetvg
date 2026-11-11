@@ -8,7 +8,13 @@ const VENCE = new Date(Date.now() + 8 * 3600_000).toISOString();
 
 function pedido(
   ruta: string,
-  { metodo = "GET", cuerpo, cookie, tipo = "application/json", ip }: {
+  {
+    metodo = "GET",
+    cuerpo,
+    cookie,
+    tipo = "application/json",
+    ip,
+  }: {
     metodo?: string;
     cuerpo?: unknown;
     cookie?: string;
@@ -50,10 +56,17 @@ afterEach(() => {
 
 describe("proxy hacia el backend", () => {
   it("al iniciar sesión guarda el token en una cookie httpOnly y no lo devuelve al navegador", async () => {
-    backendResponde(200, { token: "jwt-secreto", expiraEn: VENCE, usuario: { id: "u1" } });
+    backendResponde(200, {
+      token: "jwt-secreto",
+      expiraEn: VENCE,
+      usuario: { id: "u1" },
+    });
 
     const respuesta = await POST(
-      pedido("auth/panel/login", { metodo: "POST", cuerpo: { email: "a@b.com", contrasena: "x" } }),
+      pedido("auth/panel/login", {
+        metodo: "POST",
+        cuerpo: { email: "a@b.com", contrasena: "x" },
+      }),
       contexto("auth/panel/login"),
     );
 
@@ -82,7 +95,10 @@ describe("proxy hacia el backend", () => {
   });
 
   it("si el registro pide confirmar el correo no crea ninguna cookie", async () => {
-    backendResponde(201, { verificacionPendiente: true, mensaje: "Revisá tu correo." });
+    backendResponde(201, {
+      verificacionPendiente: true,
+      mensaje: "Revisá tu correo.",
+    });
     const respuesta = await POST(
       pedido("auth/tienda/registro", { metodo: "POST", cuerpo: {} }),
       contexto("auth/tienda/registro"),
@@ -93,10 +109,7 @@ describe("proxy hacia el backend", () => {
 
   it("agrega el token de la cookie como Authorization y reenvía la dirección del usuario", async () => {
     const simulado = backendResponde(200, { id: "u1" });
-    await GET(
-      pedido("auth/yo", { cookie: "jwt-guardado", ip: "190.1.2.3" }),
-      contexto("auth/yo"),
-    );
+    await GET(pedido("auth/yo", { cookie: "jwt-guardado", ip: "190.1.2.3" }), contexto("auth/yo"));
     const [url, opciones] = simulado.mock.calls[0];
     expect(String(url)).toBe("http://localhost:3000/api/auth/yo");
     const encabezados = opciones.headers as Headers;
@@ -137,7 +150,11 @@ describe("proxy hacia el backend", () => {
       erroresGenerales: ["Correo o contraseña incorrectos."],
     });
     const respuesta = await POST(
-      pedido("auth/panel/login", { metodo: "POST", cuerpo: {}, cookie: "viejo" }),
+      pedido("auth/panel/login", {
+        metodo: "POST",
+        cuerpo: {},
+        cookie: "viejo",
+      }),
       contexto("auth/panel/login"),
     );
     expect(respuesta.headers.get("set-cookie")).toBeNull();
@@ -151,7 +168,11 @@ describe("proxy hacia el backend", () => {
       erroresGenerales: ["Tu sesión terminó o no es válida. Iniciá sesión de nuevo."],
     });
     const respuesta = await POST(
-      pedido("auth/cerrar-sesion", { metodo: "POST", cuerpo: {}, cookie: "vencido" }),
+      pedido("auth/cerrar-sesion", {
+        metodo: "POST",
+        cuerpo: {},
+        cookie: "vencido",
+      }),
       contexto("auth/cerrar-sesion"),
     );
     expect(respuesta.headers.get("set-cookie")).toMatch(new RegExp(`${COOKIE_SESION}=;`));
@@ -172,7 +193,11 @@ describe("proxy hacia el backend", () => {
   it("cerrar sesión con éxito (sin contenido) también borra la cookie", async () => {
     const simulado = backendResponde(204);
     const respuesta = await POST(
-      pedido("auth/cerrar-sesion", { metodo: "POST", cuerpo: {}, cookie: "jwt" }),
+      pedido("auth/cerrar-sesion", {
+        metodo: "POST",
+        cuerpo: {},
+        cookie: "jwt",
+      }),
       contexto("auth/cerrar-sesion"),
     );
     expect(respuesta.status).toBe(204);
@@ -183,7 +208,11 @@ describe("proxy hacia el backend", () => {
   it("deja pasar una respuesta sin contenido", async () => {
     backendResponde(204);
     const respuesta = await POST(
-      pedido("auth/cerrar-sesion", { metodo: "POST", cuerpo: {}, cookie: "jwt" }),
+      pedido("auth/cerrar-sesion", {
+        metodo: "POST",
+        cuerpo: {},
+        cookie: "jwt",
+      }),
       contexto("auth/cerrar-sesion"),
     );
     expect(respuesta.status).toBe(204);
@@ -192,11 +221,81 @@ describe("proxy hacia el backend", () => {
   it("rechaza un pedido con cuerpo que no es JSON (evita formularios de otros sitios)", async () => {
     const simulado = backendResponde(200, {});
     const respuesta = await POST(
-      pedido("empleados", { metodo: "POST", cuerpo: "x", tipo: "text/plain", cookie: "jwt" }),
+      pedido("empleados", {
+        metodo: "POST",
+        cuerpo: "x",
+        tipo: "text/plain",
+        cookie: "jwt",
+      }),
       contexto("empleados"),
     );
     expect(respuesta.status).toBe(415);
     expect(simulado).not.toHaveBeenCalled();
+  });
+
+  describe("subida de archivos", () => {
+    const subida = (cabeceras: Record<string, string> = {}, ruta = "solicitudes/imagenes") => {
+      const formulario = new FormData();
+      formulario.append("imagen", new Blob([new Uint8Array([137, 80, 78, 71])]), "foto.png");
+      return new NextRequest(`http://localhost:3001/api/${ruta}`, {
+        method: "POST",
+        headers: { cookie: `${COOKIE_SESION}=jwt`, ...cabeceras },
+        body: formulario,
+      });
+    };
+
+    it("reenvía el archivo con su separador de partes y el token de la sesión", async () => {
+      const simulado = backendResponde(201, {
+        ruta: "solicitudes/c1/a.png",
+        url: "https://x",
+      });
+      const respuesta = await POST(
+        subida({ "x-requested-with": "fetch" }),
+        contexto("solicitudes/imagenes"),
+      );
+
+      expect(respuesta.status).toBe(201);
+      const enviado = simulado.mock.calls[0][1];
+      expect((enviado.headers as Headers).get("content-type")).toMatch(
+        /^multipart\/form-data; boundary=/,
+      );
+      expect((enviado.headers as Headers).get("authorization")).toBe("Bearer jwt");
+      expect(enviado.body).toBeInstanceOf(ArrayBuffer);
+    });
+
+    it("sin el encabezado propio no deja pasar el archivo (evita formularios de otros sitios)", async () => {
+      const simulado = backendResponde(201, {});
+      const respuesta = await POST(subida(), contexto("solicitudes/imagenes"));
+
+      expect(respuesta.status).toBe(415);
+      expect(simulado).not.toHaveBeenCalled();
+    });
+
+    it("en cualquier otra ruta, un archivo sigue sin pasar", async () => {
+      const simulado = backendResponde(200, {});
+      const respuesta = await POST(
+        subida({ "x-requested-with": "fetch" }, "empleados"),
+        contexto("empleados"),
+      );
+
+      expect(respuesta.status).toBe(415);
+      expect(simulado).not.toHaveBeenCalled();
+    });
+
+    it("corta un archivo enorme antes de leerlo, con un mensaje claro", async () => {
+      const simulado = backendResponde(201, {});
+      const respuesta = await POST(
+        subida({
+          "x-requested-with": "fetch",
+          "content-length": String(20 * 1024 * 1024),
+        }),
+        contexto("solicitudes/imagenes"),
+      );
+
+      expect(respuesta.status).toBe(413);
+      expect((await respuesta.json()).erroresGenerales[0]).toMatch(/demasiado grande/);
+      expect(simulado).not.toHaveBeenCalled();
+    });
   });
 
   it("rechaza caminos que intentan salir de /api/", async () => {

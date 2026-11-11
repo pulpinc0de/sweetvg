@@ -19,22 +19,36 @@ const URL_BACKEND = process.env.BACKEND_URL ?? "http://localhost:3000";
 const ESPERA_MAXIMA_MS = 15_000;
 const METODOS_CON_CUERPO = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 
+/**
+ * La única ruta que recibe archivos (las imágenes de referencia): el resto solo acepta JSON.
+ * Además del tipo de contenido se exige un encabezado propio, que un formulario de otro sitio
+ * no puede agregar: así nadie puede subir archivos con la sesión del usuario desde afuera.
+ */
+const RUTA_DE_SUBIDA = "solicitudes/imagenes";
+const ENCABEZADO_DE_SUBIDA = "x-requested-with";
+const VALOR_DEL_ENCABEZADO_DE_SUBIDA = "fetch";
+/** Un poco más que el máximo de una imagen: el backend valida el tamaño exacto. */
+const LIMITE_DE_SUBIDA_BYTES = 12 * 1024 * 1024;
+
+const ARCHIVO_DEMASIADO_GRANDE = {
+  statusCode: 413,
+  codigo: "DATOS_INVALIDOS",
+  errores: {},
+  erroresGenerales: ["El archivo es demasiado grande. El máximo es de 5 MB."],
+};
+
 const SIN_CONEXION = {
   statusCode: 503,
   codigo: "SERVICIO_NO_DISPONIBLE",
   errores: {},
-  erroresGenerales: [
-    "No pudimos conectarnos con el servidor. Intentá de nuevo en unos minutos.",
-  ],
+  erroresGenerales: ["No pudimos conectarnos con el servidor. Intentá de nuevo en unos minutos."],
 };
 
 const PEDIDO_INVALIDO = {
   statusCode: 400,
   codigo: "DATOS_INVALIDOS",
   errores: {},
-  erroresGenerales: [
-    "No pudimos procesar la solicitud. Revisá los datos e intentá de nuevo.",
-  ],
+  erroresGenerales: ["No pudimos procesar la solicitud. Revisá los datos e intentá de nuevo."],
 };
 
 async function reenviar(
@@ -50,14 +64,26 @@ async function reenviar(
   destino.search = request.nextUrl.search;
 
   const encabezados = new Headers({ accept: "application/json" });
-  let cuerpo: string | undefined;
+  let cuerpo: string | ArrayBuffer | undefined;
   if (METODOS_CON_CUERPO.has(request.method)) {
-    // Solo JSON: un formulario de otro sitio no puede disparar acciones con la sesión del usuario.
-    if (!request.headers.get("content-type")?.includes("application/json")) {
-      return respuestaJson(PEDIDO_INVALIDO, 415);
+    const tipo = request.headers.get("content-type") ?? "";
+    const esSubida = ruta.join("/") === RUTA_DE_SUBIDA && tipo.startsWith("multipart/form-data");
+    if (esSubida) {
+      const llevaElEncabezado =
+        request.headers.get(ENCABEZADO_DE_SUBIDA) === VALOR_DEL_ENCABEZADO_DE_SUBIDA;
+      if (!llevaElEncabezado) return respuestaJson(PEDIDO_INVALIDO, 415);
+      if (Number(request.headers.get("content-length") ?? 0) > LIMITE_DE_SUBIDA_BYTES) {
+        return respuestaJson(ARCHIVO_DEMASIADO_GRANDE, 413);
+      }
+      // Se reenvía tal cual, con su separador (boundary) de partes.
+      encabezados.set("content-type", tipo);
+      cuerpo = await request.arrayBuffer();
+    } else {
+      // Solo JSON: un formulario de otro sitio no puede disparar acciones con la sesión del usuario.
+      if (!tipo.includes("application/json")) return respuestaJson(PEDIDO_INVALIDO, 415);
+      encabezados.set("content-type", "application/json");
+      cuerpo = await request.text();
     }
-    encabezados.set("content-type", "application/json");
-    cuerpo = await request.text();
   }
   const token = request.cookies.get(COOKIE_SESION)?.value;
   if (token) encabezados.set("authorization", `Bearer ${token}`);
@@ -87,7 +113,9 @@ async function reenviar(
 
   const salida =
     datos === undefined
-      ? new NextResponse(null, { status: respuesta.status === 204 ? 204 : respuesta.status })
+      ? new NextResponse(null, {
+          status: respuesta.status === 204 ? 204 : respuesta.status,
+        })
       : respuestaJson(quitarToken(datos), respuesta.status);
 
   const sesion = respuesta.ok ? extraerSesion(datos) : null;
@@ -114,11 +142,7 @@ function respuestaJson(datos: unknown, status: number): NextResponse {
 }
 
 /** Cerrar sesión, o que el backend avise que la sesión ya no sirve, deja al navegador sin cookie. */
-function debeBorrarLaCookie(
-  ruta: readonly string[],
-  status: number,
-  datos: unknown,
-): boolean {
+function debeBorrarLaCookie(ruta: readonly string[], status: number, datos: unknown): boolean {
   if (ruta.join("/") === "auth/cerrar-sesion") return true;
   return (
     status === 401 &&
@@ -128,9 +152,4 @@ function debeBorrarLaCookie(
   );
 }
 
-export {
-  reenviar as GET,
-  reenviar as POST,
-  reenviar as PATCH,
-  reenviar as DELETE,
-};
+export { reenviar as GET, reenviar as POST, reenviar as PATCH, reenviar as DELETE };

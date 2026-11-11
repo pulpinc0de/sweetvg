@@ -88,6 +88,10 @@ export class FiltroExcepciones implements ExceptionFilter {
         return crear(429, 'DEMASIADOS_INTENTOS', {}, [
           'Hiciste demasiados intentos. Esperá un momento y volvé a probar.',
         ]);
+      case HttpStatus.PAYLOAD_TOO_LARGE:
+        return crear(413, 'DATOS_INVALIDOS', {}, [
+          'El archivo es demasiado grande. El máximo es de 5 MB.',
+        ]);
       default:
         if (status >= 500) {
           return crear(500, 'ERROR_INTERNO', {}, [MENSAJE_ERROR_INTERNO]);

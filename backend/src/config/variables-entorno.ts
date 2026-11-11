@@ -82,6 +82,21 @@ export class VariablesEntorno {
   @IsString()
   MERCADOPAGO_WEBHOOK_SECRET?: string;
 
+  /** Dirección del proyecto de Supabase (`https://xxxx.supabase.co`). Sin ella no se pueden guardar imágenes. */
+  @IsOptional()
+  @IsString()
+  SUPABASE_URL?: string;
+
+  /** Clave secreta de Supabase: solo la usa el servidor. Nunca va en el frontend ni en el repositorio. */
+  @IsOptional()
+  @IsString()
+  SUPABASE_SERVICE_KEY?: string;
+
+  /** Nombre del bucket privado donde se guardan las imágenes de referencia. */
+  @IsOptional()
+  @IsString()
+  SUPABASE_BUCKET?: string;
+
   /** Dirección que figura como remitente; debe estar verificada en SendGrid. */
   @IsOptional()
   @IsString()

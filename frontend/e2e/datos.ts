@@ -16,8 +16,12 @@ interface ConexionABase {
   query<T = unknown>(texto: string, valores?: unknown[]): Promise<{ rows: T[] }>;
   end(): Promise<void>;
 }
-const { Client } = requerir("pg") as { Client: new (opciones: object) => ConexionABase };
-const bcrypt = requerir("bcrypt") as { hash(clave: string, costo: number): Promise<string> };
+const { Client } = requerir("pg") as {
+  Client: new (opciones: object) => ConexionABase;
+};
+const bcrypt = requerir("bcrypt") as {
+  hash(clave: string, costo: number): Promise<string>;
+};
 
 export const DOMINIO = "@sweetvg.test";
 export const PREFIJO = "e2e.";
@@ -89,16 +93,36 @@ export async function crearCuenta(datos: CuentaDePrueba): Promise<{ email: strin
   });
 }
 
-/** Borra todo lo que crearon las pruebas (las cuentas y sus sesiones). */
+/** Borra todo lo que crearon las pruebas (las cuentas, sus sesiones, carritos, compras y solicitudes). */
 export async function borrarDatosDePrueba(): Promise<void> {
   await conBase(async (db) => {
     const ids = (
-      await db.query<{ id: string }>(`SELECT id FROM persona WHERE email LIKE $1`, [`${PREFIJO}%${DOMINIO}`])
+      await db.query<{ id: string }>(`SELECT id FROM persona WHERE email LIKE $1`, [
+        `${PREFIJO}%${DOMINIO}`,
+      ])
     ).rows.map((fila) => fila.id);
     if (ids.length === 0) return;
+    // Primero lo que cuelga de los clientes: solicitudes, compras y carritos.
+    await db.query(`DELETE FROM solicitud_pedido_online WHERE "clienteId" = ANY($1)`, [ids]);
+    const ventas = `SELECT id FROM venta WHERE "clienteId" = ANY($1)`;
+    await db.query(`DELETE FROM pago WHERE "ventaId" IN (${ventas})`, [ids]);
+    await db.query(`DELETE FROM detalle_venta WHERE "ventaId" IN (${ventas})`, [ids]);
+    await db.query(`DELETE FROM venta WHERE "clienteId" = ANY($1)`, [ids]);
+    await db.query(`DELETE FROM carrito_online WHERE "clienteId" = ANY($1)`, [ids]);
     await db.query(`DELETE FROM usuario WHERE "personaId" = ANY($1)`, [ids]);
     await db.query(`DELETE FROM empleado WHERE id = ANY($1)`, [ids]);
     await db.query(`DELETE FROM cliente WHERE id = ANY($1)`, [ids]);
     await db.query(`DELETE FROM persona WHERE id = ANY($1)`, [ids]);
+  });
+}
+
+/** Hace que las solicitudes pendientes de una cuenta de prueba pasen a "Vencida", como si nadie las hubiera respondido. */
+export async function vencerSolicitudesDe(email: string): Promise<void> {
+  await conBase(async (db) => {
+    await db.query(
+      `UPDATE solicitud_pedido_online SET estado = 'Vencida'
+       WHERE estado = 'Pendiente' AND "clienteId" IN (SELECT id FROM persona WHERE email = $1)`,
+      [email],
+    );
   });
 }

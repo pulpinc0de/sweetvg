@@ -55,3 +55,11 @@ export interface CompraDelHistorial {
   resumen: string;
   montoTotal: number;
 }
+
+/** Una compra ya pagada que espera que el cliente la retire. */
+export interface CompraPendienteDeRetiro {
+  id: string;
+  numeroVenta: number;
+  fechaHoraRetiro: Date | null;
+  montoTotal: number;
+}

@@ -1,0 +1,20 @@
+import { Controller, Get } from '@nestjs/common';
+import { Roles } from '../../../common/decorators/roles.decorator';
+import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorator';
+import type { UsuarioAutenticado } from '../../../common/guards/usuario-autenticado';
+import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
+import { MisPedidosService, type PedidoPropio } from './mis-pedidos.service';
+
+/** "Mis Pedidos": solo el cliente, y siempre los suyos. */
+@Controller('mis-pedidos')
+@Roles(NombreRol.Cliente)
+export class MisPedidosController {
+  constructor(private readonly misPedidos: MisPedidosService) {}
+
+  @Get()
+  listar(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<PedidoPropio[]> {
+    return this.misPedidos.listar(usuario.id);
+  }
+}

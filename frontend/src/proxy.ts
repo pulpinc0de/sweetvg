@@ -23,5 +23,14 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/panel/:path*", "/cuenta/:path*", "/carrito", "/compra/:path*"],
+  matcher: [
+    "/panel/:path*",
+    "/cuenta/:path*",
+    "/carrito",
+    "/mis-pedidos",
+    "/compra/:path*",
+    "/pedir-torta",
+    "/pedir-mesa-dulce",
+    "/solicitud/:path*",
+  ],
 };

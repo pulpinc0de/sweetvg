@@ -101,6 +101,18 @@ export class VentasService {
     });
   }
 
+  /** Las compras online pagadas que el cliente todavía no retiró, de la que se retira antes a la que se retira después. */
+  pendientesDeRetiroDelCliente(clienteId: string): Promise<Venta[]> {
+    return this.ventas.find({
+      where: {
+        cliente: { id: clienteId },
+        canalOrigen: CanalOrigenVenta.Online,
+        estado: EstadoVenta.PagadoPendienteDeRetiro,
+      },
+      order: { fechaHoraRetiro: 'ASC' },
+    });
+  }
+
   /** Las compras online ya retiradas de un cliente, de la más reciente a la más antigua. */
   historialDelCliente(clienteId: string): Promise<Venta[]> {
     return this.ventas.find({

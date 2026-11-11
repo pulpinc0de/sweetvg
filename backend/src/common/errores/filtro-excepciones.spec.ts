@@ -1,6 +1,7 @@
 import {
   ArgumentsHost,
   ForbiddenException,
+  PayloadTooLargeException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ErrorDeCampo, ErrorDeNegocio, ErrorDeValidacion } from './excepciones';
@@ -64,6 +65,15 @@ describe('FiltroExcepciones', () => {
     expect(ejecutar(new ForbiddenException()).cuerpo.codigo).toBe(
       'SIN_PERMISO',
     );
+  });
+
+  it('avisa en lenguaje natural cuando un archivo es demasiado grande', () => {
+    const { status, cuerpo } = ejecutar(new PayloadTooLargeException());
+
+    expect(status).toBe(413);
+    expect(cuerpo.erroresGenerales).toEqual([
+      'El archivo es demasiado grande. El máximo es de 5 MB.',
+    ]);
   });
 
   it('no filtra detalles técnicos en errores inesperados', () => {

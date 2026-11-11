@@ -161,4 +161,51 @@ describe('calcularDiasDeRetiro', () => {
   it('sin horarios cargados no ofrece nada', () => {
     expect(calcularDiasDeRetiro([], [], LUNES_TEMPRANO)).toEqual([]);
   });
+
+  describe('con anticipación mínima', () => {
+    it('empieza recién después de los días de anticipación', () => {
+      // Lunes 2 + 4 días corridos = viernes 6.
+      const dias = calcularDiasDeRetiro(HORARIO, [], LUNES_TEMPRANO, {
+        anticipacionDias: 4,
+        cantidadDeDias: 5,
+      });
+
+      expect(dias.map((d) => d.fecha)).toEqual([
+        '2026-11-06',
+        '2026-11-07',
+        // El domingo 8 no se atiende.
+        '2026-11-09',
+        '2026-11-10',
+      ]);
+    });
+
+    it('si el primer día posible no se atiende, la lista empieza en el primer día hábil siguiente', () => {
+      // Lunes 2 + 6 días corridos = domingo 8.
+      const dias = calcularDiasDeRetiro(HORARIO, [], LUNES_TEMPRANO, {
+        anticipacionDias: 6,
+        cantidadDeDias: 3,
+      });
+
+      expect(dias[0].fecha).toBe('2026-11-09');
+    });
+
+    it('si el primer día posible es no laborable, avanza al primer día hábil', () => {
+      const dias = calcularDiasDeRetiro(
+        HORARIO,
+        [{ fechaDesde: '2026-11-06', fechaHasta: '2026-11-09' }],
+        LUNES_TEMPRANO,
+        { anticipacionDias: 4, cantidadDeDias: 6 },
+      );
+
+      expect(dias[0].fecha).toBe('2026-11-10');
+    });
+
+    it('un día que no es hoy no tiene horas pasadas', () => {
+      const dias = calcularDiasDeRetiro(HORARIO, [], LUNES_TEMPRANO, {
+        anticipacionDias: 4,
+      });
+
+      expect(dias.every((d) => d.horasPasadas.length === 0)).toBe(true);
+    });
+  });
 });

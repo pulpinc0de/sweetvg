@@ -52,7 +52,16 @@ export function useCompra(id: string) {
   return useQuery({
     queryKey: claveCompra(id),
     queryFn: async ({ signal }) => {
-      const compra = await api<Compra>(`compras/${id}`, { signal });
+      let compra = await api<Compra>(`compras/${id}`, { signal });
+      // Mientras se espera la confirmación, se le pide al servidor que consulte la orden a
+      // MercadoPago: así no se depende de que llegue la notificación (webhook).
+      if (compra.esperandoConfirmacion) {
+        try {
+          compra = await api<Compra>(`compras/${id}/verificar-pago`, { metodo: "POST", signal });
+        } catch {
+          // Si la consulta falla (por ejemplo, MercadoPago no responde), se sigue con lo que había.
+        }
+      }
       // Si el pago ya se acreditó, el carrito que se usó dejó de existir.
       if (compra.estado === "PagadoPendienteDeRetiro") {
         void clienteDeConsultas.invalidateQueries({ queryKey: CLAVE_CARRITO });

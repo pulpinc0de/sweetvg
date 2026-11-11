@@ -38,18 +38,21 @@ export function ResultadoCompra({ id }: { id: string }) {
   }
 
   const compra = consulta.data;
-  if (compra.estado === "PagadoPendienteDeRetiro") return <Comprobante compra={compra} />;
+  if (compra.estado === "PagadoPendienteDeRetiro" || compra.estado === "Retirada") {
+    return <Comprobante compra={compra} />;
+  }
   if (compra.pago?.estado === "Rechazado") return <PagoRechazado />;
   if (compra.esperandoConfirmacion) return <EsperandoConfirmacion compra={compra} />;
   return <SinConfirmacion id={id} />;
 }
 
 function Comprobante({ compra }: { compra: Compra }) {
+  const retirada = compra.estado === "Retirada";
   return (
     <section aria-labelledby="titulo-comprobante" className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <h1 id="titulo-comprobante" className="font-serif text-3xl">
-          ¡Tu pago se confirmó!
+          {retirada ? "Compra retirada" : "¡Tu pago se confirmó!"}
         </h1>
         <Alerta tono="exito">
           Compra N° {compra.numeroVenta} · {formatearMomento(compra.fechaHora)}
@@ -108,11 +111,16 @@ function Comprobante({ compra }: { compra: Compra }) {
         </div>
       </dl>
 
-      <p className="text-ink-soft">Todo se retira en el local: no hacemos envíos.</p>
-      <div>
+      {!retirada && <p className="text-ink-soft">Todo se retira en el local: no hacemos envíos.</p>}
+      <div className="flex flex-wrap gap-3">
         <Link href="/" className={ENLACE_PRIMARIO}>
           Seguir mirando productos
         </Link>
+        {retirada && (
+          <Link href="/cuenta/historial" className={ENLACE_SECUNDARIO}>
+            Volver al historial
+          </Link>
+        )}
       </div>
     </section>
   );

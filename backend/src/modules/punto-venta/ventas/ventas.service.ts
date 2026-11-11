@@ -101,6 +101,42 @@ export class VentasService {
     });
   }
 
+  /** Las compras online ya retiradas de un cliente, de la más reciente a la más antigua. */
+  historialDelCliente(clienteId: string): Promise<Venta[]> {
+    return this.ventas.find({
+      where: {
+        cliente: { id: clienteId },
+        canalOrigen: CanalOrigenVenta.Online,
+        estado: EstadoVenta.Retirada,
+      },
+      relations: { detalles: { producto: true, modalidad: true } },
+      order: { fechaHora: 'DESC', detalles: { producto: { nombre: 'ASC' } } },
+    });
+  }
+
+  /** El cliente retiró su compra en el local. Solo se puede retirar una compra ya pagada. */
+  async marcarRetirada(ventaId: string): Promise<Venta> {
+    const venta = await this.ventas.findOneBy({ id: ventaId });
+    if (!venta) {
+      throw new ErrorDeNegocio(
+        'No encontramos esa compra.',
+        404,
+        'NO_ENCONTRADO',
+      );
+    }
+    if (venta.estado === EstadoVenta.Retirada) {
+      throw new ErrorDeNegocio('Esta compra ya figura como retirada.', 409);
+    }
+    if (venta.estado !== EstadoVenta.PagadoPendienteDeRetiro) {
+      throw new ErrorDeNegocio(
+        'Solo se puede marcar como retirada una compra online ya pagada.',
+        409,
+      );
+    }
+    venta.estado = EstadoVenta.Retirada;
+    return this.ventas.save(venta);
+  }
+
   async marcarPagada(manager: EntityManager, venta: Venta): Promise<void> {
     await manager
       .getRepository(Venta)

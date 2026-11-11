@@ -5,6 +5,7 @@ import { CLAVE_CARRITO } from "@/hooks/useCarrito";
 import { api } from "@/lib/api";
 import type {
   Compra,
+  CompraDelHistorial,
   CompraIniciada,
   DatosDeRetiro,
   HorariosDeRetiro,
@@ -23,6 +24,14 @@ export function useHorariosDeRetiro(habilitado = true) {
     enabled: habilitado,
     // Las horas que ya pasaron dejan de ofrecerse: conviene consultarlas de nuevo al volver.
     staleTime: 30_000,
+  });
+}
+
+/** Las compras que el cliente ya retiró, de la más reciente a la más antigua. */
+export function useHistorialDeCompras() {
+  return useQuery({
+    queryKey: ["compras", "historial"] as const,
+    queryFn: ({ signal }) => api<CompraDelHistorial[]>("compras/historial", { signal }),
   });
 }
 

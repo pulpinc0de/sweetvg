@@ -30,7 +30,12 @@ export interface ItemCompra {
   subtotal: number;
 }
 
-export type EstadoVenta = "PendienteDePago" | "PagadoPendienteDeRetiro" | "Activa" | "Anulada";
+export type EstadoVenta =
+  | "PendienteDePago"
+  | "PagadoPendienteDeRetiro"
+  | "Retirada"
+  | "Activa"
+  | "Anulada";
 
 export type EstadoPago = "PendienteConfirmacion" | "Completado" | "Rechazado";
 
@@ -47,6 +52,18 @@ export interface Compra {
   confirmacionPendienteHasta: string | null;
   /** Se sigue esperando la confirmación del pago, dentro del plazo. */
   esperandoConfirmacion: boolean;
+}
+
+/** Una compra ya retirada, en el listado del historial. */
+export interface CompraDelHistorial {
+  id: string;
+  numeroVenta: number;
+  /** Momento `ISO`. */
+  fechaHora: string;
+  tipo: string;
+  /** Qué se compró, en una línea. */
+  resumen: string;
+  montoTotal: number;
 }
 
 export interface DatosDeRetiro {

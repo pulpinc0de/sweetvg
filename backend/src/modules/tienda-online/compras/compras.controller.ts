@@ -14,6 +14,7 @@ import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity'
 import { ComprasService } from './compras.service';
 import { IniciarCompraDto } from './dto/iniciar-compra.dto';
 import type {
+  CompraDelHistorial,
   CompraIniciada,
   CompraVista,
   HorariosDeRetiro,
@@ -37,6 +38,14 @@ export class ComprasController {
     @Body() datos: IniciarCompraDto,
   ): Promise<CompraIniciada> {
     return this.compras.iniciarCompra(usuario.id, datos);
+  }
+
+  // Va antes que `:id`: si no, "historial" se tomaría por el identificador de una compra.
+  @Get('historial')
+  historial(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<CompraDelHistorial[]> {
+    return this.compras.historial(usuario.id);
   }
 
   @Get(':id')

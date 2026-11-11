@@ -56,6 +56,11 @@ export function EncabezadoTienda() {
                   )}
                 </Link>
               )}
+              {esCliente && (
+                <Link href="/cuenta/historial" className={ENLACE}>
+                  Historial de compras
+                </Link>
+              )}
               <Link href="/cuenta/cambiar-contrasena" className={ENLACE}>
                 Cambiar contraseña
               </Link>

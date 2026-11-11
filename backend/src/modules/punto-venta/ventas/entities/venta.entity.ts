@@ -28,6 +28,8 @@ export const EstadoVenta = {
   PendienteDePago: 'PendienteDePago',
   /** Compra online pagada, a la espera de que el cliente la retire. */
   PagadoPendienteDeRetiro: 'PagadoPendienteDeRetiro',
+  /** Compra online que el cliente ya retiró en el local. Es la que figura en su historial. */
+  Retirada: 'Retirada',
   /** Venta de mostrador registrada. */
   Activa: 'Activa',
   Anulada: 'Anulada',

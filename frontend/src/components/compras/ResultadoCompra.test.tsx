@@ -56,6 +56,19 @@ describe("ResultadoCompra", () => {
     expect(screen.getByText(/no hacemos envíos/)).toBeInTheDocument();
   });
 
+  it("una compra ya retirada muestra su comprobante, sin el aviso de retiro, y ofrece volver al historial", async () => {
+    simularRespuestas(respuesta(compra({ estado: "Retirada" })));
+    renderConProveedores(<ResultadoCompra id="v1" />);
+
+    expect(await screen.findByRole("heading", { name: "Compra retirada" })).toBeInTheDocument();
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.queryByText(/no hacemos envíos/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Volver al historial" })).toHaveAttribute(
+      "href",
+      "/cuenta/historial",
+    );
+  });
+
   it("mientras espera la confirmación lo explica y vuelve a preguntar solo hasta que se confirma", async () => {
     const simulado = simularRespuestas(respuesta(pendiente()), respuesta(compra()));
     renderConProveedores(<ResultadoCompra id="v1" />);

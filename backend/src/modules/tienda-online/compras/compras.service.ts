@@ -15,6 +15,7 @@ import { CarritoService } from '../carrito/carrito.service';
 import { PagosOnlineService } from '../pagos-online/pagos-online.service';
 import type { IniciarCompraDto } from './dto/iniciar-compra.dto';
 import type {
+  CompraDelHistorial,
   CompraIniciada,
   CompraVista,
   HorariosDeRetiro,
@@ -92,6 +93,36 @@ export class ComprasService {
     const venta = await this.buscarCompraPropia(usuarioId, ventaId);
     const { minutosEsperaPago } = await this.configuracion.obtener();
     return this.armarVista(venta, minutosEsperaPago);
+  }
+
+  /** Las compras que el cliente ya retiró, de la más reciente a la más antigua. */
+  async historial(usuarioId: string): Promise<CompraDelHistorial[]> {
+    const cliente = await this.carrito.clienteActivo(usuarioId);
+    const compras = await this.ventas.historialDelCliente(cliente.id);
+    return compras.map((venta) => ({
+      id: venta.id,
+      numeroVenta: venta.numeroVenta,
+      fechaHora: venta.fechaHora,
+      tipo: 'Compra estándar',
+      resumen: venta.detalles
+        .map(
+          (d) => `${d.cantidad} × ${d.producto.nombre} (${d.modalidad.nombre})`,
+        )
+        .join(', '),
+      montoTotal: venta.montoTotal,
+    }));
+  }
+
+  /** Cuando la confirmación del pago no llegó: consulta a la billetera virtual cómo quedó. */
+  async verificarPago(
+    usuarioId: string,
+    ventaId: string,
+  ): Promise<CompraVista> {
+    const venta = await this.buscarCompraPropia(usuarioId, ventaId);
+    if (venta.pago?.estado === EstadoPago.PendienteConfirmacion) {
+      await this.pagosOnline.verificarEstado(venta.pago);
+    }
+    return this.verCompra(usuarioId, ventaId);
   }
 
   /**

@@ -44,3 +44,14 @@ export interface CompraVista {
    */
   esperandoConfirmacion: boolean;
 }
+
+/** Una compra ya retirada, en el listado del historial. */
+export interface CompraDelHistorial {
+  id: string;
+  numeroVenta: number;
+  fechaHora: Date;
+  tipo: string;
+  /** Qué se compró, en una línea (por ejemplo `2 × Torta de chocolate (Entera)`). */
+  resumen: string;
+  montoTotal: number;
+}

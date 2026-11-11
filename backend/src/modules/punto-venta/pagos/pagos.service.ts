@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, LessThan, Repository } from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
+import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.entity';
 import type { Venta } from '../ventas/entities/venta.entity';
 import { MedioPago, NombreMedioPago } from './entities/medio-pago.entity';
 import { EstadoPago, Pago, TipoPago } from './entities/pago.entity';
@@ -44,6 +45,40 @@ export class PagosService {
     return repositorio.save(pago);
   }
 
+  /**
+   * Deja listo el pago online de la seña del pedido, por el monto de la seña. Cada pedido tiene una
+   * sola seña: si el cliente reintenta después de un rechazo, o antes de terminar un intento, se
+   * reabre la misma. El pedido tiene que estar bloqueado en la transacción para que dos intentos
+   * simultáneos no creen dos señas.
+   */
+  async prepararPagoSena(
+    manager: EntityManager,
+    pedido: Pick<Pedido, 'id' | 'montoSena'>,
+  ): Promise<Pago> {
+    const repositorio = manager.getRepository(Pago);
+    const existente = await repositorio.findOne({
+      where: { pedido: { id: pedido.id }, tipo: TipoPago.Sena },
+    });
+    if (existente?.estado === EstadoPago.Completado) {
+      throw new ErrorDeNegocio('La seña de este pedido ya fue pagada.', 409);
+    }
+
+    const medio = await manager
+      .getRepository(MedioPago)
+      .findOneByOrFail({ nombre: NombreMedioPago.BilleteraVirtual });
+    const pago =
+      existente ??
+      repositorio.create({
+        tipo: TipoPago.Sena,
+        medioPago: medio,
+        pedido: { id: pedido.id } as Pedido,
+      });
+    pago.monto = pedido.montoSena;
+    pago.estado = EstadoPago.PendienteConfirmacion;
+    pago.fechaHora = new Date();
+    return repositorio.save(pago);
+  }
+
   /** Anota la orden de la billetera virtual con la que se está cobrando este pago. */
   async registrarOrdenExterna(
     pagoId: string,
@@ -52,12 +87,13 @@ export class PagosService {
     await this.pagos.update(pagoId, { idOperacionExterno });
   }
 
-  /** El pago con su venta, bloqueado hasta que termine la transacción (evita confirmarlo dos veces). */
+  /** El pago con su venta o su pedido, bloqueado hasta que termine la transacción (evita confirmarlo dos veces). */
   buscarBloqueado(manager: EntityManager, id: string): Promise<Pago | null> {
     return manager
       .getRepository(Pago)
       .createQueryBuilder('pago')
-      .innerJoinAndSelect('pago.venta', 'venta')
+      .leftJoinAndSelect('pago.venta', 'venta')
+      .leftJoinAndSelect('pago.pedido', 'pedido')
       .setLock('pessimistic_write', undefined, ['pago'])
       .where('pago.id = :id', { id })
       .getOne();
@@ -73,6 +109,16 @@ export class PagosService {
       fechaHora: new Date(),
       idOperacionExterno,
       comprobante: `Orden de MercadoPago N° ${idOperacionExterno}`,
+    });
+  }
+
+  /** Los pagos del pedido que siguen esperando la confirmación de la billetera virtual. */
+  pendientesDelPedido(pedidoId: string): Promise<Pago[]> {
+    return this.pagos.find({
+      where: {
+        pedido: { id: pedidoId },
+        estado: EstadoPago.PendienteConfirmacion,
+      },
     });
   }
 

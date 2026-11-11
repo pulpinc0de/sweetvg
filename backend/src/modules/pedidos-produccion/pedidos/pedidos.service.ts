@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Not, Repository, In } from 'typeorm';
+import { EntityManager, In, LessThan, Not, Repository } from 'typeorm';
+import { ErrorDeNegocio } from '../../../common/errores/excepciones';
 import type { Cliente } from '../../clientes/entities/cliente.entity';
 import type { ModalidadProducto } from '../../inventario-catalogo/productos/entities/modalidad-producto.entity';
 import type { Producto } from '../../inventario-catalogo/productos/entities/producto.entity';
 import type { Usuario } from '../../seguridad-acceso/empleados/entities/usuario.entity';
+import type { OrdenDeProduccion } from '../produccion/entities/orden-de-produccion.entity';
+import { ProduccionService } from '../produccion/produccion.service';
 import type { SolicitudPedidoOnline } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
 import { CambioEstadoPedido } from './entities/cambio-estado-pedido.entity';
 import { DetallePedido } from './entities/detalle-pedido.entity';
@@ -41,6 +44,19 @@ export interface DatosNuevoPedido {
   ahora: Date;
 }
 
+/** Por qué se cancela un pedido cuya seña no se pagó a tiempo. */
+export const MOTIVO_SENA_IMPAGA = 'No se pagó la seña a tiempo.';
+
+/** Qué pasó al intentar acreditar la seña de un pedido. */
+export interface ResultadoAcreditacion {
+  /** Falso si el pedido ya no esperaba la seña (se canceló o ya estaba señado). */
+  acreditada: boolean;
+  /** El pedido con su cliente, su estado y su estimación. */
+  pedido: Pedido;
+  /** La orden de producción que se generó; nula si no se acreditó. */
+  orden: OrdenDeProduccion | null;
+}
+
 /** Los estados en los que un pedido sigue en curso: cuenta para el límite de pedidos del cliente. */
 const ESTADOS_TERMINADOS: NombreEstadoPedido[] = [
   NombreEstadoPedido.Entregado,
@@ -52,6 +68,7 @@ const ESTADOS_TERMINADOS: NombreEstadoPedido[] = [
 export class PedidosService {
   constructor(
     @InjectRepository(Pedido) private readonly pedidos: Repository<Pedido>,
+    private readonly produccion: ProduccionService,
   ) {}
 
   /**
@@ -151,6 +168,186 @@ export class PedidosService {
     return this.pedidos.findOne({
       where: { solicitud: { id: solicitudId } },
       relations: { estado: true },
+    });
+  }
+
+  /** El pedido del cliente con su estado y sus pagos, o null si no existe o es de otro cliente. */
+  buscarDelCliente(
+    pedidoId: string,
+    clienteId: string,
+  ): Promise<Pedido | null> {
+    return this.pedidos.findOne({
+      where: { id: pedidoId, cliente: { id: clienteId } },
+      relations: { estado: true, pagos: { medioPago: true } },
+    });
+  }
+
+  /** Todos los pedidos del cliente, del que se retira antes al que se retira después. */
+  listarDelCliente(clienteId: string): Promise<Pedido[]> {
+    return this.pedidos.find({
+      where: { cliente: { id: clienteId } },
+      relations: {
+        estado: true,
+        solicitud: true,
+        pagos: { medioPago: true },
+      },
+      order: { fechaEntregaComprometida: 'ASC' },
+    });
+  }
+
+  /**
+   * Toma el pedido del cliente para cobrarle la seña: lo bloquea (dos intentos a la vez no pueden
+   * crear dos cobros) y verifica que siga esperando la seña y que el plazo no haya vencido.
+   */
+  async tomarParaCobrarSena(
+    manager: EntityManager,
+    pedidoId: string,
+    clienteId: string,
+    ahora: Date,
+  ): Promise<Pedido> {
+    const pedido = await manager
+      .getRepository(Pedido)
+      .createQueryBuilder('pedido')
+      .innerJoinAndSelect('pedido.estado', 'estado')
+      .innerJoin('pedido.cliente', 'cliente')
+      .setLock('pessimistic_write', undefined, ['pedido'])
+      .where('pedido.id = :pedidoId AND cliente.id = :clienteId', {
+        pedidoId,
+        clienteId,
+      })
+      .getOne();
+    if (!pedido) {
+      throw new ErrorDeNegocio(
+        'No encontramos ese pedido.',
+        404,
+        'NO_ENCONTRADO',
+      );
+    }
+
+    const estado = pedido.estado.nombre;
+    if (estado === NombreEstadoPedido.Cancelado) {
+      throw new ErrorDeNegocio(
+        'Este pedido se canceló: ya no se puede pagar la seña.',
+        409,
+      );
+    }
+    if (estado !== NombreEstadoPedido.PendienteDeSena) {
+      throw new ErrorDeNegocio('La seña de este pedido ya fue pagada.', 409);
+    }
+    if (pedido.fechaLimiteSena && pedido.fechaLimiteSena <= ahora) {
+      throw new ErrorDeNegocio(
+        'Se venció el plazo para pagar la seña: el pedido se va a cancelar.',
+        409,
+      );
+    }
+    return pedido;
+  }
+
+  /**
+   * Acredita la seña: el pedido pasa a "Señado", se anota quién lo cambió (nadie: es automático) y
+   * se genera su orden de producción. Con el pedido bloqueado, una acreditación repetida o una
+   * seña que llega a un pedido ya cancelado no cambia nada: el resultado lo avisa.
+   */
+  async acreditarSena(
+    manager: EntityManager,
+    pedidoId: string,
+    ahora: Date,
+  ): Promise<ResultadoAcreditacion> {
+    const bloqueado = await this.bloquear(manager, pedidoId);
+    if (bloqueado.estado.nombre !== NombreEstadoPedido.PendienteDeSena) {
+      return {
+        acreditada: false,
+        pedido: await this.cargarCompleto(manager, pedidoId),
+        orden: null,
+      };
+    }
+
+    const senado = await this.estado(manager, NombreEstadoPedido.Senado);
+    await manager.getRepository(Pedido).update(pedidoId, {
+      estado: { id: senado.id },
+      fechaAcreditacionSena: ahora,
+    });
+    await this.registrarCambioDeEstado(manager, pedidoId, senado, null, ahora);
+
+    const pedido = await this.cargarCompleto(manager, pedidoId);
+    const orden = await this.produccion.crearOrden(manager, pedido, ahora);
+    return { acreditada: true, pedido, orden };
+  }
+
+  /** Los pedidos que siguen esperando la seña pasado su plazo, los más viejos primero y de a tandas. */
+  listarConSenaVencida(ahora: Date, maximo: number): Promise<Pedido[]> {
+    return this.pedidos.find({
+      where: {
+        estado: { nombre: NombreEstadoPedido.PendienteDeSena },
+        fechaLimiteSena: LessThan(ahora),
+      },
+      order: { fechaLimiteSena: 'ASC' },
+      take: maximo,
+    });
+  }
+
+  /**
+   * Cancela un pedido cuya seña no se pagó a tiempo. Con el pedido bloqueado vuelve a verificar
+   * que siga esperando la seña y que el plazo haya vencido (puede haberse pagado en el medio).
+   * Devuelve el pedido cancelado, con su cliente, o null si ya no correspondía.
+   */
+  async cancelarPorSenaImpaga(
+    manager: EntityManager,
+    pedidoId: string,
+    ahora: Date,
+  ): Promise<Pedido | null> {
+    const bloqueado = await this.bloquear(manager, pedidoId);
+    const vencio =
+      bloqueado.fechaLimiteSena !== null && bloqueado.fechaLimiteSena < ahora;
+    if (
+      bloqueado.estado.nombre !== NombreEstadoPedido.PendienteDeSena ||
+      !vencio
+    ) {
+      return null;
+    }
+
+    const cancelado = await this.estado(manager, NombreEstadoPedido.Cancelado);
+    await manager.getRepository(Pedido).update(pedidoId, {
+      estado: { id: cancelado.id },
+      motivoCancelacion: MOTIVO_SENA_IMPAGA,
+    });
+    await this.registrarCambioDeEstado(
+      manager,
+      pedidoId,
+      cancelado,
+      null,
+      ahora,
+    );
+    return this.cargarCompleto(manager, pedidoId);
+  }
+
+  /** El pedido con su fila bloqueada hasta que termine la transacción (evita dos cambios de estado a la vez). */
+  private async bloquear(
+    manager: EntityManager,
+    pedidoId: string,
+  ): Promise<Pedido> {
+    const pedido = await manager
+      .getRepository(Pedido)
+      .createQueryBuilder('pedido')
+      .innerJoinAndSelect('pedido.estado', 'estado')
+      .setLock('pessimistic_write', undefined, ['pedido'])
+      .where('pedido.id = :id', { id: pedidoId })
+      .getOne();
+    if (!pedido) {
+      throw new Error(`El pedido ${pedidoId} no existe.`);
+    }
+    return pedido;
+  }
+
+  /** El pedido con su cliente (y su persona), su estado y su estimación. */
+  cargarCompleto(manager: EntityManager, pedidoId: string): Promise<Pedido> {
+    return manager.getRepository(Pedido).findOneOrFail({
+      where: { id: pedidoId },
+      relations: {
+        cliente: { persona: true },
+        estado: true,
+        estimacion: true,
+      },
     });
   }
 

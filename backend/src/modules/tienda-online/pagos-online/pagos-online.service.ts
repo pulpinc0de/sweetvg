@@ -16,6 +16,7 @@ import {
   type OrdenExterna,
 } from '../../../integraciones/mercadopago/mercadopago.service';
 import { ClientesService } from '../../clientes/clientes.service';
+import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.entity';
 import { StockVidrieraService } from '../../inventario-catalogo/stock-vidriera/stock-vidriera.service';
 import {
   EstadoPago,
@@ -25,6 +26,10 @@ import { PagosService } from '../../punto-venta/pagos/pagos.service';
 import type { Venta } from '../../punto-venta/ventas/entities/venta.entity';
 import { VentasService } from '../../punto-venta/ventas/ventas.service';
 import { CarritoService } from '../carrito/carrito.service';
+import {
+  ConfirmacionDeSenaService,
+  type AvisosDeSena,
+} from './confirmacion-sena.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -35,6 +40,11 @@ export interface LineaDeCobro {
   precioUnitario: number;
 }
 
+/** Lo que quedó confirmado al procesar un pago, con los avisos que hay que mandar. */
+type Confirmado =
+  | { tipo: 'compra'; correo: MensajeCorreo | null }
+  | { tipo: 'sena'; avisos: AvisosDeSena };
+
 export interface Notificacion extends DatosDeNotificacion {
   /** Tipo de evento (`order`, `payment`, …). */
   tipo?: string;
@@ -42,7 +52,7 @@ export interface Notificacion extends DatosDeNotificacion {
 
 /**
  * Pago online con billetera virtual: inicia el cobro (una orden en MercadoPago) y confirma la
- * compra cuando MercadoPago avisa que se acreditó. La confirmación llega por una notificación
+ * compra o la seña de un pedido cuando MercadoPago avisa que se acreditó. La confirmación llega por una notificación
  * (webhook) que puede repetirse o llegar desordenada, así que confirmar es idempotente.
  */
 @Injectable()
@@ -60,19 +70,54 @@ export class PagosOnlineService {
     private readonly carrito: CarritoService,
     private readonly clientes: ClientesService,
     private readonly correo: CorreoService,
+    private readonly sena: ConfirmacionDeSenaService,
   ) {
     this.urlFrontend = config.get('app', { infer: true }).urlFrontend;
   }
 
   /**
-   * Genera el cobro en MercadoPago y devuelve la dirección del checkout. La orden queda anotada
-   * en el pago: es la única que se acepta como válida para confirmarlo. Si el cliente reintenta,
-   * la orden anterior se cancela para que no se pueda pagar dos veces.
+   * Genera el cobro de una compra en MercadoPago y devuelve la dirección del checkout. La orden
+   * queda anotada en el pago: es la única que se acepta como válida para confirmarlo. Si el cliente
+   * reintenta, la orden anterior se cancela para que no se pueda pagar dos veces.
    */
-  async iniciarCobro(
+  iniciarCobro(
     venta: Venta,
     pago: Pago,
     lineas: LineaDeCobro[],
+    emailComprador: string | null,
+  ): Promise<string> {
+    return this.abrirCobro(
+      pago,
+      lineas,
+      `${this.urlFrontend}/compra/${venta.id}`,
+      emailComprador,
+    );
+  }
+
+  /** Lo mismo para la seña de un pedido: un solo ítem por el monto de la seña. */
+  iniciarCobroDeSena(
+    pedido: Pick<Pedido, 'id' | 'numeroPedido'>,
+    pago: Pago,
+    emailComprador: string | null,
+  ): Promise<string> {
+    return this.abrirCobro(
+      pago,
+      [
+        {
+          titulo: `Seña del pedido N° ${pedido.numeroPedido}`,
+          cantidad: 1,
+          precioUnitario: pago.monto,
+        },
+      ],
+      `${this.urlFrontend}/pedido/${pedido.id}`,
+      emailComprador,
+    );
+  }
+
+  private async abrirCobro(
+    pago: Pago,
+    lineas: LineaDeCobro[],
+    urlRetorno: string,
     emailComprador: string | null,
   ): Promise<string> {
     if (pago.idOperacionExterno) {
@@ -82,7 +127,7 @@ export class PagosOnlineService {
       // MercadoPago devuelve esta referencia con la orden.
       referenciaExterna: pago.id,
       items: lineas,
-      urlRetorno: `${this.urlFrontend}/compra/${venta.id}`,
+      urlRetorno,
       emailComprador,
     });
     await this.pagos.registrarOrdenExterna(pago.id, idOrden);
@@ -160,8 +205,8 @@ export class PagosOnlineService {
       return;
     }
 
-    const correoDeConfirmacion = await this.dataSource.transaction(
-      async (manager): Promise<MensajeCorreo | null> => {
+    const confirmado = await this.dataSource.transaction(
+      async (manager): Promise<Confirmado | null> => {
         const pago = await this.pagos.buscarBloqueado(manager, referencia);
         if (!pago) {
           this.logger.warn(
@@ -171,9 +216,9 @@ export class PagosOnlineService {
         }
         // Una notificación repetida no vuelve a confirmar nada.
         if (pago.estado === EstadoPago.Completado) return null;
-        if (!pago.venta) {
+        if (!pago.venta && !pago.pedido) {
           this.logger.warn(
-            `El cobro ${pago.id} no tiene una venta asociada: se ignora.`,
+            `El cobro ${pago.id} no tiene una venta ni un pedido asociado: se ignora.`,
           );
           return null;
         }
@@ -190,6 +235,25 @@ export class PagosOnlineService {
           const mismoMonto =
             Math.round(orden.montoPagado * 100) ===
             Math.round(pago.monto * 100);
+          if (pago.pedido) {
+            // No se confirma una seña por un monto distinto al esperado: queda para revisión manual.
+            return {
+              tipo: 'sena',
+              avisos: mismoMonto
+                ? await this.sena.confirmar(
+                    manager,
+                    pago,
+                    pago.pedido.id,
+                    orden.id,
+                  )
+                : await this.sena.montoDistinto(
+                    manager,
+                    pago,
+                    pago.pedido.id,
+                    orden,
+                  ),
+            };
+          }
           if (!mismoMonto) {
             // No se confirma una compra por un monto distinto al esperado: queda para revisión manual.
             this.logger.error(
@@ -197,7 +261,15 @@ export class PagosOnlineService {
             );
             return null;
           }
-          return this.confirmar(manager, pago, pago.venta.id, orden.id);
+          return {
+            tipo: 'compra',
+            correo: await this.confirmar(
+              manager,
+              pago,
+              (pago.venta as Venta).id,
+              orden.id,
+            ),
+          };
         } else if (
           orden.estado === 'rechazado' &&
           pago.estado === EstadoPago.PendienteConfirmacion
@@ -208,9 +280,12 @@ export class PagosOnlineService {
       },
     );
 
-    // El correo sale recién cuando la compra ya quedó confirmada: si falla, el pago no se pierde.
-    if (correoDeConfirmacion)
-      await this.enviarConfirmacion(correoDeConfirmacion);
+    // Los correos salen recién cuando ya quedó confirmado: si fallan, el pago no se pierde.
+    if (confirmado?.tipo === 'compra' && confirmado.correo) {
+      await this.enviarConfirmacion(confirmado.correo);
+    } else if (confirmado?.tipo === 'sena') {
+      await this.sena.avisar(confirmado.avisos);
+    }
   }
 
   private async enviarConfirmacion(mensaje: MensajeCorreo): Promise<void> {

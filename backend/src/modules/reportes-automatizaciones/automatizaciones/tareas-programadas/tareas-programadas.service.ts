@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { VencimientoDeSolicitudesService } from '../../../pedidos-produccion/solicitudes-negocio/vencimiento-solicitudes.service';
 import { ComprasService } from '../../../tienda-online/compras/compras.service';
+import { SenaImpagaService } from '../../../tienda-online/pagos-online/sena-impaga.service';
 
 /**
  * Disparador de los procesos automáticos. Solo decide cuándo corre cada uno: las reglas de
@@ -12,10 +13,12 @@ export class TareasProgramadasService {
   private readonly logger = new Logger(TareasProgramadasService.name);
   private cerrandoCompras = false;
   private venciendoSolicitudes = false;
+  private cancelandoPedidos = false;
 
   constructor(
     private readonly compras: ComprasService,
     private readonly vencimiento: VencimientoDeSolicitudesService,
+    private readonly senaImpaga: SenaImpagaService,
   ) {}
 
   /** Cobros online que el cliente dejó sin terminar (ver `ComprasService.cerrarComprasAbandonadas`). */
@@ -58,6 +61,26 @@ export class TareasProgramadasService {
       );
     } finally {
       this.venciendoSolicitudes = false;
+    }
+  }
+
+  /** Pedidos cuya seña no se pagó dentro del plazo (ver `SenaImpagaService`). */
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  async cancelarPedidosConSenaVencida(): Promise<void> {
+    if (this.cancelandoPedidos) return;
+    this.cancelandoPedidos = true;
+    try {
+      const cancelados = await this.senaImpaga.cancelarPedidosConSenaVencida();
+      if (cancelados > 0) {
+        this.logger.log(`Pedidos cancelados por seña impaga: ${cancelados}.`);
+      }
+    } catch (error) {
+      this.logger.error(
+        'No se pudieron cancelar los pedidos con la seña vencida.',
+        error instanceof Error ? error.stack : undefined,
+      );
+    } finally {
+      this.cancelandoPedidos = false;
     }
   }
 }

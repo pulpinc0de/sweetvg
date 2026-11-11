@@ -3,11 +3,16 @@ import { CorreoModule } from '../../../integraciones/correo/correo.module';
 import { MercadoPagoModule } from '../../../integraciones/mercadopago/mercadopago.module';
 import { ClientesModule } from '../../clientes/clientes.module';
 import { StockVidrieraModule } from '../../inventario-catalogo/stock-vidriera/stock-vidriera.module';
+import { PedidosModule } from '../../pedidos-produccion/pedidos/pedidos.module';
 import { PagosModule } from '../../punto-venta/pagos/pagos.module';
 import { VentasModule } from '../../punto-venta/ventas/ventas.module';
+import { EmpleadosModule } from '../../seguridad-acceso/empleados/empleados.module';
 import { CarritoModule } from '../carrito/carrito.module';
+import { ConfirmacionDeSenaService } from './confirmacion-sena.service';
 import { PagosOnlineController } from './pagos-online.controller';
 import { PagosOnlineService } from './pagos-online.service';
+import { PagosSenaService } from './pagos-sena.service';
+import { SenaImpagaService } from './sena-impaga.service';
 
 @Module({
   imports: [
@@ -18,9 +23,16 @@ import { PagosOnlineService } from './pagos-online.service';
     StockVidrieraModule,
     CarritoModule,
     ClientesModule,
+    PedidosModule,
+    EmpleadosModule,
   ],
   controllers: [PagosOnlineController],
-  providers: [PagosOnlineService],
-  exports: [PagosOnlineService],
+  providers: [
+    PagosOnlineService,
+    ConfirmacionDeSenaService,
+    PagosSenaService,
+    SenaImpagaService,
+  ],
+  exports: [PagosOnlineService, SenaImpagaService],
 })
 export class PagosOnlineModule {}

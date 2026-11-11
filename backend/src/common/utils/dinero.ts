@@ -23,3 +23,11 @@ export function sumarMontos(montos: number[]): number {
     montos.reduce((total, monto) => total + Math.round(monto * 100), 0) / 100
   );
 }
+
+/** Un monto para mostrar a una persona (por ejemplo, "$ 25.000,00"). */
+export function formatearMonto(monto: number): string {
+  return new Intl.NumberFormat('es-AR', {
+    style: 'currency',
+    currency: 'ARS',
+  }).format(monto);
+}

@@ -153,6 +153,26 @@ test.describe("solicitar torta personalizada y mesa dulce", () => {
     await expect(page).toHaveURL(/\/pedir-mesa-dulce$/);
   });
 
+  test("un archivo grande que no es una imagen se rechaza con el mensaje del servidor, sin guardar nada", async ({
+    page,
+  }) => {
+    await ingresarComoCliente(page);
+    await page.goto("/pedir-torta");
+    await expect(page.getByRole("heading", { name: "Cubierta" })).toBeVisible();
+
+    // 900 KB con nombre de imagen, pero el contenido no es una imagen: el servidor lo revisa.
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "red velvet.png",
+      mimeType: "image/png",
+      buffer: Buffer.alloc(900 * 1024, 65),
+    });
+
+    await expect(
+      page.getByText(/red velvet\.png: Solo se aceptan imágenes en formato JPG, PNG o WebP\./),
+    ).toBeVisible();
+    await expect(page.getByText("0 de 5")).toBeVisible();
+  });
+
   test("el formulario se ve completo en una pantalla de 768 px", async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 900 });
     await ingresarComoCliente(page);

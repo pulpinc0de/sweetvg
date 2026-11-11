@@ -1,0 +1,107 @@
+import type { DiaDeRetiro } from '../../compras/retiro.calculos';
+
+export interface OpcionDeLista<T extends string = string> {
+  valor: T;
+  etiqueta: string;
+}
+
+/** Todo lo que el formulario necesita para ofrecer opciones y mostrar reglas. Lo decide el servidor. */
+export interface OpcionesDeSolicitud {
+  tipos: (OpcionDeLista & {
+    incluyeTorta: boolean;
+    incluyeMesaDulce: boolean;
+    anticipacionDias: number;
+  })[];
+  cubiertas: (OpcionDeLista & { precioPorKilo: number | null })[];
+  formas: OpcionDeLista[];
+  sabores: OpcionDeLista[];
+  rellenos: OpcionDeLista[];
+  mesaDulce: {
+    productoId: string;
+    nombre: string;
+    descripcion: string | null;
+    imagen: string | null;
+    precioDocena: number;
+    precioUnidad: number;
+  }[];
+  reglas: {
+    maximoPisos: number;
+    pesoMinimoPorPisoKg: number;
+    porcionesPorKilo: number;
+    cantidadMinimaMesaDulce: number;
+    multiploMesaDulce: number;
+    maximoImagenes: number;
+    tamanoMaximoImagenBytes: number;
+    plazoRespuestaDias: number;
+    porcentajeSena: number;
+  };
+}
+
+/** Los días y horas de retiro que se pueden elegir para un tipo de pedido. */
+export interface HorariosDeSolicitud {
+  hoy: string;
+  /** Desde qué día (`AAAA-MM-DD`) se puede elegir, según la anticipación mínima del tipo de pedido. */
+  fechaMinima: string | null;
+  anticipacionDias: number;
+  dias: DiaDeRetiro[];
+}
+
+export interface PisoEstimado {
+  numeroPiso: number;
+  porciones: number;
+}
+
+export interface ItemEstimado {
+  productoId: string;
+  nombre: string;
+  /** Unidades. */
+  cantidad: number;
+  precioUnitario: number;
+  subtotal: number;
+}
+
+/** El precio estimado de una solicitud. Es referencial: el monto final lo define el negocio. */
+export interface EstimacionVista {
+  pisos: PisoEstimado[];
+  pesoTotalKg: number;
+  porcionesTotales: number;
+  /** Peso total por el precio del kilo de la cubierta. Null si no incluye torta o no hay precio. */
+  precioBaseTorta: number | null;
+  items: ItemEstimado[];
+  /** Null si no incluye mesa dulce. */
+  subtotalMesaDulce: number | null;
+  /** Null si todavía no se puede calcular (falta el precio de la cubierta). */
+  totalEstimado: number | null;
+  senaEstimada: number | null;
+}
+
+export interface PisoVista {
+  numeroPiso: number;
+  forma: string;
+  tamano: string;
+  pesoKg: number;
+  porciones: number;
+  sabor: string;
+  relleno: string;
+}
+
+/** Una solicitud propia, lista para mostrar. */
+export interface SolicitudVista {
+  id: string;
+  numeroSolicitud: number;
+  tipoPedido: string;
+  tipoPedidoEtiqueta: string;
+  estado: string;
+  fechaSolicitud: Date;
+  fechaRetiroSolicitada: Date;
+  /** Hasta cuándo tiene el negocio para responder. */
+  fechaLimiteRespuesta: Date;
+  cubierta: string | null;
+  tematica: string | null;
+  dedicatoria: string | null;
+  cantidadImagenes: number;
+  pisos: PisoVista[];
+  estimacion: EstimacionVista;
+  motivoRechazo: string | null;
+  mensajeRechazo: string | null;
+}

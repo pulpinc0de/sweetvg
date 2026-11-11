@@ -1,0 +1,608 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { AppModule } from '../src/app.module';
+import { hashearContrasena } from '../src/common/utils/contrasena';
+import { fechaLocalISO, sumarDias } from '../src/common/utils/fechas';
+import { catalogoSeed } from '../src/database/seeds/catalogo.seed';
+import { configuracionSeed } from '../src/database/seeds/configuracion.seed';
+import { Cliente } from '../src/modules/clientes/entities/cliente.entity';
+import { Persona } from '../src/modules/seguridad-acceso/empleados/entities/persona.entity';
+import { Rol } from '../src/modules/seguridad-acceso/empleados/entities/rol.entity';
+import { Usuario } from '../src/modules/seguridad-acceso/empleados/entities/usuario.entity';
+
+const CORREO_A = 'solicitud.a.e2e@sweetvg.test';
+const CORREO_B = 'solicitud.b.e2e@sweetvg.test';
+const CLAVE = 'Clave2026';
+
+interface Opciones {
+  cubiertas: { valor: string; precioPorKilo: number }[];
+  mesaDulce: { productoId: string; nombre: string; precioUnidad: number }[];
+}
+
+const piso = (cambios: Record<string, unknown> = {}) => ({
+  forma: 'Redonda',
+  tamano: '20 cm',
+  pesoKg: 2,
+  sabor: 'Chocolate',
+  relleno: 'DulceDeLeche',
+  ...cambios,
+});
+
+describe('Solicitudes de torta y mesa dulce (e2e)', () => {
+  let app: INestApplication;
+  let dataSource: DataSource;
+  let tokenA: string;
+  let tokenB: string;
+  let idA: string;
+  let opciones: Opciones;
+
+  const http = () => request(app.getHttpServer());
+  const como = (token: string) => ({ Authorization: `Bearer ${token}` });
+  const personas = `SELECT "id" FROM "persona" WHERE "email" IN ('${CORREO_A}', '${CORREO_B}')`;
+
+  async function limpiarSolicitudes() {
+    await dataSource.query(
+      `DELETE FROM "solicitud_pedido_online" WHERE "clienteId" IN (${personas})`,
+    );
+  }
+
+  async function limpiarTodo() {
+    await limpiarSolicitudes();
+    await dataSource.query(
+      `DELETE FROM "usuario" WHERE "personaId" IN (${personas})`,
+    );
+    await dataSource.query(`DELETE FROM "cliente" WHERE "id" IN (${personas})`);
+    await dataSource.query(`DELETE FROM "persona" WHERE "id" IN (${personas})`);
+  }
+
+  async function crearCliente(email: string, nombre: string) {
+    const rol = await dataSource
+      .getRepository(Rol)
+      .findOneByOrFail({ nombre: 'Cliente' });
+    const persona = await dataSource
+      .getRepository(Persona)
+      .save({ nombre, apellido: 'Solicitud', telefono: null, email });
+    await dataSource.getRepository(Usuario).save({
+      persona,
+      rol,
+      contrasena: await hashearContrasena(CLAVE),
+      activo: true,
+    });
+    await dataSource.getRepository(Cliente).save({
+      id: persona.id,
+      estado: 'Activo',
+      fechaRegistro: '2026-01-01',
+      canalAlta: 'Online',
+    });
+    const { body } = await http()
+      .post('/api/auth/tienda/login')
+      .send({ email, contrasena: CLAVE })
+      .expect(200);
+    return { id: persona.id, token: body.token as string };
+  }
+
+  /** El primer día y hora que se ofrecen para un tipo de pedido. */
+  async function primerRetiro(tipo: string) {
+    const { body } = await http()
+      .get('/api/solicitudes/horarios-retiro')
+      .query({ tipo })
+      .set(como(tokenA))
+      .expect(200);
+    const dia = body.dias.find((d: { horas: string[] }) => d.horas.length > 0);
+    return { fecha: dia.fecha as string, hora: dia.horas[0] as string, body };
+  }
+
+  const crear = (token: string, datos: Record<string, unknown>) =>
+    http().post('/api/solicitudes').set(como(token)).send(datos);
+
+  const estimar = (datos: Record<string, unknown>) =>
+    http().post('/api/solicitudes/estimar').set(como(tokenA)).send(datos);
+
+  const precioKilo = (cubierta: string) =>
+    opciones.cubiertas.find((c) => c.valor === cubierta)!.precioPorKilo;
+
+  /** Una solicitud de torta válida; `cambios` pisa lo que haga falta. */
+  async function tortaValida(cambios: Record<string, unknown> = {}) {
+    const retiro = await primerRetiro('Torta');
+    return {
+      tipoPedido: 'Torta',
+      cubierta: 'Crema',
+      pisos: [piso()],
+      fecha: retiro.fecha,
+      hora: retiro.hora,
+      tematica: 'Unicornios',
+      dedicatoria: 'Feliz cumple Sofi',
+      ...cambios,
+    };
+  }
+
+  beforeAll(async () => {
+    const modulo = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = modulo.createNestApplication();
+    app.setGlobalPrefix('api');
+    await app.init();
+    dataSource = app.get(DataSource);
+
+    // Datos iniciales y de ejemplo que la solicitud necesita (no pisan lo existente).
+    await configuracionSeed.ejecutar(dataSource);
+    await catalogoSeed.ejecutar(dataSource);
+
+    await limpiarTodo();
+    const a = await crearCliente(CORREO_A, 'Ana');
+    tokenA = a.token;
+    idA = a.id;
+    tokenB = (await crearCliente(CORREO_B, 'Beto')).token;
+
+    const respuesta = await http()
+      .get('/api/solicitudes/opciones')
+      .set(como(tokenA))
+      .expect(200);
+    opciones = respuesta.body;
+  }, 60_000);
+
+  afterAll(async () => {
+    await limpiarTodo();
+    await app.close();
+  });
+
+  beforeEach(limpiarSolicitudes);
+
+  describe('opciones y horarios', () => {
+    it('hace falta tener sesión', async () => {
+      await http().get('/api/solicitudes/opciones').expect(401);
+    });
+
+    it('ofrece las cubiertas con su precio por kilo, las formas, los sabores, los rellenos y la mesa dulce', async () => {
+      const { body } = await http()
+        .get('/api/solicitudes/opciones')
+        .set(como(tokenA))
+        .expect(200);
+
+      expect(body.cubiertas.map((c: { valor: string }) => c.valor)).toEqual([
+        'Crema',
+        'PastaDeAzucar',
+      ]);
+      expect(body.cubiertas[0].precioPorKilo).toBeGreaterThan(0);
+      expect(body.formas).toContainEqual({
+        valor: 'Corazon',
+        etiqueta: 'Corazón',
+      });
+      expect(body.sabores).toContainEqual({ valor: 'Cafe', etiqueta: 'Café' });
+      expect(body.rellenos.length).toBe(7);
+      expect(body.mesaDulce.length).toBeGreaterThanOrEqual(6);
+      expect(body.reglas).toMatchObject({
+        maximoPisos: 5,
+        pesoMinimoPorPisoKg: 1,
+        multiploMesaDulce: 6,
+        maximoImagenes: 5,
+      });
+      expect(body.tipos).toContainEqual(
+        expect.objectContaining({ valor: 'Torta', anticipacionDias: 4 }),
+      );
+    });
+
+    it.each([
+      ['Torta', 4],
+      ['MesaDulce', 30],
+      ['TortaConMesaDulce', 60],
+    ])(
+      'para %s no ofrece fechas con menos de %i días de anticipación',
+      async (tipo, dias) => {
+        const { body } = await primerRetiro(tipo);
+
+        expect(body.anticipacionDias).toBe(dias);
+        expect(body.dias[0].fecha >= sumarDias(fechaLocalISO(), dias)).toBe(
+          true,
+        );
+        expect(body.fechaMinima).toBe(body.dias[0].fecha);
+      },
+    );
+
+    it('un tipo de pedido desconocido se señala junto al campo', async () => {
+      const { body } = await http()
+        .get('/api/solicitudes/horarios-retiro')
+        .query({ tipo: 'Helado' })
+        .set(como(tokenA))
+        .expect(400);
+
+      expect(body.errores.tipo).toHaveLength(1);
+    });
+  });
+
+  describe('estimar el precio', () => {
+    it('calcula peso, porciones y precio base de la torta con el precio vigente de la cubierta', async () => {
+      const { body } = await estimar({
+        tipoPedido: 'Torta',
+        cubierta: 'PastaDeAzucar',
+        pisos: [piso({ pesoKg: 2 }), piso({ pesoKg: 1.5 })],
+      }).expect(200);
+
+      expect(body.pesoTotalKg).toBe(3.5);
+      expect(body.porcionesTotales).toBe(35);
+      expect(body.pisos).toEqual([
+        { numeroPiso: 1, porciones: 20 },
+        { numeroPiso: 2, porciones: 15 },
+      ]);
+      expect(body.precioBaseTorta).toBe(3.5 * precioKilo('PastaDeAzucar'));
+      expect(body.subtotalMesaDulce).toBeNull();
+      expect(body.totalEstimado).toBe(body.precioBaseTorta);
+      expect(body.senaEstimada).toBe(body.totalEstimado / 2);
+    });
+
+    it('en una mesa dulce, media docena sale la mitad que la docena', async () => {
+      const producto = opciones.mesaDulce[0];
+
+      const { body } = await estimar({
+        tipoPedido: 'MesaDulce',
+        items: [{ productoId: producto.productoId, cantidad: 6 }],
+      }).expect(200);
+
+      expect(body.items).toEqual([
+        {
+          productoId: producto.productoId,
+          nombre: producto.nombre,
+          cantidad: 6,
+          precioUnitario: producto.precioUnidad,
+          subtotal: 6 * producto.precioUnidad,
+        },
+      ]);
+      expect(body.subtotalMesaDulce).toBe(6 * producto.precioUnidad);
+      expect(body.precioBaseTorta).toBeNull();
+      expect(body.totalEstimado).toBe(body.subtotalMesaDulce);
+    });
+
+    it('una torta con mesa dulce suma las dos partes', async () => {
+      const producto = opciones.mesaDulce[0];
+
+      const { body } = await estimar({
+        tipoPedido: 'TortaConMesaDulce',
+        cubierta: 'Crema',
+        pisos: [piso({ pesoKg: 3 })],
+        items: [{ productoId: producto.productoId, cantidad: 12 }],
+      }).expect(200);
+
+      expect(body.totalEstimado).toBe(
+        3 * precioKilo('Crema') + 12 * producto.precioUnidad,
+      );
+    });
+
+    it('el peso mínimo por piso se señala junto al campo del piso', async () => {
+      const { body } = await estimar({
+        tipoPedido: 'Torta',
+        cubierta: 'Crema',
+        pisos: [piso(), piso({ pesoKg: 0.5 })],
+      }).expect(400);
+
+      expect(body.errores['pisos.1.pesoKg']).toEqual([
+        'El peso mínimo por piso es de 1 kg.',
+      ]);
+    });
+
+    it.each([
+      ['forma', { forma: 'Otra' }, 'pisos.0.formaPersonalizada'],
+      ['sabor', { sabor: 'Otro' }, 'pisos.0.saborPersonalizado'],
+      ['relleno', { relleno: 'Otro' }, 'pisos.0.rellenoPersonalizado'],
+    ])(
+      'si elige "Otro" en %s y no lo describe, lo señala',
+      async (_nombre, cambios, campo) => {
+        const { body } = await estimar({
+          tipoPedido: 'Torta',
+          cubierta: 'Crema',
+          pisos: [piso(cambios)],
+        }).expect(400);
+
+        expect(body.errores[campo]).toHaveLength(1);
+      },
+    );
+
+    it('una torta puede tener hasta 5 pisos', async () => {
+      const { body } = await estimar({
+        tipoPedido: 'Torta',
+        cubierta: 'Crema',
+        pisos: Array.from({ length: 6 }, () => piso()),
+      }).expect(400);
+
+      expect(body.errores.pisos).toEqual([
+        'Una torta puede tener hasta 5 pisos.',
+      ]);
+    });
+
+    it('la mesa dulce se pide en múltiplos de 6, con mínimo 6', async () => {
+      const id = opciones.mesaDulce[0].productoId;
+
+      const menor = await estimar({
+        tipoPedido: 'MesaDulce',
+        items: [{ productoId: id, cantidad: 3 }],
+      }).expect(400);
+      const noMultiplo = await estimar({
+        tipoPedido: 'MesaDulce',
+        items: [{ productoId: id, cantidad: 7 }],
+      }).expect(400);
+
+      expect(menor.body.errores['items.0.cantidad']).toEqual([
+        'La cantidad mínima por producto es de 6 unidades.',
+      ]);
+      expect(noMultiplo.body.errores['items.0.cantidad']).toHaveLength(1);
+    });
+
+    it('una mesa dulce sin productos pide elegir al menos uno', async () => {
+      const { body } = await estimar({
+        tipoPedido: 'MesaDulce',
+        items: [],
+      }).expect(400);
+
+      expect(body.errores.items).toEqual([
+        'Debe seleccionar al menos un producto para agregar la mesa dulce.',
+      ]);
+    });
+
+    it('un producto que no es de mesa dulce no se acepta', async () => {
+      const { body } = await estimar({
+        tipoPedido: 'MesaDulce',
+        items: [
+          { productoId: '00000000-0000-4000-8000-000000000000', cantidad: 6 },
+        ],
+      }).expect(422);
+
+      expect(body.errores.items[0]).toMatch(/ya no está disponible/);
+    });
+
+    it('una torta sola no lleva mesa dulce, y una mesa dulce sola no lleva torta', async () => {
+      const id = opciones.mesaDulce[0].productoId;
+
+      const tortaConMesa = await estimar({
+        tipoPedido: 'Torta',
+        cubierta: 'Crema',
+        pisos: [piso()],
+        items: [{ productoId: id, cantidad: 6 }],
+      }).expect(422);
+      const mesaConTorta = await estimar({
+        tipoPedido: 'MesaDulce',
+        cubierta: 'Crema',
+        items: [{ productoId: id, cantidad: 6 }],
+      }).expect(422);
+
+      expect(tortaConMesa.body.errores.items).toHaveLength(1);
+      expect(mesaConTorta.body.errores.pisos).toHaveLength(1);
+    });
+  });
+
+  describe('enviar la solicitud', () => {
+    it('registra una solicitud pendiente, con su número, su plazo de respuesta y el precio estimado', async () => {
+      const datos = await tortaValida({
+        pisos: [
+          piso({ pesoKg: 2 }),
+          piso({
+            pesoKg: 1,
+            sabor: 'Otro',
+            saborPersonalizado: 'Dulce de leche y nuez',
+          }),
+        ],
+      });
+
+      const { body } = await crear(tokenA, datos).expect(201);
+
+      expect(body).toMatchObject({
+        estado: 'Pendiente',
+        tipoPedido: 'Torta',
+        tipoPedidoEtiqueta: 'Torta personalizada',
+        cubierta: 'Crema',
+        tematica: 'Unicornios',
+        dedicatoria: 'Feliz cumple Sofi',
+        cantidadImagenes: 0,
+      });
+      expect(body.numeroSolicitud).toBeGreaterThan(0);
+      expect(body.pisos[1]).toMatchObject({
+        numeroPiso: 2,
+        sabor: 'Dulce de leche y nuez',
+        porciones: 10,
+      });
+      expect(body.estimacion.pesoTotalKg).toBe(3);
+      expect(body.estimacion.totalEstimado).toBe(3 * precioKilo('Crema'));
+      // El negocio tiene 2 días corridos para responder (el valor por defecto).
+      const dias =
+        (new Date(body.fechaLimiteRespuesta).getTime() -
+          new Date(body.fechaSolicitud).getTime()) /
+        86_400_000;
+      expect(dias).toBe(2);
+
+      const guardadas = await dataSource.query(
+        `SELECT s."estado", (SELECT count(*)::int FROM "piso_torta" p WHERE p."solicitudId" = s."id") AS pisos
+         FROM "solicitud_pedido_online" s WHERE s."clienteId" = $1`,
+        [idA],
+      );
+      expect(guardadas).toEqual([{ estado: 'Pendiente', pisos: 2 }]);
+    });
+
+    it('una mesa dulce sola exige aceptar los términos y se retira con 30 días de anticipación', async () => {
+      const retiro = await primerRetiro('MesaDulce');
+      const producto = opciones.mesaDulce[1];
+      const datos = {
+        tipoPedido: 'MesaDulce',
+        items: [{ productoId: producto.productoId, cantidad: 12 }],
+        fecha: retiro.fecha,
+        hora: retiro.hora,
+      };
+
+      const sinTerminos = await crear(tokenA, datos).expect(422);
+      expect(sinTerminos.body.errores.aceptaTerminos).toHaveLength(1);
+
+      const { body } = await crear(tokenA, {
+        ...datos,
+        aceptaTerminos: true,
+      }).expect(201);
+      expect(body).toMatchObject({
+        estado: 'Pendiente',
+        tipoPedido: 'MesaDulce',
+        cubierta: null,
+        pisos: [],
+      });
+      expect(body.estimacion.subtotalMesaDulce).toBe(
+        12 * producto.precioUnidad,
+      );
+      expect(body.estimacion.senaEstimada).toBe(
+        body.estimacion.totalEstimado / 2,
+      );
+    });
+
+    it('una torta con mesa dulce se retira con 60 días de anticipación', async () => {
+      const retiro = await primerRetiro('TortaConMesaDulce');
+
+      const { body } = await crear(tokenA, {
+        tipoPedido: 'TortaConMesaDulce',
+        cubierta: 'PastaDeAzucar',
+        pisos: [piso({ pesoKg: 4 })],
+        items: [{ productoId: opciones.mesaDulce[0].productoId, cantidad: 6 }],
+        fecha: retiro.fecha,
+        hora: retiro.hora,
+      }).expect(201);
+
+      expect(body.tipoPedido).toBe('TortaConMesaDulce');
+      expect(body.estimacion.precioBaseTorta).toBe(
+        4 * precioKilo('PastaDeAzucar'),
+      );
+    });
+
+    it('rechaza una fecha que no cumple la anticipación mínima, junto al campo', async () => {
+      const mañana = sumarDias(fechaLocalISO(), 1);
+
+      const { body } = await crear(
+        tokenA,
+        await tortaValida({ fecha: mañana }),
+      ).expect(422);
+
+      expect(body.errores.fecha[0]).toMatch(/tiempo mínimo de anticipación/);
+    });
+
+    it('rechaza una hora fuera del horario de atención', async () => {
+      const { body } = await crear(
+        tokenA,
+        await tortaValida({ hora: '23:30' }),
+      ).expect(422);
+
+      expect(body.errores.hora).toHaveLength(1);
+    });
+
+    it('rechaza un día en que no se atiende (domingo)', async () => {
+      let domingo = sumarDias(fechaLocalISO(), 10);
+      while (new Date(`${domingo}T12:00:00Z`).getUTCDay() !== 0) {
+        domingo = sumarDias(domingo, 1);
+      }
+
+      const { body } = await crear(
+        tokenA,
+        await tortaValida({ fecha: domingo }),
+      ).expect(422);
+
+      expect(body.errores.fecha).toHaveLength(1);
+    });
+
+    it('con una solicitud en curso, no deja enviar otra', async () => {
+      await crear(tokenA, await tortaValida()).expect(201);
+
+      const { body } = await crear(tokenA, await tortaValida()).expect(409);
+
+      expect(body.erroresGenerales[0]).toMatch(/pedido personalizado en curso/);
+    });
+
+    it('dos envíos a la vez no pasan el límite', async () => {
+      const datos = await tortaValida();
+
+      const respuestas = await Promise.all([
+        crear(tokenA, datos),
+        crear(tokenA, datos),
+      ]);
+
+      expect(respuestas.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+        201, 409,
+      ]);
+    });
+
+    it('rechaza imágenes que no son del cliente', async () => {
+      const { body } = await crear(
+        tokenA,
+        await tortaValida({
+          imagenes: [`solicitudes/${tokenB.slice(0, 8)}/otra.png`],
+        }),
+      ).expect(422);
+
+      expect(body.errores.imagenes).toHaveLength(1);
+    });
+
+    it('acepta como máximo 5 imágenes', async () => {
+      const imagenes = Array.from(
+        { length: 6 },
+        (_, i) => `solicitudes/${idA}/foto-${i}.png`,
+      );
+
+      const { body } = await crear(
+        tokenA,
+        await tortaValida({ imagenes }),
+      ).expect(400);
+
+      expect(body.errores.imagenes).toEqual([
+        'Podés adjuntar hasta 5 imágenes.',
+      ]);
+    });
+
+    it('guarda las imágenes del propio cliente', async () => {
+      const imagenes = [
+        `solicitudes/${idA}/foto-1.png`,
+        `solicitudes/${idA}/foto-2.jpg`,
+      ];
+
+      const { body } = await crear(
+        tokenA,
+        await tortaValida({ imagenes }),
+      ).expect(201);
+
+      expect(body.cantidadImagenes).toBe(2);
+    });
+  });
+
+  describe('consultar las solicitudes propias', () => {
+    it('lista las propias, y cada cliente ve solo las suyas', async () => {
+      const { body: creada } = await crear(tokenA, await tortaValida()).expect(
+        201,
+      );
+
+      const propias = await http()
+        .get('/api/solicitudes')
+        .set(como(tokenA))
+        .expect(200);
+      const ajenas = await http()
+        .get('/api/solicitudes')
+        .set(como(tokenB))
+        .expect(200);
+
+      expect(propias.body.map((s: { id: string }) => s.id)).toEqual([
+        creada.id,
+      ]);
+      expect(ajenas.body).toEqual([]);
+    });
+
+    it('muestra el detalle de una propia y no encuentra las de otro cliente', async () => {
+      const { body: creada } = await crear(tokenA, await tortaValida()).expect(
+        201,
+      );
+
+      const detalle = await http()
+        .get(`/api/solicitudes/${creada.id}`)
+        .set(como(tokenA))
+        .expect(200);
+      const ajena = await http()
+        .get(`/api/solicitudes/${creada.id}`)
+        .set(como(tokenB))
+        .expect(404);
+
+      expect(detalle.body.numeroSolicitud).toBe(creada.numeroSolicitud);
+      expect(ajena.body.erroresGenerales).toEqual([
+        'No encontramos esa solicitud.',
+      ]);
+    });
+  });
+});

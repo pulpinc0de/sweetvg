@@ -27,6 +27,17 @@ export function InicioDelPanel() {
               </span>
             </Link>
           </li>
+          <li>
+            <Link
+              href="/panel/parametros"
+              className="flex h-full flex-col gap-1 rounded-xl border border-line bg-paper p-5 hover:border-terracotta"
+            >
+              <span className="font-serif text-xl">Parámetros</span>
+              <span className="text-sm text-ink-soft">
+                Plazos, precios, capacidad, alertas y descuentos del sistema.
+              </span>
+            </Link>
+          </li>
         </ul>
       ) : (
         <p className="rounded-xl border border-dashed border-line-strong bg-paper p-5 text-ink-soft">

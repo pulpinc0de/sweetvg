@@ -54,6 +54,40 @@ export class ProductosService {
     });
   }
 
+  /**
+   * Los productos activos que se ofrecen como mesa dulce, con su presentación activa por
+   * docena (en mesa dulce se pide por docena y se puede pedir de a media).
+   */
+  listarDeMesaDulce(): Promise<Producto[]> {
+    return this.productos
+      .createQueryBuilder('producto')
+      .innerJoinAndSelect(
+        'producto.modalidades',
+        'modalidad',
+        'modalidad.activo = true AND modalidad.nombre = :docena',
+        { docena: 'Docena' },
+      )
+      .where('producto.activo = true')
+      .andWhere('producto.vendeEnMesaDulce = true')
+      .orderBy('producto.nombre', 'ASC')
+      .getMany();
+  }
+
+  /** La presentación activa de un producto activo, buscada por sus nombres (por ejemplo, la cubierta por kilo). */
+  buscarPresentacionPorNombre(
+    nombreProducto: string,
+    nombrePresentacion: string,
+  ): Promise<ModalidadProducto | null> {
+    return this.modalidades.findOne({
+      where: {
+        nombre: nombrePresentacion,
+        activo: true,
+        producto: { nombre: nombreProducto, activo: true },
+      },
+      relations: { producto: true },
+    });
+  }
+
   /** Los productos pedidos, con sus componentes cargados (para calcular sus existencias). */
   listarConComponentes(ids: string[]): Promise<Producto[]> {
     if (ids.length === 0) return Promise.resolve([]);

@@ -31,6 +31,10 @@ const CATEGORIAS = [
   },
   { nombre: 'Packs', descripcion: 'Combinaciones para compartir.' },
   { nombre: 'Mesa dulce', descripcion: 'Productos para mesas dulces.' },
+  {
+    nombre: 'Cubiertas',
+    descripcion: 'Precio por kilo de la cubierta de las tortas personalizadas.',
+  },
 ];
 
 interface ProductoEjemplo {
@@ -42,6 +46,8 @@ interface ProductoEjemplo {
   vendeEnVidriera: boolean;
   vendeEnMesaDulce: boolean;
   activo?: boolean;
+  /** Ruta de su imagen. Sin ella se usa `/catalogo/<nombre>.svg`. */
+  imagen?: string;
   presentaciones: { nombre: string; unidadesBase: number; precio: number }[];
   /** Unidades base en la vidriera (solo productos elaborados de vidriera). */
   stock?: number;
@@ -263,6 +269,58 @@ const PRODUCTOS: ProductoEjemplo[] = [
     vendeEnMesaDulce: true,
     presentaciones: [{ nombre: 'Docena', unidadesBase: 12, precio: 14400 }],
   },
+  // Resto de la mesa dulce. Precios por docena inventados (la entrevista solo aclara que son fijos).
+  ...[
+    ['Galletitas decoradas', 'Galletitas de manteca decoradas a mano.', 9600],
+    [
+      'Pop cakes',
+      'Bocaditos de bizcochuelo en palito, bañados en chocolate.',
+      18000,
+    ],
+    [
+      'Bandeja de bocaditos',
+      'Bocaditos dulces surtidos para compartir.',
+      12000,
+    ],
+    ['Shots dulces', 'Postre en vaso, en porciones individuales.', 16800],
+    ['Brigadeiros', 'Bolitas de chocolate y leche condensada.', 10800],
+  ].map(([nombre, descripcion, precio]): ProductoEjemplo => ({
+    nombre: nombre as string,
+    descripcion: descripcion as string,
+    categoria: 'Mesa dulce',
+    tipoProducto: TipoProducto.Elaborado,
+    unidadBase: 'unidad',
+    vendeEnVidriera: false,
+    vendeEnMesaDulce: true,
+    imagen: '/catalogo/sin-imagen.svg',
+    presentaciones: [
+      { nombre: 'Docena', unidadesBase: 12, precio: precio as number },
+    ],
+  })),
+  // Cubiertas de las tortas personalizadas: precio por kilo (valores de la entrevista a la dueña).
+  // No se venden en la tienda: solo sirven para estimar el precio de una solicitud.
+  {
+    nombre: 'Cubierta de crema',
+    descripcion: 'Precio por kilo de torta con cubierta de crema.',
+    categoria: 'Cubiertas',
+    tipoProducto: TipoProducto.Elaborado,
+    unidadBase: 'kilo',
+    vendeEnVidriera: false,
+    vendeEnMesaDulce: false,
+    imagen: '/catalogo/sin-imagen.svg',
+    presentaciones: [{ nombre: 'Kilo', unidadesBase: 1, precio: 38000 }],
+  },
+  {
+    nombre: 'Cubierta de pasta de azúcar',
+    descripcion: 'Precio por kilo de torta con cubierta de pasta de azúcar.',
+    categoria: 'Cubiertas',
+    tipoProducto: TipoProducto.Elaborado,
+    unidadBase: 'kilo',
+    vendeEnVidriera: false,
+    vendeEnMesaDulce: false,
+    imagen: '/catalogo/sin-imagen.svg',
+    presentaciones: [{ nombre: 'Kilo', unidadesBase: 1, precio: 49000 }],
+  },
 ];
 
 /** "Torta de Frutos Rojos" -> "torta-de-frutos-rojos". Nombre del archivo de su imagen. */
@@ -306,7 +364,9 @@ export const catalogoSeed: Seed = {
             nombre: datos.nombre,
             descripcion: datos.descripcion,
             // Las imágenes de ejemplo viven en el frontend (public/catalogo).
-            imagenes: [`/catalogo/${nombreDeArchivo(datos.nombre)}.svg`],
+            imagenes: [
+              datos.imagen ?? `/catalogo/${nombreDeArchivo(datos.nombre)}.svg`,
+            ],
             tipoProducto: datos.tipoProducto,
             vendeEnVidriera: datos.vendeEnVidriera,
             vendeEnMesaDulce: datos.vendeEnMesaDulce,

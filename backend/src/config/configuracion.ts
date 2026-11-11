@@ -27,6 +27,11 @@ export interface Configuracion {
     accessToken?: string;
     webhookSecret?: string;
   };
+  almacenamiento: {
+    url?: string;
+    claveServicio?: string;
+    bucket?: string;
+  };
 }
 
 export function armarConfiguracion(env: VariablesEntorno): Configuracion {
@@ -55,6 +60,12 @@ export function armarConfiguracion(env: VariablesEntorno): Configuracion {
     mercadoPago: {
       accessToken: env.MERCADOPAGO_ACCESS_TOKEN || undefined,
       webhookSecret: env.MERCADOPAGO_WEBHOOK_SECRET || undefined,
+    },
+    almacenamiento: {
+      // Sin la barra final: las direcciones se arman agregando rutas que empiezan con "/".
+      url: env.SUPABASE_URL?.replace(/\/+$/, '') || undefined,
+      claveServicio: env.SUPABASE_SERVICE_KEY || undefined,
+      bucket: env.SUPABASE_BUCKET || undefined,
     },
   };
 }

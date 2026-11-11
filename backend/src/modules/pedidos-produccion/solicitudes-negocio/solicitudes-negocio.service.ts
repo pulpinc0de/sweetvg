@@ -8,6 +8,7 @@ import type {
   FormaTorta,
   RellenoTorta,
   SaborTorta,
+  TamanoTorta,
 } from '../pedidos/entities/piso-torta.entity';
 import { PisoTorta } from '../pedidos/entities/piso-torta.entity';
 import { ItemSolicitud } from './entities/item-solicitud.entity';
@@ -33,7 +34,7 @@ export interface DatosDeSolicitud {
     numeroPiso: number;
     forma: FormaTorta;
     formaPersonalizada: string | null;
-    tamano: string;
+    tamano: TamanoTorta;
     pesoKg: number;
     sabor: SaborTorta;
     saborPersonalizado: string | null;

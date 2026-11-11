@@ -25,7 +25,7 @@ interface Opciones {
 
 const piso = (cambios: Record<string, unknown> = {}) => ({
   forma: 'Redonda',
-  tamano: '20 cm',
+  tamano: 'Mediano',
   pesoKg: 2,
   sabor: 'Chocolate',
   relleno: 'DulceDeLeche',
@@ -83,6 +83,9 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
   const personas = `SELECT "id" FROM "persona" WHERE "email" IN ('${CORREO_A}', '${CORREO_B}')`;
 
   async function limpiarSolicitudes() {
+    await dataSource.query(
+      `DELETE FROM "venta" WHERE "clienteId" IN (${personas})`,
+    );
     await dataSource.query(
       `DELETE FROM "solicitud_pedido_online" WHERE "clienteId" IN (${personas})`,
     );
@@ -220,6 +223,15 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       });
       expect(body.sabores).toContainEqual({ valor: 'Cafe', etiqueta: 'Café' });
       expect(body.rellenos.length).toBe(7);
+      expect(body.tamanos).toEqual([
+        { valor: 'Pequeno', etiqueta: 'Pequeño' },
+        { valor: 'Mediano', etiqueta: 'Mediano' },
+        { valor: 'Grande', etiqueta: 'Grande' },
+      ]);
+      // Los pesos se eligen de una lista: de 1 a 10 kg, de medio en medio.
+      expect(body.pesosPorPiso).toHaveLength(19);
+      expect(body.pesosPorPiso.slice(0, 3)).toEqual([1, 1.5, 2]);
+      expect(body.pesosPorPiso.at(-1)).toBe(10);
       expect(body.mesaDulce.length).toBeGreaterThanOrEqual(6);
       expect(body.reglas).toMatchObject({
         maximoPisos: 5,
@@ -227,6 +239,12 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
         multiploMesaDulce: 6,
         maximoImagenes: 5,
       });
+      expect(body.textos.avisoTorta).toMatch(/precio estimado.*seña del 50%/);
+      expect(body.textos.avisoMesaDulce).toMatch(/seña del 50%/);
+      expect(body.textos.terminosMesaDulce).toHaveLength(4);
+      expect(body.textos.terminosMesaDulce[1]).toMatch(
+        /4 días desde que se acredita/,
+      );
       expect(body.tipos).toContainEqual(
         expect.objectContaining({ valor: 'Torta', anticipacionDias: 4 }),
       );
@@ -328,6 +346,36 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
         'El peso mínimo por piso es de 1 kg.',
       ]);
     });
+
+    it('el tamaño se elige de la lista: pequeño, mediano o grande', async () => {
+      const { body } = await estimar({
+        tipoPedido: 'Torta',
+        cubierta: 'Crema',
+        pisos: [piso({ tamano: '20 cm' })],
+      }).expect(400);
+
+      expect(body.errores['pisos.0.tamano']).toEqual([
+        'Elegí el tamaño del piso.',
+      ]);
+    });
+
+    it.each([
+      [1.3, 'Elegí un peso de la lista.'],
+      [10.5, 'Elegí un peso de la lista.'],
+      [11, 'Elegí un peso de la lista.'],
+      [0.5, 'El peso mínimo por piso es de 1 kg.'],
+    ])(
+      'un peso de %s kg que no está en la lista se rechaza',
+      async (pesoKg, mensaje) => {
+        const { body } = await estimar({
+          tipoPedido: 'Torta',
+          cubierta: 'Crema',
+          pisos: [piso({ pesoKg })],
+        }).expect(400);
+
+        expect(body.errores['pisos.0.pesoKg']).toEqual([mensaje]);
+      },
+    );
 
     it.each([
       ['forma', { forma: 'Otra' }, 'pisos.0.formaPersonalizada'],
@@ -608,6 +656,120 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       ).expect(201);
 
       expect(body.cantidadImagenes).toBe(2);
+    });
+  });
+
+  describe('Mis Pedidos', () => {
+    const misPedidos = (token = tokenA) =>
+      http().get('/api/mis-pedidos').set(como(token));
+
+    /** Una compra online ya registrada, con el estado y el retiro que se indiquen. */
+    const crearCompra = (
+      estado: string,
+      retiro: string,
+      clienteId = idA,
+      monto = 6000,
+    ) =>
+      dataSource.query(
+        `INSERT INTO "venta" ("fechaHora", "montoTotal", "canalOrigen", "estado", "fechaHoraRetiro", "clienteId")
+         VALUES (now(), $1, 'Online', $2, $3, $4)`,
+        [monto, estado, retiro, clienteId],
+      );
+
+    it('hace falta tener sesión', async () => {
+      await http().get('/api/mis-pedidos').expect(401);
+    });
+
+    it('sin pedidos ni compras, la lista está vacía', async () => {
+      const { body } = await misPedidos().expect(200);
+
+      expect(body).toEqual([]);
+    });
+
+    it('una solicitud pendiente figura con el monto "a confirmar" y hasta cuándo se la responde', async () => {
+      const { body: creada } = await crear(tokenA, await tortaValida()).expect(
+        201,
+      );
+
+      const { body } = await misPedidos().expect(200);
+
+      expect(body).toHaveLength(1);
+      expect(body[0]).toMatchObject({
+        tipo: 'Solicitud',
+        id: creada.id,
+        numero: creada.numeroSolicitud,
+        tipoEtiqueta: 'Torta personalizada',
+        estado: 'Pendiente',
+        montoTotal: null,
+        montoAbonado: 0,
+      });
+      expect(body[0].mensaje).toMatch(
+        /^En revisión por el negocio\. Respuesta estimada antes del/,
+      );
+    });
+
+    it('una compra pagada que no se retiró figura con lo abonado y cuándo retirarla; la ya retirada no', async () => {
+      await crearCompra('PagadoPendienteDeRetiro', '2030-03-04T15:00:00Z');
+      await crearCompra('Retirada', '2030-03-01T15:00:00Z');
+      await crearCompra('PendienteDePago', '2030-03-02T15:00:00Z');
+
+      const { body } = await misPedidos().expect(200);
+
+      expect(body).toHaveLength(1);
+      expect(body[0]).toMatchObject({
+        tipo: 'Compra',
+        tipoEtiqueta: 'Compra estándar',
+        estado: 'PagadoPendienteDeRetiro',
+        estadoEtiqueta: 'Pagada, pendiente de retiro',
+        montoTotal: 6000,
+        montoAbonado: 6000,
+      });
+      expect(body[0].mensaje).toMatch(/^Retirala en el local el/);
+    });
+
+    it('ordena todo por fecha de retiro, lo que se retira antes primero', async () => {
+      await crearCompra('PagadoPendienteDeRetiro', '2030-06-10T15:00:00Z');
+      await crear(tokenA, await tortaValida()).expect(201);
+      await crearCompra('PagadoPendienteDeRetiro', '2030-01-10T15:00:00Z');
+
+      const { body } = await misPedidos().expect(200);
+
+      const retiros = body.map((p: { fechaRetiro: string }) =>
+        new Date(p.fechaRetiro).getTime(),
+      );
+      expect(retiros).toEqual([...retiros].sort((a, b) => a - b));
+      expect(body).toHaveLength(3);
+    });
+
+    it('una solicitud vencida y una rechazada explican su estado', async () => {
+      const { body: creada } = await crear(tokenA, await tortaValida()).expect(
+        201,
+      );
+
+      await dataSource.query(
+        `UPDATE "solicitud_pedido_online" SET "estado" = 'Vencida' WHERE "id" = $1`,
+        [creada.id],
+      );
+      const vencida = await misPedidos().expect(200);
+      await dataSource.query(
+        `UPDATE "solicitud_pedido_online" SET "estado" = 'Rechazada', "motivoRechazo" = 'Fecha ocupada', "mensajeRechazo" = 'Probá con otra fecha' WHERE "id" = $1`,
+        [creada.id],
+      );
+      const rechazada = await misPedidos().expect(200);
+
+      expect(vencida.body[0].mensaje).toBe('No pudimos responderla a tiempo.');
+      expect(rechazada.body[0].mensaje).toBe(
+        'Fecha ocupada. Probá con otra fecha',
+      );
+    });
+
+    it('cada cliente ve solo lo suyo', async () => {
+      await crear(tokenA, await tortaValida()).expect(201);
+      await crearCompra('PagadoPendienteDeRetiro', '2030-03-04T15:00:00Z');
+
+      const { body } = await misPedidos(tokenB).expect(200);
+
+      expect(body).toEqual([]);
     });
   });
 

@@ -1,4 +1,5 @@
 import type { DiaDeRetiro } from '../../compras/retiro.calculos';
+import type { TextosDeSolicitud } from '../solicitudes.opciones';
 
 export interface OpcionDeLista<T extends string = string> {
   valor: T;
@@ -14,6 +15,9 @@ export interface OpcionesDeSolicitud {
   })[];
   cubiertas: (OpcionDeLista & { precioPorKilo: number | null })[];
   formas: OpcionDeLista[];
+  tamanos: OpcionDeLista[];
+  /** Los pesos que se pueden elegir para un piso, en kilos. */
+  pesosPorPiso: number[];
   sabores: OpcionDeLista[];
   rellenos: OpcionDeLista[];
   mesaDulce: {
@@ -27,6 +31,8 @@ export interface OpcionesDeSolicitud {
   reglas: {
     maximoPisos: number;
     pesoMinimoPorPisoKg: number;
+    pesoMaximoPorPisoKg: number;
+    pasoDePesoKg: number;
     porcionesPorKilo: number;
     cantidadMinimaMesaDulce: number;
     multiploMesaDulce: number;
@@ -35,6 +41,7 @@ export interface OpcionesDeSolicitud {
     plazoRespuestaDias: number;
     porcentajeSena: number;
   };
+  textos: TextosDeSolicitud;
 }
 
 /** Los días y horas de retiro que se pueden elegir para un tipo de pedido. */

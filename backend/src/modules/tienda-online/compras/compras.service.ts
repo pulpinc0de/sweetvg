@@ -16,6 +16,7 @@ import { PagosOnlineService } from '../pagos-online/pagos-online.service';
 import type { IniciarCompraDto } from './dto/iniciar-compra.dto';
 import type {
   CompraDelHistorial,
+  CompraPendienteDeRetiro,
   CompraIniciada,
   CompraVista,
   HorariosDeRetiro,
@@ -93,6 +94,20 @@ export class ComprasService {
     const venta = await this.buscarCompraPropia(usuarioId, ventaId);
     const { minutosEsperaPago } = await this.configuracion.obtener();
     return this.armarVista(venta, minutosEsperaPago);
+  }
+
+  /** Las compras pagadas que el cliente todavía tiene que retirar, de la que se retira antes a la que se retira después. */
+  async pendientesDeRetiro(
+    usuarioId: string,
+  ): Promise<CompraPendienteDeRetiro[]> {
+    const cliente = await this.carrito.clienteActivo(usuarioId);
+    const compras = await this.ventas.pendientesDeRetiroDelCliente(cliente.id);
+    return compras.map((venta) => ({
+      id: venta.id,
+      numeroVenta: venta.numeroVenta,
+      fechaHoraRetiro: venta.fechaHoraRetiro,
+      montoTotal: venta.montoTotal,
+    }));
   }
 
   /** Las compras que el cliente ya retiró, de la más reciente a la más antigua. */

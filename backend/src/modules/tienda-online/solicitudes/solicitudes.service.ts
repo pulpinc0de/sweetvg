@@ -52,11 +52,17 @@ import type {
 } from './dto/respuesta-solicitud.dto';
 import {
   aOpciones,
+  armarTextos,
   ETIQUETAS_CUBIERTA,
   ETIQUETAS_FORMA,
   ETIQUETAS_RELLENO,
   ETIQUETAS_SABOR,
+  ETIQUETAS_TAMANO,
   ETIQUETAS_TIPO_PEDIDO,
+  PASO_DE_PESO_KG,
+  PESO_MAXIMO_POR_PISO_KG,
+  PESO_MINIMO_POR_PISO_KG,
+  pesosPorPiso,
   PRESENTACION_POR_KILO,
   PRODUCTO_DE_CUBIERTA,
 } from './solicitudes.opciones';
@@ -77,7 +83,6 @@ import {
 import { detectarImagen, type ArchivoSubido } from './solicitudes.imagenes';
 
 const MAXIMO_PISOS = 5;
-const PESO_MINIMO_POR_PISO_KG = 1;
 const MAXIMO_IMAGENES = 5;
 const TAMANO_MAXIMO_IMAGEN_BYTES = 5 * 1024 * 1024;
 /** Cuántos días se ofrecen en el calendario a partir del primero posible. */
@@ -147,6 +152,8 @@ export class SolicitudesService {
         precioPorKilo: precios[cubierta.valor],
       })),
       formas: aOpciones(ETIQUETAS_FORMA),
+      tamanos: aOpciones(ETIQUETAS_TAMANO),
+      pesosPorPiso: pesosPorPiso(),
       sabores: aOpciones(ETIQUETAS_SABOR),
       rellenos: aOpciones(ETIQUETAS_RELLENO),
       mesaDulce: mesaDulce.map((producto) => {
@@ -166,6 +173,8 @@ export class SolicitudesService {
       reglas: {
         maximoPisos: MAXIMO_PISOS,
         pesoMinimoPorPisoKg: PESO_MINIMO_POR_PISO_KG,
+        pesoMaximoPorPisoKg: PESO_MAXIMO_POR_PISO_KG,
+        pasoDePesoKg: PASO_DE_PESO_KG,
         porcionesPorKilo: PORCIONES_POR_KILO,
         cantidadMinimaMesaDulce: MULTIPLO_MESA_DULCE,
         multiploMesaDulce: MULTIPLO_MESA_DULCE,
@@ -174,6 +183,10 @@ export class SolicitudesService {
         plazoRespuestaDias: config.plazoRespuestaDias,
         porcentajeSena: config.porcentajeSenaDefecto,
       },
+      textos: armarTextos(
+        config.plazoRespuestaDias,
+        config.porcentajeSenaDefecto,
+      ),
     };
   }
 
@@ -648,7 +661,8 @@ export class SolicitudesService {
         piso.forma === FormaTorta.Otra && piso.formaPersonalizada
           ? piso.formaPersonalizada
           : ETIQUETAS_FORMA[piso.forma],
-      tamano: piso.tamano,
+      // Una solicitud anterior pudo guardar el tamaño como texto libre: se muestra tal cual.
+      tamano: ETIQUETAS_TAMANO[piso.tamano] ?? piso.tamano,
       pesoKg: piso.pesoKg,
       porciones: porcionesDePeso(piso.pesoKg),
       sabor:

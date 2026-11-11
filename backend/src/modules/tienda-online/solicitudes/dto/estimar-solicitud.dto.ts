@@ -19,12 +19,18 @@ import {
   FormaTorta,
   RellenoTorta,
   SaborTorta,
+  TamanoTorta,
 } from '../../../pedidos-produccion/pedidos/entities/piso-torta.entity';
 import {
   Cubierta,
   TipoPedido,
 } from '../../../pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
 import { MULTIPLO_MESA_DULCE } from '../solicitudes.calculos';
+import {
+  PASO_DE_PESO_KG,
+  PESO_MAXIMO_POR_PISO_KG,
+  PESO_MINIMO_POR_PISO_KG,
+} from '../solicitudes.opciones';
 import { EsMultiploDe } from './es-multiplo-de.decorator';
 
 export class PisoTortaDto {
@@ -37,15 +43,16 @@ export class PisoTortaDto {
   @MaxLength(60, { message: 'Usá hasta 60 caracteres.' })
   formaPersonalizada?: string;
 
-  /** Texto libre del cliente, por ejemplo "20 cm". */
-  @Recortar()
-  @IsNotEmpty({ message: 'Indicá el tamaño del piso.' })
-  @MaxLength(50, { message: 'Usá hasta 50 caracteres.' })
-  tamano!: string;
+  @IsIn(Object.values(TamanoTorta), { message: 'Elegí el tamaño del piso.' })
+  tamano!: TamanoTorta;
 
-  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'Ingresá el peso en kilos.' })
-  @Min(1, { message: 'El peso mínimo por piso es de 1 kg.' })
-  @Max(999.99, { message: 'Revisá el peso: es demasiado alto.' })
+  // Se evalúan de abajo hacia arriba: primero el mínimo, así con 0,5 se avisa "mínimo 1 kg".
+  @IsNumber({}, { message: 'Elegí el peso del piso.' })
+  @EsMultiploDe(PASO_DE_PESO_KG, { message: 'Elegí un peso de la lista.' })
+  @Max(PESO_MAXIMO_POR_PISO_KG, { message: 'Elegí un peso de la lista.' })
+  @Min(PESO_MINIMO_POR_PISO_KG, {
+    message: 'El peso mínimo por piso es de 1 kg.',
+  })
   pesoKg!: number;
 
   @IsIn(Object.values(SaborTorta), { message: 'Elegí el sabor de la masa.' })

@@ -20,6 +20,13 @@ export const FormaTorta = {
 } as const;
 export type FormaTorta = (typeof FormaTorta)[keyof typeof FormaTorta];
 
+export const TamanoTorta = {
+  Pequeno: 'Pequeno',
+  Mediano: 'Mediano',
+  Grande: 'Grande',
+} as const;
+export type TamanoTorta = (typeof TamanoTorta)[keyof typeof TamanoTorta];
+
 export const SaborTorta = {
   Marmolado: 'Marmolado',
   Chocolate: 'Chocolate',
@@ -64,9 +71,8 @@ export class PisoTorta {
   @Column({ type: 'varchar', length: 60, nullable: true })
   formaPersonalizada!: string | null;
 
-  /** Texto libre del cliente (por ejemplo, "20 cm"). */
   @Column({ type: 'varchar', length: 50 })
-  tamano!: string;
+  tamano!: TamanoTorta;
 
   @Column({
     type: 'numeric',

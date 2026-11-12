@@ -168,6 +168,16 @@ export class PedidosService {
     });
   }
 
+  /** Cuántos pedidos del cliente están en alguno de los estados dados. */
+  contarDelClienteEnEstados(
+    clienteId: string,
+    estados: NombreEstadoPedido[],
+  ): Promise<number> {
+    return this.pedidos.count({
+      where: { cliente: { id: clienteId }, estado: { nombre: In(estados) } },
+    });
+  }
+
   /** El pedido de una solicitud, si ya se confirmó. */
   buscarDeSolicitud(solicitudId: string): Promise<Pedido | null> {
     return this.pedidos.findOne({

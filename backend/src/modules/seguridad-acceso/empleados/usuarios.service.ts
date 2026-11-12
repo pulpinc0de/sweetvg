@@ -206,6 +206,47 @@ export class UsuariosService {
     await this.empleados.update(personaId, { primerLogin: false });
   }
 
+  /**
+   * Suspende el acceso de la cuenta de una persona dada de baja: deja de poder entrar, se anula
+   * cualquier enlace de recuperación y se cierran sus sesiones. Una cuenta que todavía espera la
+   * confirmación del correo ya no puede entrar: queda como está. No hace nada si no tiene cuenta.
+   */
+  async suspenderCuentaDePersona(
+    personaId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const repositorio = manager.getRepository(Usuario);
+    const cuenta = await repositorio.findOne({
+      where: { persona: { id: personaId }, activo: true },
+    });
+    if (!cuenta) return;
+    await repositorio.update(cuenta.id, {
+      activo: false,
+      tokenRecuperacion: null,
+      fechaExpiracionToken: null,
+    });
+    await this.cerrarSesionesDeUsuario(cuenta.id, undefined, manager);
+  }
+
+  /**
+   * Devuelve el acceso a la cuenta suspendida de una persona reactivada, con los intentos
+   * fallidos en cero. Una cuenta que espera la confirmación del correo sigue esperándola.
+   */
+  async reactivarCuentaDePersona(
+    personaId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager
+      .getRepository(Usuario)
+      .createQueryBuilder()
+      .update()
+      .set({ activo: true, intentosFallidos: 0, bloqueadoHasta: null })
+      .where('"personaId" = :personaId', { personaId })
+      .andWhere('activo = false')
+      .andWhere('"tokenRecuperacion" IS NULL')
+      .execute();
+  }
+
   /** Cierra las sesiones activas de una cuenta, salvo `exceptoSesionId` si se indica. */
   async cerrarSesionesDeUsuario(
     usuarioId: string,

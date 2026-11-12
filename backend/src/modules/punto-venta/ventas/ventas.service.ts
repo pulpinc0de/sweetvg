@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
 import type { Cliente } from '../../clientes/entities/cliente.entity';
 import type { CarritoOnline } from '../../tienda-online/carrito/entities/carrito-online.entity';
@@ -121,6 +121,32 @@ export class VentasService {
         canalOrigen: CanalOrigenVenta.Online,
         estado: EstadoVenta.Retirada,
       },
+      relations: { detalles: { producto: true, modalidad: true } },
+      order: { fechaHora: 'DESC', detalles: { producto: { nombre: 'ASC' } } },
+    });
+  }
+
+  /**
+   * Todas las compras de un cliente que el negocio ve en su historial: las online ya pagadas
+   * (retiradas o por retirar) y las del mostrador (incluidas las anuladas), de la más reciente a
+   * la más antigua. Las compras online que nunca se pagaron no cuentan.
+   */
+  historialCompletoDelCliente(clienteId: string): Promise<Venta[]> {
+    return this.ventas.find({
+      where: [
+        {
+          cliente: { id: clienteId },
+          canalOrigen: CanalOrigenVenta.Online,
+          estado: In([
+            EstadoVenta.PagadoPendienteDeRetiro,
+            EstadoVenta.Retirada,
+          ]),
+        },
+        {
+          cliente: { id: clienteId },
+          canalOrigen: CanalOrigenVenta.Presencial,
+        },
+      ],
       relations: { detalles: { producto: true, modalidad: true } },
       order: { fechaHora: 'DESC', detalles: { producto: { nombre: 'ASC' } } },
     });

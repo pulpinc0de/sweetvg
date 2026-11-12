@@ -42,9 +42,9 @@ import {
   calcularTorta,
   incluyeMesaDulce,
   incluyeTorta,
+  leerCostosDeTorta,
   porcionesDePeso,
   sumarSubtotales,
-  type CostosDeTorta,
   type Presupuesto,
 } from './solicitudes.calculos';
 import {
@@ -273,7 +273,7 @@ export class GestionSolicitudesService {
       datos,
       config,
     );
-    const costos = this.costosDe(solicitud.tipoPedido, datos);
+    const costos = leerCostosDeTorta(solicitud.tipoPedido, datos);
 
     const pedido = await this.dataSource.transaction(async (manager) => {
       // Con la fila tomada, si otro operador la procesó mientras tanto, acá se entera.
@@ -473,38 +473,12 @@ export class GestionSolicitudesService {
     return config.anticipacionMinimaTortaMesaDulceDias;
   }
 
-  /** Los costos que carga el operador, ya validados; nulo si el pedido no incluye torta. */
-  private costosDe(
-    tipo: TipoPedido,
-    datos: EstimarCostoDto,
-  ): CostosDeTorta | null {
-    if (!incluyeTorta(tipo)) return null;
-    if (datos.horasManoObra === undefined) {
-      throw new ErrorDeCampo(
-        'horasManoObra',
-        'Indicá las horas de trabajo: tienen que ser mayores a cero.',
-      );
-    }
-    const monto = datos.montoInsumosEspeciales ?? 0;
-    if (monto > 0 && !datos.descripcionInsumosEspeciales) {
-      throw new ErrorDeCampo(
-        'descripcionInsumosEspeciales',
-        'Describí los insumos especiales que estás cobrando.',
-      );
-    }
-    return {
-      costoDiseno: datos.costoDiseno ?? 0,
-      montoInsumosEspeciales: monto,
-      horasManoObra: datos.horasManoObra,
-    };
-  }
-
   private async calcularPresupuesto(
     solicitud: SolicitudPedidoOnline,
     datos: EstimarCostoDto,
     config: ConfiguracionSistema,
   ): Promise<PresupuestoVista> {
-    const costos = this.costosDe(solicitud.tipoPedido, datos);
+    const costos = leerCostosDeTorta(solicitud.tipoPedido, datos);
     if (costos && config.costoManoObraHora <= 0) {
       throw new ErrorDeNegocio(
         'Todavía no está cargado el valor de la hora de trabajo. El Administrador tiene que cargarlo en "Parámetros".',

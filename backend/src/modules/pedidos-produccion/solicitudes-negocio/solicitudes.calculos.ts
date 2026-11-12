@@ -1,3 +1,4 @@
+import { ErrorDeCampo } from '../../../common/errores/excepciones';
 import { multiplicarMonto, sumarMontos } from '../../../common/utils/dinero';
 import {
   TipoPedido,
@@ -104,6 +105,43 @@ export interface CostosDeTorta {
   costoDiseno: number;
   montoInsumosEspeciales: number;
   horasManoObra: number;
+}
+
+/** Lo que carga el operador al estimar una torta, tal como llega (todo opcional). */
+export interface CostosIngresados {
+  costoDiseno?: number;
+  descripcionInsumosEspeciales?: string;
+  montoInsumosEspeciales?: number;
+  horasManoObra?: number;
+}
+
+/**
+ * Los costos que el negocio suma a una torta, ya validados; nulo si el pedido no incluye torta.
+ * Las horas son obligatorias y, si se cobran insumos especiales, hay que describirlos.
+ */
+export function leerCostosDeTorta(
+  tipo: TipoPedidoTipo,
+  datos: CostosIngresados,
+): CostosDeTorta | null {
+  if (!incluyeTorta(tipo)) return null;
+  if (datos.horasManoObra === undefined) {
+    throw new ErrorDeCampo(
+      'horasManoObra',
+      'Indicá las horas de trabajo: tienen que ser mayores a cero.',
+    );
+  }
+  const monto = datos.montoInsumosEspeciales ?? 0;
+  if (monto > 0 && !datos.descripcionInsumosEspeciales) {
+    throw new ErrorDeCampo(
+      'descripcionInsumosEspeciales',
+      'Describí los insumos especiales que estás cobrando.',
+    );
+  }
+  return {
+    costoDiseno: datos.costoDiseno ?? 0,
+    montoInsumosEspeciales: monto,
+    horasManoObra: datos.horasManoObra,
+  };
 }
 
 export interface Presupuesto {

@@ -29,5 +29,7 @@ import { SolicitudesService } from './solicitudes.service';
   ],
   controllers: [SolicitudesController, MisPedidosController],
   providers: [SolicitudesService, MisPedidosService],
+  // El pedido que se toma en el local usa las mismas opciones, cálculos y fechas de retiro.
+  exports: [SolicitudesService],
 })
 export class SolicitudesModule {}

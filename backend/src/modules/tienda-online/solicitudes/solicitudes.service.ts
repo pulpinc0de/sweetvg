@@ -68,7 +68,7 @@ import {
   pesosPorPiso,
   PRESENTACION_POR_KILO,
   PRODUCTO_DE_CUBIERTA,
-} from './solicitudes.opciones';
+} from '../../pedidos-produccion/solicitudes-negocio/solicitudes.opciones';
 import {
   calcularLineaDeMesaDulce,
   calcularSena,
@@ -81,7 +81,7 @@ import {
   PORCIONES_POR_KILO,
   precioPorUnidad,
   sumarSubtotales,
-} from './solicitudes.calculos';
+} from '../../pedidos-produccion/solicitudes-negocio/solicitudes.calculos';
 
 import { detectarImagen, type ArchivoSubido } from './solicitudes.imagenes';
 
@@ -102,11 +102,11 @@ const precioNoDisponible = () =>
   );
 
 /** Un producto de mesa dulce ya resuelto contra el catálogo. */
-interface LineaResuelta extends ItemEstimado {
+export interface LineaResuelta extends ItemEstimado {
   modalidadId: string;
 }
 
-interface Estimacion {
+export interface Estimacion {
   vista: EstimacionVista;
   precioPorKilo: number | null;
   lineas: LineaResuelta[];
@@ -583,9 +583,12 @@ export class SolicitudesService {
     });
   }
 
-  /** El día y la hora elegidos tienen que ser de los que se ofrecen: se vuelve a calcular acá. */
-  private async validarRetiro(
-    datos: CrearSolicitudDto,
+  /**
+   * El día y la hora elegidos tienen que ser de los que se ofrecen: se vuelve a calcular acá.
+   * También lo usa el pedido que se toma en el local, con las mismas reglas.
+   */
+  async validarRetiro(
+    datos: Pick<CrearSolicitudDto, 'tipoPedido' | 'fecha' | 'hora'>,
     config: ConfiguracionSistema,
   ): Promise<Date> {
     const anticipacionDias = this.anticipacionDias(datos.tipoPedido, config);
@@ -615,7 +618,7 @@ export class SolicitudesService {
   }
 
   /** Cada tipo de pedido lleva lo suyo: una torta sola no lleva mesa dulce y al revés. */
-  private validarCoherencia(datos: EstimarSolicitudDto): void {
+  validarCoherencia(datos: EstimarSolicitudDto): void {
     if (!incluyeMesaDulce(datos.tipoPedido) && datos.items?.length) {
       throw new ErrorDeCampo(
         'items',
@@ -651,7 +654,8 @@ export class SolicitudesService {
     return imagenes;
   }
 
-  private async calcular(
+  /** El precio base de la torta y la mesa dulce, con cada línea resuelta contra el catálogo. */
+  async calcular(
     datos: EstimarSolicitudDto,
     porcentajeSena: number,
     exigirPrecio: boolean,

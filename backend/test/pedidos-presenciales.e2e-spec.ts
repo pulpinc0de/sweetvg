@@ -1,0 +1,552 @@
+import { INestApplication } from '@nestjs/common';
+import { ThrottlerStorage } from '@nestjs/throttler';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { AppModule } from '../src/app.module';
+import { fechaLocalISO } from '../src/common/utils/fechas';
+import { hashearContrasena } from '../src/common/utils/contrasena';
+import { catalogoSeed } from '../src/database/seeds/catalogo.seed';
+import { configuracionSeed } from '../src/database/seeds/configuracion.seed';
+import { estadosPedidoSeed } from '../src/database/seeds/estados-pedido.seed';
+import { mediosPagoSeed } from '../src/database/seeds/medios-pago.seed';
+import { Cliente } from '../src/modules/clientes/entities/cliente.entity';
+import {
+  EstadoPedido,
+  NombreEstadoPedido,
+} from '../src/modules/pedidos-produccion/pedidos/entities/estado-pedido.entity';
+import {
+  CanalOrigenPedido,
+  Pedido,
+} from '../src/modules/pedidos-produccion/pedidos/entities/pedido.entity';
+import { OrdenDeProduccion } from '../src/modules/pedidos-produccion/produccion/entities/orden-de-produccion.entity';
+import { TipoPedido } from '../src/modules/pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import {
+  MedioPago,
+  NombreMedioPago,
+} from '../src/modules/punto-venta/pagos/entities/medio-pago.entity';
+import {
+  EstadoPago,
+  Pago,
+  TipoPago,
+} from '../src/modules/punto-venta/pagos/entities/pago.entity';
+import { Empleado } from '../src/modules/seguridad-acceso/empleados/entities/empleado.entity';
+import { Persona } from '../src/modules/seguridad-acceso/empleados/entities/persona.entity';
+import { Rol } from '../src/modules/seguridad-acceso/empleados/entities/rol.entity';
+import { Usuario } from '../src/modules/seguridad-acceso/empleados/entities/usuario.entity';
+
+/** Un apellido que no usa nadie más en la base: todo lo de esta prueba lo lleva. */
+const APELLIDO = 'Presencialprueba';
+const CLAVE = 'Clave2026';
+const CORREO_EMPLEADO = 'presencial.empleado.e2e@sweetvg.test';
+const VALOR_HORA = 4000;
+const HORA = 3_600_000;
+
+const PISO = {
+  forma: 'Redonda',
+  tamano: 'Mediano',
+  pesoKg: 2,
+  sabor: 'Chocolate',
+  relleno: 'DulceDeLeche',
+};
+
+describe('Pedido presencial y cobros en el local (e2e)', () => {
+  let app: INestApplication;
+  let dataSource: DataSource;
+  let tokenEmpleado: string;
+  let usuarioEmpleadoId: string;
+  let precioCrema: number;
+  let productoMesa: { productoId: string; precioUnidad: number };
+  let retiroTorta: { fecha: string; hora: string };
+  let anterior: { costoManoObraHora: number; limitePedidosPorCliente: number };
+
+  const http = () => request(app.getHttpServer());
+  const como = (token: string) => ({ Authorization: `Bearer ${token}` });
+  const personas = `SELECT "id" FROM "persona" WHERE "apellido" = '${APELLIDO}'`;
+
+  async function limpiarPedidos() {
+    const pedidos = `SELECT "id" FROM "pedido" WHERE "clienteId" IN (${personas})`;
+    for (const tabla of [
+      'pago',
+      'cambio_estado_pedido',
+      'orden_de_produccion',
+      'estimacion_costo_torta',
+      'piso_torta',
+      'detalle_pedido',
+    ]) {
+      await dataSource.query(
+        `DELETE FROM "${tabla}" WHERE "pedidoId" IN (${pedidos})`,
+      );
+    }
+    await dataSource.query(
+      `DELETE FROM "pedido" WHERE "clienteId" IN (${personas})`,
+    );
+  }
+
+  async function limpiarTodo() {
+    await limpiarPedidos();
+    await dataSource.query(
+      `DELETE FROM "sesion" WHERE "usuarioId" IN (SELECT "id" FROM "usuario" WHERE "personaId" IN (${personas}))`,
+    );
+    await dataSource.query(
+      `DELETE FROM "usuario" WHERE "personaId" IN (${personas})`,
+    );
+    await dataSource.query(
+      `DELETE FROM "empleado" WHERE "id" IN (${personas})`,
+    );
+    await dataSource.query(`DELETE FROM "cliente" WHERE "id" IN (${personas})`);
+    await dataSource.query(`DELETE FROM "persona" WHERE "id" IN (${personas})`);
+  }
+
+  async function crearCliente(nombre: string, telefono: string | null) {
+    const persona = await dataSource
+      .getRepository(Persona)
+      .save({ nombre, apellido: APELLIDO, telefono, email: null });
+    await dataSource.getRepository(Cliente).save({
+      id: persona.id,
+      estado: 'Activo',
+      fechaRegistro: '2026-01-01',
+      canalAlta: 'Presencial',
+    });
+    return persona.id;
+  }
+
+  /** Un pedido online cargado directamente, con su seña por pagar o ya pagada. */
+  async function crearPedidoOnline(
+    clienteId: string,
+    estado: NombreEstadoPedido,
+    pagos: { monto: number; tipo: TipoPago; estado?: EstadoPago }[] = [],
+  ) {
+    const pedido = await dataSource.getRepository(Pedido).save({
+      fechaPedido: new Date(),
+      fechaEntregaComprometida: new Date('2031-06-10T15:00:00Z'),
+      canalOrigen: CanalOrigenPedido.Online,
+      tipoPedido: TipoPedido.Torta,
+      cubierta: 'Crema',
+      tematica: null,
+      dedicatoria: null,
+      notasProduccion: null,
+      imagenesReferencia: [],
+      montoTotal: 40000,
+      porcentajeSena: 50,
+      montoSena: 20000,
+      fechaLimiteSena:
+        estado === NombreEstadoPedido.PendienteDeSena
+          ? new Date(Date.now() + 24 * HORA)
+          : null,
+      fechaAcreditacionSena:
+        estado === NombreEstadoPedido.PendienteDeSena ? null : new Date(),
+      notaParaCliente: null,
+      motivoCancelacion: null,
+      cliente: { id: clienteId },
+      estado: await dataSource
+        .getRepository(EstadoPedido)
+        .findOneByOrFail({ nombre: estado }),
+    });
+    const medio = await dataSource
+      .getRepository(MedioPago)
+      .findOneByOrFail({ nombre: NombreMedioPago.BilleteraVirtual });
+    for (const pago of pagos) {
+      await dataSource.getRepository(Pago).save({
+        monto: pago.monto,
+        fechaHora: new Date(),
+        tipo: pago.tipo,
+        estado: pago.estado ?? EstadoPago.Completado,
+        comprobante: null,
+        idOperacionExterno: null,
+        montoRecibido: null,
+        medioPago: medio,
+        pedido: { id: pedido.id },
+      });
+    }
+    return pedido.id;
+  }
+
+  const presupuesto = (datos: Record<string, unknown>) =>
+    http()
+      .post('/api/pedidos-presenciales/presupuesto')
+      .set(como(tokenEmpleado))
+      .send(datos);
+
+  const tortaBase = {
+    tipoPedido: 'Torta',
+    cubierta: 'Crema',
+    pisos: [PISO],
+    costoDiseno: 1000,
+    horasManoObra: 2,
+  };
+  const totalTortaBase = () => 2 * precioCrema + 1000 + 2 * VALOR_HORA;
+
+  const registrar = (datos: Record<string, unknown>) =>
+    http()
+      .post('/api/pedidos-presenciales')
+      .set(como(tokenEmpleado))
+      .send(datos);
+
+  beforeAll(async () => {
+    const modulo = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ThrottlerStorage)
+      .useValue({
+        increment: () =>
+          Promise.resolve({
+            totalHits: 1,
+            timeToExpire: 0,
+            isBlocked: false,
+            timeToBlockExpire: 0,
+          }),
+      })
+      .compile();
+    app = modulo.createNestApplication();
+    app.setGlobalPrefix('api');
+    await app.init();
+    dataSource = app.get(DataSource);
+
+    await configuracionSeed.ejecutar(dataSource);
+    await catalogoSeed.ejecutar(dataSource);
+    await estadosPedidoSeed.ejecutar(dataSource);
+    await mediosPagoSeed.ejecutar(dataSource);
+    // Los parámetros los carga el Administrador: se fijan para las pruebas y se devuelven al terminar.
+    anterior = (
+      await dataSource.query(
+        `SELECT "costoManoObraHora", "limitePedidosPorCliente" FROM "configuracion_sistema"`,
+      )
+    )[0];
+    await dataSource.query(
+      `UPDATE "configuracion_sistema" SET "costoManoObraHora" = $1, "limitePedidosPorCliente" = 1`,
+      [VALOR_HORA],
+    );
+
+    await limpiarTodo();
+    const rol = await dataSource
+      .getRepository(Rol)
+      .findOneByOrFail({ nombre: 'Empleado' });
+    const persona = await dataSource.getRepository(Persona).save({
+      nombre: 'Ema',
+      apellido: APELLIDO,
+      telefono: null,
+      email: CORREO_EMPLEADO,
+    });
+    const usuario = await dataSource.getRepository(Usuario).save({
+      persona,
+      rol,
+      contrasena: await hashearContrasena(CLAVE),
+      activo: true,
+    });
+    usuarioEmpleadoId = usuario.id;
+    await dataSource
+      .getRepository(Empleado)
+      .save({ id: persona.id, fechaAlta: '2026-01-01', primerLogin: false });
+    tokenEmpleado = (
+      await http()
+        .post('/api/auth/panel/login')
+        .send({ email: CORREO_EMPLEADO, contrasena: CLAVE })
+        .expect(200)
+    ).body.token as string;
+
+    const { body: opciones } = await http()
+      .get('/api/pedidos-presenciales/opciones')
+      .set(como(tokenEmpleado))
+      .expect(200);
+    precioCrema = opciones.cubiertas.find(
+      (c: { valor: string }) => c.valor === 'Crema',
+    ).precioPorKilo;
+    productoMesa = opciones.mesaDulce[0];
+
+    const { body: horarios } = await http()
+      .get('/api/pedidos-presenciales/horarios-retiro')
+      .query({ tipo: 'Torta' })
+      .set(como(tokenEmpleado))
+      .expect(200);
+    const dia = horarios.dias.find(
+      (d: { horas: string[] }) => d.horas.length > 0,
+    );
+    retiroTorta = { fecha: dia.fecha, hora: dia.horas[0] };
+  }, 60_000);
+
+  afterAll(async () => {
+    await limpiarTodo();
+    await dataSource.query(
+      `UPDATE "configuracion_sistema" SET "costoManoObraHora" = $1, "limitePedidosPorCliente" = $2`,
+      [anterior.costoManoObraHora, anterior.limitePedidosPorCliente],
+    );
+    await app.close();
+  });
+
+  beforeEach(() => limpiarPedidos());
+
+  it('sin sesión no se puede', async () => {
+    await http().get('/api/pedidos-presenciales/opciones').expect(401);
+  });
+
+  describe('presupuesto', () => {
+    it('calcula la torta con la estimación del negocio, la seña y el saldo', async () => {
+      const { body } = await presupuesto(tortaBase).expect(200);
+      const total = totalTortaBase();
+      expect(body).toMatchObject({
+        precioBaseTorta: 2 * precioCrema,
+        manoObra: 2 * VALOR_HORA,
+        subtotalEstimacion: 1000 + 2 * VALOR_HORA,
+        total,
+        sena: total / 2,
+        saldo: total / 2,
+      });
+    });
+
+    it('suma la mesa dulce', async () => {
+      const { body } = await presupuesto({
+        tipoPedido: 'MesaDulce',
+        items: [{ productoId: productoMesa.productoId, cantidad: 12 }],
+      }).expect(200);
+      expect(body.total).toBe(productoMesa.precioUnidad * 12);
+    });
+
+    it('exige las horas de trabajo si hay torta', async () => {
+      const { body } = await presupuesto({
+        ...tortaBase,
+        horasManoObra: undefined,
+      }).expect(422);
+      expect(body.errores.horasManoObra).toBeDefined();
+    });
+
+    it('la mesa dulce va de a 6 unidades', async () => {
+      const { body } = await presupuesto({
+        tipoPedido: 'MesaDulce',
+        items: [{ productoId: productoMesa.productoId, cantidad: 8 }],
+      }).expect(400);
+      expect(body.errores['items.0.cantidad']).toBeDefined();
+    });
+  });
+
+  describe('registrar', () => {
+    const pedidoValido = (clienteId: string, extra: object = {}) => ({
+      ...tortaBase,
+      clienteId,
+      ...retiroTorta,
+      tematica: 'Dinosaurios',
+      dedicatoria: 'Feliz cumple',
+      montoSenaInformado: totalTortaBase() / 2,
+      cobro: {
+        medioPago: 'Efectivo',
+        montoRecibido: totalTortaBase() / 2 + 500,
+      },
+      ...extra,
+    });
+
+    it('guarda el pedido señado con la seña cobrada, el vuelto y su orden de producción', async () => {
+      const clienteId = await crearCliente('Rocío', '3758000001');
+
+      const { body } = await registrar(pedidoValido(clienteId)).expect(201);
+      expect(body.cobro).toMatchObject({
+        medioPago: 'Efectivo',
+        monto: totalTortaBase() / 2,
+        montoRecibido: totalTortaBase() / 2 + 500,
+        vuelto: 500,
+      });
+
+      const pedido = await dataSource.getRepository(Pedido).findOneOrFail({
+        where: { id: body.pedidoId as string },
+        relations: {
+          estado: true,
+          pisos: true,
+          estimacion: true,
+          cambios: { usuario: true, estado: true },
+        },
+      });
+      expect(pedido.estado.nombre).toBe(NombreEstadoPedido.Senado);
+      expect(pedido.canalOrigen).toBe(CanalOrigenPedido.Presencial);
+      expect(pedido.fechaAcreditacionSena).not.toBeNull();
+      expect(pedido.imagenesReferencia).toEqual([]);
+      expect(pedido.pisos).toHaveLength(1);
+      expect(pedido.estimacion).toMatchObject({
+        horasManoObra: 2,
+        valorHoraAplicado: VALOR_HORA,
+      });
+      expect(pedido.cambios.map((c) => c.estado.nombre)).toEqual([
+        NombreEstadoPedido.Senado,
+      ]);
+      expect(pedido.cambios[0].usuario?.id).toBe(usuarioEmpleadoId);
+
+      const pagos = await dataSource.getRepository(Pago).find({
+        where: { pedido: { id: pedido.id } },
+        relations: { medioPago: true },
+      });
+      expect(pagos).toHaveLength(1);
+      expect(pagos[0]).toMatchObject({
+        tipo: TipoPago.Sena,
+        estado: EstadoPago.Completado,
+        montoRecibido: totalTortaBase() / 2 + 500,
+      });
+      expect(pagos[0].medioPago.nombre).toBe('Efectivo');
+      expect(
+        await dataSource
+          .getRepository(OrdenDeProduccion)
+          .countBy({ pedido: { id: pedido.id } }),
+      ).toBe(1);
+      // Un pedido señado cuenta como compra del cliente.
+      expect(
+        (
+          await dataSource
+            .getRepository(Cliente)
+            .findOneByOrFail({ id: clienteId })
+        ).fechaUltimaCompra,
+      ).toBe(fechaLocalISO());
+    });
+
+    it('respeta el límite de pedidos activos por cliente', async () => {
+      const clienteId = await crearCliente('Rocío', '3758000002');
+      await registrar(pedidoValido(clienteId)).expect(201);
+
+      const { body } = await registrar(pedidoValido(clienteId)).expect(409);
+      expect(body.erroresGenerales[0]).toMatch(/el límite es de 1/);
+    });
+
+    it('si el precio cambió no guarda nada', async () => {
+      const clienteId = await crearCliente('Rocío', '3758000003');
+      await registrar(
+        pedidoValido(clienteId, { montoSenaInformado: 1 }),
+      ).expect(409);
+      expect(
+        await dataSource
+          .getRepository(Pedido)
+          .countBy({ cliente: { id: clienteId } }),
+      ).toBe(0);
+    });
+
+    it('en efectivo, el dinero recibido tiene que alcanzar', async () => {
+      const clienteId = await crearCliente('Rocío', '3758000004');
+      const { body } = await registrar(
+        pedidoValido(clienteId, {
+          cobro: { medioPago: 'Efectivo', montoRecibido: 10 },
+        }),
+      ).expect(422);
+      expect(body.errores['cobro.montoRecibido']).toEqual([
+        'El dinero recibido no alcanza para cubrir el monto a cobrar.',
+      ]);
+    });
+
+    it('por transferencia no pide el monto recibido', async () => {
+      const clienteId = await crearCliente('Rocío', '3758000005');
+      const { body } = await registrar(
+        pedidoValido(clienteId, {
+          cobro: { medioPago: 'Transferencia', comprobante: 'Op 123' },
+        }),
+      ).expect(201);
+      expect(body.cobro).toMatchObject({
+        medioPago: 'Transferencia',
+        montoRecibido: null,
+        vuelto: 0,
+        comprobante: 'Op 123',
+      });
+    });
+
+    it('no toma pedidos de un cliente sin teléfono', async () => {
+      const clienteId = await crearCliente('Sin', null);
+      const { body } = await registrar(pedidoValido(clienteId)).expect(409);
+      expect(body.erroresGenerales[0]).toMatch(/no tiene teléfono/);
+    });
+
+    it('exige la anticipación mínima', async () => {
+      const clienteId = await crearCliente('Rocío', '3758000006');
+      const { body } = await registrar(
+        pedidoValido(clienteId, { fecha: '2020-01-01' }),
+      ).expect(422);
+      expect(body.errores.fecha).toBeDefined();
+    });
+  });
+
+  describe('cobro en el local', () => {
+    const consultar = (id: string) =>
+      http().get(`/api/pedidos/${id}/cobro`).set(como(tokenEmpleado));
+    const cobrar = (id: string, datos: Record<string, unknown>) =>
+      http()
+        .post(`/api/pedidos/${id}/cobro`)
+        .set(como(tokenEmpleado))
+        .send(datos);
+
+    it('la seña de un pedido online se cobra en el local y después el saldo', async () => {
+      const clienteId = await crearCliente('Olga', '3758000010');
+      const id = await crearPedidoOnline(
+        clienteId,
+        NombreEstadoPedido.PendienteDeSena,
+      );
+
+      const { body: antes } = await consultar(id).expect(200);
+      expect(antes.cobro).toMatchObject({ tipo: 'Sena', monto: 20000 });
+
+      const { body: recibo } = await cobrar(id, {
+        medioPago: 'Efectivo',
+        montoRecibido: 20000,
+        montoACobrar: 20000,
+      }).expect(201);
+      expect(recibo).toMatchObject({
+        tipo: 'Sena',
+        vuelto: 0,
+        saldoPendiente: 20000,
+        estadoPedido: 'Señado',
+      });
+      expect(
+        await dataSource
+          .getRepository(OrdenDeProduccion)
+          .countBy({ pedido: { id } }),
+      ).toBe(1);
+
+      expect(
+        (
+          await dataSource
+            .getRepository(Cliente)
+            .findOneByOrFail({ id: clienteId })
+        ).fechaUltimaCompra,
+      ).toBe(fechaLocalISO());
+
+      const { body: despues } = await consultar(id).expect(200);
+      expect(despues.cobro).toMatchObject({ tipo: 'Saldo', monto: 20000 });
+
+      const { body: saldo } = await cobrar(id, {
+        medioPago: 'Transferencia',
+        montoACobrar: 20000,
+      }).expect(201);
+      expect(saldo).toMatchObject({ tipo: 'Saldo', saldoPendiente: 0 });
+
+      const { body: final } = await consultar(id).expect(200);
+      expect(final.cobro).toBeNull();
+      expect(final.motivoSinCobro).toBe(
+        'El pedido ya está pagado por completo.',
+      );
+    });
+
+    it('no cobra si el monto informado no es el del saldo', async () => {
+      const clienteId = await crearCliente('Olga', '3758000011');
+      const id = await crearPedidoOnline(clienteId, NombreEstadoPedido.Senado, [
+        { monto: 20000, tipo: TipoPago.Sena },
+      ]);
+      const { body } = await cobrar(id, {
+        medioPago: 'Transferencia',
+        montoACobrar: 25000,
+      }).expect(409);
+      expect(body.erroresGenerales).toEqual([
+        'El monto ingresado supera el saldo pendiente del pedido.',
+      ]);
+    });
+
+    it('no cobra la seña si hay un pago online esperando confirmación', async () => {
+      const clienteId = await crearCliente('Olga', '3758000012');
+      const id = await crearPedidoOnline(
+        clienteId,
+        NombreEstadoPedido.PendienteDeSena,
+        [
+          {
+            monto: 20000,
+            tipo: TipoPago.Sena,
+            estado: EstadoPago.PendienteConfirmacion,
+          },
+        ],
+      );
+      const { body } = await cobrar(id, {
+        medioPago: 'Efectivo',
+        montoRecibido: 20000,
+        montoACobrar: 20000,
+      }).expect(409);
+      expect(body.erroresGenerales[0]).toMatch(/billetera virtual en curso/);
+    });
+  });
+});

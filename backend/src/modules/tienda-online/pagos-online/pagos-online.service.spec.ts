@@ -17,10 +17,12 @@ import type { PagosService } from '../../punto-venta/pagos/pagos.service';
 import type { Venta } from '../../punto-venta/ventas/entities/venta.entity';
 import type { VentasService } from '../../punto-venta/ventas/ventas.service';
 import type { CarritoService } from '../carrito/carrito.service';
+import type { ConfirmacionDeSenaService } from './confirmacion-sena.service';
 import { PagosOnlineService } from './pagos-online.service';
 
 const ID_PAGO = '0b6f3f0e-8a53-4d49-9a43-0f0d7e6f5a11';
 const ID_VENTA = '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f';
+const ID_PEDIDO = '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a';
 const ID_ORDEN = 'ord-vigente';
 
 function pago(datos: Partial<Pago> = {}): Pago {
@@ -88,6 +90,9 @@ describe('PagosOnlineService', () => {
   let carrito: jest.Mocked<Pick<CarritoService, 'marcarConvertido'>>;
   let clientes: jest.Mocked<Pick<ClientesService, 'registrarUltimaCompra'>>;
   let correo: jest.Mocked<Pick<CorreoService, 'enviar'>>;
+  let sena: jest.Mocked<
+    Pick<ConfirmacionDeSenaService, 'confirmar' | 'montoDistinto' | 'avisar'>
+  >;
   let servicio: PagosOnlineService;
 
   beforeEach(() => {
@@ -112,6 +117,17 @@ describe('PagosOnlineService', () => {
     carrito = { marcarConvertido: jest.fn() };
     clientes = { registrarUltimaCompra: jest.fn() };
     correo = { enviar: jest.fn().mockResolvedValue(undefined) };
+    sena = {
+      confirmar: jest.fn().mockResolvedValue({
+        alCliente: null,
+        alAdministrador: null,
+      }),
+      montoDistinto: jest.fn().mockResolvedValue({
+        alCliente: null,
+        alAdministrador: null,
+      }),
+      avisar: jest.fn().mockResolvedValue(undefined),
+    };
 
     const manager = {} as EntityManager;
     const dataSource = {
@@ -133,6 +149,7 @@ describe('PagosOnlineService', () => {
       carrito as unknown as CarritoService,
       clientes as unknown as ClientesService,
       correo as unknown as CorreoService,
+      sena as unknown as ConfirmacionDeSenaService,
     );
   });
 
@@ -357,6 +374,108 @@ describe('PagosOnlineService', () => {
 
       expect(pagos.completar).toHaveBeenCalled();
       expect(pagos.rechazar).not.toHaveBeenCalled();
+    });
+  });
+  describe('iniciarCobroDeSena', () => {
+    it('cobra un solo ítem por el monto de la seña y vuelve al pedido', async () => {
+      mercadoPago.crearCobro.mockResolvedValue({
+        idOrden: 'ord-sena',
+        urlPago: 'https://mp.test/checkout-sena',
+      });
+
+      const url = await servicio.iniciarCobroDeSena(
+        { id: ID_PEDIDO, numeroPedido: 12 },
+        pago({ idOperacionExterno: null, venta: null, monto: 25000 }),
+        'ana@correo.com',
+      );
+
+      expect(url).toBe('https://mp.test/checkout-sena');
+      expect(mercadoPago.crearCobro).toHaveBeenCalledWith(
+        expect.objectContaining({
+          referenciaExterna: ID_PAGO,
+          items: [
+            {
+              titulo: 'Seña del pedido N° 12',
+              cantidad: 1,
+              precioUnitario: 25000,
+            },
+          ],
+          urlRetorno: `https://sweetvg.test/pedido/${ID_PEDIDO}`,
+        }),
+      );
+      expect(pagos.registrarOrdenExterna).toHaveBeenCalledWith(
+        ID_PAGO,
+        'ord-sena',
+      );
+    });
+  });
+
+  describe('recibirNotificacion de una seña', () => {
+    const notificacion = { tipo: 'order', idDato: ID_ORDEN };
+    const pagoDeSena = (datos: Partial<Pago> = {}) =>
+      pago({ venta: null, pedido: { id: ID_PEDIDO } as never, ...datos });
+
+    beforeEach(() => {
+      pagos.buscarBloqueado.mockResolvedValue(pagoDeSena());
+    });
+
+    it('confirma la seña, no toca ventas ni stock y manda los avisos', async () => {
+      const avisos = { alCliente: null, alAdministrador: null };
+      sena.confirmar.mockResolvedValue(avisos);
+      mercadoPago.obtenerOrden.mockResolvedValue(orden());
+
+      await servicio.recibirNotificacion(notificacion);
+
+      expect(sena.confirmar).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ id: ID_PAGO }),
+        ID_PEDIDO,
+        ID_ORDEN,
+      );
+      expect(sena.avisar).toHaveBeenCalledWith(avisos);
+      expect(ventas.marcarPagada).not.toHaveBeenCalled();
+      expect(stock.descontar).not.toHaveBeenCalled();
+      expect(correo.enviar).not.toHaveBeenCalled();
+    });
+
+    it('con un monto distinto no confirma el pedido y alerta al Administrador', async () => {
+      mercadoPago.obtenerOrden.mockResolvedValue(
+        orden({ montoPagado: 14999.99 }),
+      );
+
+      await servicio.recibirNotificacion(notificacion);
+
+      expect(sena.confirmar).not.toHaveBeenCalled();
+      expect(sena.montoDistinto).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ id: ID_PAGO }),
+        ID_PEDIDO,
+        expect.objectContaining({ montoPagado: 14999.99 }),
+      );
+      expect(sena.avisar).toHaveBeenCalled();
+    });
+
+    it('una notificación repetida no vuelve a confirmar la seña', async () => {
+      pagos.buscarBloqueado.mockResolvedValue(
+        pagoDeSena({ estado: EstadoPago.Completado }),
+      );
+      mercadoPago.obtenerOrden.mockResolvedValue(orden());
+
+      await servicio.recibirNotificacion(notificacion);
+
+      expect(sena.confirmar).not.toHaveBeenCalled();
+      expect(sena.avisar).not.toHaveBeenCalled();
+    });
+
+    it('si la orden fue rechazada, deja la seña como rechazada y el pedido sigue pendiente', async () => {
+      mercadoPago.obtenerOrden.mockResolvedValue(
+        orden({ estado: 'rechazado', montoPagado: 0 }),
+      );
+
+      await servicio.recibirNotificacion(notificacion);
+
+      expect(pagos.rechazar).toHaveBeenCalled();
+      expect(sena.confirmar).not.toHaveBeenCalled();
     });
   });
 });

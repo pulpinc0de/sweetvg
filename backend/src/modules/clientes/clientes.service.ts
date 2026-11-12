@@ -1,13 +1,29 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { Brackets, EntityManager, Repository } from 'typeorm';
 import { fechaLocalISO } from '../../common/utils/fechas';
+import {
+  escaparBusqueda,
+  registrosASaltear,
+} from '../../common/utils/paginacion';
 import { CanalAlta, Cliente, EstadoCliente } from './entities/cliente.entity';
 
-/**
- * Acceso a los datos de Cliente. Por ahora solo lo necesario para el registro online;
- * el resto del módulo (alta presencial, búsqueda, ficha, baja) se completa más adelante.
- */
+/** Los datos propios de un cliente nuevo; los de contacto van en su Persona. */
+export interface DatosNuevoCliente {
+  /** El identificador de su persona, ya creada. */
+  id: string;
+  canalAlta: CanalAlta;
+  notaInterna: string | null;
+}
+
+export interface CriterioDeBusqueda {
+  texto?: string;
+  estado?: EstadoCliente;
+  pagina: number;
+  limite: number;
+}
+
+/** Acceso a los datos de Cliente. Los otros módulos lo usan en lugar de tocar la tabla. */
 @Injectable()
 export class ClientesService {
   constructor(
@@ -16,6 +32,92 @@ export class ClientesService {
 
   buscarPorPersonaId(personaId: string): Promise<Cliente | null> {
     return this.clientes.findOneBy({ id: personaId });
+  }
+
+  /** El cliente con sus datos de contacto, o null si no existe. */
+  buscarConPersona(id: string): Promise<Cliente | null> {
+    return this.clientes.findOne({
+      where: { id },
+      relations: { persona: true },
+    });
+  }
+
+  /** El cliente con sus datos de contacto, con la fila bloqueada hasta que termine la transacción. */
+  bloquear(manager: EntityManager, id: string): Promise<Cliente | null> {
+    return manager
+      .getRepository(Cliente)
+      .createQueryBuilder('cliente')
+      .innerJoinAndSelect('cliente.persona', 'persona')
+      .setLock('pessimistic_write', undefined, ['cliente'])
+      .where('cliente.id = :id', { id })
+      .getOne();
+  }
+
+  /**
+   * Busca por nombre, apellido, nombre y apellido juntos, teléfono o correo, ordenados por
+   * apellido y nombre.
+   */
+  async buscar(
+    criterio: CriterioDeBusqueda,
+  ): Promise<{ filas: Cliente[]; total: number }> {
+    const consulta = this.clientes
+      .createQueryBuilder('cliente')
+      .innerJoinAndSelect('cliente.persona', 'persona');
+    if (criterio.estado) {
+      consulta.andWhere('cliente.estado = :estado', {
+        estado: criterio.estado,
+      });
+    }
+    if (criterio.texto) {
+      consulta.andWhere(
+        new Brackets((condiciones) =>
+          condiciones
+            .where('persona.nombre ILIKE :texto')
+            .orWhere('persona.apellido ILIKE :texto')
+            .orWhere("(persona.nombre || ' ' || persona.apellido) ILIKE :texto")
+            .orWhere('persona.telefono ILIKE :texto')
+            .orWhere('persona.email ILIKE :texto'),
+        ),
+        { texto: `%${escaparBusqueda(criterio.texto)}%` },
+      );
+    }
+    const [filas, total] = await consulta
+      .orderBy('persona.apellido', 'ASC')
+      .addOrderBy('persona.nombre', 'ASC')
+      .skip(registrosASaltear(criterio.pagina, criterio.limite))
+      .take(criterio.limite)
+      .getManyAndCount();
+    return { filas, total };
+  }
+
+  /** Da de alta un cliente activo con fecha de hoy, dentro de la transacción en curso. */
+  crear(datos: DatosNuevoCliente, manager: EntityManager): Promise<Cliente> {
+    const repositorio = manager.getRepository(Cliente);
+    return repositorio.save(
+      repositorio.create({
+        id: datos.id,
+        estado: EstadoCliente.Activo,
+        fechaRegistro: fechaLocalISO(),
+        canalAlta: datos.canalAlta,
+        notaInterna: datos.notaInterna,
+      }),
+    );
+  }
+
+  async actualizarNota(
+    id: string,
+    notaInterna: string | null,
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager.getRepository(Cliente).update(id, { notaInterna });
+  }
+
+  async cambiarEstado(
+    id: string,
+    estado: EstadoCliente,
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager.getRepository(Cliente).update(id, { estado });
   }
 
   /** Anota la fecha (`AAAA-MM-DD`) de la última compra, dentro de la transacción en curso. */

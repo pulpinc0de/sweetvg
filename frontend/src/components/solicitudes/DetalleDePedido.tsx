@@ -1,0 +1,277 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import { Alerta } from "@/components/ui/Alerta";
+import { Boton } from "@/components/ui/Boton";
+import { Dialogo } from "@/components/ui/Dialogo";
+import { Cargando, EstadoError } from "@/components/ui/Estados";
+import { Insignia } from "@/components/ui/Insignia";
+import { useCancelarPedido, usePagarSena, usePedido, useVerificarSena } from "@/hooks/useSolicitudes";
+import { comoErrorDeApi } from "@/lib/errores";
+import { formatearMomento, formatearPrecio } from "@/lib/formatos";
+import type { PedidoPropio } from "@/types/solicitudes";
+
+const ENLACE =
+  "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold";
+const ENLACE_PRIMARIO = `${ENLACE} bg-terracotta text-white hover:bg-terracotta-dark`;
+const ENLACE_SECUNDARIO = `${ENLACE} border border-line-strong bg-white text-ink hover:bg-paper`;
+
+const irA = (url: string) => window.location.assign(url);
+
+export function DetalleDePedidoPorRuta() {
+  const { id } = useParams<{ id: string }>();
+  return <DetalleDePedido id={id} />;
+}
+
+interface Props {
+  id: string;
+  /** A dónde ir para pagar. Por defecto, la dirección del checkout de la billetera virtual. */
+  alRedirigir?: (url: string) => void;
+}
+
+/**
+ * Un pedido propio ya confirmado por el negocio: cómo va, cuánto se pagó y, si todavía falta,
+ * el pago de la seña. Todo lo que se muestra lo calcula y decide el servidor.
+ */
+export function DetalleDePedido({ id, alRedirigir = irA }: Props) {
+  const consulta = usePedido(id);
+
+  if (consulta.isPending) return <Cargando texto="Buscando tu pedido…" />;
+  if (consulta.isError) {
+    const error = comoErrorDeApi(consulta.error);
+    return (
+      <EstadoError
+        mensajes={error.mensajes}
+        // Un pedido que no existe no se arregla reintentando.
+        alReintentar={error.status === 404 ? undefined : () => void consulta.refetch()}
+      />
+    );
+  }
+  return <Contenido pedido={consulta.data} alRedirigir={alRedirigir} />;
+}
+
+function Contenido({
+  pedido,
+  alRedirigir,
+}: {
+  pedido: PedidoPropio;
+  alRedirigir: (url: string) => void;
+}) {
+  const cancelado = pedido.estado === "Cancelado";
+  const sena = pedido.sena;
+
+  return (
+    <section aria-labelledby="titulo-pedido" className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 id="titulo-pedido" className="font-serif text-3xl">
+            Pedido N° {pedido.numero}
+          </h1>
+          <Insignia
+            tono={cancelado ? "apagado" : pedido.estado === "PendienteDeSena" ? "aviso" : "ok"}
+          >
+            {pedido.estadoEtiqueta}
+          </Insignia>
+        </div>
+        <p className="text-sm text-ink-soft">{pedido.tipoEtiqueta}</p>
+        {pedido.mensaje && <Alerta tono={cancelado ? "error" : "info"}>{pedido.mensaje}</Alerta>}
+      </div>
+
+      <dl className="grid gap-4 rounded-xl border border-line bg-paper p-5 sm:grid-cols-2">
+        <div>
+          <dt className="text-sm text-ink-soft">Retiro en el local</dt>
+          <dd className="text-lg font-semibold">
+            {pedido.fechaRetiro ? `${formatearMomento(pedido.fechaRetiro)} hs` : "—"}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-sm text-ink-soft">Monto total</dt>
+          <dd className="text-lg font-semibold">
+            {pedido.montoTotal === null ? "A confirmar" : formatearPrecio(pedido.montoTotal)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-sm text-ink-soft">Abonado</dt>
+          <dd className="text-lg font-semibold">{formatearPrecio(pedido.montoAbonado)}</dd>
+        </div>
+        {pedido.saldoPendiente !== null && !cancelado && (
+          <div>
+            <dt className="text-sm text-ink-soft">Saldo a pagar al retirar</dt>
+            <dd className="text-lg font-semibold">{formatearPrecio(pedido.saldoPendiente)}</dd>
+          </div>
+        )}
+        {pedido.fechaLimiteCancelacion && !cancelado && (
+          <div>
+            <dt className="text-sm text-ink-soft">Podés cancelar hasta</dt>
+            <dd className="text-lg font-semibold">
+              {formatearMomento(pedido.fechaLimiteCancelacion)} hs
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      {sena && <PagoDeSena pedido={pedido} sena={sena} alRedirigir={alRedirigir} />}
+      {/* Con la seña pagada, cancelar es posible solo dentro del plazo: lo decide el servidor. */}
+      {!sena && pedido.cancelacion && (
+        <div className="flex flex-col gap-2 rounded-xl border border-line p-5">
+          <h2 className="font-serif text-2xl">¿Necesitás cancelar el pedido?</h2>
+          <p className="text-ink-soft">{pedido.cancelacion.aviso}</p>
+          <CancelarPedido pedido={pedido} cancelacion={pedido.cancelacion} />
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-3">
+        <Link href="/mis-pedidos" className={ENLACE_PRIMARIO}>
+          Ver mis pedidos
+        </Link>
+        <Link href="/" className={ENLACE_SECUNDARIO}>
+          Volver al inicio
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+/** La seña que falta pagar: el plazo, el aviso de que no se reintegra y el pago con confirmación. */
+function PagoDeSena({
+  pedido,
+  sena,
+  alRedirigir,
+}: {
+  pedido: PedidoPropio;
+  sena: NonNullable<PedidoPropio["sena"]>;
+  alRedirigir: (url: string) => void;
+}) {
+  const [confirmando, setConfirmando] = useState(false);
+  const pagar = usePagarSena(pedido.id);
+  const verificar = useVerificarSena(pedido.id);
+  const error = pagar.error ? comoErrorDeApi(pagar.error) : null;
+  const errorAlVerificar = verificar.error ? comoErrorDeApi(verificar.error) : null;
+  const yendoAPagar = pagar.isPending || pagar.isSuccess;
+
+  function confirmarPago() {
+    pagar.mutate(undefined, { onSuccess: (cobro) => alRedirigir(cobro.urlPago) });
+  }
+
+  if (sena.esperandoConfirmacion) {
+    return (
+      <div className="flex flex-col items-center gap-4 rounded-xl border border-line p-6 text-center">
+        <Cargando texto="Estamos esperando la confirmación de tu pago…" />
+        <p className="max-w-md text-ink-soft">
+          No cierres esta página: apenas MercadoPago nos avise, vas a ver tu pedido confirmado.
+        </p>
+        <Alerta tono="error" mensajes={errorAlVerificar?.mensajes ?? []} />
+        <Boton
+          variante="secundario"
+          cargando={verificar.isPending}
+          onClick={() => verificar.mutate()}
+        >
+          Verificar el pago ahora
+        </Boton>
+        {pedido.cancelacion && <CancelarPedido pedido={pedido} cancelacion={pedido.cancelacion} />}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4 rounded-xl border border-line p-5">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-serif text-2xl">Seña para reservar tu pedido</h2>
+        <p className="text-ink-soft">
+          Seña a pagar: <strong>{formatearPrecio(sena.monto)}</strong>
+          {sena.fechaLimite && <> · Hasta el {formatearMomento(sena.fechaLimite)} hs</>}
+        </p>
+      </div>
+      <Alerta tono="info">{sena.aviso}</Alerta>
+
+      {sena.puedePagar ? (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-ink-soft">
+            El pago se hace en MercadoPago. Cuando se confirme, vas a ver tu pedido señado.
+          </p>
+          <Boton onClick={() => setConfirmando(true)}>Pagar la seña</Boton>
+        </div>
+      ) : (
+        <Alerta tono="error">
+          El plazo para pagar la seña venció: el pedido se cancela automáticamente.
+        </Alerta>
+      )}
+
+      {pedido.cancelacion && <CancelarPedido pedido={pedido} cancelacion={pedido.cancelacion} />}
+
+      <Dialogo
+        abierto={confirmando}
+        titulo="Antes de pagar la seña"
+        alCerrar={() => setConfirmando(false)}
+        bloqueado={yendoAPagar}
+      >
+        <p>
+          Vas a pagar <strong>{formatearPrecio(sena.monto)}</strong> de seña por el pedido N°{" "}
+          {pedido.numero}.
+        </p>
+        <Alerta tono="info">{sena.aviso}</Alerta>
+        <Alerta tono="error" mensajes={error?.mensajes ?? []} />
+        <div className="flex flex-wrap justify-end gap-3">
+          <Boton variante="secundario" disabled={yendoAPagar} onClick={() => setConfirmando(false)}>
+            Volver
+          </Boton>
+          <Boton cargando={yendoAPagar} onClick={confirmarPago}>
+            {pagar.isSuccess ? "Yendo a MercadoPago…" : "Entiendo, ir a pagar"}
+          </Boton>
+        </div>
+      </Dialogo>
+    </div>
+  );
+}
+
+/**
+ * Cancelar el pedido, previa confirmación. El aviso lo escribe el servidor según el caso: sin
+ * cargo si todavía no pagó la seña, o con la seña sin reintegro si ya la pagó.
+ */
+function CancelarPedido({
+  pedido,
+  cancelacion,
+}: {
+  pedido: PedidoPropio;
+  cancelacion: NonNullable<PedidoPropio["cancelacion"]>;
+}) {
+  const [confirmando, setConfirmando] = useState(false);
+  const cancelar = useCancelarPedido(pedido.id);
+  const error = cancelar.error ? comoErrorDeApi(cancelar.error) : null;
+
+  return (
+    <>
+      <div className="flex">
+        <Boton variante="texto" onClick={() => setConfirmando(true)}>
+          Cancelar pedido
+        </Boton>
+      </div>
+      <Dialogo
+        abierto={confirmando}
+        titulo="¿Cancelar el pedido?"
+        alCerrar={() => setConfirmando(false)}
+        bloqueado={cancelar.isPending}
+      >
+        <p>
+          Vas a cancelar el pedido N° {pedido.numero}.
+        </p>
+        <Alerta tono="info">{cancelacion.aviso}</Alerta>
+        <Alerta tono="error" mensajes={error?.mensajes ?? []} />
+        <div className="flex flex-wrap justify-end gap-3">
+          <Boton
+            variante="secundario"
+            disabled={cancelar.isPending}
+            onClick={() => setConfirmando(false)}
+          >
+            No, volver
+          </Boton>
+          <Boton variante="peligro" cargando={cancelar.isPending} onClick={() => cancelar.mutate(pedido.estado)}>
+            Sí, cancelar el pedido
+          </Boton>
+        </div>
+      </Dialogo>
+    </>
+  );
+}

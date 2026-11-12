@@ -3,11 +3,18 @@ import {
   Controller,
   Headers,
   HttpCode,
+  Param,
+  ParseUUIDPipe,
   Post,
   Query,
 } from '@nestjs/common';
 import { Publico } from '../../../common/decorators/publico.decorator';
+import { Roles } from '../../../common/decorators/roles.decorator';
+import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorator';
+import type { UsuarioAutenticado } from '../../../common/guards/usuario-autenticado';
+import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
 import { PagosOnlineService } from './pagos-online.service';
+import { PagosSenaService, type SenaIniciada } from './pagos-sena.service';
 
 /** Lo que importa del cuerpo de una notificación de MercadoPago. */
 interface CuerpoNotificacion {
@@ -17,7 +24,10 @@ interface CuerpoNotificacion {
 
 @Controller('pagos-online')
 export class PagosOnlineController {
-  constructor(private readonly pagosOnline: PagosOnlineService) {}
+  constructor(
+    private readonly pagosOnline: PagosOnlineService,
+    private readonly pagosSena: PagosSenaService,
+  ) {}
 
   /**
    * Notificaciones de MercadoPago. No tiene sesión: la autenticidad la da la firma que el
@@ -39,5 +49,27 @@ export class PagosOnlineController {
       idDato: idDato === undefined ? undefined : String(idDato),
       tipo: consulta.type ?? consulta.topic ?? cuerpo?.type,
     });
+  }
+
+  /** El cliente paga la seña de uno de sus pedidos: devuelve la dirección del checkout. */
+  @Roles(NombreRol.Cliente)
+  @Post('pedidos/:id/sena')
+  @HttpCode(200)
+  pagarSena(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<SenaIniciada> {
+    return this.pagosSena.iniciar(usuario.id, id);
+  }
+
+  /** Cuando la confirmación no llegó: consulta a MercadoPago cómo quedó el pago de la seña. */
+  @Roles(NombreRol.Cliente)
+  @Post('pedidos/:id/verificar-sena')
+  @HttpCode(200)
+  verificarSena(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    return this.pagosSena.verificar(usuario.id, id);
   }
 }

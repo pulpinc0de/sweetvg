@@ -3,11 +3,11 @@ import {
   RellenoTorta,
   SaborTorta,
   TamanoTorta,
-} from '../../pedidos-produccion/pedidos/entities/piso-torta.entity';
+} from '../pedidos/entities/piso-torta.entity';
 import {
   Cubierta,
   TipoPedido,
-} from '../../pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
+} from './entities/solicitud-pedido-online.entity';
 
 /**
  * Los textos con los que se muestran las opciones. Viven acá, en el servidor, para que la

@@ -1,0 +1,210 @@
+import { ErrorDeCampo } from '../../../common/errores/excepciones';
+import { multiplicarMonto, sumarMontos } from '../../../common/utils/dinero';
+import {
+  TipoPedido,
+  type TipoPedido as TipoPedidoTipo,
+} from './entities/solicitud-pedido-online.entity';
+
+/** Por cada persona se calculan 100 g de torta: 10 porciones por kilo. */
+export const PORCIONES_POR_KILO = 10;
+
+/** La mesa dulce se pide siempre en múltiplos de 6 unidades. */
+export const MULTIPLO_MESA_DULCE = 6;
+
+/** Cuántas horas tiene un día corrido: el plazo de respuesta se cuenta en días corridos. */
+const MS_POR_DIA = 24 * 60 * 60 * 1000;
+
+/** Cuántos días corridos de anticipación exige cada tipo de pedido, según la configuración. */
+export function anticipacionMinimaDias(
+  tipo: TipoPedidoTipo,
+  config: {
+    anticipacionMinimaTortaDias: number;
+    anticipacionMinimaMesaDulceDias: number;
+    anticipacionMinimaTortaMesaDulceDias: number;
+  },
+): number {
+  if (tipo === TipoPedido.Torta) return config.anticipacionMinimaTortaDias;
+  if (tipo === TipoPedido.MesaDulce) {
+    return config.anticipacionMinimaMesaDulceDias;
+  }
+  return config.anticipacionMinimaTortaMesaDulceDias;
+}
+
+export const incluyeTorta = (tipo: TipoPedidoTipo): boolean =>
+  tipo !== TipoPedido.MesaDulce;
+
+export const incluyeMesaDulce = (tipo: TipoPedidoTipo): boolean =>
+  tipo !== TipoPedido.Torta;
+
+const redondearCentavos = (monto: number): number =>
+  Math.round(monto * 100) / 100;
+
+/** Las porciones estimadas de un piso: 10 por kilo, redondeadas al entero más cercano. */
+export function porcionesDePeso(pesoKg: number): number {
+  return Math.round(pesoKg * PORCIONES_POR_KILO);
+}
+
+export interface PisoCalculado {
+  numeroPiso: number;
+  pesoKg: number;
+  porciones: number;
+}
+
+export interface TortaCalculada {
+  pisos: PisoCalculado[];
+  pesoTotalKg: number;
+  porcionesTotales: number;
+  /** Peso total por el precio del kilo de la cubierta elegida. */
+  precioBase: number;
+}
+
+/** Peso, porciones y precio base de una torta. Cada piso numerado en el orden en que viene. */
+export function calcularTorta(
+  pesosPorPiso: number[],
+  precioPorKilo: number,
+): TortaCalculada {
+  const pisos = pesosPorPiso.map((pesoKg, indice) => ({
+    numeroPiso: indice + 1,
+    pesoKg,
+    porciones: porcionesDePeso(pesoKg),
+  }));
+  const pesoTotalKg = redondearCentavos(
+    pisos.reduce((total, piso) => total + piso.pesoKg, 0),
+  );
+  return {
+    pisos,
+    pesoTotalKg,
+    porcionesTotales: porcionesDePeso(pesoTotalKg),
+    precioBase: redondearCentavos(pesoTotalKg * precioPorKilo),
+  };
+}
+
+/** El precio de una unidad de mesa dulce: el de la presentación (la docena) dividido sus unidades. */
+export function precioPorUnidad(
+  precioPresentacion: number,
+  unidadesPresentacion: number,
+): number {
+  return redondearCentavos(precioPresentacion / unidadesPresentacion);
+}
+
+export interface LineaDeMesaDulce {
+  cantidad: number;
+  precioUnitario: number;
+  subtotal: number;
+}
+
+export function calcularLineaDeMesaDulce(
+  cantidad: number,
+  precioUnitario: number,
+): LineaDeMesaDulce {
+  return {
+    cantidad,
+    precioUnitario,
+    subtotal: multiplicarMonto(precioUnitario, cantidad),
+  };
+}
+
+export const sumarSubtotales = (lineas: { subtotal: number }[]): number =>
+  sumarMontos(lineas.map((l) => l.subtotal));
+
+/** La seña es un porcentaje del total, redondeada al centavo. */
+export function calcularSena(total: number, porcentaje: number): number {
+  return redondearCentavos((total * porcentaje) / 100);
+}
+
+/** Hasta cuándo tiene el negocio para responder: días corridos desde el envío. */
+export function fechaLimiteDeRespuesta(enviada: Date, plazoDias: number): Date {
+  return new Date(enviada.getTime() + plazoDias * MS_POR_DIA);
+}
+
+export interface CostosDeTorta {
+  costoDiseno: number;
+  montoInsumosEspeciales: number;
+  horasManoObra: number;
+}
+
+/** Lo que carga el operador al estimar una torta, tal como llega (todo opcional). */
+export interface CostosIngresados {
+  costoDiseno?: number;
+  descripcionInsumosEspeciales?: string;
+  montoInsumosEspeciales?: number;
+  horasManoObra?: number;
+}
+
+/**
+ * Los costos que el negocio suma a una torta, ya validados; nulo si el pedido no incluye torta.
+ * Las horas son obligatorias y, si se cobran insumos especiales, hay que describirlos.
+ */
+export function leerCostosDeTorta(
+  tipo: TipoPedidoTipo,
+  datos: CostosIngresados,
+): CostosDeTorta | null {
+  if (!incluyeTorta(tipo)) return null;
+  if (datos.horasManoObra === undefined) {
+    throw new ErrorDeCampo(
+      'horasManoObra',
+      'Indicá las horas de trabajo: tienen que ser mayores a cero.',
+    );
+  }
+  const monto = datos.montoInsumosEspeciales ?? 0;
+  if (monto > 0 && !datos.descripcionInsumosEspeciales) {
+    throw new ErrorDeCampo(
+      'descripcionInsumosEspeciales',
+      'Describí los insumos especiales que estás cobrando.',
+    );
+  }
+  return {
+    costoDiseno: datos.costoDiseno ?? 0,
+    montoInsumosEspeciales: monto,
+    horasManoObra: datos.horasManoObra,
+  };
+}
+
+export interface Presupuesto {
+  /** Horas de trabajo por el valor de la hora vigente. */
+  manoObra: number;
+  /** Diseño + insumos especiales + mano de obra (lo que el negocio suma al precio base). */
+  subtotalEstimacion: number;
+  /** Peso por precio del kilo, más la estimación. Cero si no hay torta. */
+  totalTorta: number;
+  totalMesaDulce: number;
+  total: number;
+  sena: number;
+  saldo: number;
+}
+
+/**
+ * El precio de un pedido: la torta (precio base más lo que estima el negocio) y la mesa dulce,
+ * con la seña y el saldo. Sin torta (`precioBaseTorta` nulo) no hay estimación.
+ */
+export function calcularPresupuesto(datos: {
+  precioBaseTorta: number | null;
+  costos: CostosDeTorta | null;
+  valorHora: number;
+  subtotalMesaDulce: number | null;
+  porcentajeSena: number;
+}): Presupuesto {
+  const { precioBaseTorta, costos, valorHora, subtotalMesaDulce } = datos;
+  const manoObra = costos
+    ? redondearCentavos(costos.horasManoObra * valorHora)
+    : 0;
+  const subtotalEstimacion = costos
+    ? sumarMontos([costos.costoDiseno, costos.montoInsumosEspeciales, manoObra])
+    : 0;
+  const totalTorta =
+    precioBaseTorta === null
+      ? 0
+      : sumarMontos([precioBaseTorta, subtotalEstimacion]);
+  const totalMesaDulce = subtotalMesaDulce ?? 0;
+  const total = sumarMontos([totalTorta, totalMesaDulce]);
+  const sena = calcularSena(total, datos.porcentajeSena);
+  return {
+    manoObra,
+    subtotalEstimacion,
+    totalTorta,
+    totalMesaDulce,
+    total,
+    sena,
+    saldo: sumarMontos([total, -sena]),
+  };
+}

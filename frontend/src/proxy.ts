@@ -29,6 +29,7 @@ export const config = {
     "/carrito",
     "/mis-pedidos",
     "/compra/:path*",
+    "/pedido/:path*",
     "/pedir-torta",
     "/pedir-mesa-dulce",
     "/solicitud/:path*",

@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MoreThanOrEqual, Repository } from 'typeorm';
+import { ErrorDeNegocio } from '../../../common/errores/excepciones';
+import { ActualizarParametrosDto } from './dto/actualizar-parametros.dto';
 import {
   ConfiguracionSistema,
   ID_CONFIGURACION,
@@ -8,7 +10,7 @@ import {
 import { HorarioAtencion } from './entities/horario-atencion.entity';
 import { PeriodoNoLaborable } from './entities/periodo-no-laborable.entity';
 
-/** Lectura de los parámetros del sistema. La edición llega con el panel del Administrador. */
+/** Lectura y edición de los parámetros del sistema, y lectura del horario y los períodos no laborables. */
 @Injectable()
 export class ConfiguracionService {
   constructor(
@@ -22,6 +24,27 @@ export class ConfiguracionService {
 
   obtener(): Promise<ConfiguracionSistema> {
     return this.configuracion.findOneByOrFail({ id: ID_CONFIGURACION });
+  }
+
+  /**
+   * Cambia los parámetros indicados y deja los demás como estaban. Los valores ya fueron
+   * validados contra el rango de cada parámetro; acá solo se exige que haya algo para cambiar.
+   */
+  async actualizar(
+    datos: ActualizarParametrosDto,
+  ): Promise<ConfiguracionSistema> {
+    const cambios = Object.fromEntries(
+      Object.entries(datos).filter(([, valor]) => valor !== undefined),
+    );
+    if (Object.keys(cambios).length === 0) {
+      throw new ErrorDeNegocio(
+        'Indicá al menos un parámetro para cambiar.',
+        400,
+        'DATOS_INVALIDOS',
+      );
+    }
+    await this.configuracion.update(ID_CONFIGURACION, cambios);
+    return this.obtener();
   }
 
   /** Los tramos de atención, por día de la semana y hora. */

@@ -6,6 +6,7 @@ import { FiltroExcepciones } from './common/errores/filtro-excepciones';
 import { crearPipeDeValidacion } from './common/errores/validacion.pipe';
 import { leerConfiguracion } from './config/configuracion';
 import { DatabaseModule } from './database/database.module';
+import { PedidosPresencialesModule } from './modules/pedidos-produccion/pedidos-presenciales/pedidos-presenciales.module';
 import { CarritoModule } from './modules/tienda-online/carrito/carrito.module';
 import { ComprasModule } from './modules/tienda-online/compras/compras.module';
 import { PagosOnlineModule } from './modules/tienda-online/pagos-online/pagos-online.module';
@@ -31,6 +32,7 @@ import { SaludModule } from './salud/salud.module';
     ComprasModule,
     PagosOnlineModule,
     SolicitudesModule,
+    PedidosPresencialesModule,
     SaludModule,
     // Los procesos automáticos no corren durante las pruebas.
     ...(process.env.NODE_ENV === 'test' ? [] : [TareasProgramadasModule]),

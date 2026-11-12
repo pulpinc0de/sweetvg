@@ -15,16 +15,22 @@ const ENLACE_SECUNDARIO =
 
 type Tono = "ok" | "apagado" | "aviso";
 
-/** Cómo se ve cada estado: el texto lo define el servidor, acá solo se elige el color. */
-function tonoDe(estado: string): Tono {
-  if (estado === "Pendiente") return "aviso";
-  if (estado === "Rechazada" || estado === "Vencida") return "apagado";
-  return "ok";
+const RUTA_DE_DETALLE: Record<PedidoPropio["tipo"], string> = {
+  Solicitud: "/solicitud",
+  Pedido: "/pedido",
+  Compra: "/compra",
+};
+
+/** A dónde lleva cada fila: la solicitud, el pedido o la compra tienen su propia pantalla de detalle. */
+function destinoDe(pedido: PedidoPropio): string {
+  return `${RUTA_DE_DETALLE[pedido.tipo]}/${pedido.id}`;
 }
 
-/** A dónde lleva cada fila: la solicitud o la compra tienen su propia pantalla de detalle. */
-function destinoDe(pedido: PedidoPropio): string {
-  return pedido.tipo === "Solicitud" ? `/solicitud/${pedido.id}` : `/compra/${pedido.id}`;
+/** El estado de un pedido confirmado: lo que espera el cliente se ve distinto de lo ya cancelado. */
+function tonoDe(estado: string): Tono {
+  if (estado === "Pendiente" || estado === "PendienteDeSena") return "aviso";
+  if (estado === "Rechazada" || estado === "Vencida" || estado === "Cancelado") return "apagado";
+  return "ok";
 }
 
 /** "Mis Pedidos": las solicitudes y las compras del cliente que siguen en curso, por fecha de retiro. */
@@ -88,12 +94,31 @@ export function MisPedidos() {
                 <dt className="text-ink-soft">Abonado</dt>
                 <dd className="font-semibold">{formatearPrecio(pedido.montoAbonado)}</dd>
               </div>
+              {pedido.saldoPendiente !== null && (
+                <div>
+                  <dt className="text-ink-soft">Saldo a pagar al retirar</dt>
+                  <dd className="font-semibold">{formatearPrecio(pedido.saldoPendiente)}</dd>
+                </div>
+              )}
+              {pedido.fechaLimiteCancelacion && (
+                <div>
+                  <dt className="text-ink-soft">Podés cancelar hasta</dt>
+                  <dd className="font-semibold">
+                    {formatearMomento(pedido.fechaLimiteCancelacion)} hs
+                  </dd>
+                </div>
+              )}
             </dl>
 
             {pedido.mensaje && <p className="text-sm text-ink-soft">{pedido.mensaje}</p>}
           </Link>
-          {(pedido.puedeReenviar || pedido.reenviadaComo) && (
+          {(pedido.puedeReenviar || pedido.reenviadaComo || pedido.sena?.puedePagar) && (
             <div className="flex flex-wrap gap-3 px-4 pb-4">
+              {pedido.sena?.puedePagar && (
+                <Link href={destinoDe(pedido)} className={ENLACE_PRIMARIO}>
+                  Pagar la seña · {formatearPrecio(pedido.sena.monto)}
+                </Link>
+              )}
               {pedido.puedeReenviar && (
                 <Link href={`/solicitud/${pedido.id}/reenviar`} className={ENLACE_PRIMARIO}>
                   Reenviar solicitud

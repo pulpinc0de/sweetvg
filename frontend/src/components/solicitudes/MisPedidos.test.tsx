@@ -16,6 +16,34 @@ const solicitud = (cambios = {}) => ({
   estadoEtiqueta: "Pendiente",
   mensaje:
     "En revisión por el negocio. Respuesta estimada antes del jueves, 12 de noviembre de 2026, 10:00 hs.",
+  saldoPendiente: null,
+  fechaLimiteCancelacion: null,
+  sena: null,
+  cancelacion: null,
+  ...cambios,
+});
+
+const pedido = (cambios = {}) => ({
+  tipo: "Pedido",
+  id: "p1",
+  numero: 21,
+  tipoEtiqueta: "Torta personalizada",
+  fechaRetiro: "2026-12-05T12:00:00.000Z",
+  montoTotal: 40000,
+  montoAbonado: 0,
+  estado: "PendienteDeSena",
+  estadoEtiqueta: "Pendiente de seña",
+  mensaje: "Confirmamos tu pedido. Pagá la seña de $ 20.000 antes del viernes.",
+  saldoPendiente: 40000,
+  fechaLimiteCancelacion: null,
+  sena: {
+    monto: 20000,
+    fechaLimite: "2026-11-13T12:00:00.000Z",
+    puedePagar: true,
+    esperandoConfirmacion: false,
+    aviso: "Si cancelás este pedido, la seña abonada no será reintegrada.",
+  },
+  cancelacion: { aviso: "Todavía no pagaste la seña, así que el pedido se cancela sin ningún cargo." },
   ...cambios,
 });
 
@@ -30,6 +58,10 @@ const compra = (cambios = {}) => ({
   estado: "PagadoPendienteDeRetiro",
   estadoEtiqueta: "Pagada, pendiente de retiro",
   mensaje: "Retirala en el local el jueves, 12 de noviembre de 2026, 12:00 hs.",
+  saldoPendiente: null,
+  fechaLimiteCancelacion: null,
+  sena: null,
+  cancelacion: null,
   ...cambios,
 });
 
@@ -71,6 +103,62 @@ describe("MisPedidos", () => {
 
     expect(enlaces[0]).toHaveAttribute("href", "/compra/v1");
     expect(enlaces[1]).toHaveAttribute("href", "/solicitud/s1");
+  });
+
+  it("un pedido confirmado lleva a su propia pantalla, no a la de una compra", async () => {
+    simularRespuestas({ status: 200, cuerpo: [pedido()] });
+    renderConProveedores(<MisPedidos />);
+
+    const enlaces = await screen.findAllByRole("link");
+
+    expect(enlaces[0]).toHaveAttribute("href", "/pedido/p1");
+    expect(screen.getByText("Pendiente de seña")).toBeInTheDocument();
+  });
+
+  it("un pedido que espera la seña la ofrece pagar desde su fila, con el monto que calculó el servidor", async () => {
+    simularRespuestas({ status: 200, cuerpo: [pedido()] });
+    renderConProveedores(<MisPedidos />);
+
+    const enlace = await screen.findByRole("link", { name: /Pagar la seña/ });
+
+    expect(enlace).toHaveTextContent(/20\.000/);
+    expect(enlace).toHaveAttribute("href", "/pedido/p1");
+    expect(screen.getByText("Saldo a pagar al retirar")).toBeInTheDocument();
+  });
+
+  it("si la seña no se puede pagar ahora, no ofrece pagarla", async () => {
+    simularRespuestas({
+      status: 200,
+      cuerpo: [pedido({ sena: { ...pedido().sena, puedePagar: false, esperandoConfirmacion: true } })],
+    });
+    renderConProveedores(<MisPedidos />);
+
+    await screen.findByText("Torta personalizada · N° 21");
+
+    expect(screen.queryByRole("link", { name: /Pagar la seña/ })).not.toBeInTheDocument();
+  });
+
+  it("un pedido señado informa hasta cuándo se puede cancelar", async () => {
+    simularRespuestas({
+      status: 200,
+      cuerpo: [
+        pedido({
+          estado: "Senado",
+          estadoEtiqueta: "Señado",
+          montoAbonado: 20000,
+          saldoPendiente: 20000,
+          fechaLimiteCancelacion: "2026-11-12T12:00:00.000Z",
+          sena: null,
+          cancelacion: { aviso: "La seña de $ 20.000 que pagaste no será reintegrada." },
+        }),
+      ],
+    });
+    renderConProveedores(<MisPedidos />);
+
+    expect(await screen.findByText("Podés cancelar hasta")).toBeInTheDocument();
+    // En hora de Argentina (12:00 UTC = 09:00).
+    expect(screen.getByText("12/11/2026 09:00 hs")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Pagar la seña/ })).not.toBeInTheDocument();
   });
 
   it("una solicitud vencida o rechazada explica lo que pasó", async () => {

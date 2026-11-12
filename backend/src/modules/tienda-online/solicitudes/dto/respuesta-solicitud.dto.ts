@@ -1,5 +1,5 @@
 import type { DiaDeRetiro } from '../../compras/retiro.calculos';
-import type { TextosDeSolicitud } from '../solicitudes.opciones';
+import type { TextosDeSolicitud } from '../../../pedidos-produccion/solicitudes-negocio/solicitudes.opciones';
 
 export interface OpcionDeLista<T extends string = string> {
   valor: T;

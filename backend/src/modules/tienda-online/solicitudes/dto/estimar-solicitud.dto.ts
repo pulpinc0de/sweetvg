@@ -25,12 +25,12 @@ import {
   Cubierta,
   TipoPedido,
 } from '../../../pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
-import { MULTIPLO_MESA_DULCE } from '../solicitudes.calculos';
+import { MULTIPLO_MESA_DULCE } from '../../../pedidos-produccion/solicitudes-negocio/solicitudes.calculos';
 import {
   PASO_DE_PESO_KG,
   PESO_MAXIMO_POR_PISO_KG,
   PESO_MINIMO_POR_PISO_KG,
-} from '../solicitudes.opciones';
+} from '../../../pedidos-produccion/solicitudes-negocio/solicitudes.opciones';
 import { EsMultiploDe } from './es-multiplo-de.decorator';
 
 export class PisoTortaDto {

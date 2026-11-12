@@ -170,9 +170,35 @@ export interface DatosDeSolicitud extends DatosDeEstimacion {
   aceptaTerminos?: boolean;
 }
 
-/** Una fila de "Mis Pedidos": una solicitud o una compra, ya lista para mostrar. */
+/** La seña de un pedido confirmado que todavía no se pagó, con lo que hace falta para pagarla. */
+export interface SenaPropia {
+  monto: number;
+  /** Momento `ISO`: pasado ese momento el pedido se cancela. */
+  fechaLimite: string | null;
+  /** El servidor decide si se puede iniciar el pago ahora. */
+  puedePagar: boolean;
+  /** Hay un pago en curso esperando la confirmación de la billetera virtual. */
+  esperandoConfirmacion: boolean;
+  /** El aviso que el cliente tiene que ver antes de pagar. */
+  aviso: string;
+}
+
+/** Cancelar el pedido es posible ahora, y esto es lo que se le explica antes de confirmar. */
+export interface CancelacionPropia {
+  aviso: string;
+}
+
+/** El cobro de la seña, listo para mandar al cliente al checkout. */
+export interface SenaIniciada {
+  pedidoId: string;
+  numeroPedido: number;
+  montoSena: number;
+  urlPago: string;
+}
+
+/** Una fila de "Mis Pedidos": una solicitud, un pedido confirmado o una compra, ya lista para mostrar. */
 export interface PedidoPropio {
-  tipo: "Solicitud" | "Compra";
+  tipo: "Solicitud" | "Pedido" | "Compra";
   id: string;
   numero: number;
   tipoEtiqueta: string;
@@ -186,4 +212,12 @@ export interface PedidoPropio {
   mensaje: string | null;
   puedeReenviar: boolean;
   reenviadaComo: { id: string; numero: number } | null;
+  /** Lo que falta pagar; solo en los pedidos confirmados. */
+  saldoPendiente: number | null;
+  /** Momento `ISO` hasta el que se puede cancelar; nulo mientras no se acreditó la seña. */
+  fechaLimiteCancelacion: string | null;
+  /** Solo en los pedidos confirmados que esperan la seña. */
+  sena: SenaPropia | null;
+  /** Presente solo si el cliente puede cancelar el pedido ahora (sin pagar la seña o dentro del plazo). */
+  cancelacion: CancelacionPropia | null;
 }

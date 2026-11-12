@@ -93,6 +93,17 @@ export interface PagoDelPedido {
 }
 
 /** El detalle completo de un pedido, por bloques. Todo lo calculado viene del servidor. */
+export type CampoModificable = "fechaRetiro" | "tematica" | "dedicatoria" | "notasProduccion";
+
+export interface CambiosDePedido {
+  estadoVisto: EstadoPedido;
+  fecha?: string;
+  hora?: string;
+  tematica?: string;
+  dedicatoria?: string;
+  notasProduccion?: string;
+}
+
 export interface DetalleDePedidoNegocio {
   id: string;
   numero: number;
@@ -142,8 +153,16 @@ export interface DetalleDePedidoNegocio {
     dedicatoria: string | null;
     imagenes: { ruta: string; url: string }[];
   };
+  /** Lo que el personal puede hacer con el pedido, según el servidor. */
+  acciones: {
+    camposModificables: CampoModificable[];
+    motivoSinModificar: string | null;
+    motivoSinCancelar: string | null;
+  };
   control: {
     fechaRetiro: string;
+    /** El mismo retiro en hora de Argentina, para editarlo. */
+    retiro: { fecha: string; hora: string };
     fechaLimiteSena: string | null;
     fechaAcreditacionSena: string | null;
     fechaLimiteCancelacion: string | null;

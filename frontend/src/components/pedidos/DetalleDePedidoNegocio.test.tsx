@@ -51,8 +51,14 @@ const detalle = (cambios = {}) => ({
     dedicatoria: "Feliz cumple",
     imagenes: [{ ruta: "pedidos/1.png", url: "https://almacenamiento.example/1.png?firmado" }],
   },
+  acciones: {
+    camposModificables: ["fechaRetiro", "tematica", "dedicatoria", "notasProduccion"],
+    motivoSinModificar: null,
+    motivoSinCancelar: null,
+  },
   control: {
     fechaRetiro: "2026-12-05T15:00:00.000Z",
+    retiro: { fecha: "2026-12-05", hora: "12:00" },
     fechaLimiteSena: null,
     fechaAcreditacionSena: "2026-11-10T15:00:00.000Z",
     fechaLimiteCancelacion: "2026-11-17T15:00:00.000Z",

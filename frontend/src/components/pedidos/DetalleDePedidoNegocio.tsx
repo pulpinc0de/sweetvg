@@ -12,6 +12,7 @@ import { useDetalleDePedido } from "@/hooks/usePedidos";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearFecha, formatearMomento, formatearPrecio } from "@/lib/formatos";
 import type { DetalleDePedidoNegocio as Detalle } from "@/types/pedidos";
+import { AccionesDelPedido } from "./AccionesDelPedido";
 import { Telefono, tonoDeEstado, tonoDePago } from "./compartido";
 
 export function DetalleDePedidoPorRuta() {
@@ -22,6 +23,7 @@ export function DetalleDePedidoPorRuta() {
 /** "Consultar Detalle de Pedido": todo lo del pedido, por bloques, sin modificar nada. */
 export function DetalleDePedidoNegocio({ id }: { id: string }) {
   const consulta = useDetalleDePedido(id);
+  const [aviso, setAviso] = useState<string | null>(null);
 
   if (consulta.isPending) return <Cargando texto="Buscando el pedido…" />;
   if (consulta.isError) {
@@ -56,6 +58,9 @@ export function DetalleDePedidoNegocio({ id }: { id: string }) {
           <Alerta tono="info">Motivo de la cancelación: {pedido.control.motivoCancelacion}</Alerta>
         )}
       </div>
+
+      {aviso && <Alerta tono="exito">{aviso}</Alerta>}
+      <AccionesDelPedido pedido={pedido} alTerminar={setAviso} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <BloqueCliente pedido={pedido} />

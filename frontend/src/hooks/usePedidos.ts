@@ -1,10 +1,12 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Pagina } from "@/types/empleados";
 import type {
+  CambiosDePedido,
   DetalleDePedidoNegocio,
+  EstadoPedido,
   FiltrosDeAgenda,
   FiltrosDeBusqueda,
   PedidoDeAgenda,
@@ -52,5 +54,37 @@ export function useDetalleDePedido(id: string) {
   return useQuery({
     queryKey: ["pedidos", "detalle", id] as const,
     queryFn: ({ signal }) => api<DetalleDePedidoNegocio>(`pedidos/${id}`, { signal }),
+  });
+}
+
+/** Después de un cambio, el detalle queda con lo que respondió el servidor y se recargan las listas. */
+function useAlCambiarPedido() {
+  const clienteDeConsultas = useQueryClient();
+  return (detalle: DetalleDePedidoNegocio) => {
+    clienteDeConsultas.setQueryData(["pedidos", "detalle", detalle.id], detalle);
+    void clienteDeConsultas.invalidateQueries({
+      queryKey: ["pedidos"],
+      predicate: (consulta) => consulta.queryKey[1] !== "detalle",
+    });
+  };
+}
+
+/** Modificar Pedido: lo que se puede cambiar según el estado lo decide el servidor. */
+export function useModificarPedido(id: string) {
+  const alCambiar = useAlCambiarPedido();
+  return useMutation({
+    mutationFn: (cambios: CambiosDePedido) =>
+      api<DetalleDePedidoNegocio>(`pedidos/${id}`, { metodo: "PATCH", cuerpo: cambios }),
+    onSuccess: alCambiar,
+  });
+}
+
+/** Cancelar Pedido Presencial: la cancelación que hace el negocio, con su motivo. */
+export function useCancelarPedidoNegocio(id: string) {
+  const alCambiar = useAlCambiarPedido();
+  return useMutation({
+    mutationFn: (datos: { estadoVisto: EstadoPedido; motivo: string }) =>
+      api<DetalleDePedidoNegocio>(`pedidos/${id}/cancelar`, { metodo: "POST", cuerpo: datos }),
+    onSuccess: alCambiar,
   });
 }

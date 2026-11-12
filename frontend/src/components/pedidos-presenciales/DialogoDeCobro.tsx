@@ -15,13 +15,15 @@ interface Props {
   pedidoId: string;
   abierto: boolean;
   alCerrar: () => void;
+  /** Avisa que el cobro quedó registrado (antes de que se cierre el diálogo). */
+  alCobrar?: (recibo: ReciboDeCobro) => void;
 }
 
 /**
  * Registrar Cobro de Seña o Saldo Final Presencial. Qué se cobra (la seña o todo el saldo) y cuánto
  * lo decide el servidor; acá se elige el medio y, en efectivo, cuánto entregó el cliente.
  */
-export function DialogoDeCobro({ pedidoId, abierto, alCerrar }: Props) {
+export function DialogoDeCobro({ pedidoId, abierto, alCerrar, alCobrar }: Props) {
   const estado = useEstadoDeCobro(pedidoId, abierto);
   const registrar = useRegistrarCobro(pedidoId);
   const [cobro, setCobro] = useState<BorradorDeCobro>(COBRO_VACIO);
@@ -63,7 +65,12 @@ export function DialogoDeCobro({ pedidoId, abierto, alCerrar }: Props) {
       e.preventDefault();
       registrar.mutate(
         { ...aDatosDeCobro(cobro), montoACobrar: aCobrar.monto },
-        { onSuccess: setRecibo },
+        {
+          onSuccess: (registrado) => {
+            setRecibo(registrado);
+            alCobrar?.(registrado);
+          },
+        },
       );
     };
     contenido = (

@@ -93,6 +93,11 @@ export interface PagoDelPedido {
 }
 
 /** El detalle completo de un pedido, por bloques. Todo lo calculado viene del servidor. */
+export interface SiguienteEstado {
+  estado: EstadoPedido;
+  accion: string;
+}
+
 export type CampoModificable = "fechaRetiro" | "tematica" | "dedicatoria" | "notasProduccion";
 
 export interface CambiosDePedido {
@@ -158,6 +163,8 @@ export interface DetalleDePedidoNegocio {
     camposModificables: CampoModificable[];
     motivoSinModificar: string | null;
     motivoSinCancelar: string | null;
+    /** El próximo paso en la cocina, con el texto de su botón; nulo si no avanza. */
+    siguienteEstado: SiguienteEstado | null;
   };
   control: {
     fechaRetiro: string;
@@ -179,4 +186,41 @@ export interface DetalleDePedidoNegocio {
       estado: string;
     } | null;
   };
+}
+
+export interface OrdenDeLaAgenda {
+  ordenId: string;
+  pedidoId: string;
+  numero: number;
+  cliente: string;
+  telefono: string | null;
+  tipoPedidoEtiqueta: string;
+  descripcion: string;
+  fechaRetiro: string;
+  /** `AAAA-MM-DD`. */
+  fechaInicioSugerida: string;
+  tiempoEstimadoDias: number;
+  ajusteManual: number;
+  diasDeTrabajo: number;
+  ajustable: boolean;
+  estado: EstadoDeLaAgenda;
+  estadoEtiqueta: string;
+  enRiesgo: boolean;
+  siguienteEstado: SiguienteEstado | null;
+  saldoPendiente: number;
+}
+
+export interface SemanaDeProduccion {
+  desde: string;
+  hasta: string;
+  pedidos: number;
+  capacidadMaxima: number;
+  alerta: boolean;
+}
+
+export interface AgendaDeProduccion {
+  hoy: string;
+  ordenes: OrdenDeLaAgenda[];
+  semanas: SemanaDeProduccion[];
+  periodosNoLaborables: { fechaDesde: string; fechaHasta: string; motivo: string }[];
 }

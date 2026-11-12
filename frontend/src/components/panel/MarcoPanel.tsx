@@ -41,6 +41,9 @@ function Menu({ perfil, ruta }: { perfil: PerfilUsuario; ruta: string }) {
       <Enlace href="/panel/pedidos" actual={ruta}>
         Pedidos
       </Enlace>
+      <Enlace href="/panel/produccion" actual={ruta}>
+        Producción
+      </Enlace>
       <Enlace href="/panel/clientes" actual={ruta}>
         Clientes
       </Enlace>

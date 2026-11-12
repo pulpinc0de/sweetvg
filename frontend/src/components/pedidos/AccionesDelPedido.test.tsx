@@ -35,6 +35,7 @@ describe("AccionesDelPedido", () => {
             camposModificables: ["tematica", "notasProduccion"],
             motivoSinModificar: null,
             motivoSinCancelar: EN_PRODUCCION,
+            siguienteEstado: null,
           },
         })}
         alTerminar={vi.fn()}
@@ -51,7 +52,12 @@ describe("AccionesDelPedido", () => {
       <AccionesDelPedido
         pedido={pedido({
           estado: "EnProduccion",
-          acciones: { camposModificables: ["tematica", "notasProduccion"], motivoSinModificar: null, motivoSinCancelar: "x" },
+          acciones: {
+            camposModificables: ["tematica", "notasProduccion"],
+            motivoSinModificar: null,
+            motivoSinCancelar: "x",
+            siguienteEstado: null,
+          },
         })}
         alTerminar={alTerminar}
       />,

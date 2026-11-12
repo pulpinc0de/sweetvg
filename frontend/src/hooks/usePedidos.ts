@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { api } from "@/lib/api";
 import type { Pagina } from "@/types/empleados";
 import type {
+  AgendaDeProduccion,
   CambiosDePedido,
   DetalleDePedidoNegocio,
   EstadoPedido,
@@ -86,5 +87,36 @@ export function useCancelarPedidoNegocio(id: string) {
     mutationFn: (datos: { estadoVisto: EstadoPedido; motivo: string }) =>
       api<DetalleDePedidoNegocio>(`pedidos/${id}/cancelar`, { metodo: "POST", cuerpo: datos }),
     onSuccess: alCambiar,
+  });
+}
+
+/** Consultar Agenda de Producción: las órdenes en curso, la carga de cada semana y los días sin atención. */
+export function useAgendaDeProduccion() {
+  return useQuery({
+    queryKey: ["pedidos", "agenda-produccion"] as const,
+    queryFn: ({ signal }) => api<AgendaDeProduccion>("pedidos/agenda-produccion", { signal }),
+  });
+}
+
+/** Gestionar Estado de Producción: un paso por vez, sobre el estado que se ve en pantalla. */
+export function useAvanzarPedido(id: string) {
+  const alCambiar = useAlCambiarPedido();
+  return useMutation({
+    mutationFn: (estadoVisto: EstadoPedido) =>
+      api<DetalleDePedidoNegocio>(`pedidos/${id}/avanzar`, { metodo: "POST", cuerpo: { estadoVisto } }),
+    onSuccess: alCambiar,
+  });
+}
+
+/** El Administrador suma o resta días al tiempo estimado de una orden que no empezó. */
+export function useAjustarOrden(ordenId: string) {
+  const clienteDeConsultas = useQueryClient();
+  return useMutation({
+    mutationFn: (ajusteManual: number) =>
+      api<{ id: string; ajusteManual: number; tiempoEstimadoDias: number; fechaInicioSugerida: string }>(
+        `produccion/ordenes/${ordenId}/ajuste`,
+        { metodo: "PATCH", cuerpo: { ajusteManual } },
+      ),
+    onSuccess: () => void clienteDeConsultas.invalidateQueries({ queryKey: ["pedidos"] }),
   });
 }

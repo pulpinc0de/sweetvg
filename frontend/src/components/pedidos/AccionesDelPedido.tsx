@@ -11,6 +11,7 @@ import { Cargando, EstadoError } from "@/components/ui/Estados";
 import { useCancelarPedidoNegocio, useModificarPedido } from "@/hooks/usePedidos";
 import { useHorariosPresenciales } from "@/hooks/usePedidosPresenciales";
 import { comoErrorDeApi } from "@/lib/errores";
+import { BotonAvanzar } from "./BotonAvanzar";
 import type { CambiosDePedido, DetalleDePedidoNegocio as Detalle } from "@/types/pedidos";
 
 const AVISO_CANCELACION =
@@ -49,6 +50,16 @@ export function AccionesDelPedido({ pedido, alTerminar }: Props) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-3">
+        <BotonAvanzar
+          pedido={{
+            id: pedido.id,
+            numero: pedido.numero,
+            estado: pedido.estado,
+            siguienteEstado: pedido.acciones.siguienteEstado,
+            saldoPendiente: pedido.comercial.saldoPendiente,
+          }}
+          alAvanzar={alTerminar}
+        />
         <Boton variante="secundario" disabled={Boolean(motivoSinModificar)} onClick={() => setModificando(true)}>
           Modificar pedido
         </Boton>

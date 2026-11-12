@@ -59,6 +59,29 @@ export class ProduccionService {
       .delete({ pedido: { id: pedidoId } });
   }
 
+  /**
+   * Cuando cambia la fecha de retiro, vuelve a calcular el día sugerido para empezar, con el
+   * tiempo estimado y el ajuste manual que ya tenga la orden. No hace nada si no hay orden.
+   */
+  async reprogramar(
+    manager: EntityManager,
+    pedidoId: string,
+    fechaRetiro: Date,
+    ahora: Date,
+  ): Promise<void> {
+    const repositorio = manager.getRepository(OrdenDeProduccion);
+    const orden = await repositorio.findOne({
+      where: { pedido: { id: pedidoId } },
+    });
+    if (!orden) return;
+    const fechaInicioSugerida = calcularInicioSugerido(
+      fechaLocalISO(fechaRetiro),
+      Math.max(1, orden.tiempoEstimadoDias + orden.ajusteManual),
+      await this.calendario(ahora),
+    );
+    await repositorio.update(orden.id, { fechaInicioSugerida });
+  }
+
   private async calendario(ahora: Date): Promise<CalendarioLaborable> {
     const [tramos, periodos] = await Promise.all([
       this.configuracion.horariosDeAtencion(),

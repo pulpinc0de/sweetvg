@@ -14,6 +14,22 @@ export const MULTIPLO_MESA_DULCE = 6;
 /** Cuántas horas tiene un día corrido: el plazo de respuesta se cuenta en días corridos. */
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 
+/** Cuántos días corridos de anticipación exige cada tipo de pedido, según la configuración. */
+export function anticipacionMinimaDias(
+  tipo: TipoPedidoTipo,
+  config: {
+    anticipacionMinimaTortaDias: number;
+    anticipacionMinimaMesaDulceDias: number;
+    anticipacionMinimaTortaMesaDulceDias: number;
+  },
+): number {
+  if (tipo === TipoPedido.Torta) return config.anticipacionMinimaTortaDias;
+  if (tipo === TipoPedido.MesaDulce) {
+    return config.anticipacionMinimaMesaDulceDias;
+  }
+  return config.anticipacionMinimaTortaMesaDulceDias;
+}
+
 export const incluyeTorta = (tipo: TipoPedidoTipo): boolean =>
   tipo !== TipoPedido.MesaDulce;
 

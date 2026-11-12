@@ -5,7 +5,12 @@ import {
   ErrorDeCampo,
   ErrorDeNegocio,
 } from '../../../common/errores/excepciones';
-import { instanteLocal, sumarDias } from '../../../common/utils/fechas';
+import {
+  fechaLocalISO,
+  instanteLocal,
+  minutosDelDia,
+  sumarDias,
+} from '../../../common/utils/fechas';
 import {
   LIMITE_POR_DEFECTO,
   escaparBusqueda,
@@ -33,6 +38,11 @@ import {
   ETIQUETAS_TIPO_PEDIDO,
 } from '../solicitudes-negocio/solicitudes.opciones';
 import { interpretarCriterio } from './criterio-busqueda';
+import {
+  camposModificables,
+  motivoParaNoCancelar,
+  motivoParaNoModificar,
+} from './pedidos.reglas';
 import type { AgendaPedidosDto } from './dto/agenda-pedidos.dto';
 import type { BuscarPedidosDto } from './dto/buscar-pedidos.dto';
 import type { FiltrosDeFechaDto } from './dto/filtros-de-fecha.dto';
@@ -70,6 +80,10 @@ const ETIQUETAS_ESTADO_ORDEN: Record<EstadoOrdenDeProduccion, string> = {
   [EstadoOrdenDeProduccion.EnProduccion]: 'En producción',
   [EstadoOrdenDeProduccion.Lista]: 'Lista',
 };
+
+/** Minutos desde la medianoche → `HH:mm`. */
+const aHora = (minutos: number) =>
+  `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
 
 const nombreCompleto = (persona: Persona) =>
   `${persona.nombre} ${persona.apellido}`;
@@ -269,8 +283,24 @@ export class ConsultaPedidosService {
         dedicatoria: pedido.dedicatoria,
         imagenes: await this.firmarImagenes(pedido.imagenesReferencia),
       },
+      acciones: {
+        camposModificables: camposModificables(pedido.estado.nombre),
+        motivoSinModificar: motivoParaNoModificar(pedido.estado.nombre),
+        motivoSinCancelar: motivoParaNoCancelar(
+          {
+            estado: pedido.estado.nombre,
+            tipoPedido: pedido.tipoPedido,
+            fechaAcreditacionSena: pedido.fechaAcreditacionSena,
+          },
+          ahora,
+        ),
+      },
       control: {
         fechaRetiro: pedido.fechaEntregaComprometida,
+        retiro: {
+          fecha: fechaLocalISO(pedido.fechaEntregaComprometida),
+          hora: aHora(minutosDelDia(pedido.fechaEntregaComprometida)),
+        },
         fechaLimiteSena:
           pedido.estado.nombre === NombreEstadoPedido.PendienteDeSena
             ? pedido.fechaLimiteSena

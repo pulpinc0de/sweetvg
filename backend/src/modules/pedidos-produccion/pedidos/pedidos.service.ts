@@ -597,6 +597,48 @@ export class PedidosService {
     return this.cargarCompleto(manager, pedidoId);
   }
 
+  /**
+   * Pasa el pedido a otro estado y deja anotado quién y cuándo. Con `motivoCancelacion` se anota
+   * por qué se canceló. Quien llama verifica antes que el cambio esté permitido.
+   */
+  async cambiarEstado(
+    manager: EntityManager,
+    pedidoId: string,
+    nombre: NombreEstadoPedido,
+    usuarioId: string | null,
+    ahora: Date,
+    datos: { motivoCancelacion?: string } = {},
+  ): Promise<void> {
+    const estado = await this.estado(manager, nombre);
+    await manager
+      .getRepository(Pedido)
+      .update(pedidoId, { estado: { id: estado.id }, ...datos });
+    await this.registrarCambioDeEstado(
+      manager,
+      pedidoId,
+      estado,
+      usuarioId,
+      ahora,
+    );
+  }
+
+  /** Guarda los datos del pedido que el personal puede cambiar (nunca lo que hace al precio). */
+  async actualizarDatos(
+    manager: EntityManager,
+    pedidoId: string,
+    cambios: Partial<
+      Pick<
+        Pedido,
+        | 'fechaEntregaComprometida'
+        | 'tematica'
+        | 'dedicatoria'
+        | 'notasProduccion'
+      >
+    >,
+  ): Promise<void> {
+    await manager.getRepository(Pedido).update(pedidoId, cambios);
+  }
+
   /** El pedido con su fila bloqueada hasta que termine la transacción (evita dos cambios de estado a la vez). */
   private async bloquear(
     manager: EntityManager,

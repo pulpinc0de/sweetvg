@@ -1,3 +1,4 @@
+import type { CampoModificable } from '../pedidos.reglas';
 /** Una fila de "Buscar Pedido". */
 export interface PedidoEncontrado {
   id: string;
@@ -118,8 +119,19 @@ export interface DetalleDePedidoNegocio {
     dedicatoria: string | null;
     imagenes: { ruta: string; url: string }[];
   };
+  /**
+   * Lo que el personal puede hacer con el pedido, según el servidor: qué datos se pueden cambiar
+   * y, si no se puede modificar o cancelar, por qué.
+   */
+  acciones: {
+    camposModificables: CampoModificable[];
+    motivoSinModificar: string | null;
+    motivoSinCancelar: string | null;
+  };
   control: {
     fechaRetiro: Date;
+    /** El mismo retiro en hora de Argentina, para editarlo. */
+    retiro: { fecha: string; hora: string };
     /** Mientras espera la seña online, hasta cuándo puede pagarla. */
     fechaLimiteSena: Date | null;
     fechaAcreditacionSena: Date | null;

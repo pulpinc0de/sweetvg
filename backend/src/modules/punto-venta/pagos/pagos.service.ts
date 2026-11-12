@@ -79,6 +79,54 @@ export class PagosService {
     return repositorio.save(pago);
   }
 
+  /**
+   * Registra un cobro hecho en el mostrador (la seña o el saldo de un pedido). El dinero lo recibe
+   * el operador por fuera: acá queda asentado, ya completado, con lo que entregó el cliente si
+   * pagó en efectivo.
+   */
+  async registrarCobroPresencial(
+    manager: EntityManager,
+    datos: {
+      pedidoId: string;
+      tipo: typeof TipoPago.Sena | typeof TipoPago.Saldo;
+      monto: number;
+      medio: NombreMedioPago;
+      montoRecibido: number | null;
+      comprobante: string | null;
+      ahora: Date;
+    },
+  ): Promise<Pago> {
+    const medio = await manager
+      .getRepository(MedioPago)
+      .findOneByOrFail({ nombre: datos.medio });
+    const repositorio = manager.getRepository(Pago);
+    return repositorio.save(
+      repositorio.create({
+        monto: datos.monto,
+        fechaHora: datos.ahora,
+        tipo: datos.tipo,
+        estado: EstadoPago.Completado,
+        comprobante: datos.comprobante,
+        idOperacionExterno: null,
+        montoRecibido: datos.montoRecibido,
+        medioPago: medio,
+        pedido: { id: datos.pedidoId } as Pedido,
+      }),
+    );
+  }
+
+  /** Todos los pagos del pedido, con su medio, del más viejo al más nuevo. */
+  delPedido(
+    pedidoId: string,
+    manager: EntityManager = this.pagos.manager,
+  ): Promise<Pago[]> {
+    return manager.getRepository(Pago).find({
+      where: { pedido: { id: pedidoId } },
+      relations: { medioPago: true },
+      order: { fechaHora: 'ASC' },
+    });
+  }
+
   /** Anota la orden de la billetera virtual con la que se está cobrando este pago. */
   async registrarOrdenExterna(
     pagoId: string,

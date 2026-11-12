@@ -1,14 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, LessThan, Not, Repository } from 'typeorm';
+import { Between, EntityManager, In, LessThan, Not, Repository } from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
+import { instanteLocal, sumarDias } from '../../../common/utils/fechas';
 import type { Cliente } from '../../clientes/entities/cliente.entity';
 import type { ModalidadProducto } from '../../inventario-catalogo/productos/entities/modalidad-producto.entity';
 import type { Producto } from '../../inventario-catalogo/productos/entities/producto.entity';
 import type { Usuario } from '../../seguridad-acceso/empleados/entities/usuario.entity';
 import type { OrdenDeProduccion } from '../produccion/entities/orden-de-produccion.entity';
 import { ProduccionService } from '../produccion/produccion.service';
-import type { SolicitudPedidoOnline } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import type {
+  Cubierta,
+  SolicitudPedidoOnline,
+  TipoPedido,
+} from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
 import { CambioEstadoPedido } from './entities/cambio-estado-pedido.entity';
 import { DetallePedido } from './entities/detalle-pedido.entity';
 import {
@@ -44,6 +49,53 @@ export interface DatosNuevoPedido {
   usuarioId: string;
   ahora: Date;
 }
+
+/** Un piso de la torta tal como lo cargó el operador. */
+export interface DatosDePiso {
+  forma: PisoTorta['forma'];
+  formaPersonalizada: string | null;
+  tamano: PisoTorta['tamano'];
+  pesoKg: number;
+  sabor: PisoTorta['sabor'];
+  saborPersonalizado: string | null;
+  relleno: PisoTorta['relleno'];
+  rellenoPersonalizado: string | null;
+}
+
+/** Lo que hace falta para guardar un pedido tomado en el local, con la seña ya cobrada. */
+export interface DatosPedidoPresencial {
+  clienteId: string;
+  tipoPedido: TipoPedido;
+  cubierta: Cubierta | null;
+  tematica: string | null;
+  dedicatoria: string | null;
+  fechaEntregaComprometida: Date;
+  montoTotal: number;
+  montoSena: number;
+  porcentajeSena: number;
+  /** Solo si el pedido incluye una torta. */
+  estimacion: DatosDeEstimacion | null;
+  pisos: DatosDePiso[];
+  /** Los productos de la mesa dulce, con el precio vigente al tomar el pedido. */
+  lineas: {
+    productoId: string;
+    modalidadId: string;
+    cantidad: number;
+    precioUnitario: number;
+  }[];
+  /** Quién tomó el pedido. */
+  usuarioId: string;
+  ahora: Date;
+}
+
+/** Los estados que ocupan lugar en la semana de producción: todos menos el cancelado. */
+const ESTADOS_QUE_OCUPAN_LA_SEMANA: NombreEstadoPedido[] = [
+  NombreEstadoPedido.PendienteDeSena,
+  NombreEstadoPedido.Senado,
+  NombreEstadoPedido.EnProduccion,
+  NombreEstadoPedido.ListoParaEntrega,
+  NombreEstadoPedido.Entregado,
+];
 
 /** Por qué se cancela un pedido cuya seña no se pagó a tiempo. */
 export const MOTIVO_SENA_IMPAGA = 'No se pagó la seña a tiempo.';
@@ -155,6 +207,107 @@ export class PedidosService {
     return guardado;
   }
 
+  /**
+   * Guarda un pedido tomado en el local: como la seña se cobra en el mismo acto, nace "Señado",
+   * con su estimación, el registro del estado (con quien lo tomó) y su orden de producción.
+   * El cobro de la seña lo registra quien llama, dentro de la misma transacción.
+   */
+  async crearPresencial(
+    manager: EntityManager,
+    datos: DatosPedidoPresencial,
+  ): Promise<{ pedido: Pedido; orden: OrdenDeProduccion }> {
+    const { ahora } = datos;
+    const senado = await this.estado(manager, NombreEstadoPedido.Senado);
+    const repositorio = manager.getRepository(Pedido);
+    const guardado = await repositorio.save(
+      repositorio.create({
+        fechaPedido: ahora,
+        fechaEntregaComprometida: datos.fechaEntregaComprometida,
+        canalOrigen: CanalOrigenPedido.Presencial,
+        tipoPedido: datos.tipoPedido,
+        cubierta: datos.cubierta,
+        tematica: datos.tematica,
+        dedicatoria: datos.dedicatoria,
+        notasProduccion: null,
+        imagenesReferencia: [],
+        montoTotal: datos.montoTotal,
+        porcentajeSena: datos.porcentajeSena,
+        montoSena: datos.montoSena,
+        fechaLimiteSena: null,
+        fechaAcreditacionSena: ahora,
+        notaParaCliente: null,
+        motivoCancelacion: null,
+        cliente: { id: datos.clienteId } as Cliente,
+        estado: senado,
+        solicitud: null,
+        detalles: datos.lineas.map((linea) =>
+          manager.getRepository(DetallePedido).create({
+            cantidad: linea.cantidad,
+            precioUnitario: linea.precioUnitario,
+            producto: { id: linea.productoId } as Producto,
+            modalidad: { id: linea.modalidadId } as ModalidadProducto,
+          }),
+        ),
+        pisos: datos.pisos.map((piso, indice) =>
+          manager
+            .getRepository(PisoTorta)
+            .create({ ...piso, numeroPiso: indice + 1 }),
+        ),
+      }),
+    );
+
+    if (datos.estimacion) {
+      await manager.getRepository(EstimacionCostoTorta).save(
+        manager.getRepository(EstimacionCostoTorta).create({
+          ...datos.estimacion,
+          fechaHora: ahora,
+          pedido: { id: guardado.id } as Pedido,
+          usuario: { id: datos.usuarioId } as Usuario,
+        }),
+      );
+    }
+    await this.registrarCambioDeEstado(
+      manager,
+      guardado.id,
+      senado,
+      datos.usuarioId,
+      ahora,
+    );
+    const pedido = await this.cargarCompleto(manager, guardado.id);
+    const orden = await this.produccion.crearOrden(manager, pedido, ahora);
+    return { pedido, orden };
+  }
+
+  /**
+   * Cuántos pedidos (sin contar los cancelados) se retiran entre dos días `AAAA-MM-DD`, ambos
+   * incluidos. Es la carga de esa semana para la capacidad, que solo es informativa.
+   */
+  contarConRetiroEntre(desde: string, hasta: string): Promise<number> {
+    return this.pedidos.count({
+      where: {
+        estado: { nombre: In(ESTADOS_QUE_OCUPAN_LA_SEMANA) },
+        fechaEntregaComprometida: Between(
+          instanteLocal(desde, '00:00'),
+          new Date(instanteLocal(sumarDias(hasta, 1), '00:00').getTime() - 1),
+        ),
+      },
+    });
+  }
+
+  /** El pedido con su estado y la fila bloqueada hasta que termine la transacción; null si no existe. */
+  bloquearPorId(
+    manager: EntityManager,
+    pedidoId: string,
+  ): Promise<Pedido | null> {
+    return manager
+      .getRepository(Pedido)
+      .createQueryBuilder('pedido')
+      .innerJoinAndSelect('pedido.estado', 'estado')
+      .setLock('pessimistic_write', undefined, ['pedido'])
+      .where('pedido.id = :id', { id: pedidoId })
+      .getOne();
+  }
+
   /** Cuántos pedidos del cliente siguen en curso (todavía no se entregaron ni se cancelaron). */
   contarActivosDelCliente(
     manager: EntityManager,
@@ -175,6 +328,14 @@ export class PedidosService {
   ): Promise<number> {
     return this.pedidos.count({
       where: { cliente: { id: clienteId }, estado: { nombre: In(estados) } },
+    });
+  }
+
+  /** El pedido con su estado, o null si no existe. */
+  buscarPorId(pedidoId: string): Promise<Pedido | null> {
+    return this.pedidos.findOne({
+      where: { id: pedidoId },
+      relations: { estado: true },
     });
   }
 
@@ -259,7 +420,7 @@ export class PedidosService {
   }
 
   /**
-   * Acredita la seña: el pedido pasa a "Señado", se anota quién lo cambió (nadie: es automático) y
+   * Acredita la seña: el pedido pasa a "Señado", se anota quién lo cambió (nadie si es automático) y
    * se genera su orden de producción. Con el pedido bloqueado, una acreditación repetida o una
    * seña que llega a un pedido ya cancelado no cambia nada: el resultado lo avisa.
    */
@@ -267,6 +428,8 @@ export class PedidosService {
     manager: EntityManager,
     pedidoId: string,
     ahora: Date,
+    /** Quién cobró la seña en el local; nadie si llegó por la billetera virtual. */
+    usuarioId: string | null = null,
   ): Promise<ResultadoAcreditacion> {
     const bloqueado = await this.bloquear(manager, pedidoId);
     if (bloqueado.estado.nombre !== NombreEstadoPedido.PendienteDeSena) {
@@ -282,7 +445,13 @@ export class PedidosService {
       estado: { id: senado.id },
       fechaAcreditacionSena: ahora,
     });
-    await this.registrarCambioDeEstado(manager, pedidoId, senado, null, ahora);
+    await this.registrarCambioDeEstado(
+      manager,
+      pedidoId,
+      senado,
+      usuarioId,
+      ahora,
+    );
 
     const pedido = await this.cargarCompleto(manager, pedidoId);
     const orden = await this.produccion.crearOrden(manager, pedido, ahora);

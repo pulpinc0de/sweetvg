@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
+import { fechaLocalISO } from '../src/common/utils/fechas';
 import { hashearContrasena } from '../src/common/utils/contrasena';
 import { catalogoSeed } from '../src/database/seeds/catalogo.seed';
 import { configuracionSeed } from '../src/database/seeds/configuracion.seed';
@@ -365,12 +366,10 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
       ]);
       expect(pedido.cambios[0].usuario?.id).toBe(usuarioEmpleadoId);
 
-      const pagos = await dataSource
-        .getRepository(Pago)
-        .find({
-          where: { pedido: { id: pedido.id } },
-          relations: { medioPago: true },
-        });
+      const pagos = await dataSource.getRepository(Pago).find({
+        where: { pedido: { id: pedido.id } },
+        relations: { medioPago: true },
+      });
       expect(pagos).toHaveLength(1);
       expect(pagos[0]).toMatchObject({
         tipo: TipoPago.Sena,
@@ -383,6 +382,14 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
           .getRepository(OrdenDeProduccion)
           .countBy({ pedido: { id: pedido.id } }),
       ).toBe(1);
+      // Un pedido señado cuenta como compra del cliente.
+      expect(
+        (
+          await dataSource
+            .getRepository(Cliente)
+            .findOneByOrFail({ id: clienteId })
+        ).fechaUltimaCompra,
+      ).toBe(fechaLocalISO());
     });
 
     it('respeta el límite de pedidos activos por cliente', async () => {
@@ -482,6 +489,14 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
           .getRepository(OrdenDeProduccion)
           .countBy({ pedido: { id } }),
       ).toBe(1);
+
+      expect(
+        (
+          await dataSource
+            .getRepository(Cliente)
+            .findOneByOrFail({ id: clienteId })
+        ).fechaUltimaCompra,
+      ).toBe(fechaLocalISO());
 
       const { body: despues } = await consultar(id).expect(200);
       expect(despues.cobro).toMatchObject({ tipo: 'Saldo', monto: 20000 });

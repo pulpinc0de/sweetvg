@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
+import { fechaLocalISO } from '../../../common/utils/fechas';
+import { ClientesService } from '../../clientes/clientes.service';
 import { NombreEstadoPedido } from '../../pedidos-produccion/pedidos/entities/estado-pedido.entity';
 import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.entity';
 import {
@@ -63,6 +65,7 @@ export class CobrosPresencialesService {
     private readonly dataSource: DataSource,
     private readonly pedidos: PedidosService,
     private readonly pagos: PagosService,
+    private readonly clientes: ClientesService,
   ) {}
 
   async consultar(pedidoId: string): Promise<EstadoDeCobro> {
@@ -115,7 +118,18 @@ export class CobrosPresencialesService {
       let estadoPedido = pedido.estado.nombre;
       if (tipo === TipoPago.Sena) {
         // Igual que con la billetera virtual: pasa a "Señado" y se genera la orden de producción.
-        await this.pedidos.acreditarSena(manager, pedidoId, ahora, usuarioId);
+        const { pedido: senado } = await this.pedidos.acreditarSena(
+          manager,
+          pedidoId,
+          ahora,
+          usuarioId,
+        );
+        // Un pedido señado cuenta como compra: el cliente deja de figurar como inactivo.
+        await this.clientes.registrarUltimaCompra(
+          senado.cliente.id,
+          fechaLocalISO(ahora),
+          manager,
+        );
         estadoPedido = NombreEstadoPedido.Senado;
       }
 

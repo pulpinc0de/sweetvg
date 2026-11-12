@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
-import { diaDeLaSemana, sumarDias } from '../../../common/utils/fechas';
+import {
+  diaDeLaSemana,
+  fechaLocalISO,
+  sumarDias,
+} from '../../../common/utils/fechas';
 import { ClientesService } from '../../clientes/clientes.service';
 import { EstadoCliente } from '../../clientes/entities/cliente.entity';
 import {
@@ -212,6 +216,13 @@ export class PedidosPresencialesService {
         usuarioId,
         ahora,
       });
+
+      // Un pedido señado cuenta como compra: el cliente deja de figurar como inactivo.
+      await this.clientes.registrarUltimaCompra(
+        datos.clienteId,
+        fechaLocalISO(ahora),
+        manager,
+      );
 
       const pago = await this.pagos.registrarCobroPresencial(manager, {
         pedidoId: pedido.id,

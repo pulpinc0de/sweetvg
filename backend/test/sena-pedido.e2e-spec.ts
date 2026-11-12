@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
+import { fechaLocalISO } from '../src/common/utils/fechas';
 import { ErrorDeNegocio } from '../src/common/errores/excepciones';
 import { hashearContrasena } from '../src/common/utils/contrasena';
 import type { Configuracion } from '../src/config/configuracion';
@@ -432,6 +433,11 @@ describe('Seña de un pedido (e2e)', () => {
       expect(cambio).toBeDefined();
       expect(cambio?.usuario).toBeNull();
       expect((await pagosDe(pedido.id))[0].estado).toBe(EstadoPago.Completado);
+      // Un pedido señado cuenta como compra del cliente.
+      const cliente = await dataSource
+        .getRepository(Cliente)
+        .findOneByOrFail({ id: clienteAId });
+      expect(cliente.fechaUltimaCompra).toBe(fechaLocalISO());
     });
 
     it('avisa al cliente (con el aviso de no reintegro) y al Administrador', async () => {

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { EntityManager } from 'typeorm';
 import { formatearMonto, sumarMontos } from '../../../common/utils/dinero';
+import { fechaLocalISO } from '../../../common/utils/fechas';
 import type { Configuracion } from '../../../config/configuracion';
 import {
   CorreoService,
@@ -12,6 +13,7 @@ import {
   plantillaSenaAcreditada,
   plantillaSenaParaRevisar,
 } from '../../../integraciones/correo/plantillas/sena-pedido.plantilla';
+import { ClientesService } from '../../clientes/clientes.service';
 import { NombreEstadoPedido } from '../../pedidos-produccion/pedidos/entities/estado-pedido.entity';
 import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.entity';
 import { calcularFechaLimiteCancelacion } from '../../pedidos-produccion/pedidos/pedidos.calculos';
@@ -51,6 +53,7 @@ export class ConfirmacionDeSenaService {
     private readonly pagos: PagosService,
     private readonly usuarios: UsuariosService,
     private readonly correo: CorreoService,
+    private readonly clientes: ClientesService,
   ) {
     this.urlFrontend = config.get('app', { infer: true }).urlFrontend;
   }
@@ -81,6 +84,12 @@ export class ConfirmacionDeSenaService {
       return this.alertaParaRevisar(pedido, motivo);
     }
 
+    // Un pedido señado cuenta como compra: el cliente deja de figurar como inactivo.
+    await this.clientes.registrarUltimaCompra(
+      pedido.cliente.id,
+      fechaLocalISO(ahora),
+      manager,
+    );
     const persona = pedido.cliente.persona;
     const fechaLimiteCancelacion = calcularFechaLimiteCancelacion(
       pedido.tipoPedido,

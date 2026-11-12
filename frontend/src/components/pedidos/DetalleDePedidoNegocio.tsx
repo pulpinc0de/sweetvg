@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { DialogoDeCobro } from "@/components/pedidos-presenciales/DialogoDeCobro";
+import { Boton } from "@/components/ui/Boton";
 import { Alerta } from "@/components/ui/Alerta";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
@@ -105,8 +107,13 @@ function BloqueCliente({ pedido }: { pedido: Detalle }) {
   );
 }
 
+/** Mostrar el botón es solo comodidad: qué se puede cobrar lo decide el servidor al abrir el diálogo. */
+const ESTADOS_SIN_COBRO = ["Cancelado", "Entregado"];
+
 function BloqueComercial({ pedido }: { pedido: Detalle }) {
   const { comercial } = pedido;
+  const [cobrando, setCobrando] = useState(false);
+  const puedeCobrar = !ESTADOS_SIN_COBRO.includes(pedido.estado) && comercial.saldoPendiente > 0;
   return (
     <Bloque titulo="Datos comerciales">
       <dl className="grid gap-3 sm:grid-cols-2">
@@ -120,6 +127,14 @@ function BloqueComercial({ pedido }: { pedido: Detalle }) {
           <Insignia tono={tonoDePago(comercial.estadoPago)}>{comercial.estadoPagoEtiqueta}</Insignia>
         </Dato>
       </dl>
+      {puedeCobrar && (
+        <div>
+          <Boton variante="secundario" onClick={() => setCobrando(true)}>
+            Registrar cobro
+          </Boton>
+          <DialogoDeCobro pedidoId={pedido.id} abierto={cobrando} alCerrar={() => setCobrando(false)} />
+        </div>
+      )}
     </Bloque>
   );
 }

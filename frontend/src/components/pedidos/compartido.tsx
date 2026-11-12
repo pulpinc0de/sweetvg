@@ -35,6 +35,7 @@ export function Telefono({ numero }: { numero: string | null }) {
 const PESTANAS = [
   { href: "/panel/pedidos", texto: "Agenda" },
   { href: "/panel/pedidos/buscar", texto: "Buscar pedido" },
+  { href: "/panel/pedidos/nuevo", texto: "Nuevo pedido en el local" },
 ];
 
 /** Las dos vistas de la sección: la agenda de los pedidos en curso y la búsqueda de cualquier pedido. */

@@ -6,7 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
-  Put,
+  Patch,
   Query,
 } from '@nestjs/common';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -53,7 +53,7 @@ export class ClientesController {
     return this.gestion.historial(id);
   }
 
-  @Put(':id')
+  @Patch(':id')
   modificar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() datos: ModificarClienteDto,

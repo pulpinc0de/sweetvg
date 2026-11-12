@@ -297,7 +297,7 @@ describe('Clientes para el personal del negocio (e2e)', () => {
       }).expect(201);
 
       const { body } = await http()
-        .put(`/api/clientes/${ana.id}`)
+        .patch(`/api/clientes/${ana.id}`)
         .set(como(tokenEmpleado))
         .send({
           nombre: 'Ana María',
@@ -327,7 +327,7 @@ describe('Clientes para el personal del negocio (e2e)', () => {
       expect(ficha.body.restricciones.cambiarEmail).not.toBeNull();
 
       const { body } = await http()
-        .put(`/api/clientes/${id}`)
+        .patch(`/api/clientes/${id}`)
         .set(como(tokenEmpleado))
         .send({
           nombre: 'Olga',
@@ -414,7 +414,7 @@ describe('Clientes para el personal del negocio (e2e)', () => {
         .expect(200);
 
       await http()
-        .put(`/api/clientes/${ana.id}`)
+        .patch(`/api/clientes/${ana.id}`)
         .set(como(tokenEmpleado))
         .send({ nombre: 'Ana', apellido: APELLIDO, telefono: '3759000043' })
         .expect(409);

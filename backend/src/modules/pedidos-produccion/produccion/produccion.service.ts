@@ -1,9 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import type { EntityManager } from 'typeorm';
+import {
+  ErrorDeCampo,
+  ErrorDeNegocio,
+} from '../../../common/errores/excepciones';
+import { DataSource, type EntityManager } from 'typeorm';
 import { fechaLocalISO } from '../../../common/utils/fechas';
 import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import type { Pedido } from '../pedidos/entities/pedido.entity';
-import { OrdenDeProduccion } from './entities/orden-de-produccion.entity';
+import {
+  EstadoOrdenDeProduccion,
+  OrdenDeProduccion,
+} from './entities/orden-de-produccion.entity';
 import {
   calcularDiasDeProduccion,
   calcularInicioSugerido,
@@ -13,7 +20,10 @@ import {
 /** Las órdenes de producción: nacen cuando se acredita la seña de un pedido. */
 @Injectable()
 export class ProduccionService {
-  constructor(private readonly configuracion: ConfiguracionService) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly configuracion: ConfiguracionService,
+  ) {}
 
   /**
    * Crea la orden de un pedido recién señado. El tiempo sale de las horas de trabajo de la
@@ -80,6 +90,66 @@ export class ProduccionService {
       await this.calendario(ahora),
     );
     await repositorio.update(orden.id, { fechaInicioSugerida });
+  }
+
+  /** La orden acompaña al pedido: empieza a prepararse o queda lista. No hace nada si no hay orden. */
+  async cambiarEstadoOrden(
+    manager: EntityManager,
+    pedidoId: string,
+    estado: EstadoOrdenDeProduccion,
+  ): Promise<void> {
+    await manager
+      .getRepository(OrdenDeProduccion)
+      .update({ pedido: { id: pedidoId } }, { estado });
+  }
+
+  /**
+   * El Administrador corrige el tiempo estimado de una orden que todavía no empezó, sumando o
+   * restando días; el día sugerido de inicio se vuelve a calcular. Siempre queda al menos un día.
+   */
+  async ajustar(
+    ordenId: string,
+    ajusteManual: number,
+  ): Promise<OrdenDeProduccion> {
+    const ahora = new Date();
+    return this.dataSource.transaction(async (manager) => {
+      const repositorio = manager.getRepository(OrdenDeProduccion);
+      const orden = await repositorio
+        .createQueryBuilder('orden')
+        .innerJoinAndSelect('orden.pedido', 'pedido')
+        .setLock('pessimistic_write', undefined, ['orden'])
+        .where('orden.id = :ordenId', { ordenId })
+        .getOne();
+      if (!orden) {
+        throw new ErrorDeNegocio(
+          'No encontramos esa orden de producción.',
+          404,
+          'NO_ENCONTRADO',
+        );
+      }
+      if (orden.estado !== EstadoOrdenDeProduccion.Pendiente) {
+        throw new ErrorDeNegocio(
+          'La orden ya empezó a prepararse: su tiempo ya no se ajusta.',
+          409,
+        );
+      }
+      const dias = orden.tiempoEstimadoDias + ajusteManual;
+      if (dias < 1) {
+        throw new ErrorDeCampo(
+          'ajusteManual',
+          `Con ese ajuste la orden quedaría sin días de trabajo. Podés restar hasta ${orden.tiempoEstimadoDias - 1}.`,
+        );
+      }
+      const fechaInicioSugerida = calcularInicioSugerido(
+        fechaLocalISO(orden.pedido.fechaEntregaComprometida),
+        dias,
+        await this.calendario(ahora),
+      );
+      await repositorio.update(orden.id, { ajusteManual, fechaInicioSugerida });
+      orden.ajusteManual = ajusteManual;
+      orden.fechaInicioSugerida = fechaInicioSugerida;
+      return orden;
+    });
   }
 
   private async calendario(ahora: Date): Promise<CalendarioLaborable> {

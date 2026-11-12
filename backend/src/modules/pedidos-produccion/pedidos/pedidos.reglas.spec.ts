@@ -4,6 +4,7 @@ import {
   camposModificables,
   motivoParaNoCancelar,
   motivoParaNoModificar,
+  siguienteEstado,
 } from './pedidos.reglas';
 
 const HORA = 3_600_000;
@@ -77,5 +78,21 @@ describe('reglas de los pedidos', () => {
         'Este pedido ya se encuentra en producción y no puede cancelarse.',
       );
     });
+  });
+
+  it('los estados avanzan de a uno y en orden', () => {
+    const recorrido: string[] = [];
+    let estado: NombreEstadoPedido | undefined = NombreEstadoPedido.Senado;
+    while (estado) {
+      recorrido.push(estado);
+      estado = siguienteEstado(estado)?.estado;
+    }
+    expect(recorrido).toEqual([
+      'Senado',
+      'EnProduccion',
+      'ListoParaEntrega',
+      'Entregado',
+    ]);
+    expect(siguienteEstado(NombreEstadoPedido.PendienteDeSena)).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ import {
   ErrorDeCampo,
   ErrorDeNegocio,
 } from '../../../common/errores/excepciones';
+import { formatearMonto } from '../../../common/utils/dinero';
 import {
   fechaLocalISO,
   instanteLocal,
@@ -11,6 +12,7 @@ import {
 } from '../../../common/utils/fechas';
 import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import { calcularDiasDeRetiro } from '../../tienda-online/compras/retiro.calculos';
+import { EstadoOrdenDeProduccion } from '../produccion/entities/orden-de-produccion.entity';
 import { ProduccionService } from '../produccion/produccion.service';
 import type { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
 import {
@@ -18,14 +20,17 @@ import {
   incluyeTorta,
 } from '../solicitudes-negocio/solicitudes.calculos';
 import type { CancelarPedidoNegocioDto } from './dto/cancelar-pedido-negocio.dto';
+import type { EstadoVistoDto } from './dto/estado-visto.dto';
 import type { ModificarPedidoDto } from './dto/modificar-pedido.dto';
 import { NombreEstadoPedido } from './entities/estado-pedido.entity';
 import type { Pedido } from './entities/pedido.entity';
 import {
   CampoModificable,
   camposModificables,
+  motivoParaNoAvanzar,
   motivoParaNoCancelar,
   motivoParaNoModificar,
+  siguienteEstado,
 } from './pedidos.reglas';
 import { PedidosService } from './pedidos.service';
 
@@ -166,6 +171,59 @@ export class GestionPedidosService {
         { motivoCancelacion: datos.motivo },
       );
       await this.produccion.eliminarOrden(manager, id);
+    });
+  }
+
+  /**
+   * Gestionar Estado de Producción del Pedido: un paso por vez (Iniciar producción, Marcar como
+   * listo, Confirmar entrega). Para entregar, el pedido tiene que estar pagado por completo: si
+   * queda saldo, primero se registra su cobro. La orden de producción acompaña cada paso.
+   */
+  async avanzar(
+    usuarioId: string,
+    id: string,
+    datos: EstadoVistoDto,
+  ): Promise<void> {
+    const ahora = new Date();
+    await this.dataSource.transaction(async (manager) => {
+      const pedido = await this.tomar(manager, id, datos.estadoVisto);
+      const siguiente = siguienteEstado(pedido.estado.nombre);
+      if (!siguiente) {
+        throw new ErrorDeNegocio(
+          motivoParaNoAvanzar(pedido.estado.nombre),
+          409,
+        );
+      }
+      if (siguiente.estado === NombreEstadoPedido.Entregado) {
+        const saldo = await this.pedidos.saldoPendiente(manager, id);
+        if (saldo > 0) {
+          throw new ErrorDeNegocio(
+            `El pedido tiene un saldo pendiente de ${formatearMonto(saldo)}. Registrá el cobro del saldo antes de confirmar la entrega.`,
+            409,
+          );
+        }
+      }
+
+      await this.pedidos.cambiarEstado(
+        manager,
+        id,
+        siguiente.estado,
+        usuarioId,
+        ahora,
+      );
+      if (siguiente.estado === NombreEstadoPedido.EnProduccion) {
+        await this.produccion.cambiarEstadoOrden(
+          manager,
+          id,
+          EstadoOrdenDeProduccion.EnProduccion,
+        );
+      } else if (siguiente.estado === NombreEstadoPedido.ListoParaEntrega) {
+        await this.produccion.cambiarEstadoOrden(
+          manager,
+          id,
+          EstadoOrdenDeProduccion.Lista,
+        );
+      }
     });
   }
 

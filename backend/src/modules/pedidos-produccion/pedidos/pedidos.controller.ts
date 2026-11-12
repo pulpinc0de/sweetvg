@@ -19,8 +19,10 @@ import { GestionPedidosService } from './gestion-pedidos.service';
 import { AgendaPedidosDto } from './dto/agenda-pedidos.dto';
 import { BuscarPedidosDto } from './dto/buscar-pedidos.dto';
 import { CancelarPedidoNegocioDto } from './dto/cancelar-pedido-negocio.dto';
+import { EstadoVistoDto } from './dto/estado-visto.dto';
 import { ModificarPedidoDto } from './dto/modificar-pedido.dto';
 import type {
+  AgendaDeProduccion,
   DetalleDePedidoNegocio,
   PedidoDeAgenda,
   PedidoEncontrado,
@@ -45,6 +47,12 @@ export class PedidosController {
   @Get('agenda')
   agenda(@Query() filtros: AgendaPedidosDto): Promise<PedidoDeAgenda[]> {
     return this.consulta.agenda(filtros);
+  }
+
+  /** Consultar Agenda de Producción: las órdenes en curso, con la carga de cada semana. */
+  @Get('agenda-produccion')
+  agendaProduccion(): Promise<AgendaDeProduccion> {
+    return this.consulta.agendaProduccion();
   }
 
   @Get(':id')
@@ -73,6 +81,18 @@ export class PedidosController {
     @Body() datos: CancelarPedidoNegocioDto,
   ): Promise<DetalleDePedidoNegocio> {
     await this.gestion.cancelar(usuario.id, id, datos);
+    return this.consulta.detalle(id);
+  }
+
+  /** Gestionar Estado de Producción: avanza un paso y devuelve el detalle actualizado. */
+  @Post(':id/avanzar')
+  @HttpCode(200)
+  async avanzar(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() datos: EstadoVistoDto,
+  ): Promise<DetalleDePedidoNegocio> {
+    await this.gestion.avanzar(usuario.id, id, datos);
     return this.consulta.detalle(id);
   }
 }

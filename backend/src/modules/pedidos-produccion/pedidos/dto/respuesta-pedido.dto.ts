@@ -1,4 +1,4 @@
-import type { CampoModificable } from '../pedidos.reglas';
+import type { CampoModificable, SiguienteEstado } from '../pedidos.reglas';
 /** Una fila de "Buscar Pedido". */
 export interface PedidoEncontrado {
   id: string;
@@ -127,6 +127,8 @@ export interface DetalleDePedidoNegocio {
     camposModificables: CampoModificable[];
     motivoSinModificar: string | null;
     motivoSinCancelar: string | null;
+    /** El próximo paso en la cocina (con el texto de su botón); nulo si no avanza. */
+    siguienteEstado: SiguienteEstado | null;
   };
   control: {
     fechaRetiro: Date;
@@ -151,4 +153,52 @@ export interface DetalleDePedidoNegocio {
       estado: string;
     } | null;
   };
+}
+
+/** Una orden en la Agenda de Producción: lo que hace falta para planificar la cocina. */
+export interface OrdenDeLaAgenda {
+  ordenId: string;
+  pedidoId: string;
+  numero: number;
+  cliente: string;
+  telefono: string | null;
+  tipoPedidoEtiqueta: string;
+  /** Qué hay que preparar, en una línea (por ejemplo, "Torta de 2 pisos, 3 kg · 24 u. de mesa dulce"). */
+  descripcion: string;
+  fechaRetiro: Date;
+  /** `AAAA-MM-DD`. */
+  fechaInicioSugerida: string;
+  /** El tiempo calculado, el ajuste del Administrador y el total que se usa. */
+  tiempoEstimadoDias: number;
+  ajusteManual: number;
+  diasDeTrabajo: number;
+  /** Si el Administrador todavía puede ajustar el tiempo (la orden no empezó). */
+  ajustable: boolean;
+  estado: string;
+  estadoEtiqueta: string;
+  /** Debería haber empezado y todavía no empezó. */
+  enRiesgo: boolean;
+  siguienteEstado: SiguienteEstado | null;
+  saldoPendiente: number;
+}
+
+export interface SemanaDeProduccion {
+  /** Lunes y domingo, `AAAA-MM-DD`. */
+  desde: string;
+  hasta: string;
+  /** Pedidos que se retiran esa semana (sin contar los cancelados). */
+  pedidos: number;
+  capacidadMaxima: number;
+  alerta: boolean;
+}
+
+export interface AgendaDeProduccion {
+  hoy: string;
+  ordenes: OrdenDeLaAgenda[];
+  semanas: SemanaDeProduccion[];
+  periodosNoLaborables: {
+    fechaDesde: string;
+    fechaHasta: string;
+    motivo: string;
+  }[];
 }

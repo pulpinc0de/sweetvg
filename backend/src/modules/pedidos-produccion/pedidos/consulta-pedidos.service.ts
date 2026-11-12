@@ -1,11 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository, type SelectQueryBuilder } from 'typeorm';
+import {
+  Between,
+  Brackets,
+  Not,
+  Repository,
+  type SelectQueryBuilder,
+} from 'typeorm';
 import {
   ErrorDeCampo,
   ErrorDeNegocio,
 } from '../../../common/errores/excepciones';
 import {
+  diaDeLaSemana,
   fechaLocalISO,
   instanteLocal,
   minutosDelDia,
@@ -18,6 +25,7 @@ import {
   type Pagina,
 } from '../../../common/utils/paginacion';
 import { AlmacenamientoService } from '../../../integraciones/almacenamiento/almacenamiento.service';
+import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import type { Persona } from '../../seguridad-acceso/empleados/entities/persona.entity';
 import { EstadoOrdenDeProduccion } from '../produccion/entities/orden-de-produccion.entity';
 import {
@@ -42,12 +50,15 @@ import {
   camposModificables,
   motivoParaNoCancelar,
   motivoParaNoModificar,
+  siguienteEstado,
 } from './pedidos.reglas';
 import type { AgendaPedidosDto } from './dto/agenda-pedidos.dto';
 import type { BuscarPedidosDto } from './dto/buscar-pedidos.dto';
 import type { FiltrosDeFechaDto } from './dto/filtros-de-fecha.dto';
 import type {
+  AgendaDeProduccion,
   CambioDeEstadoVista,
+  OrdenDeLaAgenda,
   DetalleDePedidoNegocio,
   PedidoDeAgenda,
   PedidoEncontrado,
@@ -85,6 +96,21 @@ const ETIQUETAS_ESTADO_ORDEN: Record<EstadoOrdenDeProduccion, string> = {
 const aHora = (minutos: number) =>
   `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
 
+/** Qué hay que preparar, en una línea: los pisos y el peso de la torta, y las unidades de mesa dulce. */
+function describirPreparacion(pedido: Pedido): string {
+  const partes: string[] = [];
+  if (pedido.pisos.length > 0) {
+    const peso = pedido.pisos.reduce((total, piso) => total + piso.pesoKg, 0);
+    const pisos = pedido.pisos.length;
+    partes.push(
+      `Torta de ${pisos} ${pisos === 1 ? 'piso' : 'pisos'}, ${Math.round(peso * 100) / 100} kg`,
+    );
+  }
+  const unidades = pedido.detalles.reduce((total, d) => total + d.cantidad, 0);
+  if (unidades > 0) partes.push(`${unidades} u. de mesa dulce`);
+  return partes.join(' · ');
+}
+
 const nombreCompleto = (persona: Persona) =>
   `${persona.nombre} ${persona.apellido}`;
 
@@ -97,6 +123,7 @@ export class ConsultaPedidosService {
   constructor(
     @InjectRepository(Pedido) private readonly pedidos: Repository<Pedido>,
     private readonly almacenamiento: AlmacenamientoService,
+    private readonly configuracion: ConfiguracionService,
   ) {}
 
   /**
@@ -294,6 +321,7 @@ export class ConsultaPedidosService {
           },
           ahora,
         ),
+        siguienteEstado: siguienteEstado(pedido.estado.nombre),
       },
       control: {
         fechaRetiro: pedido.fechaEntregaComprometida,
@@ -332,6 +360,108 @@ export class ConsultaPedidosService {
             }
           : null,
       },
+    };
+  }
+
+  /**
+   * Consultar Agenda de Producción: las órdenes de los pedidos señados, en producción y listos,
+   * del día en que conviene empezar al más lejano. Marca las que están en riesgo (tendrían que
+   * haber empezado y no empezaron), la carga de cada semana de retiro frente a la capacidad (solo
+   * informa) y los períodos no laborables que vienen.
+   */
+  async agendaProduccion(): Promise<AgendaDeProduccion> {
+    const ahora = new Date();
+    const hoy = fechaLocalISO(ahora);
+    const pedidos = await this.consultaBase()
+      .innerJoinAndSelect('pedido.ordenDeProduccion', 'orden')
+      .leftJoinAndSelect('pedido.pisos', 'piso')
+      .leftJoinAndSelect('pedido.detalles', 'detalle')
+      .leftJoinAndSelect('pedido.pagos', 'pago')
+      .andWhere('estado.nombre IN (:...estados)', {
+        estados: [...ESTADOS_DE_LA_AGENDA],
+      })
+      .orderBy('orden.fechaInicioSugerida', 'ASC')
+      .addOrderBy('pedido.fechaEntregaComprometida', 'ASC')
+      .addOrderBy('pedido.numeroPedido', 'ASC')
+      .getMany();
+
+    const ordenes: OrdenDeLaAgenda[] = pedidos.map((pedido) => {
+      const orden = pedido.ordenDeProduccion as NonNullable<
+        Pedido['ordenDeProduccion']
+      >;
+      const estado = pedido.estado.nombre;
+      return {
+        ordenId: orden.id,
+        pedidoId: pedido.id,
+        numero: pedido.numeroPedido,
+        cliente: nombreCompleto(pedido.cliente.persona),
+        telefono: pedido.cliente.persona.telefono,
+        tipoPedidoEtiqueta: ETIQUETAS_TIPO_PEDIDO[pedido.tipoPedido],
+        descripcion: describirPreparacion(pedido),
+        fechaRetiro: pedido.fechaEntregaComprometida,
+        fechaInicioSugerida: orden.fechaInicioSugerida,
+        tiempoEstimadoDias: orden.tiempoEstimadoDias,
+        ajusteManual: orden.ajusteManual,
+        diasDeTrabajo: orden.tiempoEstimadoDias + orden.ajusteManual,
+        ajustable: orden.estado === EstadoOrdenDeProduccion.Pendiente,
+        estado,
+        estadoEtiqueta: ETIQUETAS_ESTADO_PEDIDO[estado],
+        enRiesgo:
+          estado === NombreEstadoPedido.Senado &&
+          orden.fechaInicioSugerida <= hoy,
+        siguienteEstado: siguienteEstado(estado),
+        saldoPendiente: calcularSaldoPendiente(pedido.montoTotal, pedido.pagos),
+      };
+    });
+
+    const [config, periodos] = await Promise.all([
+      this.configuracion.obtener(),
+      this.configuracion.periodosNoLaborablesDesde(hoy),
+    ]);
+    const lunes = [
+      ...new Set(
+        ordenes.map((o) => {
+          const dia = fechaLocalISO(o.fechaRetiro);
+          return sumarDias(dia, 1 - diaDeLaSemana(dia));
+        }),
+      ),
+    ].sort();
+    const semanas = await Promise.all(
+      lunes.map(async (desde) => {
+        const hasta = sumarDias(desde, 6);
+        const cantidad = await this.pedidos.count({
+          where: {
+            estado: { nombre: Not(NombreEstadoPedido.Cancelado) },
+            fechaEntregaComprometida: Between(
+              instanteLocal(desde, '00:00'),
+              new Date(
+                instanteLocal(sumarDias(hasta, 1), '00:00').getTime() - 1,
+              ),
+            ),
+          },
+        });
+        const maximo = config.capacidadMaxSemanal;
+        return {
+          desde,
+          hasta,
+          pedidos: cantidad,
+          capacidadMaxima: maximo,
+          alerta:
+            maximo > 0 &&
+            (cantidad * 100) / maximo >= config.porcentajeAlertaCapacidad,
+        };
+      }),
+    );
+
+    return {
+      hoy,
+      ordenes,
+      semanas,
+      periodosNoLaborables: periodos.map((p) => ({
+        fechaDesde: p.fechaDesde,
+        fechaHasta: p.fechaHasta,
+        motivo: p.motivo,
+      })),
     };
   }
 

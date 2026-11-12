@@ -7,6 +7,7 @@ import { AppModule } from '../src/app.module';
 import { hashearContrasena } from '../src/common/utils/contrasena';
 import { configuracionSeed } from '../src/database/seeds/configuracion.seed';
 import { estadosPedidoSeed } from '../src/database/seeds/estados-pedido.seed';
+import { mediosPagoSeed } from '../src/database/seeds/medios-pago.seed';
 import { Cliente } from '../src/modules/clientes/entities/cliente.entity';
 import { CambioEstadoPedido } from '../src/modules/pedidos-produccion/pedidos/entities/cambio-estado-pedido.entity';
 import {
@@ -17,8 +18,20 @@ import {
   CanalOrigenPedido,
   Pedido,
 } from '../src/modules/pedidos-produccion/pedidos/entities/pedido.entity';
-import { OrdenDeProduccion } from '../src/modules/pedidos-produccion/produccion/entities/orden-de-produccion.entity';
+import {
+  EstadoOrdenDeProduccion,
+  OrdenDeProduccion,
+} from '../src/modules/pedidos-produccion/produccion/entities/orden-de-produccion.entity';
 import { TipoPedido } from '../src/modules/pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import {
+  MedioPago,
+  NombreMedioPago,
+} from '../src/modules/punto-venta/pagos/entities/medio-pago.entity';
+import {
+  EstadoPago,
+  Pago,
+  TipoPago,
+} from '../src/modules/punto-venta/pagos/entities/pago.entity';
 import { Empleado } from '../src/modules/seguridad-acceso/empleados/entities/empleado.entity';
 import { Persona } from '../src/modules/seguridad-acceso/empleados/entities/persona.entity';
 import { Rol } from '../src/modules/seguridad-acceso/empleados/entities/rol.entity';
@@ -28,12 +41,14 @@ import { Usuario } from '../src/modules/seguridad-acceso/empleados/entities/usua
 const APELLIDO = 'Gestionprueba';
 const CLAVE = 'Clave2026';
 const CORREO_EMPLEADO = 'gestion.empleado.e2e@sweetvg.test';
+const CORREO_ADMIN = 'gestion.admin.e2e@sweetvg.test';
 const HORA = 3_600_000;
 
-describe('Modificar y cancelar pedidos desde el panel (e2e)', () => {
+describe('Modificar, cancelar y producir pedidos desde el panel (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let tokenEmpleado: string;
+  let tokenAdmin: string;
   let usuarioEmpleadoId: string;
   let clienteId: string;
   /** Dos retiros posibles para una torta, según el horario de atención. */
@@ -45,7 +60,11 @@ describe('Modificar y cancelar pedidos desde el panel (e2e)', () => {
 
   async function limpiarPedidos() {
     const pedidos = `SELECT "id" FROM "pedido" WHERE "clienteId" IN (${personas})`;
-    for (const tabla of ['cambio_estado_pedido', 'orden_de_produccion']) {
+    for (const tabla of [
+      'pago',
+      'cambio_estado_pedido',
+      'orden_de_produccion',
+    ]) {
       await dataSource.query(
         `DELETE FROM "${tabla}" WHERE "pedidoId" IN (${pedidos})`,
       );
@@ -108,6 +127,29 @@ describe('Modificar y cancelar pedidos desde el panel (e2e)', () => {
     return pedido.id;
   }
 
+  /** Registra un pago ya acreditado del pedido. */
+  async function pagar(pedidoId: string, monto: number, tipo: TipoPago) {
+    await dataSource.getRepository(Pago).save({
+      monto,
+      fechaHora: new Date(),
+      tipo,
+      estado: EstadoPago.Completado,
+      comprobante: null,
+      idOperacionExterno: null,
+      montoRecibido: null,
+      medioPago: await dataSource
+        .getRepository(MedioPago)
+        .findOneByOrFail({ nombre: NombreMedioPago.Efectivo }),
+      pedido: { id: pedidoId },
+    });
+  }
+
+  const avanzar = (id: string, estadoVisto: string) =>
+    http()
+      .post(`/api/pedidos/${id}/avanzar`)
+      .set(como(tokenEmpleado))
+      .send({ estadoVisto });
+
   const modificar = (id: string, datos: Record<string, unknown>) =>
     http().patch(`/api/pedidos/${id}`).set(como(tokenEmpleado)).send(datos);
   const cancelar = (id: string, datos: Record<string, unknown>) =>
@@ -135,6 +177,7 @@ describe('Modificar y cancelar pedidos desde el panel (e2e)', () => {
     dataSource = app.get(DataSource);
     await configuracionSeed.ejecutar(dataSource);
     await estadosPedidoSeed.ejecutar(dataSource);
+    await mediosPagoSeed.ejecutar(dataSource);
 
     await limpiarTodo();
     const rol = await dataSource
@@ -161,6 +204,30 @@ describe('Modificar y cancelar pedidos desde el panel (e2e)', () => {
       await http()
         .post('/api/auth/panel/login')
         .send({ email: CORREO_EMPLEADO, contrasena: CLAVE })
+        .expect(200)
+    ).body.token as string;
+
+    const admin = await dataSource.getRepository(Persona).save({
+      nombre: 'Vane',
+      apellido: APELLIDO,
+      telefono: null,
+      email: CORREO_ADMIN,
+    });
+    await dataSource.getRepository(Usuario).save({
+      persona: admin,
+      rol: await dataSource
+        .getRepository(Rol)
+        .findOneByOrFail({ nombre: 'Administrador' }),
+      contrasena: await hashearContrasena(CLAVE),
+      activo: true,
+    });
+    await dataSource
+      .getRepository(Empleado)
+      .save({ id: admin.id, fechaAlta: '2026-01-01', primerLogin: false });
+    tokenAdmin = (
+      await http()
+        .post('/api/auth/panel/login')
+        .send({ email: CORREO_ADMIN, contrasena: CLAVE })
         .expect(200)
     ).body.token as string;
 
@@ -232,6 +299,10 @@ describe('Modificar y cancelar pedidos desde el panel (e2e)', () => {
         motivoSinModificar: null,
         motivoSinCancelar:
           'Este pedido ya se encuentra en producción y no puede cancelarse.',
+        siguienteEstado: {
+          estado: 'ListoParaEntrega',
+          accion: 'Marcar como listo',
+        },
       });
     });
 
@@ -359,6 +430,152 @@ describe('Modificar y cancelar pedidos desde el panel (e2e)', () => {
         400,
       );
       expect(body.errores.motivo).toBeDefined();
+    });
+  });
+  describe('Gestionar Estado de Producción del Pedido', () => {
+    it('avanza de a un paso, con quién lo hizo, y la orden lo acompaña', async () => {
+      const id = await crearPedido(NombreEstadoPedido.Senado);
+
+      const { body: enProduccion } = await avanzar(id, 'Senado').expect(200);
+      expect(enProduccion.estado).toBe('EnProduccion');
+      expect(enProduccion.acciones.siguienteEstado).toEqual({
+        estado: 'ListoParaEntrega',
+        accion: 'Marcar como listo',
+      });
+      expect(
+        (
+          await dataSource
+            .getRepository(OrdenDeProduccion)
+            .findOneByOrFail({ pedido: { id } })
+        ).estado,
+      ).toBe(EstadoOrdenDeProduccion.EnProduccion);
+
+      const { body: listo } = await avanzar(id, 'EnProduccion').expect(200);
+      expect(listo.estado).toBe('ListoParaEntrega');
+      expect(listo.control.ordenDeProduccion.estado).toBe('Lista');
+
+      const ultimo = await dataSource
+        .getRepository(CambioEstadoPedido)
+        .findOneOrFail({
+          where: { pedido: { id }, estado: { nombre: 'ListoParaEntrega' } },
+          relations: { usuario: true },
+        });
+      expect(ultimo.usuario?.id).toBe(usuarioEmpleadoId);
+    });
+
+    it('no entrega un pedido con saldo pendiente; pagado, sí', async () => {
+      const id = await crearPedido(NombreEstadoPedido.ListoParaEntrega);
+      await pagar(id, 20000, TipoPago.Sena);
+
+      const { body } = await avanzar(id, 'ListoParaEntrega').expect(409);
+      expect(body.erroresGenerales[0]).toMatch(
+        /saldo pendiente de .*20\.000.*Registrá el cobro del saldo/,
+      );
+
+      await pagar(id, 20000, TipoPago.Saldo);
+      const { body: entregado } = await avanzar(id, 'ListoParaEntrega').expect(
+        200,
+      );
+      expect(entregado.estado).toBe('Entregado');
+      expect(entregado.acciones.siguienteEstado).toBeNull();
+    });
+
+    it('un pedido que espera la seña no entra en producción', async () => {
+      const id = await crearPedido(
+        NombreEstadoPedido.PendienteDeSena,
+        null as never,
+      );
+      const { body } = await avanzar(id, 'PendienteDeSena').expect(409);
+      expect(body.erroresGenerales[0]).toMatch(/espera la seña/);
+    });
+
+    it('si otro operador ya lo avanzó, no lo avanza dos veces', async () => {
+      const id = await crearPedido(NombreEstadoPedido.EnProduccion);
+      await avanzar(id, 'Senado').expect(409);
+    });
+  });
+
+  describe('Consultar Agenda de Producción', () => {
+    const agenda = () =>
+      http().get('/api/pedidos/agenda-produccion').set(como(tokenEmpleado));
+
+    it('muestra las órdenes en curso, marca las atrasadas y la carga de la semana', async () => {
+      const atrasado = await crearPedido(NombreEstadoPedido.Senado);
+      await dataSource
+        .getRepository(OrdenDeProduccion)
+        .update(
+          { pedido: { id: atrasado } },
+          { fechaInicioSugerida: '2020-01-01' },
+        );
+      const entregado = await crearPedido(NombreEstadoPedido.Entregado);
+
+      const { body } = await agenda().expect(200);
+      const ids = body.ordenes.map((o: { pedidoId: string }) => o.pedidoId);
+      expect(ids).toContain(atrasado);
+      expect(ids).not.toContain(entregado);
+      const orden = body.ordenes.find(
+        (o: { pedidoId: string }) => o.pedidoId === atrasado,
+      );
+      expect(orden).toMatchObject({
+        cliente: `Rocío ${APELLIDO}`,
+        estado: 'Senado',
+        enRiesgo: true,
+        diasDeTrabajo: 1,
+        ajustable: true,
+        siguienteEstado: {
+          estado: 'EnProduccion',
+          accion: 'Iniciar producción',
+        },
+      });
+      // El retiro de prueba es el sábado 10/05/2031: su semana va del lunes 5 al domingo 11.
+      expect(body.semanas).toContainEqual(
+        expect.objectContaining({ desde: '2031-05-05', hasta: '2031-05-11' }),
+      );
+    });
+
+    it('el Administrador ajusta los días de una orden que no empezó y se recalcula el inicio', async () => {
+      const id = await crearPedido(NombreEstadoPedido.Senado);
+      const orden = await dataSource
+        .getRepository(OrdenDeProduccion)
+        .findOneByOrFail({ pedido: { id } });
+
+      const { body } = await http()
+        .patch(`/api/produccion/ordenes/${orden.id}/ajuste`)
+        .set(como(tokenAdmin))
+        .send({ ajusteManual: 2 })
+        .expect(200);
+      expect(body).toMatchObject({ ajusteManual: 2, tiempoEstimadoDias: 3 });
+      expect(body.fechaInicioSugerida < '2031-05-09').toBe(true);
+    });
+
+    it('un empleado no puede ajustar', async () => {
+      const id = await crearPedido(NombreEstadoPedido.Senado);
+      const orden = await dataSource
+        .getRepository(OrdenDeProduccion)
+        .findOneByOrFail({ pedido: { id } });
+      await http()
+        .patch(`/api/produccion/ordenes/${orden.id}/ajuste`)
+        .set(como(tokenEmpleado))
+        .send({ ajusteManual: 1 })
+        .expect(403);
+    });
+
+    it('no deja una orden sin días ni ajusta una que ya empezó', async () => {
+      const id = await crearPedido(NombreEstadoPedido.Senado);
+      const orden = await dataSource
+        .getRepository(OrdenDeProduccion)
+        .findOneByOrFail({ pedido: { id } });
+      const ajustar = (ajusteManual: number) =>
+        http()
+          .patch(`/api/produccion/ordenes/${orden.id}/ajuste`)
+          .set(como(tokenAdmin))
+          .send({ ajusteManual });
+
+      const { body } = await ajustar(-1).expect(422);
+      expect(body.errores.ajusteManual).toBeDefined();
+
+      await avanzar(id, 'Senado').expect(200);
+      await ajustar(1).expect(409);
     });
   });
 });

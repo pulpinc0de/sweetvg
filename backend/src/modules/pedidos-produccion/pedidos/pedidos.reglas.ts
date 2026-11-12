@@ -80,3 +80,49 @@ export function motivoParaNoCancelar(
       return 'El pedido ya está cancelado.';
   }
 }
+
+/** El paso siguiente del pedido en la cocina y el texto del botón que lo hace. */
+export interface SiguienteEstado {
+  estado: NombreEstadoPedido;
+  accion: string;
+}
+
+/**
+ * Los avances son de a uno y en orden: Señado → En producción → Listo para entrega → Entregado.
+ * Null si el pedido no avanza (todavía espera la seña, o ya terminó).
+ */
+export function siguienteEstado(
+  estado: NombreEstadoPedido,
+): SiguienteEstado | null {
+  switch (estado) {
+    case NombreEstadoPedido.Senado:
+      return {
+        estado: NombreEstadoPedido.EnProduccion,
+        accion: 'Iniciar producción',
+      };
+    case NombreEstadoPedido.EnProduccion:
+      return {
+        estado: NombreEstadoPedido.ListoParaEntrega,
+        accion: 'Marcar como listo',
+      };
+    case NombreEstadoPedido.ListoParaEntrega:
+      return {
+        estado: NombreEstadoPedido.Entregado,
+        accion: 'Confirmar entrega',
+      };
+    default:
+      return null;
+  }
+}
+
+/** Por qué el pedido no puede avanzar de estado (cuando `siguienteEstado` es null). */
+export function motivoParaNoAvanzar(estado: NombreEstadoPedido): string {
+  switch (estado) {
+    case NombreEstadoPedido.PendienteDeSena:
+      return 'El pedido todavía espera la seña: no se puede iniciar la producción hasta que se acredite.';
+    case NombreEstadoPedido.Entregado:
+      return 'El pedido ya fue entregado.';
+    default:
+      return 'El pedido está cancelado.';
+  }
+}

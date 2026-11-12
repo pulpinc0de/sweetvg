@@ -23,7 +23,10 @@ import {
 import { EstimacionCostoTorta } from './entities/estimacion-costo-torta.entity';
 import { CanalOrigenPedido, Pedido } from './entities/pedido.entity';
 import { PisoTorta } from './entities/piso-torta.entity';
-import { calcularFechaLimiteCancelacion } from './pedidos.calculos';
+import {
+  calcularFechaLimiteCancelacion,
+  calcularSaldoPendiente,
+} from './pedidos.calculos';
 
 /** Lo que el negocio suma al precio base de una torta al confirmar la solicitud. */
 export interface DatosDeEstimacion {
@@ -637,6 +640,18 @@ export class PedidosService {
     >,
   ): Promise<void> {
     await manager.getRepository(Pedido).update(pedidoId, cambios);
+  }
+
+  /** Lo que falta pagar del pedido, con los pagos completados hasta ahora. */
+  async saldoPendiente(
+    manager: EntityManager,
+    pedidoId: string,
+  ): Promise<number> {
+    const pedido = await manager.getRepository(Pedido).findOneOrFail({
+      where: { id: pedidoId },
+      relations: { pagos: true },
+    });
+    return calcularSaldoPendiente(pedido.montoTotal, pedido.pagos);
   }
 
   /** El pedido con su fila bloqueada hasta que termine la transacción (evita dos cambios de estado a la vez). */

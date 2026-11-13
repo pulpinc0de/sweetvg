@@ -114,7 +114,7 @@ export class InsumosController {
   configurarUmbrales(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() datos: ConfigurarUmbralesDto,
-  ): Promise<InsumoFicha> {
+  ): Promise<InventarioActualizado> {
     return this.gestion.configurarUmbrales(id, datos);
   }
 

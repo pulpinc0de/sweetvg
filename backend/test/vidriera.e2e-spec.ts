@@ -6,6 +6,8 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { hashearContrasena } from '../src/common/utils/contrasena';
 import { unidadesMedidaSeed } from '../src/database/seeds/unidades-medida.seed';
+import { AlmacenamientoService } from '../src/integraciones/almacenamiento/almacenamiento.service';
+import { CorreoService } from '../src/integraciones/correo/correo.service';
 import { Empleado } from '../src/modules/seguridad-acceso/empleados/entities/empleado.entity';
 import { Persona } from '../src/modules/seguridad-acceso/empleados/entities/persona.entity';
 import {
@@ -63,6 +65,9 @@ describe('Producción y merma de vidriera (e2e)', () => {
     );
     await dataSource.query(
       `DELETE FROM "producto" WHERE "nombre" LIKE '${PREFIJO}%'`,
+    );
+    await dataSource.query(
+      `DELETE FROM "detalle_sdc" WHERE "insumoId" IN (${insumos})`,
     );
     await dataSource.query(
       `DELETE FROM "lote_insumo" WHERE "insumoId" IN (${insumos})`,
@@ -205,6 +210,11 @@ describe('Producción y merma de vidriera (e2e)', () => {
             timeToBlockExpire: 0,
           }),
       })
+      // La cotización automática (MI-02) manda correos: en la prueba no sale nada a internet.
+      .overrideProvider(CorreoService)
+      .useValue({ enviar: () => Promise.resolve() })
+      .overrideProvider(AlmacenamientoService)
+      .useValue({ guardar: () => Promise.resolve() })
       .compile();
     app = modulo.createNestApplication();
     app.setGlobalPrefix('api');

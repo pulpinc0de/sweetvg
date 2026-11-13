@@ -18,6 +18,12 @@ export interface Consumo {
   cantidad: number;
 }
 
+/** Lo que dejó un consumo: los avisos para mostrar y los insumos que cruzaron su mínimo. */
+export interface ResultadoConsumo {
+  avisos: string[];
+  insumosBajoMinimo: string[];
+}
+
 /** Cómo queda un insumo frente a lo que se va a consumir. */
 export interface ConsumoVerificado {
   insumoId: string;
@@ -69,14 +75,14 @@ export class ConsumoInsumosService {
   /**
    * Descuenta los insumos dentro de la transacción en curso, con los lotes bloqueados. Si alguno
    * no alcanza, no descuenta nada e indica cuáles faltan y cuánto. Devuelve los avisos de los
-   * insumos que cruzaron su mínimo.
+   * insumos que cruzaron su mínimo: quien llama pide la cotización después de confirmar.
    */
   async consumir(
     manager: EntityManager,
     consumos: Consumo[],
     usuarioId: string,
     produccion: ProduccionVidriera,
-  ): Promise<string[]> {
+  ): Promise<ResultadoConsumo> {
     const hoy = fechaLocalISO();
     const insumos = new Map(
       (await this.insumos.listarPorIds(consumos.map((c) => c.insumoId))).map(
@@ -110,6 +116,7 @@ export class ConsumoInsumosService {
     }
 
     const avisos: string[] = [];
+    const insumosBajoMinimo: string[] = [];
     const ahora = new Date();
     for (const { insumo, lotes, descuentos, disponible, consumo } of planes) {
       for (const descuento of descuentos) {
@@ -131,8 +138,9 @@ export class ConsumoInsumosService {
       const despues = restarCantidades(disponible, consumo.cantidad);
       if (cruzoElMinimo(disponible, despues, insumo.stockMinimo)) {
         avisos.push(mensajeBajoMinimo(insumo, despues));
+        insumosBajoMinimo.push(insumo.id);
       }
     }
-    return avisos;
+    return { avisos, insumosBajoMinimo };
   }
 }

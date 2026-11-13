@@ -59,3 +59,19 @@ export function cruzoElMinimo(
 ): boolean {
   return stockMinimo !== null && antes >= stockMinimo && despues < stockMinimo;
 }
+
+/**
+ * Al cambiar el mínimo con el mismo stock: cuenta como cruce si el stock no estaba por debajo
+ * del mínimo anterior (o no tenía) y sí queda por debajo del nuevo.
+ */
+export function quedoBajoElNuevoMinimo(
+  stock: number,
+  minimoAnterior: number | null,
+  minimoNuevo: number | null,
+): boolean {
+  return (
+    minimoNuevo !== null &&
+    stock < minimoNuevo &&
+    (minimoAnterior === null || stock >= minimoAnterior)
+  );
+}

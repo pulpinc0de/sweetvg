@@ -7,6 +7,7 @@ import type { Proveedor } from '../proveedores/entities/proveedor.entity';
 import type { ProveedoresService } from '../proveedores/proveedores.service';
 import type { Insumo } from './entities/insumo.entity';
 import type { UnidadMedida } from './entities/unidad-medida.entity';
+import type { AvisosDeStockBajo } from './avisos-stock-bajo';
 import { GestionInsumosService } from './gestion-insumos.service';
 import type { InsumosService } from './insumos.service';
 import type { LotesService } from './lotes.service';
@@ -65,6 +66,7 @@ describe('GestionInsumosService', () => {
   >;
   let recetas: { productosQueUsan: jest.Mock; usosDelInsumo: jest.Mock };
   let servicio: GestionInsumosService;
+  let avisosDeStockBajo: { notificar: jest.Mock };
   const manager = {} as EntityManager;
 
   beforeEach(() => {
@@ -110,6 +112,9 @@ describe('GestionInsumosService', () => {
     const configuracion = {
       obtener: jest.fn().mockResolvedValue({ diasAlertaVencimiento: 15 }),
     };
+    avisosDeStockBajo = {
+      notificar: jest.fn().mockResolvedValue(['Se pidió cotización a Molino.']),
+    };
     servicio = new GestionInsumosService(
       dataSource,
       insumos as unknown as InsumosService,
@@ -118,6 +123,7 @@ describe('GestionInsumosService', () => {
       configuracion as unknown as ConfiguracionService,
       recetas as unknown as RecetasService,
       productos as unknown as ProductosService,
+      avisosDeStockBajo as unknown as AvisosDeStockBajo,
     );
   });
 
@@ -314,6 +320,41 @@ describe('GestionInsumosService', () => {
         ErrorDeNegocio,
       );
       expect(insumos.cambiarActivo).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('configurar umbrales', () => {
+    it('si el nuevo mínimo queda por encima del stock, avisa y pide cotización', async () => {
+      insumos.buscarPorId.mockResolvedValue(
+        crearInsumo({ stockMinimo: 1, stockMaximo: 5 }),
+      );
+      lotes.stockPorInsumo.mockResolvedValue(new Map([['i1', 2]]));
+
+      const resultado = await servicio.configurarUmbrales('i1', {
+        stockMinimo: 3,
+        stockMaximo: 10,
+      });
+
+      expect(avisosDeStockBajo.notificar).toHaveBeenCalledWith(['i1']);
+      expect(resultado.avisos).toEqual([
+        'Harina quedó por debajo de su nuevo stock mínimo (hay 2 kg; el mínimo es 3 kg).',
+        'Se pidió cotización a Molino.',
+      ]);
+    });
+
+    it('si ya estaba por debajo del mínimo anterior, no vuelve a pedir', async () => {
+      insumos.buscarPorId.mockResolvedValue(
+        crearInsumo({ stockMinimo: 3, stockMaximo: 10 }),
+      );
+      lotes.stockPorInsumo.mockResolvedValue(new Map([['i1', 2]]));
+
+      const resultado = await servicio.configurarUmbrales('i1', {
+        stockMinimo: 4,
+        stockMaximo: 10,
+      });
+
+      expect(avisosDeStockBajo.notificar).not.toHaveBeenCalled();
+      expect(resultado.avisos).toEqual([]);
     });
   });
 });

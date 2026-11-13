@@ -6,6 +6,8 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { hashearContrasena } from '../src/common/utils/contrasena';
 import { unidadesMedidaSeed } from '../src/database/seeds/unidades-medida.seed';
+import { AlmacenamientoService } from '../src/integraciones/almacenamiento/almacenamiento.service';
+import { CorreoService } from '../src/integraciones/correo/correo.service';
 import { Empleado } from '../src/modules/seguridad-acceso/empleados/entities/empleado.entity';
 import { Persona } from '../src/modules/seguridad-acceso/empleados/entities/persona.entity';
 import {
@@ -41,6 +43,11 @@ describe('Proveedores e insumos (e2e)', () => {
   const personas = `SELECT "id" FROM "persona" WHERE "apellido" = '${APELLIDO}'`;
 
   async function limpiarDeposito() {
+    // Configurar un mínimo mayor que el stock pide cotización (MI-02): se borran primero.
+    await dataSource.query(
+      `DELETE FROM "solicitud_cotizacion" WHERE "proveedorId" IN (SELECT "id" FROM "proveedor" WHERE "nombre" LIKE $1)`,
+      [`${PREFIJO}%`],
+    );
     await dataSource.query(`DELETE FROM "insumo" WHERE "nombre" LIKE $1`, [
       `${PREFIJO}%`,
     ]);
@@ -131,6 +138,11 @@ describe('Proveedores e insumos (e2e)', () => {
             timeToBlockExpire: 0,
           }),
       })
+      // La cotización automática (MI-02) manda correos: en la prueba no sale nada a internet.
+      .overrideProvider(CorreoService)
+      .useValue({ enviar: () => Promise.resolve() })
+      .overrideProvider(AlmacenamientoService)
+      .useValue({ guardar: () => Promise.resolve() })
       .compile();
     app = modulo.createNestApplication();
     app.setGlobalPrefix('api');

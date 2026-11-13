@@ -6,6 +6,7 @@ import { ProductosModule } from '../productos/productos.module';
 import { ProveedoresModule } from '../proveedores/proveedores.module';
 import { RecetasModule } from '../recetas/recetas.module';
 import { AvisosDePrecioInsumo } from './avisos-precio-insumo';
+import { AvisosDeStockBajo } from './avisos-stock-bajo';
 import { ConsumoInsumosService } from './consumo-insumos.service';
 import { Insumo } from './entities/insumo.entity';
 import { LoteInsumo } from './entities/lote-insumo.entity';
@@ -41,6 +42,7 @@ import { VencimientosService } from './vencimientos.service';
     MovimientosInsumoService,
     VencimientosService,
     AvisosDePrecioInsumo,
+    AvisosDeStockBajo,
     ConsumoInsumosService,
   ],
   exports: [
@@ -49,6 +51,7 @@ import { VencimientosService } from './vencimientos.service';
     LotesService,
     VencimientosService,
     AvisosDePrecioInsumo,
+    AvisosDeStockBajo,
   ],
 })
 export class InsumosModule {}

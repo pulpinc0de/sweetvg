@@ -7,6 +7,11 @@ import { AppModule } from '../src/app.module';
 import { hashearContrasena } from '../src/common/utils/contrasena';
 import { fechaLocalISO, sumarDias } from '../src/common/utils/fechas';
 import { unidadesMedidaSeed } from '../src/database/seeds/unidades-medida.seed';
+import { AlmacenamientoService } from '../src/integraciones/almacenamiento/almacenamiento.service';
+import {
+  CorreoService,
+  type MensajeCorreo,
+} from '../src/integraciones/correo/correo.service';
 import { VencimientosService } from '../src/modules/inventario-catalogo/insumos/vencimientos.service';
 import { Empleado } from '../src/modules/seguridad-acceso/empleados/entities/empleado.entity';
 import { Persona } from '../src/modules/seguridad-acceso/empleados/entities/persona.entity';
@@ -31,6 +36,8 @@ describe('Lotes y movimientos de insumos (e2e)', () => {
   let tokenAdmin: string;
   let kiloId: string;
   let litroId: string;
+  /** Los correos no salen: se guardan acá para revisarlos. */
+  const correos: MensajeCorreo[] = [];
   const hoy = fechaLocalISO();
   const enDias = (dias: number) => sumarDias(hoy, dias);
 
@@ -40,6 +47,12 @@ describe('Lotes y movimientos de insumos (e2e)', () => {
   const deLaPrueba = `SELECT "id" FROM "insumo" WHERE "nombre" LIKE '${PREFIJO}%'`;
 
   async function limpiarDeposito() {
+    await dataSource.query(
+      `DELETE FROM "detalle_sdc" WHERE "insumoId" IN (${deLaPrueba})`,
+    );
+    await dataSource.query(
+      `DELETE FROM "solicitud_cotizacion" WHERE "proveedorId" IN (SELECT "id" FROM "proveedor" WHERE "nombre" LIKE '${PREFIJO}%')`,
+    );
     const lotes = `SELECT "id" FROM "lote_insumo" WHERE "insumoId" IN (${deLaPrueba})`;
     await dataSource.query(
       `DELETE FROM "movimiento_insumo" WHERE "loteId" IN (${lotes})`,
@@ -153,6 +166,20 @@ describe('Lotes y movimientos de insumos (e2e)', () => {
             timeToBlockExpire: 0,
           }),
       })
+      // MI-02 manda correos y guarda PDF: en la prueba no sale nada a internet.
+      .overrideProvider(CorreoService)
+      .useValue({
+        enviar: (mensaje: MensajeCorreo) => {
+          correos.push(mensaje);
+          return Promise.resolve();
+        },
+      })
+      .overrideProvider(AlmacenamientoService)
+      .useValue({
+        guardar: () => Promise.resolve(),
+        urlFirmada: () => Promise.resolve('https://almacenamiento.test/x'),
+        eliminar: () => Promise.resolve(),
+      })
       .compile();
     app = modulo.createNestApplication();
     app.setGlobalPrefix('api');
@@ -172,11 +199,17 @@ describe('Lotes y movimientos de insumos (e2e)', () => {
   }, 60_000);
 
   afterAll(async () => {
+    await dataSource.query(
+      `UPDATE "configuracion_sistema" SET "cotizacionAutomaticaActiva" = true`,
+    );
     await limpiarTodo();
     await app.close();
   });
 
-  beforeEach(() => limpiarDeposito());
+  beforeEach(async () => {
+    correos.length = 0;
+    await limpiarDeposito();
+  });
 
   describe('Registrar Entrada de Lote', () => {
     it('el empleado ingresa un lote: suma stock, fija el precio vigente y queda en el historial', async () => {
@@ -369,8 +402,10 @@ describe('Lotes y movimientos de insumos (e2e)', () => {
         tipoMovimiento: 'EgresoConsumo',
         cantidad: 4,
       }).expect(201);
-      expect(primera.avisos).toHaveLength(1);
-      expect(primera.avisos[0]).toContain('por debajo de su stock mínimo');
+      expect(primera.avisos).toEqual([
+        expect.stringContaining('por debajo de su stock mínimo'),
+        `No se pudo pedir cotización de ${PREFIJO} Harina: no tiene proveedor principal.`,
+      ]);
 
       const { body: segunda } = await salida(id, {
         tipoMovimiento: 'EgresoConsumo',
@@ -523,6 +558,127 @@ describe('Lotes y movimientos de insumos (e2e)', () => {
         [lote],
       );
       expect(estado).toBe('Vencido');
+    });
+  });
+
+  describe('solicitudes de cotización automáticas (MI-02)', () => {
+    const CORREO_PROVEEDOR = 'lotes.cotiza.e2e@sweetvg.test';
+
+    async function insumoConProveedor(datos: Record<string, unknown> = {}) {
+      const { body: proveedor } = await http()
+        .post('/api/proveedores')
+        .set(como(tokenAdmin))
+        .send({
+          nombre: `${PREFIJO} Distribuidora`,
+          contacto: 'Ana',
+          email: CORREO_PROVEEDOR,
+          telefono: '3751000002',
+        })
+        .expect(201);
+      return crearInsumo({
+        esPerecedero: false,
+        stockMinimo: 20,
+        stockMaximo: 100,
+        proveedorPrincipalId: proveedor.id,
+        ...datos,
+      });
+    }
+
+    const solicitudes = () =>
+      dataSource.query(
+        `SELECT s."numeroSdc", s."estado", s."emailDestino", s."rutaPdf", d."cantidadSolicitada"
+         FROM "solicitud_cotizacion" s JOIN "detalle_sdc" d ON d."solicitudId" = s."id"
+         WHERE d."insumoId" IN (${deLaPrueba})`,
+      );
+
+    it('al cruzar el mínimo pide al proveedor lo que falta hasta el máximo, con el PDF adjunto (CP-07 caso 1)', async () => {
+      const id = await insumoConProveedor();
+      await entrada(id, { cantidad: 25, precioUnitario: 10 }).expect(201);
+
+      const { body } = await salida(id, {
+        tipoMovimiento: 'EgresoConsumo',
+        cantidad: 10,
+      }).expect(201);
+
+      const [solicitud] = await solicitudes();
+      expect(solicitud).toMatchObject({
+        estado: 'Enviada',
+        emailDestino: CORREO_PROVEEDOR,
+        cantidadSolicitada: '85.000',
+      });
+      expect(body.avisos[1]).toBe(
+        `Se pidió cotización a ${PREFIJO} Distribuidora (solicitud N° ${solicitud.numeroSdc}): ${PREFIJO} Harina 85 kg.`,
+      );
+      const alProveedor = correos.find((c) => c.para === CORREO_PROVEEDOR)!;
+      expect(
+        alProveedor.adjuntos?.[0].contenido.subarray(0, 5).toString(),
+      ).toBe('%PDF-');
+      // Mientras siga por debajo, otra salida no vuelve a pedir.
+      await salida(id, { tipoMovimiento: 'EgresoConsumo', cantidad: 1 }).expect(
+        201,
+      );
+      expect(await solicitudes()).toHaveLength(1);
+    });
+
+    it('desactivada, avisa el stock bajo pero no pide cotización (CP-07 caso 5)', async () => {
+      await http()
+        .patch('/api/configuracion/cotizacion-automatica')
+        .set(como(tokenAdmin))
+        .send({ activa: false })
+        .expect(200, { activa: false });
+      try {
+        const id = await insumoConProveedor();
+        await entrada(id, { cantidad: 25, precioUnitario: 10 }).expect(201);
+        const { body } = await salida(id, {
+          tipoMovimiento: 'EgresoConsumo',
+          cantidad: 10,
+        }).expect(201);
+        expect(body.avisos[1]).toContain('está desactivada');
+        expect(await solicitudes()).toEqual([]);
+        expect(correos).toEqual([]);
+      } finally {
+        await http()
+          .patch('/api/configuracion/cotizacion-automatica')
+          .set(como(tokenAdmin))
+          .send({ activa: true })
+          .expect(200);
+      }
+    });
+
+    it('el empleado no puede apagar la cotización automática', async () => {
+      await http()
+        .patch('/api/configuracion/cotizacion-automatica')
+        .set(como(tokenEmpleado))
+        .send({ activa: false })
+        .expect(403);
+    });
+
+    it('subir el mínimo por encima del stock también pide cotización', async () => {
+      const id = await insumoConProveedor();
+      await entrada(id, { cantidad: 25, precioUnitario: 10 }).expect(201);
+
+      const { body } = await http()
+        .patch(`/api/insumos/${id}/umbrales`)
+        .set(como(tokenAdmin))
+        .send({ stockMinimo: 30, stockMaximo: 100 })
+        .expect(200);
+
+      expect(body.avisos[0]).toContain('por debajo de su nuevo stock mínimo');
+      expect(await solicitudes()).toMatchObject([
+        { cantidadSolicitada: '75.000' },
+      ]);
+    });
+
+    it('si un lote vence y deja el stock bajo el mínimo, pide cotización (CP-07 caso 6)', async () => {
+      const id = await insumoConProveedor();
+      await entrada(id, { cantidad: 13, precioUnitario: 10 }).expect(201);
+      await crearLoteVencido(id, 12);
+
+      await app.get(VencimientosService).marcarLotesVencidos();
+
+      expect(await solicitudes()).toMatchObject([
+        { cantidadSolicitada: '87.000' },
+      ]);
     });
   });
 });

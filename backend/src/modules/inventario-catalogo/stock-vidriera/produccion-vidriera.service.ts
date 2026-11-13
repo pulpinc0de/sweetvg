@@ -5,6 +5,7 @@ import {
   ErrorDeNegocio,
 } from '../../../common/errores/excepciones';
 import type { Usuario } from '../../seguridad-acceso/empleados/entities/usuario.entity';
+import { AvisosDeStockBajo } from '../insumos/avisos-stock-bajo';
 import {
   type Consumo,
   ConsumoInsumosService,
@@ -67,6 +68,7 @@ export class ProduccionVidrieraService {
     private readonly recetas: RecetasService,
     private readonly stock: StockVidrieraService,
     private readonly consumo: ConsumoInsumosService,
+    private readonly avisosDeStockBajo: AvisosDeStockBajo,
   ) {}
 
   /** Productos activos de vidriera que se elaboran con receta, que coinciden con el texto. */
@@ -116,7 +118,7 @@ export class ProduccionVidrieraService {
   ): Promise<ProduccionRegistrada> {
     const { producto, escala } = await this.cargar(datos);
     const unidades = escala.unidadesRinde * datos.cantidadEscalas;
-    const avisos = await this.dataSource.transaction(async (manager) => {
+    const consumido = await this.dataSource.transaction(async (manager) => {
       const produccion = await manager.getRepository(ProduccionVidriera).save({
         fechaHora: new Date(),
         cantidadEscalas: datos.cantidadEscalas,
@@ -124,15 +126,20 @@ export class ProduccionVidrieraService {
         escala,
         usuario: { id: usuarioId } as Usuario,
       });
-      const avisosDeInsumos = await this.consumo.consumir(
+      const resultado = await this.consumo.consumir(
         manager,
         consumosDeLaEscala(escala, datos.cantidadEscalas),
         usuarioId,
         produccion,
       );
       await this.stock.reponer(manager, [{ producto, unidades }]);
-      return avisosDeInsumos;
+      return resultado;
     });
+    // Con la producción ya guardada se pide cotización por los insumos que quedaron bajos (MI-02).
+    const avisos = [
+      ...consumido.avisos,
+      ...(await this.avisosDeStockBajo.notificar(consumido.insumosBajoMinimo)),
+    ];
     const stockNuevo =
       (await this.stock.unidadesDisponibles([producto])).get(producto.id) ?? 0;
     return {

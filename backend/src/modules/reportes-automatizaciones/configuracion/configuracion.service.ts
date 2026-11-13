@@ -47,6 +47,14 @@ export class ConfiguracionService {
     return this.obtener();
   }
 
+  /** Prende o apaga la cotización automática a proveedores (MI-02). */
+  async cambiarCotizacionAutomatica(activa: boolean): Promise<boolean> {
+    await this.configuracion.update(ID_CONFIGURACION, {
+      cotizacionAutomaticaActiva: activa,
+    });
+    return (await this.obtener()).cotizacionAutomaticaActiva;
+  }
+
   /** Los tramos de atención, por día de la semana y hora. */
   horariosDeAtencion(): Promise<HorarioAtencion[]> {
     return this.horarios.find({

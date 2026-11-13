@@ -10,6 +10,7 @@ import type { Proveedor } from '../proveedores/entities/proveedor.entity';
 import { PreciosService } from '../precios/precios.service';
 import { ProveedoresService } from '../proveedores/proveedores.service';
 import { AvisosDePrecioInsumo } from './avisos-precio-insumo';
+import { AvisosDeStockBajo } from './avisos-stock-bajo';
 import { repartirFEFO, restarCantidades, sumarCantidades } from './cantidades';
 import type { RegistrarEntradaLoteDto } from './dto/registrar-entrada-lote.dto';
 import type { RegistrarMovimientoDto } from './dto/registrar-movimiento.dto';
@@ -52,6 +53,7 @@ export class MovimientosInsumoService {
     private readonly gestion: GestionInsumosService,
     private readonly precios: PreciosService,
     private readonly avisosDePrecio: AvisosDePrecioInsumo,
+    private readonly avisosDeStockBajo: AvisosDeStockBajo,
   ) {}
 
   /**
@@ -123,7 +125,7 @@ export class MovimientosInsumoService {
   /**
    * Registra una salida. El consumo y el desperdicio descuentan de los lotes vigentes que vencen
    * primero (FEFO) sin tocar los vencidos; la baja por vencimiento da de baja el saldo de un lote
-   * vencido. Si el stock cruza el mínimo hacia abajo, se avisa.
+   * vencido. Si el stock cruza el mínimo hacia abajo, se avisa y se pide cotización (MI-02).
    */
   async registrarMovimiento(
     insumoId: string,
@@ -228,6 +230,10 @@ export class MovimientosInsumoService {
         ? [mensajeBajoMinimo(completo!, stockDespues)]
         : [];
     });
+    // La cotización se pide con el movimiento ya guardado: si falla, el movimiento queda.
+    if (avisos.length > 0) {
+      avisos.push(...(await this.avisosDeStockBajo.notificar([insumoId])));
+    }
     return { ...(await this.gestion.ficha(insumoId)), avisos };
   }
 

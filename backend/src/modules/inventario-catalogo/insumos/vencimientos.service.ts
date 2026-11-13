@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { fechaLocalISO, sumarDias } from '../../../common/utils/fechas';
 import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import {
@@ -9,7 +9,10 @@ import type {
   LotePorVencer,
   ResumenVencimientos,
 } from './dto/respuesta-insumo.dto';
-import { diasEntre } from './inventario.calculos';
+import { AvisosDeStockBajo } from './avisos-stock-bajo';
+import { sumarCantidades } from './cantidades';
+import { InsumosService } from './insumos.service';
+import { cruzoElMinimo, diasEntre } from './inventario.calculos';
 import { LotesService } from './lotes.service';
 
 /**
@@ -18,9 +21,13 @@ import { LotesService } from './lotes.service';
  */
 @Injectable()
 export class VencimientosService {
+  private readonly logger = new Logger(VencimientosService.name);
+
   constructor(
     private readonly lotes: LotesService,
     private readonly configuracion: ConfiguracionService,
+    private readonly insumos: InsumosService,
+    private readonly avisosDeStockBajo: AvisosDeStockBajo,
   ) {}
 
   /** Lotes con saldo vencidos o que vencen dentro de los días de alerta, del más cercano al más lejano. */
@@ -68,8 +75,31 @@ export class VencimientosService {
   }
 
   /** Proceso automático: pasa a "Vencido" los lotes vigentes cuya fecha ya pasó. */
-  marcarLotesVencidos(): Promise<number> {
-    return this.lotes.marcarVencidos(fechaLocalISO());
+  async marcarLotesVencidos(): Promise<number> {
+    const hoy = fechaLocalISO();
+    const { cantidad, saldoPorInsumo } = await this.lotes.marcarVencidos(hoy);
+    const ids = [...saldoPorInsumo.keys()];
+    if (ids.length === 0) return cantidad;
+
+    // Si lo que venció dejó a un insumo por debajo de su mínimo, también es un cruce (MI-02).
+    const [insumos, stock] = await Promise.all([
+      this.insumos.listarPorIds(ids),
+      this.lotes.stockPorInsumo(ids, hoy),
+    ]);
+    const cruzaron = insumos
+      .filter((insumo) => {
+        const ahora = stock.get(insumo.id) ?? 0;
+        const antes = sumarCantidades([
+          ahora,
+          saldoPorInsumo.get(insumo.id) ?? 0,
+        ]);
+        return insumo.activo && cruzoElMinimo(antes, ahora, insumo.stockMinimo);
+      })
+      .map((insumo) => insumo.id);
+    for (const aviso of await this.avisosDeStockBajo.notificar(cruzaron)) {
+      this.logger.log(aviso);
+    }
+    return cantidad;
   }
 
   private async periodo() {

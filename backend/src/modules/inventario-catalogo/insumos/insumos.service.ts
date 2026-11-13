@@ -50,6 +50,16 @@ export class InsumosService {
     });
   }
 
+  /** Con su unidad y su proveedor principal: lo que hace falta para pedir cotización (MI-02). */
+  listarConProveedor(ids: string[]): Promise<Insumo[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return this.insumos.find({
+      where: { id: In(ids) },
+      relations: { unidadMedida: true, proveedorPrincipal: true },
+      order: { nombre: 'ASC' },
+    });
+  }
+
   /** El nombre se compara sin distinguir mayúsculas: "Harina" y "harina" son el mismo. */
   buscarPorNombre(nombre: string): Promise<Insumo | null> {
     return this.insumos

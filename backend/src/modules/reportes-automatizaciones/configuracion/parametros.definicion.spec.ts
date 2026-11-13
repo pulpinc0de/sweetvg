@@ -8,11 +8,13 @@ import {
 } from './parametros.definicion';
 
 describe('Definición de los parámetros del sistema', () => {
-  it('describe cada columna de la configuración (salvo el identificador) y ninguna de más', () => {
+  it('describe cada columna numérica de la configuración y ninguna de más', () => {
     const columnas = getMetadataArgsStorage()
       .columns.filter((c) => c.target === ConfiguracionSistema)
       .map((c) => c.propertyName)
-      .filter((nombre) => nombre !== 'id');
+      .filter(
+        (nombre) => nombre !== 'id' && nombre !== 'cotizacionAutomaticaActiva',
+      );
 
     expect(DEFINICIONES_PARAMETROS.map((d) => d.clave).sort()).toEqual(
       columnas.sort(),

@@ -27,6 +27,7 @@ import type {
   InsumoFicha,
   InsumoReactivado,
   InsumoResumen,
+  InventarioActualizado,
   LoteDeInsumo,
   RecetaQueLoUsa,
   ResumenStockBajo,
@@ -36,8 +37,13 @@ import type { Insumo } from './entities/insumo.entity';
 import type { DetalleReceta } from '../recetas/entities/detalle-receta.entity';
 import type { LoteInsumo } from './entities/lote-insumo.entity';
 import type { UnidadMedida } from './entities/unidad-medida.entity';
+import { AvisosDeStockBajo } from './avisos-stock-bajo';
 import { InsumosService } from './insumos.service';
-import { semaforoDelStock, situacionDelLote } from './inventario.calculos';
+import {
+  quedoBajoElNuevoMinimo,
+  semaforoDelStock,
+  situacionDelLote,
+} from './inventario.calculos';
 import { LotesService } from './lotes.service';
 
 const MENSAJE_YA_DADO_DE_BAJA = 'El insumo ya está dado de baja.';
@@ -82,6 +88,7 @@ export class GestionInsumosService {
     private readonly configuracion: ConfiguracionService,
     private readonly recetas: RecetasService,
     private readonly productos: ProductosService,
+    private readonly avisosDeStockBajo: AvisosDeStockBajo,
   ) {}
 
   async unidades(): Promise<UnidadMedidaOpcion[]> {
@@ -307,17 +314,32 @@ export class GestionInsumosService {
     return this.ficha(id);
   }
 
+  /**
+   * Si el nuevo mínimo queda por encima del stock actual (y antes no estaba por debajo), es un
+   * cruce del mínimo: se avisa y se pide cotización (MI-02).
+   */
   async configurarUmbrales(
     id: string,
     datos: ConfigurarUmbralesDto,
-  ): Promise<InsumoFicha> {
-    await this.cargarActivo(id);
+  ): Promise<InventarioActualizado> {
+    const insumo = await this.cargarActivo(id);
     validarUmbrales(datos.stockMinimo, datos.stockMaximo);
     await this.insumos.actualizar(id, {
       stockMinimo: datos.stockMinimo,
       stockMaximo: datos.stockMaximo,
     });
-    return this.ficha(id);
+    const stock =
+      (await this.lotes.stockPorInsumo([id], fechaLocalISO())).get(id) ?? 0;
+    const avisos: string[] = [];
+    if (quedoBajoElNuevoMinimo(stock, insumo.stockMinimo, datos.stockMinimo)) {
+      avisos.push(
+        `${insumo.nombre} quedó por debajo de su nuevo stock mínimo ` +
+          `(hay ${stock} ${insumo.unidadMedida.sigla}; el mínimo es ` +
+          `${datos.stockMinimo} ${insumo.unidadMedida.sigla}).`,
+        ...(await this.avisosDeStockBajo.notificar([id])),
+      );
+    }
+    return { ...(await this.ficha(id)), avisos };
   }
 
   /** Baja lógica: no se usa en recetas nuevas ni se registran lotes. Su historial queda. */

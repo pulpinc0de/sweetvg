@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type EntityManager, Repository } from 'typeorm';
+import { sumarCantidades } from './cantidades';
 import { EstadoLote, LoteInsumo } from './entities/lote-insumo.entity';
 import { MovimientoInsumo } from './entities/movimiento-insumo.entity';
 
@@ -220,14 +221,35 @@ export class LotesService {
   }
 
   /** Marca como vencidos los lotes vigentes cuya fecha ya pasó. Devuelve cuántos marcó. */
-  async marcarVencidos(hoy: string): Promise<number> {
+  /**
+   * Marca como vencidos los lotes vigentes cuya fecha pasó. Devuelve cuántos marcó y, por insumo,
+   * el saldo que tenían: es lo que el stock acaba de perder por el vencimiento.
+   */
+  async marcarVencidos(
+    hoy: string,
+  ): Promise<{ cantidad: number; saldoPorInsumo: Map<string, number> }> {
     const resultado = await this.lotes
       .createQueryBuilder()
       .update()
       .set({ estado: EstadoLote.Vencido })
       .where('estado = :vigente', { vigente: EstadoLote.Vigente })
       .andWhere('"fechaVencimiento" < :hoy', { hoy })
+      .returning('"insumoId", "cantidadRestante"')
       .execute();
-    return resultado.affected ?? 0;
+    const filas = (resultado.raw ?? []) as {
+      insumoId: string;
+      cantidadRestante: string;
+    }[];
+    const saldoPorInsumo = new Map<string, number>();
+    for (const fila of filas) {
+      saldoPorInsumo.set(
+        fila.insumoId,
+        sumarCantidades([
+          saldoPorInsumo.get(fila.insumoId) ?? 0,
+          Number(fila.cantidadRestante),
+        ]),
+      );
+    }
+    return { cantidad: filas.length, saldoPorInsumo };
   }
 }

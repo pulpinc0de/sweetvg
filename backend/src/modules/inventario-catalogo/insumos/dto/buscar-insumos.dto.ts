@@ -1,5 +1,6 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -28,6 +29,14 @@ export class BuscarInsumosDto {
   @IsOptional()
   @IsIn(Object.values(EstadoInsumo))
   estado?: EstadoInsumo;
+
+  /** Solo los que están por debajo de su stock mínimo. */
+  @IsOptional()
+  @Transform(
+    ({ value }: { value: unknown }) => value === 'true' || value === true,
+  )
+  @IsBoolean()
+  bajoStock?: boolean;
 
   @IsOptional()
   @Type(() => Number)

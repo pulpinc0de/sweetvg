@@ -29,6 +29,7 @@ import type {
   InsumoResumen,
   LoteDeInsumo,
   RecetaQueLoUsa,
+  ResumenStockBajo,
   UnidadMedidaOpcion,
 } from './dto/respuesta-insumo.dto';
 import type { Insumo } from './entities/insumo.entity';
@@ -110,6 +111,7 @@ export class GestionInsumosService {
   async buscar(filtros: BuscarInsumosDto): Promise<Pagina<InsumoResumen>> {
     const pagina = filtros.pagina ?? 1;
     const limite = filtros.limite ?? LIMITE_POR_DEFECTO;
+    if (filtros.bajoStock) return this.buscarBajoStock(filtros, pagina, limite);
     const { filas, total } = await this.insumos.buscar({
       texto: filtros.busqueda,
       activo:
@@ -129,6 +131,53 @@ export class GestionInsumosService {
       pagina,
       limite,
     };
+  }
+
+  /**
+   * El stock se calcula con los lotes, así que "bajo el mínimo" no se puede filtrar en la base:
+   * se calcula para los insumos que coinciden con la búsqueda y se pagina después.
+   */
+  private async buscarBajoStock(
+    filtros: BuscarInsumosDto,
+    pagina: number,
+    limite: number,
+  ): Promise<Pagina<InsumoResumen>> {
+    const bajos = await this.bajoMinimo(filtros.busqueda, filtros.estado);
+    const desde = (pagina - 1) * limite;
+    return {
+      items: bajos.slice(desde, desde + limite),
+      total: bajos.length,
+      pagina,
+      limite,
+    };
+  }
+
+  /** Cuántos insumos activos están por debajo de su mínimo, para el aviso del panel. */
+  async resumenStockBajo(): Promise<ResumenStockBajo> {
+    const bajos = await this.bajoMinimo(undefined, EstadoInsumo.Activo);
+    return {
+      bajoMinimo: bajos.length,
+      nombres: bajos.slice(0, 5).map((i) => i.nombre),
+    };
+  }
+
+  private async bajoMinimo(
+    texto: string | undefined,
+    estado: BuscarInsumosDto['estado'],
+  ): Promise<InsumoResumen[]> {
+    const { filas } = await this.insumos.buscar({
+      texto,
+      activo: estado === undefined ? undefined : estado === EstadoInsumo.Activo,
+      pagina: 1,
+      limite: MAXIMO_EXISTENCIAS,
+    });
+    const stock = await this.lotes.stockPorInsumo(
+      filas.map((i) => i.id),
+      fechaLocalISO(),
+    );
+    return filas
+      .map((i) => aResumen(i, stock.get(i.id) ?? 0))
+      .filter((i) => i.stockMinimo !== null && i.stockActual < i.stockMinimo);
   }
 
   async ficha(id: string): Promise<InsumoFicha> {

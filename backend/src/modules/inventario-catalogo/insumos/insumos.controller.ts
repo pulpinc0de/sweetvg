@@ -28,6 +28,7 @@ import type {
   InsumoFicha,
   InventarioActualizado,
   LotePorVencer,
+  ResumenStockBajo,
   ResumenVencimientos,
   InsumoReactivado,
   InsumoResumen,
@@ -62,6 +63,12 @@ export class InsumosController {
     @Query() filtros: ConsultarExistenciasDto,
   ): Promise<ExistenciaInsumo[]> {
     return this.gestion.existencias(filtros);
+  }
+
+  /** Para el aviso del inicio del panel: insumos por debajo de su mínimo. */
+  @Get('resumen-stock-bajo')
+  resumenStockBajo(): Promise<ResumenStockBajo> {
+    return this.gestion.resumenStockBajo();
   }
 
   @Get('lotes/por-vencer')

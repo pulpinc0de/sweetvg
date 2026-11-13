@@ -95,6 +95,13 @@ export interface LotePorVencer {
   cantidadRestante: number;
 }
 
+/** Cuántos insumos están por debajo de su mínimo, para el aviso del inicio del panel. */
+export interface ResumenStockBajo {
+  bajoMinimo: number;
+  /** Los primeros nombres, para mostrar en el aviso. */
+  nombres: string[];
+}
+
 /** Cuántos lotes requieren atención, para el aviso del inicio del panel. */
 export interface ResumenVencimientos {
   porVencer: number;

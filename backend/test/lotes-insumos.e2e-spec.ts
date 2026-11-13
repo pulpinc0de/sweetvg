@@ -496,6 +496,21 @@ describe('Lotes y movimientos de insumos (e2e)', () => {
         .get('/api/stock-vidriera/existencias')
         .set(como(tokenEmpleado))
         .expect(200);
+
+      // Filtro de bajo stock en Insumos y aviso del inicio del panel.
+      const { body: bajos } = await http()
+        .get('/api/insumos')
+        .query({ busqueda: PREFIJO, bajoStock: 'true' })
+        .set(como(tokenEmpleado))
+        .expect(200);
+      expect(bajos.items.map((i: { nombre: string }) => i.nombre)).toEqual([
+        `${PREFIJO} B rojo`,
+      ]);
+      const { body: resumen } = await http()
+        .get('/api/insumos/resumen-stock-bajo')
+        .set(como(tokenEmpleado))
+        .expect(200);
+      expect(resumen.nombres).toContain(`${PREFIJO} B rojo`);
     });
 
     it('el proceso automático marca como vencidos los lotes cuya fecha pasó', async () => {

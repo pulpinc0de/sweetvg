@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, type EntityManager, Repository } from 'typeorm';
+import { Brackets, type EntityManager, In, Repository } from 'typeorm';
 import {
   escaparBusqueda,
   registrosASaltear,
@@ -38,6 +38,15 @@ export class InsumosService {
     return this.insumos.findOne({
       where: { id },
       relations: { unidadMedida: true, proveedorPrincipal: true },
+    });
+  }
+
+  /** Los insumos dados, con su unidad. */
+  listarPorIds(ids: string[]): Promise<Insumo[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return this.insumos.find({
+      where: { id: In(ids) },
+      relations: { unidadMedida: true },
     });
   }
 

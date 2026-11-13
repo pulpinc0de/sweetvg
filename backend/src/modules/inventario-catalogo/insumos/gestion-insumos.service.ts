@@ -11,7 +11,9 @@ import {
 } from '../../../common/utils/paginacion';
 import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import type { Proveedor } from '../proveedores/entities/proveedor.entity';
+import { ProductosService } from '../productos/productos.service';
 import { ProveedoresService } from '../proveedores/proveedores.service';
+import { RecetasService } from '../recetas/recetas.service';
 import { EstadoInsumo, type BuscarInsumosDto } from './dto/buscar-insumos.dto';
 import type { ConfigurarUmbralesDto } from './dto/configurar-umbrales.dto';
 import {
@@ -40,6 +42,13 @@ const MENSAJE_INACTIVO = 'El insumo está dado de baja: no se puede cambiar.';
 const MENSAJE_YA_ACTIVO = 'El insumo ya está activo.';
 const MENSAJE_UNIDAD_CON_LOTES =
   'El insumo ya tiene lotes registrados en esta unidad, así que no se puede cambiar.';
+function mensajeEnRecetas(productos: string[], accion: string): string {
+  return (
+    `Está en la receta de ${productos.join(', ')}. ` +
+    `Quitalo de esas recetas antes de ${accion}.`
+  );
+}
+
 const MENSAJE_SIN_LOTES_PARA_SALIDA =
   'El insumo no tiene lotes con saldo. Registrá primero una entrada de lote.';
 
@@ -68,6 +77,8 @@ export class GestionInsumosService {
     private readonly proveedores: ProveedoresService,
     private readonly lotes: LotesService,
     private readonly configuracion: ConfiguracionService,
+    private readonly recetas: RecetasService,
+    private readonly productos: ProductosService,
   ) {}
 
   async unidades(): Promise<UnidadMedidaOpcion[]> {
@@ -121,14 +132,21 @@ export class GestionInsumosService {
   async ficha(id: string): Promise<InsumoFicha> {
     const insumo = await this.cargar(id);
     const hoy = fechaLocalISO();
-    const [stock, precios, lotes, tieneLotes, { diasAlertaVencimiento }] =
-      await Promise.all([
-        this.lotes.stockPorInsumo([id], hoy),
-        this.lotes.precioVigentePorInsumo([id]),
-        this.lotes.lotesConSaldo(id),
-        this.lotes.tieneLotes(id),
-        this.configuracion.obtener(),
-      ]);
+    const [
+      stock,
+      precios,
+      lotes,
+      tieneLotes,
+      { diasAlertaVencimiento },
+      enRecetas,
+    ] = await Promise.all([
+      this.lotes.stockPorInsumo([id], hoy),
+      this.lotes.precioVigentePorInsumo([id]),
+      this.lotes.lotesConSaldo(id),
+      this.lotes.tieneLotes(id),
+      this.configuracion.obtener(),
+      this.productosActivosQueLoUsan(id),
+    ]);
     const bloqueo = insumo.activo ? null : MENSAJE_INACTIVO;
     return {
       ...aResumen(insumo, stock.get(id) ?? 0),
@@ -137,9 +155,17 @@ export class GestionInsumosService {
       lotes: lotes.map((l) => aLote(l, hoy, diasAlertaVencimiento)),
       restricciones: {
         modificar: bloqueo,
-        cambiarUnidad: tieneLotes ? MENSAJE_UNIDAD_CON_LOTES : null,
+        cambiarUnidad: tieneLotes
+          ? MENSAJE_UNIDAD_CON_LOTES
+          : enRecetas.length > 0
+            ? mensajeEnRecetas(enRecetas, 'cambiar su unidad')
+            : null,
         configurarUmbrales: bloqueo,
-        darDeBaja: insumo.activo ? null : MENSAJE_YA_DADO_DE_BAJA,
+        darDeBaja: !insumo.activo
+          ? MENSAJE_YA_DADO_DE_BAJA
+          : enRecetas.length > 0
+            ? mensajeEnRecetas(enRecetas, 'darlo de baja')
+            : null,
         reactivar: insumo.activo ? MENSAJE_YA_ACTIVO : null,
         registrarLote: bloqueo,
         registrarMovimiento:
@@ -248,6 +274,13 @@ export class GestionInsumosService {
       if (!insumo.activo) {
         throw new ErrorDeNegocio(MENSAJE_YA_DADO_DE_BAJA, 409);
       }
+      const enRecetas = await this.productosActivosQueLoUsan(id);
+      if (enRecetas.length > 0) {
+        throw new ErrorDeNegocio(
+          mensajeEnRecetas(enRecetas, 'darlo de baja'),
+          409,
+        );
+      }
       await this.insumos.cambiarActivo(id, false, manager);
     });
     return this.ficha(id);
@@ -313,8 +346,8 @@ export class GestionInsumosService {
   }
 
   /**
-   * La unidad se puede cambiar mientras el insumo no tenga lotes: si no, las cantidades ya
-   * registradas quedarían en otra unidad. (Cuando existan las recetas, tampoco si está en una.)
+   * La unidad se puede cambiar mientras el insumo no tenga lotes ni esté en la receta de un
+   * producto activo: si no, las cantidades ya registradas quedarían en otra unidad.
    */
   private async exigirCambioDeUnidad(
     insumo: Insumo,
@@ -323,7 +356,23 @@ export class GestionInsumosService {
     if (await this.lotes.tieneLotes(insumo.id)) {
       throw new ErrorDeCampo('unidadMedidaId', MENSAJE_UNIDAD_CON_LOTES, 409);
     }
+    const enRecetas = await this.productosActivosQueLoUsan(insumo.id);
+    if (enRecetas.length > 0) {
+      throw new ErrorDeCampo(
+        'unidadMedidaId',
+        mensajeEnRecetas(enRecetas, 'cambiar su unidad'),
+        409,
+      );
+    }
     return this.exigirUnidad(unidadId);
+  }
+
+  /** Los nombres de los productos activos que usan el insumo en su receta. */
+  private async productosActivosQueLoUsan(insumoId: string): Promise<string[]> {
+    const ids = await this.recetas.productosQueUsan(insumoId);
+    return (await this.productos.listarPorIds(ids))
+      .filter((p) => p.activo)
+      .map((p) => p.nombre);
   }
 
   private async exigirProveedorActivo(id: string): Promise<Proveedor> {

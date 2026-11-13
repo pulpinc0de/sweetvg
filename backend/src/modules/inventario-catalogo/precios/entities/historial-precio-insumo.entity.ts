@@ -7,7 +7,7 @@ import {
 } from 'typeorm';
 import { transformadorNumerico } from '../../../../common/utils/dinero';
 import { Usuario } from '../../../seguridad-acceso/empleados/entities/usuario.entity';
-import { Insumo } from './insumo.entity';
+import { Insumo } from '../../insumos/entities/insumo.entity';
 
 export const OrigenPrecioInsumo = {
   CompraLote: 'CompraLote',

@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type EntityManager, Repository } from 'typeorm';
-import { HistorialPrecioInsumo } from './entities/historial-precio-insumo.entity';
 import { EstadoLote, LoteInsumo } from './entities/lote-insumo.entity';
 import { MovimientoInsumo } from './entities/movimiento-insumo.entity';
 
@@ -149,28 +148,6 @@ export class LotesService {
   ): Promise<void> {
     const repositorio = manager.getRepository(MovimientoInsumo);
     await repositorio.save(repositorio.create(datos));
-  }
-
-  /** Cierra el precio vigente (si hay) y registra el nuevo desde `momento`. */
-  async cambiarPrecio(
-    manager: EntityManager,
-    datos: Pick<
-      HistorialPrecioInsumo,
-      'precioUnitario' | 'origen' | 'insumo' | 'usuario'
-    >,
-    momento: Date,
-  ): Promise<void> {
-    const repositorio = manager.getRepository(HistorialPrecioInsumo);
-    await repositorio
-      .createQueryBuilder()
-      .update()
-      .set({ fechaHasta: momento })
-      .where('"insumoId" = :insumoId', { insumoId: datos.insumo.id })
-      .andWhere('"fechaHasta" IS NULL')
-      .execute();
-    await repositorio.save(
-      repositorio.create({ ...datos, fechaDesde: momento, fechaHasta: null }),
-    );
   }
 
   /** Lotes con saldo vencidos o que vencen hasta `limite`, del que vence antes al último. */

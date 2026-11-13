@@ -7,13 +7,15 @@ import {
 import { fechaLocalISO } from '../../../common/utils/fechas';
 import type { Usuario } from '../../seguridad-acceso/empleados/entities/usuario.entity';
 import type { Proveedor } from '../proveedores/entities/proveedor.entity';
+import { PreciosService } from '../precios/precios.service';
 import { ProveedoresService } from '../proveedores/proveedores.service';
+import { AvisosDePrecioInsumo } from './avisos-precio-insumo';
 import { repartirFEFO, restarCantidades, sumarCantidades } from './cantidades';
 import type { RegistrarEntradaLoteDto } from './dto/registrar-entrada-lote.dto';
 import type { RegistrarMovimientoDto } from './dto/registrar-movimiento.dto';
 import type { InventarioActualizado } from './dto/respuesta-insumo.dto';
 import type { Insumo } from './entities/insumo.entity';
-import { OrigenPrecioInsumo } from './entities/historial-precio-insumo.entity';
+import { OrigenPrecioInsumo } from '../precios/entities/historial-precio-insumo.entity';
 import { EstadoLote } from './entities/lote-insumo.entity';
 import { TipoMovimientoInsumo } from './entities/movimiento-insumo.entity';
 import { GestionInsumosService } from './gestion-insumos.service';
@@ -48,6 +50,8 @@ export class MovimientosInsumoService {
     private readonly lotes: LotesService,
     private readonly proveedores: ProveedoresService,
     private readonly gestion: GestionInsumosService,
+    private readonly precios: PreciosService,
+    private readonly avisosDePrecio: AvisosDePrecioInsumo,
   ) {}
 
   /**
@@ -64,48 +68,55 @@ export class MovimientosInsumoService {
       ? await this.exigirProveedorActivo(datos.proveedorId)
       : null;
 
-    await this.dataSource.transaction(async (manager) => {
-      // Bloquear el insumo ordena las entradas simultáneas: el historial de precios queda en orden.
-      const insumo = await this.insumos.bloquear(manager, insumoId);
-      if (!insumo) throw insumoNoEncontrado();
-      if (!insumo.activo) throw new ErrorDeNegocio(MENSAJE_INACTIVO, 409);
-      validarVencimiento(insumo, datos.fechaVencimiento, hoy);
+    const cambioElPrecio = await this.dataSource.transaction(
+      async (manager) => {
+        // Bloquear el insumo ordena las entradas simultáneas: el historial de precios queda en orden.
+        const insumo = await this.insumos.bloquear(manager, insumoId);
+        if (!insumo) throw insumoNoEncontrado();
+        if (!insumo.activo) throw new ErrorDeNegocio(MENSAJE_INACTIVO, 409);
+        validarVencimiento(insumo, datos.fechaVencimiento, hoy);
 
-      const precioAnterior = (
-        await this.lotes.precioVigentePorInsumo([insumoId])
-      ).get(insumoId);
-      const ahora = new Date();
-      const lote = await this.lotes.crearLote(manager, {
-        insumo,
-        proveedor,
-        fechaIngreso: ahora,
-        fechaVencimiento: datos.fechaVencimiento ?? null,
-        cantidadInicial: datos.cantidad,
-        cantidadRestante: datos.cantidad,
-        precioUnitarioCompra: datos.precioUnitario,
-        estado: EstadoLote.Vigente,
-      });
-      await this.lotes.registrarMovimiento(manager, {
-        lote,
-        tipoMovimiento: TipoMovimientoInsumo.Ingreso,
-        cantidad: datos.cantidad,
-        fechaHora: ahora,
-        motivo: null,
-        usuario: { id: usuarioId } as Usuario,
-      });
-      if (precioAnterior !== datos.precioUnitario) {
-        await this.lotes.cambiarPrecio(
-          manager,
-          {
-            insumo,
-            precioUnitario: datos.precioUnitario,
-            origen: OrigenPrecioInsumo.CompraLote,
-            usuario: { id: usuarioId } as Usuario,
-          },
-          ahora,
-        );
-      }
-    });
+        const precioAnterior = (
+          await this.lotes.precioVigentePorInsumo([insumoId])
+        ).get(insumoId);
+        const ahora = new Date();
+        const lote = await this.lotes.crearLote(manager, {
+          insumo,
+          proveedor,
+          fechaIngreso: ahora,
+          fechaVencimiento: datos.fechaVencimiento ?? null,
+          cantidadInicial: datos.cantidad,
+          cantidadRestante: datos.cantidad,
+          precioUnitarioCompra: datos.precioUnitario,
+          estado: EstadoLote.Vigente,
+        });
+        await this.lotes.registrarMovimiento(manager, {
+          lote,
+          tipoMovimiento: TipoMovimientoInsumo.Ingreso,
+          cantidad: datos.cantidad,
+          fechaHora: ahora,
+          motivo: null,
+          usuario: { id: usuarioId } as Usuario,
+        });
+        if (precioAnterior === datos.precioUnitario) return false;
+        {
+          await this.precios.cambiarPrecioInsumo(
+            manager,
+            {
+              insumo,
+              precioUnitario: datos.precioUnitario,
+              origen: OrigenPrecioInsumo.CompraLote,
+              usuario: { id: usuarioId } as Usuario,
+            },
+            ahora,
+          );
+        }
+        return true;
+      },
+    );
+    // El costo de los productos que lo usan cambia: se recalcula después de guardar el lote.
+    if (cambioElPrecio)
+      await this.avisosDePrecio.notificar(insumoId, usuarioId);
     return { ...(await this.gestion.ficha(insumoId)), avisos: [] };
   }
 

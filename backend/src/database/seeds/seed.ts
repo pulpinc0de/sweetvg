@@ -4,6 +4,7 @@ import { catalogoSeed } from './catalogo.seed';
 import { configuracionSeed } from './configuracion.seed';
 import { estadosPedidoSeed } from './estados-pedido.seed';
 import { inventarioSeed } from './inventario.seed';
+import { recetasSeed } from './recetas.seed';
 import { mediosPagoSeed } from './medios-pago.seed';
 import { rolesSeed } from './roles.seed';
 import { Seed } from './seed.interface';
@@ -19,6 +20,7 @@ const seeds: Seed[] = [
   unidadesMedidaSeed,
   catalogoSeed,
   inventarioSeed,
+  recetasSeed,
 ];
 
 async function ejecutarSeeds(): Promise<void> {

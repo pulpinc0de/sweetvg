@@ -10,6 +10,8 @@ import type { UnidadMedida } from './entities/unidad-medida.entity';
 import { GestionInsumosService } from './gestion-insumos.service';
 import type { InsumosService } from './insumos.service';
 import type { LotesService } from './lotes.service';
+import type { RecetasService } from '../recetas/recetas.service';
+import type { ProductosService } from '../productos/productos.service';
 import type { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 
 const kilo = { id: 'kg', nombre: 'Kilogramo', sigla: 'kg' } as UnidadMedida;
@@ -61,6 +63,7 @@ describe('GestionInsumosService', () => {
       | 'tieneLotes'
     >
   >;
+  let recetas: { productosQueUsan: jest.Mock };
   let servicio: GestionInsumosService;
   const manager = {} as EntityManager;
 
@@ -91,6 +94,16 @@ describe('GestionInsumosService', () => {
       lotesConSaldo: jest.fn().mockResolvedValue([]),
       tieneLotes: jest.fn().mockResolvedValue(false),
     };
+    recetas = { productosQueUsan: jest.fn().mockResolvedValue([]) };
+    const productos = {
+      listarPorIds: jest.fn((ids: string[]) =>
+        Promise.resolve(
+          ids.length > 0
+            ? [{ id: 'p1', nombre: 'Chocotorta', activo: true }]
+            : [],
+        ),
+      ),
+    };
     const configuracion = {
       obtener: jest.fn().mockResolvedValue({ diasAlertaVencimiento: 15 }),
     };
@@ -100,6 +113,8 @@ describe('GestionInsumosService', () => {
       proveedores as unknown as ProveedoresService,
       lotes as unknown as LotesService,
       configuracion as unknown as ConfiguracionService,
+      recetas as unknown as RecetasService,
+      productos as unknown as ProductosService,
     );
   });
 
@@ -222,6 +237,23 @@ describe('GestionInsumosService', () => {
         ErrorDeNegocio,
       );
       expect(insumos.actualizar).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('insumo usado en recetas', () => {
+    it('no se da de baja si está en la receta de un producto activo', async () => {
+      recetas.productosQueUsan.mockResolvedValue(['p1']);
+      await expect(servicio.darDeBaja('i1')).rejects.toMatchObject({
+        mensaje: expect.stringContaining('Chocotorta') as string,
+      });
+      expect(insumos.cambiarActivo).not.toHaveBeenCalled();
+    });
+
+    it('no cambia de unidad si está en una receta', async () => {
+      recetas.productosQueUsan.mockResolvedValue(['p1']);
+      await expect(
+        servicio.modificar('i1', { ...datosValidos, unidadMedidaId: 'l' }),
+      ).rejects.toMatchObject({ campo: 'unidadMedidaId' });
     });
   });
 

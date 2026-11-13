@@ -1,8 +1,11 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfiguracionModule } from '../../reportes-automatizaciones/configuracion/configuracion.module';
+import { PreciosModule } from '../precios/precios.module';
+import { ProductosModule } from '../productos/productos.module';
 import { ProveedoresModule } from '../proveedores/proveedores.module';
-import { HistorialPrecioInsumo } from './entities/historial-precio-insumo.entity';
+import { RecetasModule } from '../recetas/recetas.module';
+import { AvisosDePrecioInsumo } from './avisos-precio-insumo';
 import { Insumo } from './entities/insumo.entity';
 import { LoteInsumo } from './entities/lote-insumo.entity';
 import { MovimientoInsumo } from './entities/movimiento-insumo.entity';
@@ -22,9 +25,11 @@ import { VencimientosService } from './vencimientos.service';
       UnidadMedida,
       LoteInsumo,
       MovimientoInsumo,
-      HistorialPrecioInsumo,
     ]),
     ConfiguracionModule,
+    PreciosModule,
+    RecetasModule,
+    ProductosModule,
     forwardRef(() => ProveedoresModule),
   ],
   controllers: [InsumosController],
@@ -34,7 +39,13 @@ import { VencimientosService } from './vencimientos.service';
     LotesService,
     MovimientosInsumoService,
     VencimientosService,
+    AvisosDePrecioInsumo,
   ],
-  exports: [InsumosService, LotesService, VencimientosService],
+  exports: [
+    InsumosService,
+    LotesService,
+    VencimientosService,
+    AvisosDePrecioInsumo,
+  ],
 })
 export class InsumosModule {}

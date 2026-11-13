@@ -479,4 +479,59 @@ describe('Productos del catálogo con receta y costos (e2e)', () => {
       .expect(409);
     expect(error.erroresGenerales[0]).toContain(`${PREFIJO} Torta`);
   });
+
+  it('cambia el precio por kilo de una cubierta y lo deja en el historial sin costo', async () => {
+    await http()
+      .get('/api/productos/cubiertas')
+      .set(como(tokenEmpleado))
+      .expect(403);
+    const { body: antes } = await http()
+      .get('/api/productos/cubiertas')
+      .set(como(tokenAdmin))
+      .expect(200);
+    const crema = antes.find(
+      (c: { cubierta: string }) => c.cubierta === 'Crema',
+    );
+    if (crema.precioPorKilo === null) return; // Sin el catálogo de ejemplo no hay cubiertas.
+
+    const [{ id: modalidadId }] = await dataSource.query(
+      `SELECT m."id" FROM "modalidad_producto" m JOIN "producto" p ON p."id" = m."productoId"
+       WHERE p."nombre" = 'Cubierta de crema' AND m."nombre" = 'Kilo'`,
+    );
+    try {
+      const { body } = await http()
+        .patch('/api/productos/cubiertas/Crema')
+        .set(como(tokenAdmin))
+        .send({ precioPorKilo: crema.precioPorKilo + 1000 })
+        .expect(200);
+      expect(
+        body.find((c: { cubierta: string }) => c.cubierta === 'Crema')
+          .precioPorKilo,
+      ).toBe(crema.precioPorKilo + 1000);
+      const [registro] = await dataSource.query(
+        `SELECT "costoTotal", "precioVenta" FROM "historial_precio_producto"
+         WHERE "modalidadId" = $1 AND "fechaHasta" IS NULL`,
+        [modalidadId],
+      );
+      expect(registro.costoTotal).toBeNull();
+      await http()
+        .patch('/api/productos/cubiertas/Chocolate')
+        .set(como(tokenAdmin))
+        .send({ precioPorKilo: 1 })
+        .expect(404);
+    } finally {
+      await dataSource.query(
+        `DELETE FROM "historial_precio_producto" WHERE "modalidadId" = $1 AND "usuarioId" IN (SELECT "id" FROM "usuario" WHERE "personaId" IN (${personas}))`,
+        [modalidadId],
+      );
+      await dataSource.query(
+        `UPDATE "historial_precio_producto" SET "fechaHasta" = NULL WHERE "id" = (SELECT "id" FROM "historial_precio_producto" WHERE "modalidadId" = $1 ORDER BY "fechaDesde" DESC LIMIT 1)`,
+        [modalidadId],
+      );
+      await dataSource.query(
+        `UPDATE "modalidad_producto" SET "precioVenta" = $1 WHERE "id" = $2`,
+        [crema.precioPorKilo, modalidadId],
+      );
+    }
+  });
 });

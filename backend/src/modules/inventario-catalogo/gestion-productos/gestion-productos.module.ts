@@ -5,6 +5,7 @@ import { PreciosModule } from '../precios/precios.module';
 import { ProductosModule } from '../productos/productos.module';
 import { RecetasModule } from '../recetas/recetas.module';
 import { CostosProductoService } from './costos-producto.service';
+import { CubiertasService } from './cubiertas.service';
 import { GestionProductosController } from './gestion-productos.controller';
 import { GestionProductosService } from './gestion-productos.service';
 
@@ -22,7 +23,7 @@ import { GestionProductosService } from './gestion-productos.service';
     ConfiguracionModule,
   ],
   controllers: [GestionProductosController],
-  providers: [GestionProductosService, CostosProductoService],
+  providers: [GestionProductosService, CostosProductoService, CubiertasService],
   exports: [CostosProductoService],
 })
 export class GestionProductosModule {}

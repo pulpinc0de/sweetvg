@@ -84,3 +84,29 @@ export function useModificarProducto(id: string) {
     onSuccess: alGuardar,
   });
 }
+
+export interface PrecioDeCubierta {
+  cubierta: string;
+  etiqueta: string;
+  precioPorKilo: number | null;
+}
+
+/** Precio por kilo de las cubiertas de la torta personalizada. */
+export function usePreciosDeCubiertas() {
+  return useQuery({
+    queryKey: ["productos", "cubiertas"],
+    queryFn: ({ signal }) => api<PrecioDeCubierta[]>("productos/cubiertas", { signal }),
+  });
+}
+
+export function useCambiarPrecioDeCubierta() {
+  const clienteDeConsultas = useQueryClient();
+  return useMutation({
+    mutationFn: ({ cubierta, precioPorKilo }: { cubierta: string; precioPorKilo: number }) =>
+      api<PrecioDeCubierta[]>(`productos/cubiertas/${cubierta}`, {
+        metodo: "PATCH",
+        cuerpo: { precioPorKilo },
+      }),
+    onSuccess: (precios) => clienteDeConsultas.setQueryData(["productos", "cubiertas"], precios),
+  });
+}

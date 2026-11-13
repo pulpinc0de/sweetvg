@@ -1,0 +1,120 @@
+"use client";
+
+import { useState } from "react";
+import { leerCantidad } from "@/components/insumos/cantidades";
+import { Alerta } from "@/components/ui/Alerta";
+import { Boton } from "@/components/ui/Boton";
+import { CampoTexto } from "@/components/ui/Campo";
+import { Cargando, EstadoError } from "@/components/ui/Estados";
+import {
+  type PrecioDeCubierta,
+  useCambiarPrecioDeCubierta,
+  usePreciosDeCubiertas,
+} from "@/hooks/useProductos";
+import { comoErrorDeApi } from "@/lib/errores";
+import { formatearPrecio } from "@/lib/formatos";
+
+/**
+ * Precio por kilo de las cubiertas de la torta personalizada. Con él se calcula el precio base de
+ * cada torta (peso total por el precio del kilo de la cubierta elegida).
+ */
+export function PreciosDeCubiertas() {
+  const consulta = usePreciosDeCubiertas();
+
+  let contenido;
+  if (consulta.isPending) {
+    contenido = <Cargando texto="Cargando los precios de las cubiertas…" />;
+  } else if (consulta.isError) {
+    contenido = (
+      <EstadoError
+        mensajes={comoErrorDeApi(consulta.error).mensajes}
+        alReintentar={() => void consulta.refetch()}
+      />
+    );
+  } else {
+    contenido = (
+      <ul className="flex flex-col gap-4">
+        {consulta.data.map((precio) => (
+          <FilaDeCubierta key={precio.cubierta} precio={precio} />
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <section aria-labelledby="titulo-cubiertas" className="flex flex-col gap-4">
+      <header className="flex flex-col gap-1">
+        <h2 id="titulo-cubiertas" className="font-serif text-2xl">
+          Precio por kilo de las cubiertas
+        </h2>
+        <p className="text-ink-soft">
+          Se usa para calcular el precio de las tortas personalizadas: peso total por el precio del kilo de la
+          cubierta. Cada cambio queda en el historial de precios.
+        </p>
+      </header>
+      {contenido}
+    </section>
+  );
+}
+
+function FilaDeCubierta({ precio }: { precio: PrecioDeCubierta }) {
+  const cambiar = useCambiarPrecioDeCubierta();
+  const [texto, setTexto] = useState(
+    precio.precioPorKilo === null ? "" : String(precio.precioPorKilo).replace(".", ","),
+  );
+  const [error, setError] = useState<string | undefined>();
+  const [guardado, setGuardado] = useState(false);
+
+  if (precio.precioPorKilo === null) {
+    return (
+      <li>
+        <Alerta
+          tono="info"
+          mensajes={[`La cubierta de ${precio.etiqueta.toLowerCase()} no está cargada en el catálogo.`]}
+        />
+      </li>
+    );
+  }
+
+  return (
+    <li className="flex flex-wrap items-end gap-3 rounded-xl border border-line p-4">
+      <div className="min-w-48 flex-1">
+        <CampoTexto
+          etiqueta={`${precio.etiqueta} ($ por kilo)`}
+          inputMode="decimal"
+          value={texto}
+          error={error}
+          ayuda={`Precio actual: ${formatearPrecio(precio.precioPorKilo)}`}
+          onChange={(evento) => {
+            setTexto(evento.target.value);
+            setGuardado(false);
+          }}
+        />
+      </div>
+      <Boton
+        cargando={cambiar.isPending}
+        onClick={() => {
+          const valor = leerCantidad(texto);
+          if (valor === undefined || Number.isNaN(valor) || valor <= 0) {
+            setError("Ingresá un precio mayor a cero.");
+            return;
+          }
+          setError(undefined);
+          cambiar.mutate(
+            { cubierta: precio.cubierta, precioPorKilo: valor },
+            {
+              onSuccess: () => setGuardado(true),
+              onError: (e) => {
+                const errorDeApi = comoErrorDeApi(e);
+                setError(errorDeApi.errores.precioPorKilo?.[0] ?? errorDeApi.mensajes[0]);
+              },
+            },
+          );
+        }}
+      >
+        Guardar
+      </Boton>
+      {guardado && <p className="w-full text-sm font-semibold text-ok">El precio se guardó.</p>}
+    </li>
+  );
+}

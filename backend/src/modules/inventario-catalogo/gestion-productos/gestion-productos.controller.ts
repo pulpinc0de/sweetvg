@@ -13,7 +13,11 @@ import { Roles } from '../../../common/decorators/roles.decorator';
 import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../../../common/guards/usuario-autenticado';
 import type { Pagina } from '../../../common/utils/paginacion';
+import { ErrorDeNegocio } from '../../../common/errores/excepciones';
+import { Cubierta } from '../../pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
 import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
+import { CubiertasService, type PrecioDeCubierta } from './cubiertas.service';
+import { CambiarPrecioCubiertaDto } from './dto/cambiar-precio-cubierta.dto';
 import { BuscarProductosDto } from './dto/buscar-productos.dto';
 import { DefinicionProductoDto } from './dto/definicion-producto.dto';
 import type {
@@ -32,7 +36,32 @@ import { GestionProductosService } from './gestion-productos.service';
 @Controller('productos')
 @Roles(NombreRol.Administrador)
 export class GestionProductosController {
-  constructor(private readonly gestion: GestionProductosService) {}
+  constructor(
+    private readonly gestion: GestionProductosService,
+    private readonly cubiertas: CubiertasService,
+  ) {}
+
+  /** Precio por kilo de las cubiertas de la torta personalizada. */
+  @Get('cubiertas')
+  preciosDeCubiertas(): Promise<PrecioDeCubierta[]> {
+    return this.cubiertas.listar();
+  }
+
+  @Patch('cubiertas/:cubierta')
+  cambiarPrecioDeCubierta(
+    @Param('cubierta') cubierta: string,
+    @Body() datos: CambiarPrecioCubiertaDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<PrecioDeCubierta[]> {
+    if (!(Object.values(Cubierta) as string[]).includes(cubierta)) {
+      throw new ErrorDeNegocio('No existe esa cubierta.', 404, 'NO_ENCONTRADO');
+    }
+    return this.cubiertas.cambiarPrecio(
+      cubierta as Cubierta,
+      datos.precioPorKilo,
+      usuario.id,
+    );
+  }
 
   @Get()
   @Roles(NombreRol.Administrador, NombreRol.Empleado)

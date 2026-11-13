@@ -32,13 +32,15 @@ export class HistorialPrecioProducto {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
+  /** `null` si el producto no tiene costo calculado (por ejemplo, una cubierta sin receta). */
   @Column({
     type: 'numeric',
     precision: 12,
     scale: 2,
+    nullable: true,
     transformer: transformadorNumerico,
   })
-  costoTotal!: number;
+  costoTotal!: number | null;
 
   @Column({
     type: 'numeric',

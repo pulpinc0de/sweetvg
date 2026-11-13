@@ -15,7 +15,7 @@ import {
 
 /** El costo y el precio vigentes de una presentación, según su historial. */
 export interface PrecioVigente {
-  costoTotal: number;
+  costoTotal: number | null;
   precioVenta: number;
 }
 
@@ -72,7 +72,7 @@ export class PreciosService {
     manager: EntityManager,
     datos: {
       modalidad: ModalidadProducto;
-      costoTotal: number;
+      costoTotal: number | null;
       precioVenta: number;
       motivo: MotivoPrecioProducto;
       usuarioId: string | null;

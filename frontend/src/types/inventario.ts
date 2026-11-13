@@ -79,6 +79,11 @@ export interface InsumoFicha extends InsumoResumen {
   descripcion: string | null;
   precioVigente: number | null;
   lotes: LoteDeInsumo[];
+  /** En qué recetas se usa y cuánto, por producto y escala. */
+  recetas: {
+    producto: { id: string; nombre: string; activo: boolean; unidadBase: string };
+    escalas: { unidadesRinde: number; esReferencia: boolean; cantidad: number; unidad: string }[];
+  }[];
   restricciones: {
     modificar: string | null;
     cambiarUnidad: string | null;

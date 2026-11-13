@@ -25,11 +25,11 @@ export function TarjetaProducto({
           alt={`Imagen ilustrativa: ${producto.nombre}`}
           fill
           sizes="(min-width: 1024px) 320px, (min-width: 640px) 45vw, 100vw"
-          className={`object-cover ${producto.disponible ? "" : "opacity-60 grayscale"}`}
+          className={`object-cover ${producto.disponible === false ? "opacity-60 grayscale" : ""}`}
           // Son ilustraciones vectoriales: no hay nada que optimizar.
           unoptimized
         />
-        {!producto.disponible && (
+        {producto.disponible === false && (
           <span className="absolute top-3 left-3">
             <Insignia tono="apagado">Sin stock</Insignia>
           </span>
@@ -48,8 +48,11 @@ export function TarjetaProducto({
               <div className="flex items-center justify-between gap-3">
                 <span className="font-medium">{presentacion.nombre}</span>
                 <span className="flex items-center gap-2">
-                  {!presentacion.disponible && <Insignia tono="apagado">Sin stock</Insignia>}
-                  <span className="font-semibold">{formatearPrecio(presentacion.precio)}</span>
+                  {presentacion.disponible === false && <Insignia tono="apagado">Sin stock</Insignia>}
+                  {/* Sin sesión el servidor no informa el precio. */}
+                  {presentacion.precio !== null && (
+                    <span className="font-semibold">{formatearPrecio(presentacion.precio)}</span>
+                  )}
                 </span>
               </div>
               {puedeComprar && (
@@ -57,7 +60,7 @@ export function TarjetaProducto({
                   <AgregarAlCarrito
                     modalidadId={presentacion.id}
                     etiqueta={`${producto.nombre}, ${presentacion.nombre}`}
-                    disponible={presentacion.disponible}
+                    disponible={presentacion.disponible === true}
                   />
                 </div>
               )}

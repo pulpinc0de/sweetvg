@@ -46,6 +46,35 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("CatalogoTienda", () => {
+  it("a un visitante sin sesión no le muestra precios ni disponibilidad", async () => {
+    simularRespuestas({
+      status: 200,
+      cuerpo: {
+        conPrecios: false,
+        categorias: [
+          {
+            id: "c1",
+            nombre: "Tortas",
+            descripcion: null,
+            productos: [
+              producto({
+                disponible: null,
+                presentaciones: [presentacion({ precio: null, disponible: null })],
+              }),
+            ],
+          },
+        ],
+        categoriasDisponibles: [{ id: "c1", nombre: "Tortas" }],
+      },
+    });
+    renderConProveedores(<CatalogoTienda />);
+
+    expect(await screen.findByRole("heading", { name: "Chocotorta" })).toBeInTheDocument();
+    expect(screen.queryByText(/3\.200/)).toBeNull();
+    expect(screen.queryByText("Sin stock")).toBeNull();
+    expect(screen.getByText(/Para ver precios y disponibilidad/)).toBeInTheDocument();
+  });
+
   it("muestra el estado de carga y después los productos con sus precios", async () => {
     simularRespuestas(catalogo());
     renderConProveedores(<CatalogoTienda />);

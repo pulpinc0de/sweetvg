@@ -21,6 +21,7 @@ import { FormularioEntradaLote } from "./FormularioEntradaLote";
 import { FormularioInsumo } from "./FormularioInsumo";
 import { FormularioMovimiento } from "./FormularioMovimiento";
 import { LotesDelInsumo } from "./LotesDelInsumo";
+import { RecetasDelInsumo } from "./RecetasDelInsumo";
 
 const VOLVER = (
   <Link href="/panel/insumos" className="text-sm font-semibold text-terracotta-text hover:underline">
@@ -140,6 +141,7 @@ export function FichaInsumo({ id }: { id: string }) {
             />
           )}
           <LotesDelInsumo ficha={ficha} />
+          <RecetasDelInsumo ficha={ficha} puedeAbrirProductos={esAdministrador} />
         </>
       )}
     </section>

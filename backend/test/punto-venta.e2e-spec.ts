@@ -12,7 +12,10 @@ import { mediosPagoSeed } from '../src/database/seeds/medios-pago.seed';
 import { Cliente } from '../src/modules/clientes/entities/cliente.entity';
 import { Empleado } from '../src/modules/seguridad-acceso/empleados/entities/empleado.entity';
 import { Persona } from '../src/modules/seguridad-acceso/empleados/entities/persona.entity';
-import { Rol } from '../src/modules/seguridad-acceso/empleados/entities/rol.entity';
+import {
+  NombreRol,
+  Rol,
+} from '../src/modules/seguridad-acceso/empleados/entities/rol.entity';
 import { Usuario } from '../src/modules/seguridad-acceso/empleados/entities/usuario.entity';
 
 /** Un apellido que no usa nadie más en la base: todo lo de esta prueba lo lleva. */
@@ -77,7 +80,7 @@ describe('Punto de venta (e2e)', () => {
   }
 
   async function crearUsuario(
-    rolNombre: string,
+    rolNombre: NombreRol,
     nombre: string,
     email: string,
   ) {
@@ -163,14 +166,12 @@ describe('Punto de venta (e2e)', () => {
     tokenEmpleado = await crearUsuario('Empleado', 'Ema', CORREO_EMPLEADO);
     tokenAdmin = await crearUsuario('Administrador', 'Ada', CORREO_ADMIN);
 
-    const cliente = await dataSource
-      .getRepository(Persona)
-      .save({
-        nombre: 'Carla',
-        apellido: APELLIDO,
-        telefono: null,
-        email: null,
-      });
+    const cliente = await dataSource.getRepository(Persona).save({
+      nombre: 'Carla',
+      apellido: APELLIDO,
+      telefono: null,
+      email: null,
+    });
     await dataSource.getRepository(Cliente).save({
       id: cliente.id,
       estado: 'Activo',

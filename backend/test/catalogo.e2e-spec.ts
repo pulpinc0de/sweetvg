@@ -3,6 +3,8 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
+import { hashearContrasena } from '../src/common/utils/contrasena';
+import { Cliente } from '../src/modules/clientes/entities/cliente.entity';
 import { CategoriaProducto } from '../src/modules/inventario-catalogo/productos/entities/categoria-producto.entity';
 import { ComponenteProducto } from '../src/modules/inventario-catalogo/productos/entities/componente-producto.entity';
 import { ModalidadProducto } from '../src/modules/inventario-catalogo/productos/entities/modalidad-producto.entity';
@@ -11,15 +13,34 @@ import {
   TipoProducto,
 } from '../src/modules/inventario-catalogo/productos/entities/producto.entity';
 import { StockVidriera } from '../src/modules/inventario-catalogo/stock-vidriera/entities/stock-vidriera.entity';
+import { Persona } from '../src/modules/seguridad-acceso/empleados/entities/persona.entity';
+import { Rol } from '../src/modules/seguridad-acceso/empleados/entities/rol.entity';
+import { Usuario } from '../src/modules/seguridad-acceso/empleados/entities/usuario.entity';
 
 /** Todo lo que crea esta prueba lleva este prefijo, para no mezclarse con el catálogo de ejemplo. */
 const PREFIJO = 'Prueba E2E Catalogo';
+const APELLIDO = 'Catalogopublicoprueba';
+const CORREO_CLIENTE = 'catalogo.cliente.e2e@sweetvg.test';
+const CLAVE = 'Clave2026';
 
 describe('Catálogo público (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
 
+  let tokenCliente: string;
   const http = () => request(app.getHttpServer());
+  const personas = `SELECT "id" FROM "persona" WHERE "apellido" = '${APELLIDO}'`;
+
+  async function limpiarCliente() {
+    await dataSource.query(
+      `DELETE FROM "sesion" WHERE "usuarioId" IN (SELECT "id" FROM "usuario" WHERE "personaId" IN (${personas}))`,
+    );
+    await dataSource.query(
+      `DELETE FROM "usuario" WHERE "personaId" IN (${personas})`,
+    );
+    await dataSource.query(`DELETE FROM "cliente" WHERE "id" IN (${personas})`);
+    await dataSource.query(`DELETE FROM "persona" WHERE "id" IN (${personas})`);
+  }
 
   async function limpiar() {
     const productos = `SELECT "id" FROM "producto" WHERE "nombre" LIKE '${PREFIJO}%'`;
@@ -91,6 +112,35 @@ describe('Catálogo público (e2e)', () => {
     dataSource = app.get(DataSource);
 
     await limpiar();
+    await limpiarCliente();
+    const persona = await dataSource
+      .getRepository(Persona)
+      .save({
+        nombre: 'Cata',
+        apellido: APELLIDO,
+        telefono: null,
+        email: CORREO_CLIENTE,
+      });
+    await dataSource.getRepository(Usuario).save({
+      persona,
+      rol: await dataSource
+        .getRepository(Rol)
+        .findOneByOrFail({ nombre: 'Cliente' }),
+      contrasena: await hashearContrasena(CLAVE),
+      activo: true,
+    });
+    await dataSource.getRepository(Cliente).save({
+      id: persona.id,
+      estado: 'Activo',
+      fechaRegistro: '2026-01-01',
+      canalAlta: 'Online',
+    });
+    tokenCliente = (
+      await http()
+        .post('/api/auth/tienda/login')
+        .send({ email: CORREO_CLIENTE, contrasena: CLAVE })
+        .expect(200)
+    ).body.token as string;
     categoria = await dataSource.getRepository(CategoriaProducto).save({
       nombre: `${PREFIJO} Tortas`,
       descripcion: null,
@@ -125,16 +175,32 @@ describe('Catálogo público (e2e)', () => {
 
   afterAll(async () => {
     await limpiar();
+    await limpiarCliente();
     await app.close();
   });
 
+  /** Con sesión de cliente: ve precios y disponibilidad. */
   const consultar = (query: Record<string, string> = {}) =>
     http()
       .get('/api/catalogo')
+      .set({ Authorization: `Bearer ${tokenCliente}` })
       .query({ busqueda: PREFIJO, ...query });
 
-  it('cualquiera puede consultarlo, sin iniciar sesión', async () => {
-    await consultar().expect(200);
+  it('cualquiera puede consultarlo, pero sin sesión no ve precios ni disponibilidad', async () => {
+    const { body } = await http()
+      .get('/api/catalogo')
+      .query({ busqueda: PREFIJO })
+      .expect(200);
+    expect(body.conPrecios).toBe(false);
+    const producto = body.categorias[0].productos[1];
+    expect(producto.disponible).toBeNull();
+    expect(producto.presentaciones[0]).toMatchObject({
+      precio: null,
+      disponible: null,
+    });
+
+    const conSesion = await consultar().expect(200);
+    expect(conSesion.body.conPrecios).toBe(true);
   });
 
   it('muestra solo los productos activos de vidriera, con su precio y disponibilidad', async () => {

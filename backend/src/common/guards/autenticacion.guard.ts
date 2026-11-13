@@ -5,14 +5,16 @@ import { ErrorDeNegocio } from '../errores/excepciones';
 import { ES_PUBLICO } from '../decorators/publico.decorator';
 import { PERMITE_CONTRASENA_PROVISORIA } from '../decorators/permite-contrasena-provisoria.decorator';
 import type { PeticionAutenticada } from '../decorators/usuario-actual.decorator';
-import type { PayloadToken } from './usuario-autenticado';
+import type { PayloadToken, UsuarioAutenticado } from './usuario-autenticado';
 import { ValidadorSesion } from './validador-sesion';
 
 const MENSAJE_SESION_REQUERIDA =
   'Tu sesión terminó o no es válida. Iniciá sesión de nuevo.';
 
 /**
- * Exige una sesión válida en toda ruta que no esté marcada con `@Publico()`.
+ * Exige una sesión válida en toda ruta que no esté marcada con `@Publico()`. En las públicas, si
+ * llega una sesión válida igual se identifica al usuario (por ejemplo, el catálogo muestra los
+ * precios solo a quien ingresó); si no llega o no es válida, se sigue sin usuario.
  * Verifica la firma y el vencimiento del JWT y que la sesión siga activa en el servidor.
  */
 @Injectable()
@@ -25,11 +27,14 @@ export class AutenticacionGuard implements CanActivate {
 
   async canActivate(contexto: ExecutionContext): Promise<boolean> {
     const objetivos = [contexto.getHandler(), contexto.getClass()];
+    const peticion = contexto.switchToHttp().getRequest<PeticionAutenticada>();
     if (this.reflector.getAllAndOverride<boolean>(ES_PUBLICO, objetivos)) {
+      const token = extraerToken(peticion.headers.authorization);
+      if (token)
+        peticion.usuario = (await this.identificar(token)) ?? undefined;
       return true;
     }
 
-    const peticion = contexto.switchToHttp().getRequest<PeticionAutenticada>();
     const token = extraerToken(peticion.headers.authorization);
     if (!token) throw sesionRequerida();
 
@@ -57,6 +62,16 @@ export class AutenticacionGuard implements CanActivate {
 
     peticion.usuario = usuario;
     return true;
+  }
+
+  /** El usuario de un token válido con su sesión activa, o `null`. No lanza errores. */
+  private async identificar(token: string): Promise<UsuarioAutenticado | null> {
+    try {
+      const payload = await this.jwt.verifyAsync<PayloadToken>(token);
+      return await this.validadorSesion.validar(payload, token);
+    } catch {
+      return null;
+    }
   }
 }
 

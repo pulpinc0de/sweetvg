@@ -28,9 +28,11 @@ import type {
   InsumoReactivado,
   InsumoResumen,
   LoteDeInsumo,
+  RecetaQueLoUsa,
   UnidadMedidaOpcion,
 } from './dto/respuesta-insumo.dto';
 import type { Insumo } from './entities/insumo.entity';
+import type { DetalleReceta } from '../recetas/entities/detalle-receta.entity';
 import type { LoteInsumo } from './entities/lote-insumo.entity';
 import type { UnidadMedida } from './entities/unidad-medida.entity';
 import { InsumosService } from './insumos.service';
@@ -139,6 +141,7 @@ export class GestionInsumosService {
       tieneLotes,
       { diasAlertaVencimiento },
       enRecetas,
+      usos,
     ] = await Promise.all([
       this.lotes.stockPorInsumo([id], hoy),
       this.lotes.precioVigentePorInsumo([id]),
@@ -146,6 +149,7 @@ export class GestionInsumosService {
       this.lotes.tieneLotes(id),
       this.configuracion.obtener(),
       this.productosActivosQueLoUsan(id),
+      this.recetas.usosDelInsumo(id),
     ]);
     const bloqueo = insumo.activo ? null : MENSAJE_INACTIVO;
     return {
@@ -153,6 +157,7 @@ export class GestionInsumosService {
       descripcion: insumo.descripcion,
       precioVigente: precios.get(id) ?? null,
       lotes: lotes.map((l) => aLote(l, hoy, diasAlertaVencimiento)),
+      recetas: agruparUsos(usos),
       restricciones: {
         modificar: bloqueo,
         cambiarUnidad: tieneLotes
@@ -415,6 +420,36 @@ function validarUmbrales(
 
 function aUnidad(unidad: UnidadMedida): UnidadMedidaOpcion {
   return { id: unidad.id, nombre: unidad.nombre, sigla: unidad.sigla };
+}
+
+/** Agrupa los usos del insumo por producto, con sus escalas de menor a mayor. */
+function agruparUsos(usos: DetalleReceta[]): RecetaQueLoUsa[] {
+  const porProducto = new Map<string, RecetaQueLoUsa>();
+  for (const uso of usos) {
+    const producto = uso.escala.receta.producto;
+    const receta = porProducto.get(producto.id) ?? {
+      producto: {
+        id: producto.id,
+        nombre: producto.nombre,
+        activo: producto.activo,
+        unidadBase: producto.unidadBase,
+      },
+      escalas: [],
+    };
+    receta.escalas.push({
+      unidadesRinde: uso.escala.unidadesRinde,
+      esReferencia: uso.escala.esReferencia,
+      cantidad: uso.cantidadRequerida,
+      unidad: uso.unidadMedida.sigla,
+    });
+    porProducto.set(producto.id, receta);
+  }
+  return [...porProducto.values()]
+    .map((r) => ({
+      ...r,
+      escalas: r.escalas.sort((a, b) => a.unidadesRinde - b.unidadesRinde),
+    }))
+    .sort((a, b) => a.producto.nombre.localeCompare(b.producto.nombre, 'es'));
 }
 
 function aLote(

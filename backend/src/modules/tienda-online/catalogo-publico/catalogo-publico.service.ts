@@ -30,7 +30,10 @@ export class CatalogoPublicoService {
    * como no disponibles. Una presentación está disponible si el stock alcanza para sus
    * unidades (con 3 porciones, "Porción" sí y "Entera" de 8 no).
    */
-  async consultar(filtros: ConsultarCatalogoDto): Promise<RespuestaCatalogo> {
+  async consultar(
+    filtros: ConsultarCatalogoDto,
+    conPrecios = true,
+  ): Promise<RespuestaCatalogo> {
     const productos = await this.productos.listarActivosDeVidriera();
     const unidades = await this.stockVidriera.unidadesDisponibles(productos);
 
@@ -63,7 +66,11 @@ export class CatalogoPublicoService {
         productos: [],
       };
       categoria.productos.push(
-        this.armarProducto(producto, unidades.get(producto.id) ?? 0),
+        this.armarProducto(
+          producto,
+          unidades.get(producto.id) ?? 0,
+          conPrecios,
+        ),
       );
       categorias.set(categoria.id, categoria);
     }
@@ -79,6 +86,7 @@ export class CatalogoPublicoService {
     );
 
     return {
+      conPrecios,
       categorias: [...categorias.values()],
       categoriasDisponibles: [...categoriasDisponibles].map(([id, nombre]) => ({
         id,
@@ -106,19 +114,22 @@ export class CatalogoPublicoService {
   private armarProducto(
     producto: Producto,
     unidadesDisponibles: number,
+    conPrecios: boolean,
   ): ProductoCatalogo {
     const presentaciones = producto.modalidades.map((modalidad) => ({
       id: modalidad.id,
       nombre: modalidad.nombre,
-      precio: modalidad.precioVenta,
-      disponible: unidadesDisponibles >= modalidad.unidadesBase,
+      precio: conPrecios ? modalidad.precioVenta : null,
+      disponible: conPrecios
+        ? unidadesDisponibles >= modalidad.unidadesBase
+        : null,
     }));
     return {
       id: producto.id,
       nombre: producto.nombre,
       descripcion: producto.descripcion,
       imagenes: producto.imagenes,
-      disponible: presentaciones.some((p) => p.disponible),
+      disponible: conPrecios ? presentaciones.some((p) => p.disponible) : null,
       presentaciones,
     };
   }

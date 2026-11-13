@@ -63,7 +63,7 @@ describe('GestionInsumosService', () => {
       | 'tieneLotes'
     >
   >;
-  let recetas: { productosQueUsan: jest.Mock };
+  let recetas: { productosQueUsan: jest.Mock; usosDelInsumo: jest.Mock };
   let servicio: GestionInsumosService;
   const manager = {} as EntityManager;
 
@@ -94,7 +94,10 @@ describe('GestionInsumosService', () => {
       lotesConSaldo: jest.fn().mockResolvedValue([]),
       tieneLotes: jest.fn().mockResolvedValue(false),
     };
-    recetas = { productosQueUsan: jest.fn().mockResolvedValue([]) };
+    recetas = {
+      productosQueUsan: jest.fn().mockResolvedValue([]),
+      usosDelInsumo: jest.fn().mockResolvedValue([]),
+    };
     const productos = {
       listarPorIds: jest.fn((ids: string[]) =>
         Promise.resolve(

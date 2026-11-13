@@ -37,6 +37,17 @@ export interface LoteDeInsumo {
   diasParaVencer: number | null;
 }
 
+/** Un producto cuya receta usa el insumo, con la cantidad de cada escala. */
+export interface RecetaQueLoUsa {
+  producto: { id: string; nombre: string; activo: boolean; unidadBase: string };
+  escalas: {
+    unidadesRinde: number;
+    esReferencia: boolean;
+    cantidad: number;
+    unidad: string;
+  }[];
+}
+
 /**
  * Ficha completa. Las restricciones traen el mensaje listo para mostrar cuando la acción no está
  * permitida (o `null` si lo está): las reglas las decide el servidor.
@@ -47,6 +58,8 @@ export interface InsumoFicha extends InsumoResumen {
   precioVigente: number | null;
   /** Los lotes que todavía tienen saldo, del que vence antes al último. */
   lotes: LoteDeInsumo[];
+  /** En qué recetas se usa y cuánto, por producto y escala. */
+  recetas: RecetaQueLoUsa[];
   restricciones: {
     modificar: string | null;
     /** Por qué no se puede cambiar la unidad (por ejemplo, porque ya tiene lotes). */

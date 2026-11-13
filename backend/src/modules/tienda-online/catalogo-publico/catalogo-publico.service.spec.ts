@@ -180,8 +180,26 @@ describe('CatalogoPublicoService', () => {
     conUnidades({});
 
     expect(await servicio.consultar({})).toEqual({
+      conPrecios: true,
       categorias: [],
       categoriasDisponibles: [],
     });
+  });
+
+  it('sin sesión no informa precios ni disponibilidad', async () => {
+    productos.listarActivosDeVidriera.mockResolvedValue([
+      producto({ id: 'torta', nombre: 'Torta' }),
+    ]);
+    conUnidades({ torta: 10 });
+
+    const respuesta = await servicio.consultar({}, false);
+    const primero = respuesta.categorias[0].productos[0];
+    expect(respuesta.conPrecios).toBe(false);
+    expect(primero.disponible).toBeNull();
+    expect(
+      primero.presentaciones.every(
+        (p) => p.precio === null && p.disponible === null,
+      ),
+    ).toBe(true);
   });
 });

@@ -280,6 +280,19 @@ describe('Productos del catálogo con receta y costos (e2e)', () => {
         }),
       ],
     });
+    // La ficha del insumo muestra en qué recetas se usa y cuánto.
+    const { body: insumo } = await http()
+      .get(`/api/insumos/${harina}`)
+      .set(como(tokenEmpleado))
+      .expect(200);
+    expect(insumo.recetas).toEqual([
+      {
+        producto: expect.objectContaining({ nombre: `${PREFIJO} Torta` }),
+        escalas: [
+          { unidadesRinde: 8, esReferencia: true, cantidad: 1000, unidad: 'g' },
+        ],
+      },
+    ]);
     const filas = await historial(body.id as string);
     expect(
       filas.map((f: { nombre: string; motivo: string }) => [

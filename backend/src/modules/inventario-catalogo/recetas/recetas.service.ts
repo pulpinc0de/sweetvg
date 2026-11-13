@@ -148,6 +148,14 @@ export class RecetasService {
     return [...new Set(filas.map((f) => f.escala.receta.producto.id))];
   }
 
+  /** Cada uso del insumo en las recetas: producto, escala y cantidad. */
+  usosDelInsumo(insumoId: string): Promise<DetalleReceta[]> {
+    return this.detalles.find({
+      where: { insumo: { id: insumoId } },
+      relations: { unidadMedida: true, escala: { receta: { producto: true } } },
+    });
+  }
+
   /** Los productos que usan el insumo en alguna escala de su receta. */
   async productosQueUsan(insumoId: string): Promise<string[]> {
     const filas = await this.detalles.find({

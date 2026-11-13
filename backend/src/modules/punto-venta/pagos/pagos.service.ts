@@ -1,6 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, LessThan, Repository } from 'typeorm';
+import {
+  And,
+  EntityManager,
+  In,
+  IsNull,
+  LessThan,
+  LessThanOrEqual,
+  MoreThan,
+  Repository,
+} from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
 import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.entity';
 import type { Venta } from '../ventas/entities/venta.entity';
@@ -113,6 +122,113 @@ export class PagosService {
         pedido: { id: datos.pedidoId } as Pedido,
       }),
     );
+  }
+
+  /** El pago de una venta del mostrador, ya cobrado y completado. */
+  async registrarPagoDeVenta(
+    manager: EntityManager,
+    datos: {
+      ventaId: string;
+      monto: number;
+      medio: NombreMedioPago;
+      montoRecibido: number | null;
+      comprobante: string | null;
+      ahora: Date;
+    },
+  ): Promise<Pago> {
+    const medio = await manager
+      .getRepository(MedioPago)
+      .findOneByOrFail({ nombre: datos.medio });
+    const repositorio = manager.getRepository(Pago);
+    return repositorio.save(
+      repositorio.create({
+        monto: datos.monto,
+        fechaHora: datos.ahora,
+        tipo: TipoPago.Total,
+        estado: EstadoPago.Completado,
+        comprobante: datos.comprobante,
+        idOperacionExterno: null,
+        montoRecibido: datos.montoRecibido,
+        medioPago: medio,
+        venta: { id: datos.ventaId } as Venta,
+      }),
+    );
+  }
+
+  /** El pago de la venta con su cierre, bloqueado hasta que termine la transacción. */
+  bloquearDeVenta(
+    manager: EntityManager,
+    ventaId: string,
+  ): Promise<Pago | null> {
+    return manager
+      .getRepository(Pago)
+      .createQueryBuilder('pago')
+      .leftJoinAndSelect('pago.cierreCaja', 'cierre')
+      .setLock('pessimistic_write', undefined, ['pago'])
+      .where('pago.ventaId = :ventaId', { ventaId })
+      .getOne();
+  }
+
+  /**
+   * Los cobros completados que todavía no entraron en ningún cierre, hechos con los medios dados.
+   * Quedan bloqueados hasta que termine la transacción, así una anulación o un segundo cierre no
+   * se cruzan con este. Se leen de nuevo después de bloquearlos para ver el estado actual de sus
+   * ventas (una venta anulada justo antes ya figura como anulada).
+   */
+  async tomarCobrosSinCierre(
+    manager: EntityManager,
+    medios: readonly NombreMedioPago[],
+  ): Promise<Pago[]> {
+    const bloqueados = await manager
+      .getRepository(Pago)
+      .createQueryBuilder('pago')
+      .innerJoin('pago.medioPago', 'medio')
+      .select('pago.id')
+      .setLock('pessimistic_write', undefined, ['pago'])
+      .where('pago.estado = :estado', { estado: EstadoPago.Completado })
+      .andWhere('pago.cierreCajaId IS NULL')
+      .andWhere('medio.nombre IN (:...medios)', { medios })
+      .getMany();
+    if (bloqueados.length === 0) return [];
+    return manager.getRepository(Pago).find({
+      where: { id: In(bloqueados.map((p) => p.id)), cierreCaja: IsNull() },
+      relations: { medioPago: true, venta: true, pedido: true },
+      order: { fechaHora: 'ASC' },
+    });
+  }
+
+  /** Anota en qué cierre quedaron consolidados los cobros. */
+  async asignarCierre(
+    manager: EntityManager,
+    pagoIds: string[],
+    cierreId: string,
+  ): Promise<void> {
+    if (pagoIds.length === 0) return;
+    await manager
+      .getRepository(Pago)
+      .update({ id: In(pagoIds) }, { cierreCaja: { id: cierreId } });
+  }
+
+  /** Los cobros que consolidó un cierre, con su medio y su venta o su pedido. */
+  delCierre(cierreId: string): Promise<Pago[]> {
+    return this.pagos.find({
+      where: { cierreCaja: { id: cierreId } },
+      relations: { medioPago: true, venta: true, pedido: true },
+      order: { fechaHora: 'ASC' },
+    });
+  }
+
+  /** Los pagos online (billetera virtual) completados en el intervalo (desde, hasta]. */
+  onlineEntre(desde: Date | null, hasta: Date): Promise<Pago[]> {
+    return this.pagos.find({
+      where: {
+        estado: EstadoPago.Completado,
+        medioPago: { nombre: NombreMedioPago.BilleteraVirtual },
+        fechaHora: desde
+          ? And(MoreThan(desde), LessThanOrEqual(hasta))
+          : LessThanOrEqual(hasta),
+      },
+    });
   }
 
   /** Todos los pagos del pedido, con su medio, del más viejo al más nuevo. */

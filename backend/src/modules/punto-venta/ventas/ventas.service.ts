@@ -1,8 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, Repository } from 'typeorm';
+import { Brackets, EntityManager, In, Repository } from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
+import {
+  escaparBusqueda,
+  registrosASaltear,
+} from '../../../common/utils/paginacion';
 import type { Cliente } from '../../clientes/entities/cliente.entity';
+import type { Empleado } from '../../seguridad-acceso/empleados/entities/empleado.entity';
+import type { Usuario } from '../../seguridad-acceso/empleados/entities/usuario.entity';
 import type { CarritoOnline } from '../../tienda-online/carrito/entities/carrito-online.entity';
 import { DetalleVenta } from './entities/detalle-venta.entity';
 import { CanalOrigenVenta, EstadoVenta, Venta } from './entities/venta.entity';
@@ -20,6 +26,45 @@ export interface DatosVentaOnline {
     precioUnitario: number;
   }[];
 }
+
+/** Lo que hace falta para registrar una venta del mostrador. */
+export interface DatosVentaMostrador {
+  clienteId: string | null;
+  empleadoId: string;
+  montoTotal: number;
+  ahora: Date;
+  descuento: {
+    porcentaje: number;
+    operadorId: string;
+    motivo: string;
+  } | null;
+  lineas: {
+    productoId: string;
+    modalidadId: string;
+    cantidad: number;
+    precioUnitario: number;
+  }[];
+}
+
+export interface CriterioVentasMostrador {
+  numero?: number;
+  /** Nombre, apellido o teléfono del cliente. */
+  cliente?: string;
+  /** `AAAA-MM-DD`, hora de Argentina. */
+  desde?: string;
+  hasta?: string;
+  estado?: EstadoVenta;
+  pagina: number;
+  limite: number;
+}
+
+/** Las compras que cuentan para la última compra de un cliente. */
+const COMPRAS_VALIDAS = `(
+  (venta.canalOrigen = '${CanalOrigenVenta.Presencial}' AND venta.estado = '${EstadoVenta.Activa}')
+  OR (venta.canalOrigen = '${CanalOrigenVenta.Online}' AND venta.estado IN ('${EstadoVenta.PagadoPendienteDeRetiro}', '${EstadoVenta.Retirada}'))
+)`;
+
+const DIA_LOCAL = `(venta.fechaHora AT TIME ZONE 'America/Argentina/Buenos_Aires')::date`;
 
 @Injectable()
 export class VentasService {
@@ -173,6 +218,175 @@ export class VentasService {
     }
     venta.estado = EstadoVenta.Retirada;
     return this.ventas.save(venta);
+  }
+
+  /** Registra una venta del mostrador con sus líneas, dentro de la transacción en curso. */
+  async registrarMostrador(
+    manager: EntityManager,
+    datos: DatosVentaMostrador,
+  ): Promise<Venta> {
+    const repositorio = manager.getRepository(Venta);
+    const venta = await repositorio.save(
+      repositorio.create({
+        canalOrigen: CanalOrigenVenta.Presencial,
+        estado: EstadoVenta.Activa,
+        fechaHora: datos.ahora,
+        montoTotal: datos.montoTotal,
+        fechaHoraRetiro: null,
+        porcentajeDescuento: datos.descuento?.porcentaje ?? null,
+        operadorDescuento: datos.descuento
+          ? ({ id: datos.descuento.operadorId } as Usuario)
+          : null,
+        motivoDescuento: datos.descuento?.motivo ?? null,
+        cliente: datos.clienteId ? ({ id: datos.clienteId } as Cliente) : null,
+        empleado: { id: datos.empleadoId } as Empleado,
+        carrito: null,
+      }),
+    );
+    await manager.getRepository(DetalleVenta).insert(
+      datos.lineas.map((linea) => ({
+        cantidad: linea.cantidad,
+        precioUnitario: linea.precioUnitario,
+        venta: { id: venta.id },
+        producto: { id: linea.productoId },
+        modalidad: { id: linea.modalidadId },
+      })),
+    );
+    return venta;
+  }
+
+  /**
+   * Busca ventas del mostrador por número, cliente, fechas y estado, de la más reciente a la más
+   * antigua.
+   */
+  async buscarMostrador(
+    criterio: CriterioVentasMostrador,
+  ): Promise<{ filas: Venta[]; total: number }> {
+    const consulta = this.ventas
+      .createQueryBuilder('venta')
+      .leftJoinAndSelect('venta.cliente', 'cliente')
+      .leftJoinAndSelect('cliente.persona', 'persona')
+      .leftJoinAndSelect('venta.pago', 'pago')
+      .leftJoinAndSelect('pago.medioPago', 'medio')
+      .where('venta.canalOrigen = :canal', {
+        canal: CanalOrigenVenta.Presencial,
+      });
+    if (criterio.numero !== undefined) {
+      consulta.andWhere('venta.numeroVenta = :numero', {
+        numero: criterio.numero,
+      });
+    }
+    if (criterio.estado) {
+      consulta.andWhere('venta.estado = :estado', { estado: criterio.estado });
+    }
+    if (criterio.desde) {
+      consulta.andWhere(`${DIA_LOCAL} >= :desde`, { desde: criterio.desde });
+    }
+    if (criterio.hasta) {
+      consulta.andWhere(`${DIA_LOCAL} <= :hasta`, { hasta: criterio.hasta });
+    }
+    if (criterio.cliente) {
+      consulta.andWhere(
+        new Brackets((condiciones) =>
+          condiciones
+            .where('persona.nombre ILIKE :texto')
+            .orWhere('persona.apellido ILIKE :texto')
+            .orWhere("(persona.nombre || ' ' || persona.apellido) ILIKE :texto")
+            .orWhere('persona.telefono ILIKE :texto'),
+        ),
+        { texto: `%${escaparBusqueda(criterio.cliente)}%` },
+      );
+    }
+    const [filas, total] = await consulta
+      .orderBy('venta.fechaHora', 'DESC')
+      .skip(registrosASaltear(criterio.pagina, criterio.limite))
+      .take(criterio.limite)
+      .getManyAndCount();
+    return { filas, total };
+  }
+
+  /** Una venta del mostrador con todo lo que muestra su comprobante, o null si no existe. */
+  detalleMostrador(
+    id: string,
+    manager: EntityManager = this.ventas.manager,
+  ): Promise<Venta | null> {
+    return manager.getRepository(Venta).findOne({
+      where: { id, canalOrigen: CanalOrigenVenta.Presencial },
+      relations: {
+        detalles: { producto: true, modalidad: true },
+        cliente: { persona: true },
+        empleado: { persona: true },
+        operadorDescuento: { persona: true },
+        pago: { medioPago: true, cierreCaja: true },
+      },
+      order: { detalles: { producto: { nombre: 'ASC' } } },
+    });
+  }
+
+  /**
+   * La venta del mostrador bloqueada hasta que termine la transacción (dos anulaciones a la vez
+   * no se pisan), con sus productos y los componentes de cajas y packs para reponer el stock.
+   */
+  async bloquearMostrador(
+    manager: EntityManager,
+    id: string,
+  ): Promise<Venta | null> {
+    const bloqueada = await manager
+      .getRepository(Venta)
+      .createQueryBuilder('venta')
+      .setLock('pessimistic_write')
+      .where('venta.id = :id', { id })
+      .andWhere('venta.canalOrigen = :canal', {
+        canal: CanalOrigenVenta.Presencial,
+      })
+      .getOne();
+    if (!bloqueada) return null;
+    return manager.getRepository(Venta).findOneOrFail({
+      where: { id },
+      relations: {
+        detalles: {
+          producto: { componentes: { componente: true } },
+          modalidad: true,
+        },
+        cliente: true,
+      },
+    });
+  }
+
+  async marcarAnulada(manager: EntityManager, id: string): Promise<void> {
+    await manager
+      .getRepository(Venta)
+      .update(id, { estado: EstadoVenta.Anulada });
+  }
+
+  /**
+   * Cuándo hizo el cliente su última compra válida: una venta del mostrador no anulada o una
+   * compra online pagada. Null si no tiene ninguna.
+   */
+  async ultimaCompraDelCliente(
+    clienteId: string,
+    manager: EntityManager = this.ventas.manager,
+  ): Promise<Date | null> {
+    const fila = await manager
+      .getRepository(Venta)
+      .createQueryBuilder('venta')
+      .select('MAX(venta.fechaHora)', 'ultima')
+      .where('venta.clienteId = :clienteId', { clienteId })
+      .andWhere(COMPRAS_VALIDAS)
+      .getRawOne<{ ultima: Date | null }>();
+    return fila?.ultima ?? null;
+  }
+
+  /** Las ventas dadas con sus líneas, para calcular cuánto se descontó en cada una. */
+  conDetalles(
+    ids: string[],
+    manager: EntityManager = this.ventas.manager,
+  ): Promise<Venta[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return manager.getRepository(Venta).find({
+      where: { id: In(ids) },
+      relations: { detalles: true },
+    });
   }
 
   async marcarPagada(manager: EntityManager, venta: Venta): Promise<void> {

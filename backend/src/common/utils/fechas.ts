@@ -55,3 +55,26 @@ export function formatearFechaHora(fecha: Date): string {
 export function instanteLocal(fechaISO: string, hora: string): Date {
   return new Date(`${fechaISO}T${hora}:00-03:00`);
 }
+
+/** Hora de Argentina como `HH:mm:ss`. */
+export function horaLocal(fecha: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: ZONA_HORARIA,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).format(fecha);
+}
+
+/** Una fecha `AAAA-MM-DD` para mostrar a una persona (por ejemplo, "jueves, 12 de noviembre de 2026"). */
+export function formatearFecha(fechaISO: string): string {
+  const [anio, mes, dia] = fechaISO.split('-').map(Number);
+  return new Intl.DateTimeFormat('es-AR', {
+    timeZone: 'UTC',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(Date.UTC(anio, mes - 1, dia)));
+}

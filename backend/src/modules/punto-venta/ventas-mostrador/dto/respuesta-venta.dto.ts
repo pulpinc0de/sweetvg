@@ -1,0 +1,85 @@
+/** Una presentación tal como se ofrece en el mostrador. */
+export interface PresentacionDelMostrador {
+  id: string;
+  nombre: string;
+  precio: number;
+  unidadesBase: number;
+  /** Cuántas de esta presentación alcanzan con el stock de hoy. */
+  maximo: number;
+}
+
+export interface ProductoDelMostrador {
+  id: string;
+  nombre: string;
+  categoria: { id: string; nombre: string };
+  unidadBase: string;
+  unidadesDisponibles: number;
+  presentaciones: PresentacionDelMostrador[];
+}
+
+export interface CatalogoDelMostrador {
+  productos: ProductoDelMostrador[];
+  categorias: { id: string; nombre: string }[];
+}
+
+export interface LineaDeVenta {
+  modalidadId: string;
+  producto: string;
+  presentacion: string;
+  cantidad: number;
+  precioUnitario: number;
+  subtotal: number;
+}
+
+/** La venta calculada por el servidor, antes de confirmarla. */
+export interface VentaCalculada {
+  lineas: LineaDeVenta[];
+  subtotal: number;
+  porcentajeDescuento: number | null;
+  montoDescuento: number;
+  total: number;
+  cliente: { id: string; nombre: string } | null;
+  /** Solo si se indicó lo que entregó el cliente en efectivo. */
+  montoRecibido: number | null;
+  vuelto: number | null;
+  /** Lo que falta si lo entregado no alcanza. */
+  montoFaltante: number | null;
+}
+
+/** El comprobante de una venta del mostrador. */
+export interface ComprobanteDeVenta {
+  id: string;
+  numeroVenta: number;
+  fechaHora: Date;
+  estado: string;
+  /** Null es "Consumidor final". */
+  cliente: { id: string; nombre: string } | null;
+  atendidoPor: string | null;
+  lineas: LineaDeVenta[];
+  subtotal: number;
+  porcentajeDescuento: number | null;
+  montoDescuento: number;
+  motivoDescuento: string | null;
+  autorizoDescuento: string | null;
+  total: number;
+  pago: {
+    medio: string;
+    montoRecibido: number | null;
+    vuelto: number;
+    comprobante: string | null;
+  } | null;
+  /** Si se puede anular y, si no, por qué. */
+  anulable: boolean;
+  motivoNoAnulable: string | null;
+}
+
+/** Una fila del listado de ventas. */
+export interface VentaResumen {
+  id: string;
+  numeroVenta: number;
+  fechaHora: Date;
+  cliente: string | null;
+  total: number;
+  medioPago: string | null;
+  estado: string;
+}

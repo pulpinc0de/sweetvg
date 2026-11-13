@@ -32,3 +32,13 @@ export class ErrorDeCampo extends HttpException {
     super(mensaje, status);
   }
 }
+
+/** Regla de negocio incumplida en varios campos a la vez (por ejemplo, varias líneas sin stock). */
+export class ErrorDeCampos extends HttpException {
+  constructor(
+    public readonly errores: Record<string, string[]>,
+    status: number = HttpStatus.UNPROCESSABLE_ENTITY,
+  ) {
+    super('Regla de negocio incumplida', status);
+  }
+}

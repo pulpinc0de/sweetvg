@@ -120,10 +120,13 @@ export class ClientesService {
     await manager.getRepository(Cliente).update(id, { estado });
   }
 
-  /** Anota la fecha (`AAAA-MM-DD`) de la última compra, dentro de la transacción en curso. */
+  /**
+   * Anota la fecha (`AAAA-MM-DD`) de la última compra, dentro de la transacción en curso. Null
+   * cuando ya no le queda ninguna compra válida (por ejemplo, si se anuló la única).
+   */
   async registrarUltimaCompra(
     clienteId: string,
-    fecha: string,
+    fecha: string | null,
     manager: EntityManager,
   ): Promise<void> {
     await manager

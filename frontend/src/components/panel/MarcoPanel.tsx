@@ -71,6 +71,9 @@ function Menu({ perfil, ruta }: { perfil: PerfilUsuario; ruta: string }) {
       <Enlace href="/panel/proveedores" actual={ruta}>
         Proveedores
       </Enlace>
+      <Enlace href="/panel/mi-perfil" actual={ruta}>
+        Mi perfil
+      </Enlace>
       {/* Mostrar u ocultar según el rol es solo comodidad: el servidor decide los permisos. */}
       {perfil.rol === "Administrador" && (
         <>
@@ -126,7 +129,7 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
 
   function salir() {
     cerrarSesion.mutate(undefined, {
-      onSettled: () => router.replace(RUTAS.panel.ingresar),
+      onSettled: () => router.replace(RUTAS.tienda.inicio),
     });
   }
 

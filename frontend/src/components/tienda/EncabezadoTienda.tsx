@@ -23,7 +23,7 @@ export function EncabezadoTienda() {
 
   function salir() {
     cerrarSesion.mutate(undefined, {
-      onSettled: () => router.replace(RUTAS.tienda.ingresar),
+      onSettled: () => router.replace(RUTAS.tienda.inicio),
     });
   }
 
@@ -55,22 +55,16 @@ export function EncabezadoTienda() {
                   )}
                 </Link>
               )}
-              {esCliente && (
-                <Link href="/mis-pedidos" className={ENLACE}>
-                  Mis pedidos
+              {esCliente ? (
+                // Mis pedidos, el historial, la contraseña y el cierre de sesión están en Mi perfil.
+                <Link href="/cuenta" className={ENLACE}>
+                  Mi perfil
                 </Link>
+              ) : (
+                <Boton variante="texto" onClick={salir} cargando={cerrarSesion.isPending}>
+                  Cerrar sesión
+                </Boton>
               )}
-              {esCliente && (
-                <Link href="/cuenta/historial" className={ENLACE}>
-                  Historial de compras
-                </Link>
-              )}
-              <Link href="/cuenta/cambiar-contrasena" className={ENLACE}>
-                Cambiar contraseña
-              </Link>
-              <Boton variante="texto" onClick={salir} cargando={cerrarSesion.isPending}>
-                Cerrar sesión
-              </Boton>
             </>
           ) : (
             <>

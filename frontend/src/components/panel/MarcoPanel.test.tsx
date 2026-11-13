@@ -106,7 +106,7 @@ describe("MarcoPanel", () => {
     expect(screen.getByRole("button", { name: "Intentar de nuevo" })).toBeInTheDocument();
   });
 
-  it("cerrar sesión llama al servidor y vuelve al ingreso", async () => {
+  it("cerrar sesión llama al servidor y vuelve al inicio de la tienda", async () => {
     const fetchSimulado = simularRespuestas(
       { status: 200, cuerpo: perfil() },
       { status: 204 },
@@ -114,7 +114,7 @@ describe("MarcoPanel", () => {
     dibujar();
     await userEvent.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
 
-    await waitFor(() => expect(reemplazar).toHaveBeenCalledWith("/panel/ingresar"));
+    await waitFor(() => expect(reemplazar).toHaveBeenCalledWith("/"));
     expect(fetchSimulado.mock.calls[1][0]).toBe("/api/auth/cerrar-sesion");
     expect(fetchSimulado.mock.calls[1][1]).toMatchObject({
       method: "POST",

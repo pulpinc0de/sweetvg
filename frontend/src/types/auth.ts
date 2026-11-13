@@ -6,6 +6,9 @@ export interface PerfilUsuario {
   nombre: string;
   apellido: string;
   email: string | null;
+  telefono: string | null;
+  /** Con este id el Administrador abre su propia ficha de usuario. */
+  personaId: string;
   rol: NombreRol;
   /** Todavía tiene la contraseña provisoria: tiene que cambiarla para seguir. */
   cambioObligatorio: boolean;

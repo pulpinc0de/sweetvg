@@ -55,6 +55,32 @@ afterEach(() => {
 });
 
 describe("proxy hacia el backend", () => {
+  it("deja pasar un PDF tal cual, con el nombre del archivo", async () => {
+    const bytes = new TextEncoder().encode("%PDF-1.3 contenido");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(bytes, {
+          status: 200,
+          headers: {
+            "content-type": "application/pdf",
+            "content-disposition": 'attachment; filename="cierre-de-caja-2026-11-12.pdf"',
+          },
+        }),
+      ),
+    );
+
+    const respuesta = await GET(
+      pedido("cierre-caja/abc/pdf", { cookie: "jwt" }),
+      contexto("cierre-caja/abc/pdf"),
+    );
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.headers.get("content-type")).toBe("application/pdf");
+    expect(respuesta.headers.get("content-disposition")).toContain("cierre-de-caja-2026-11-12.pdf");
+    expect(new TextDecoder().decode(await respuesta.arrayBuffer())).toBe("%PDF-1.3 contenido");
+  });
+
   it("al iniciar sesión guarda el token en una cookie httpOnly y no lo devuelve al navegador", async () => {
     backendResponde(200, {
       token: "jwt-secreto",

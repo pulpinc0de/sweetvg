@@ -9,6 +9,7 @@ import {
 } from 'typeorm';
 import { transformadorNumerico } from '../../../../common/utils/dinero';
 import { Pedido } from '../../../pedidos-produccion/pedidos/entities/pedido.entity';
+import { CierreCaja } from '../../cierre-caja/entities/cierre-caja.entity';
 import { Venta } from '../../ventas/entities/venta.entity';
 import { MedioPago } from './medio-pago.entity';
 
@@ -87,4 +88,8 @@ export class Pago {
     onDelete: 'RESTRICT',
   })
   pedido!: Pedido | null;
+
+  /** El cierre de caja que lo consolidó. Mientras no haya cierre, queda pendiente para el próximo. */
+  @ManyToOne(() => CierreCaja, { nullable: true, onDelete: 'RESTRICT' })
+  cierreCaja!: CierreCaja | null;
 }

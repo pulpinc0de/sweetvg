@@ -55,6 +55,24 @@ export class ProductosService {
   }
 
   /**
+   * Las presentaciones dadas que hoy se pueden vender en la vidriera (las que no, no figuran),
+   * con su producto, la categoría y, si es caja o pack, sus componentes.
+   */
+  buscarPresentacionesVendibles(
+    modalidadIds: string[],
+  ): Promise<ModalidadProducto[]> {
+    if (modalidadIds.length === 0) return Promise.resolve([]);
+    return this.modalidades.find({
+      where: {
+        id: In(modalidadIds),
+        activo: true,
+        producto: { activo: true, vendeEnVidriera: true },
+      },
+      relations: { producto: { componentes: { componente: true } } },
+    });
+  }
+
+  /**
    * Los productos activos que se ofrecen como mesa dulce, con su presentación activa por
    * docena (en mesa dulce se pide por docena y se puede pedir de a media).
    */

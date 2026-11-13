@@ -51,6 +51,23 @@ export interface Faltante {
   disponibles: number;
 }
 
+/** Unidades base por producto con stock propio: una caja o un pack se reparte en sus componentes. */
+function unidadesPorProducto(consumos: Consumo[]): Map<string, number> {
+  const necesarias = new Map<string, number>();
+  const sumar = (id: string, unidades: number) =>
+    necesarias.set(id, (necesarias.get(id) ?? 0) + unidades);
+  for (const { producto, unidades } of consumos) {
+    if (producto.tipoProducto === TipoProducto.Elaborado) {
+      sumar(producto.id, unidades);
+    } else {
+      producto.componentes.forEach((c) =>
+        sumar(c.componente.id, unidades * c.cantidad),
+      );
+    }
+  }
+  return necesarias;
+}
+
 @Injectable()
 export class StockVidrieraService {
   constructor(
@@ -70,6 +87,23 @@ export class StockVidrieraService {
   }
 
   /**
+   * Qué productos no tienen stock suficiente para lo pedido, sin descontar nada. Sirve para
+   * avisar antes de confirmar; al confirmar, `descontar` vuelve a controlar con la fila bloqueada.
+   */
+  async verificar(consumos: Consumo[]): Promise<Faltante[]> {
+    const necesarias = unidadesPorProducto(consumos);
+    const stock = await this.cantidadesPorProducto([...necesarias.keys()]);
+    const faltantes: Faltante[] = [];
+    for (const [productoId, cantidad] of necesarias) {
+      const disponibles = stock.get(productoId) ?? 0;
+      if (disponibles < cantidad) {
+        faltantes.push({ productoId, necesarias: cantidad, disponibles });
+      }
+    }
+    return faltantes;
+  }
+
+  /**
    * Descuenta lo vendido dentro de la transacción en curso. Una caja o un pack descuenta el stock
    * de sus componentes. El stock nunca queda en negativo: si no alcanza, queda en cero y el
    * faltante se devuelve para que quien llama lo informe.
@@ -78,18 +112,7 @@ export class StockVidrieraService {
     manager: EntityManager,
     consumos: Consumo[],
   ): Promise<Faltante[]> {
-    const necesarias = new Map<string, number>();
-    const sumar = (id: string, unidades: number) =>
-      necesarias.set(id, (necesarias.get(id) ?? 0) + unidades);
-    for (const { producto, unidades } of consumos) {
-      if (producto.tipoProducto === TipoProducto.Elaborado) {
-        sumar(producto.id, unidades);
-      } else {
-        producto.componentes.forEach((c) =>
-          sumar(c.componente.id, unidades * c.cantidad),
-        );
-      }
-    }
+    const necesarias = unidadesPorProducto(consumos);
     if (necesarias.size === 0) return [];
 
     const repositorio = manager.getRepository(StockVidriera);
@@ -112,6 +135,29 @@ export class StockVidrieraService {
       }
     }
     return faltantes;
+  }
+
+  /**
+   * Devuelve a la vidriera lo que se había vendido (por ejemplo, al anular una venta), dentro de
+   * la transacción en curso. Una caja o un pack devuelve sus componentes.
+   */
+  async reponer(manager: EntityManager, consumos: Consumo[]): Promise<void> {
+    const necesarias = unidadesPorProducto(consumos);
+    if (necesarias.size === 0) return;
+    const repositorio = manager.getRepository(StockVidriera);
+    const filas = await repositorio.find({
+      where: { productoId: In([...necesarias.keys()]) },
+      lock: { mode: 'pessimistic_write' },
+    });
+    const ahora = new Date();
+    for (const [productoId, cantidad] of necesarias) {
+      const fila =
+        filas.find((f) => f.productoId === productoId) ??
+        repositorio.create({ productoId, cantidadDisponible: 0 });
+      fila.cantidadDisponible += cantidad;
+      fila.fechaUltimaActualizacion = ahora;
+      await repositorio.save(fila);
+    }
   }
 
   /** Los productos que nunca tuvieron stock registrado no figuran en el resultado. */

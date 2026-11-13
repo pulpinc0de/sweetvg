@@ -8,7 +8,12 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { QueryFailedError } from 'typeorm';
-import { ErrorDeCampo, ErrorDeNegocio, ErrorDeValidacion } from './excepciones';
+import {
+  ErrorDeCampo,
+  ErrorDeCampos,
+  ErrorDeNegocio,
+  ErrorDeValidacion,
+} from './excepciones';
 import {
   CodigoError,
   MENSAJE_ERROR_INTERNO,
@@ -37,6 +42,14 @@ export class FiltroExcepciones implements ExceptionFilter {
         exception.getStatus(),
         'REGLA_DE_NEGOCIO',
         { [exception.campo]: [exception.mensaje] },
+        [],
+      );
+    }
+    if (exception instanceof ErrorDeCampos) {
+      return crear(
+        exception.getStatus(),
+        'REGLA_DE_NEGOCIO',
+        exception.errores,
         [],
       );
     }

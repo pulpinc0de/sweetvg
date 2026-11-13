@@ -361,6 +361,20 @@ export class PedidosService {
     });
   }
 
+  /** Cuándo se acreditó la última seña del cliente (un pedido señado cuenta como compra), o null. */
+  async ultimaSenaDelCliente(
+    clienteId: string,
+    manager: EntityManager = this.pedidos.manager,
+  ): Promise<Date | null> {
+    const fila = await manager
+      .getRepository(Pedido)
+      .createQueryBuilder('pedido')
+      .select('MAX(pedido.fechaAcreditacionSena)', 'ultima')
+      .where('pedido.clienteId = :clienteId', { clienteId })
+      .getRawOne<{ ultima: Date | null }>();
+    return fila?.ultima ?? null;
+  }
+
   /** Todos los pedidos del cliente, del que se retira antes al que se retira después. */
   listarDelCliente(clienteId: string): Promise<Pedido[]> {
     return this.pedidos.find({

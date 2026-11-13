@@ -12,6 +12,7 @@ import {
 import { transformadorNumerico } from '../../../../common/utils/dinero';
 import { Cliente } from '../../../clientes/entities/cliente.entity';
 import { Empleado } from '../../../seguridad-acceso/empleados/entities/empleado.entity';
+import { Usuario } from '../../../seguridad-acceso/empleados/entities/usuario.entity';
 import { CarritoOnline } from '../../../tienda-online/carrito/entities/carrito-online.entity';
 import { Pago } from '../../pagos/entities/pago.entity';
 import { DetalleVenta } from './detalle-venta.entity';
@@ -38,6 +39,11 @@ export type EstadoVenta = (typeof EstadoVenta)[keyof typeof EstadoVenta];
 
 @Entity('venta')
 @Check('"montoTotal" > 0')
+@Check('"porcentajeDescuento" > 0 AND "porcentajeDescuento" < 100')
+// El descuento se registra completo (porcentaje, quién lo autorizó y por qué) o no se registra.
+@Check(
+  '("porcentajeDescuento" IS NULL) = ("operadorDescuentoId" IS NULL) AND ("porcentajeDescuento" IS NULL) = ("motivoDescuento" IS NULL)',
+)
 export class Venta {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -67,6 +73,23 @@ export class Venta {
   /** Cuándo pasa el cliente a retirar la compra online. */
   @Column({ type: 'timestamptz', nullable: true })
   fechaHoraRetiro!: Date | null;
+
+  /** Descuento sobre el total de una venta del mostrador. `montoTotal` ya lo tiene descontado. */
+  @Column({
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    transformer: transformadorNumerico,
+  })
+  porcentajeDescuento!: number | null;
+
+  /** Quien autorizó el descuento. */
+  @ManyToOne(() => Usuario, { nullable: true, onDelete: 'RESTRICT' })
+  operadorDescuento!: Usuario | null;
+
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  motivoDescuento!: string | null;
 
   /** Sin cliente es una venta a "Consumidor final". */
   @ManyToOne(() => Cliente, { nullable: true, onDelete: 'RESTRICT' })

@@ -1,16 +1,18 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { api, subirArchivo } from "@/lib/api";
 import type { Pagina } from "@/types/empleados";
 import type {
   CostosCalculados,
+  DatosActualizacionDePrecios,
   DefinicionProducto,
   FiltrosProductos,
   OpcionesDeProducto,
   ProductoFicha,
   ProductoGuardado,
   ProductoResumen,
+  VistaPreviaDePrecios,
 } from "@/types/productos";
 
 export const LIMITE_POR_PAGINA = 15;
@@ -108,5 +110,67 @@ export function useCambiarPrecioDeCubierta() {
         cuerpo: { precioPorKilo },
       }),
     onSuccess: (precios) => clienteDeConsultas.setQueryData(["productos", "cubiertas"], precios),
+  });
+}
+
+/** Desactivar, reactivar y las imágenes devuelven la ficha actualizada. */
+function useAlCambiarFicha() {
+  const clienteDeConsultas = useQueryClient();
+  return (ficha: ProductoFicha) => {
+    void clienteDeConsultas.invalidateQueries({ queryKey: claves.todos });
+    clienteDeConsultas.setQueryData(claves.ficha(ficha.id), ficha);
+  };
+}
+
+export function useDesactivarProducto(id: string) {
+  const alCambiar = useAlCambiarFicha();
+  return useMutation({
+    mutationFn: () =>
+      api<ProductoFicha>(`productos/${id}/desactivar`, { metodo: "POST", cuerpo: { confirmar: true } }),
+    onSuccess: alCambiar,
+  });
+}
+
+export function useReactivarProducto(id: string) {
+  const alCambiar = useAlCambiarFicha();
+  return useMutation({
+    mutationFn: () => api<ProductoFicha>(`productos/${id}/reactivar`, { metodo: "POST", cuerpo: {} }),
+    onSuccess: alCambiar,
+  });
+}
+
+export function useAgregarImagen(id: string) {
+  const alCambiar = useAlCambiarFicha();
+  return useMutation({
+    mutationFn: (archivo: File) => subirArchivo<ProductoFicha>(`productos/${id}/imagenes`, "imagen", archivo),
+    onSuccess: alCambiar,
+  });
+}
+
+export function useQuitarImagen(id: string) {
+  const alCambiar = useAlCambiarFicha();
+  return useMutation({
+    mutationFn: (ruta: string) =>
+      api<ProductoFicha>(`productos/${id}/imagenes/quitar`, { metodo: "POST", cuerpo: { ruta } }),
+    onSuccess: alCambiar,
+  });
+}
+
+export function useVistaPreviaDePrecios() {
+  return useMutation({
+    mutationFn: (datos: DatosActualizacionDePrecios) =>
+      api<VistaPreviaDePrecios>("productos/actualizacion-precios/vista-previa", {
+        metodo: "POST",
+        cuerpo: datos,
+      }),
+  });
+}
+
+export function useActualizarPrecios() {
+  const clienteDeConsultas = useQueryClient();
+  return useMutation({
+    mutationFn: (datos: DatosActualizacionDePrecios) =>
+      api<VistaPreviaDePrecios>("productos/actualizacion-precios", { metodo: "POST", cuerpo: datos }),
+    onSuccess: () => void clienteDeConsultas.invalidateQueries({ queryKey: claves.todos }),
   });
 }

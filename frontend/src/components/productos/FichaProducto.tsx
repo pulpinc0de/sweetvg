@@ -5,14 +5,15 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { formatearCantidad } from "@/components/insumos/cantidades";
 import { Alerta } from "@/components/ui/Alerta";
-import { Boton } from "@/components/ui/Boton";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
 import { useProducto } from "@/hooks/useProductos";
 import { comoErrorDeApi } from "@/lib/errores";
 import { comoTexto } from "@/lib/formularios";
 import type { ProductoFicha } from "@/types/productos";
+import { AccionesDeProducto } from "./AccionesDeProducto";
 import { FormularioProducto } from "./FormularioProducto";
+import { ImagenesDeProducto } from "./ImagenesDeProducto";
 import { PanelDeCostos } from "./PanelDeCostos";
 
 const VOLVER = (
@@ -78,20 +79,20 @@ export function FichaProducto({ id }: { id: string }) {
         <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
           <div className="flex min-w-0 flex-col gap-6">
             <Datos ficha={ficha} />
-            <div>
-              <Boton
-                variante="secundario"
-                disabled={Boolean(ficha.restricciones.modificar)}
-                onClick={() => {
-                  setAvisos([]);
-                  setAdvertencias([]);
-                  setEditando(true);
-                }}
-              >
-                Modificar producto
-              </Boton>
-            </div>
+            <AccionesDeProducto
+              ficha={ficha}
+              alModificar={() => {
+                setAvisos([]);
+                setAdvertencias([]);
+                setEditando(true);
+              }}
+              alTerminar={(mensaje) => {
+                setAdvertencias([]);
+                setAvisos([mensaje]);
+              }}
+            />
             {ficha.tipoProducto === "Elaborado" ? <Receta ficha={ficha} /> : <Componentes ficha={ficha} />}
+            <ImagenesDeProducto ficha={ficha} />
           </div>
           <aside className="lg:sticky lg:top-4 lg:self-start">
             <PanelDeCostos costos={ficha.costos} />

@@ -55,7 +55,7 @@ export interface InsumoDeEscalaFicha {
 
 export interface ProductoFicha extends ProductoResumen {
   descripcion: string | null;
-  imagenes: string[];
+  imagenes: { ruta: string; url: string }[];
   unidadBase: string;
   escalaMaximaMesaDulce: number;
   porcentajeGastosIndirectos: number;
@@ -73,7 +73,12 @@ export interface ProductoFicha extends ProductoResumen {
   }[];
   insumosAdicionales: InsumoDeEscalaFicha[];
   costos: CostosCalculados;
-  restricciones: { modificar: string | null };
+  restricciones: {
+    modificar: string | null;
+    desactivar: string | null;
+    reactivar: string | null;
+    agregarImagen: string | null;
+  };
 }
 
 export interface ProductoGuardado extends ProductoFicha {
@@ -122,4 +127,25 @@ export interface DefinicionProducto {
   }[];
   componentes?: { productoId: string; cantidad: number }[];
   insumosAdicionales?: InsumoDeEscala[];
+}
+
+export interface PrecioActualizado {
+  producto: string;
+  presentacion: string;
+  precioActual: number;
+  precioNuevo: number;
+  costo: number | null;
+  margenResultante: number | null;
+  debajoDelCosto: boolean;
+}
+
+export interface VistaPreviaDePrecios {
+  porcentaje: number;
+  redondeo: number;
+  precios: PrecioActualizado[];
+}
+
+export interface DatosActualizacionDePrecios {
+  categoriaId?: string;
+  porcentaje: number;
 }

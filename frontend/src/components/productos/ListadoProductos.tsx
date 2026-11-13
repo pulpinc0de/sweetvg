@@ -132,9 +132,17 @@ export function ListadoProductos() {
           </p>
         </div>
         {esAdministrador && (
-          <Link href="/panel/productos/nuevo" className={ENLACE_PRINCIPAL}>
-            Nuevo producto
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/panel/productos/actualizar-precios"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line-strong px-4 py-2 font-semibold hover:bg-paper"
+            >
+              Actualizar precios
+            </Link>
+            <Link href="/panel/productos/nuevo" className={ENLACE_PRINCIPAL}>
+              Nuevo producto
+            </Link>
+          </div>
         )}
       </header>
       <div className="grid gap-4 md:grid-cols-[1fr_14rem_12rem]">

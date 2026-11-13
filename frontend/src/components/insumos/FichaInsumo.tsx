@@ -14,7 +14,7 @@ import { useConfigurarUmbrales, useDarDeBajaInsumo, useInsumo, useReactivarInsum
 import { useSesion } from "@/hooks/useSesion";
 import { comoErrorDeApi } from "@/lib/errores";
 import { aplicarErroresDelServidor, comoTexto } from "@/lib/formularios";
-import type { InsumoFicha } from "@/types/inventario";
+import type { InsumoFicha, InventarioActualizado } from "@/types/inventario";
 import { formatearPrecio } from "@/lib/formatos";
 import { formatearCantidad, leerCantidad, validarCantidad } from "./cantidades";
 import { FormularioEntradaLote } from "./FormularioEntradaLote";
@@ -106,7 +106,7 @@ export function FichaInsumo({ id }: { id: string }) {
         <FormularioUmbrales
           ficha={ficha}
           alCancelar={() => setModo("ver")}
-          alGuardar={() => terminar("Las alertas de stock se guardaron.")}
+          alGuardar={(resultado) => terminar("Las alertas de stock se guardaron.", resultado.avisos)}
         />
       )}
       {modo === "lote" && (
@@ -345,7 +345,7 @@ function FormularioUmbrales({
   alCancelar,
 }: {
   ficha: InsumoFicha;
-  alGuardar: () => void;
+  alGuardar: (resultado: InventarioActualizado) => void;
   alCancelar: () => void;
 }) {
   const [generales, setGenerales] = useState<string[]>([]);

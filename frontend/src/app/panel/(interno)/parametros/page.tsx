@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CotizacionAutomatica } from "@/components/parametros/CotizacionAutomatica";
 import { ParametrosDelSistema } from "@/components/parametros/ParametrosDelSistema";
 import { PreciosDeCubiertas } from "@/components/parametros/PreciosDeCubiertas";
 
@@ -12,6 +13,7 @@ export default function Parametros() {
     <div className="flex flex-col gap-10">
       <ParametrosDelSistema />
       <PreciosDeCubiertas />
+      <CotizacionAutomatica />
     </div>
   );
 }

@@ -102,7 +102,7 @@ export function useConfigurarUmbrales(id: string) {
   const alGuardar = useAlGuardar();
   return useMutation({
     mutationFn: (umbrales: Umbrales) =>
-      api<InsumoFicha>(`insumos/${id}/umbrales`, {
+      api<InventarioActualizado>(`insumos/${id}/umbrales`, {
         metodo: "PATCH",
         cuerpo: umbrales,
       }),

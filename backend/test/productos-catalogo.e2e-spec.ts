@@ -391,7 +391,7 @@ describe('Productos del catálogo con receta y costos (e2e)', () => {
     );
 
     await http()
-      .put(`/api/productos/${creado.id}`)
+      .patch(`/api/productos/${creado.id}`)
       .set(como(tokenAdmin))
       .send(
         torta(harina, {

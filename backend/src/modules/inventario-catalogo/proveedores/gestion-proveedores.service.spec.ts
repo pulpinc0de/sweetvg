@@ -148,4 +148,22 @@ describe('GestionProveedoresService', () => {
       );
     });
   });
+
+  describe('reactivar', () => {
+    it('lo vuelve a activar', async () => {
+      proveedores.bloquear.mockResolvedValue(crearProveedor({ activo: false }));
+      await servicio.reactivar('p1');
+      expect(proveedores.cambiarActivo).toHaveBeenCalledWith(
+        'p1',
+        true,
+        manager,
+      );
+    });
+
+    it('no reactiva un proveedor activo', async () => {
+      await expect(servicio.reactivar('p1')).rejects.toBeInstanceOf(
+        ErrorDeNegocio,
+      );
+    });
+  });
 });

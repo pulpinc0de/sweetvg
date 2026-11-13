@@ -19,5 +19,6 @@ export interface ProveedorFicha extends ProveedorResumen {
   restricciones: {
     modificar: string | null;
     darDeBaja: string | null;
+    reactivar: string | null;
   };
 }

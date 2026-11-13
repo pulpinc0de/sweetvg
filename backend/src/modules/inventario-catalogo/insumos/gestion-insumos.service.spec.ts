@@ -46,6 +46,7 @@ describe('GestionInsumosService', () => {
       | 'buscarUnidad'
       | 'bloquear'
       | 'cambiarActivo'
+      | 'quitarProveedorPrincipal'
     >
   >;
   let proveedores: jest.Mocked<Pick<ProveedoresService, 'buscarPorId'>>;
@@ -61,6 +62,7 @@ describe('GestionInsumosService', () => {
       buscarUnidad: jest.fn().mockResolvedValue(kilo),
       bloquear: jest.fn().mockResolvedValue(crearInsumo()),
       cambiarActivo: jest.fn().mockResolvedValue(undefined),
+      quitarProveedorPrincipal: jest.fn().mockResolvedValue(undefined),
     };
     proveedores = {
       buscarPorId: jest
@@ -189,6 +191,48 @@ describe('GestionInsumosService', () => {
     it('no lo da de baja dos veces', async () => {
       insumos.bloquear.mockResolvedValue(crearInsumo({ activo: false }));
       await expect(servicio.darDeBaja('i1')).rejects.toBeInstanceOf(
+        ErrorDeNegocio,
+      );
+      expect(insumos.cambiarActivo).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reactivar', () => {
+    it('lo reactiva sin aviso si su proveedor sigue activo', async () => {
+      insumos.bloquear.mockResolvedValue(crearInsumo({ activo: false }));
+      insumos.buscarPorId.mockResolvedValue(
+        crearInsumo({
+          activo: false,
+          proveedorPrincipal: proveedorActivo as unknown as Proveedor,
+        }),
+      );
+      const resultado = await servicio.reactivar('i1');
+      expect(insumos.cambiarActivo).toHaveBeenCalledWith('i1', true, manager);
+      expect(insumos.quitarProveedorPrincipal).not.toHaveBeenCalled();
+      expect(resultado.aviso).toBeNull();
+    });
+
+    it('le quita el proveedor dado de baja y avisa', async () => {
+      insumos.bloquear.mockResolvedValue(crearInsumo({ activo: false }));
+      insumos.buscarPorId.mockResolvedValue(
+        crearInsumo({
+          activo: false,
+          proveedorPrincipal: {
+            ...proveedorActivo,
+            activo: false,
+          } as unknown as Proveedor,
+        }),
+      );
+      const resultado = await servicio.reactivar('i1');
+      expect(insumos.quitarProveedorPrincipal).toHaveBeenCalledWith(
+        'i1',
+        manager,
+      );
+      expect(resultado.aviso).toContain('Molino');
+    });
+
+    it('no reactiva un insumo activo', async () => {
+      await expect(servicio.reactivar('i1')).rejects.toBeInstanceOf(
         ErrorDeNegocio,
       );
       expect(insumos.cambiarActivo).not.toHaveBeenCalled();

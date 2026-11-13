@@ -8,7 +8,7 @@ import { Boton } from "@/components/ui/Boton";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
-import { useDarDeBajaProveedor, useProveedor } from "@/hooks/useProveedores";
+import { useDarDeBajaProveedor, useProveedor, useReactivarProveedor } from "@/hooks/useProveedores";
 import { useSesion } from "@/hooks/useSesion";
 import { comoErrorDeApi } from "@/lib/errores";
 import { comoTexto } from "@/lib/formularios";
@@ -91,7 +91,7 @@ export function FichaProveedor({ id }: { id: string }) {
                 setAvisos([]);
                 setEditando(true);
               }}
-              alDarDeBaja={() => setAvisos(["El proveedor se dio de baja."])}
+              alTerminar={(mensaje) => setAvisos([mensaje])}
             />
           )}
         </>
@@ -124,67 +124,93 @@ function DatosDelProveedor({ ficha }: { ficha: ProveedorFicha }) {
 function Acciones({
   ficha,
   alEditar,
-  alDarDeBaja,
+  alTerminar,
 }: {
   ficha: ProveedorFicha;
   alEditar: () => void;
-  alDarDeBaja: () => void;
+  alTerminar: (mensaje: string) => void;
 }) {
-  const [abierto, setAbierto] = useState(false);
+  const [abierta, setAbierta] = useState<"baja" | "reactivar" | null>(null);
   const [errores, setErrores] = useState<string[]>([]);
   const baja = useDarDeBajaProveedor(ficha.id);
+  const reactivar = useReactivarProveedor(ficha.id);
+  const ocupado = baja.isPending || reactivar.isPending;
   const { modificar, darDeBaja } = ficha.restricciones;
 
   function cerrar() {
-    setAbierto(false);
+    setAbierta(null);
     setErrores([]);
   }
+
+  const opciones = (mensaje: string) => ({
+    onError: (error: unknown) => setErrores(comoErrorDeApi(error).mensajes),
+    onSuccess: () => {
+      cerrar();
+      alTerminar(mensaje);
+    },
+  });
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-3">
-        <Boton variante="secundario" disabled={Boolean(modificar)} onClick={alEditar}>
-          Editar proveedor
-        </Boton>
-        {ficha.activo && (
-          <Boton variante="peligro" disabled={Boolean(darDeBaja)} onClick={() => setAbierto(true)}>
-            Dar de baja proveedor
-          </Boton>
+        {ficha.activo ? (
+          <>
+            <Boton variante="secundario" disabled={Boolean(modificar)} onClick={alEditar}>
+              Editar proveedor
+            </Boton>
+            <Boton variante="peligro" disabled={Boolean(darDeBaja)} onClick={() => setAbierta("baja")}>
+              Dar de baja proveedor
+            </Boton>
+          </>
+        ) : (
+          <Boton onClick={() => setAbierta("reactivar")}>Reactivar proveedor</Boton>
         )}
       </div>
       {/* El servidor explica por qué una acción no está disponible. */}
-      {modificar && <p className="max-w-xl text-sm text-ink-soft">{modificar}</p>}
       {ficha.activo && darDeBaja && <p className="max-w-xl text-sm text-ink-soft">{darDeBaja}</p>}
 
       <Dialogo
-        abierto={abierto}
+        abierto={abierta === "baja"}
         titulo={`¿Dar de baja a ${ficha.nombre}?`}
         alCerrar={cerrar}
-        bloqueado={baja.isPending}
+        bloqueado={ocupado}
       >
         <p>
           No se va a poder elegir como proveedor de un insumo ni va a recibir solicitudes de cotización. Sus
-          datos y su historial se conservan.
+          datos y su historial se conservan, y podés reactivarlo más adelante.
         </p>
         <Alerta tono="error" mensajes={errores} />
         <div className="flex flex-wrap justify-end gap-3">
-          <Boton variante="secundario" onClick={cerrar} disabled={baja.isPending}>
+          <Boton variante="secundario" onClick={cerrar} disabled={ocupado}>
             Cancelar
           </Boton>
           <Boton
             variante="peligro"
             cargando={baja.isPending}
-            onClick={() =>
-              baja.mutate(undefined, {
-                onError: (error) => setErrores(comoErrorDeApi(error).mensajes),
-                onSuccess: () => {
-                  cerrar();
-                  alDarDeBaja();
-                },
-              })
-            }
+            onClick={() => baja.mutate(undefined, opciones("El proveedor se dio de baja."))}
           >
             Confirmar baja
+          </Boton>
+        </div>
+      </Dialogo>
+
+      <Dialogo
+        abierto={abierta === "reactivar"}
+        titulo={`¿Reactivar a ${ficha.nombre}?`}
+        alCerrar={cerrar}
+        bloqueado={ocupado}
+      >
+        <p>Vuelve a poder elegirse como proveedor de los insumos y a recibir solicitudes de cotización.</p>
+        <Alerta tono="error" mensajes={errores} />
+        <div className="flex flex-wrap justify-end gap-3">
+          <Boton variante="secundario" onClick={cerrar} disabled={ocupado}>
+            Cancelar
+          </Boton>
+          <Boton
+            cargando={reactivar.isPending}
+            onClick={() => reactivar.mutate(undefined, opciones("El proveedor se reactivó."))}
+          >
+            Reactivar proveedor
           </Boton>
         </div>
       </Dialogo>

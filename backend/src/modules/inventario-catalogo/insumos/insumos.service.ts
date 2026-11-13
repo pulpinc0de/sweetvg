@@ -103,6 +103,15 @@ export class InsumosService {
     await manager.getRepository(Insumo).update(id, { activo });
   }
 
+  async quitarProveedorPrincipal(
+    id: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager
+      .getRepository(Insumo)
+      .update(id, { proveedorPrincipal: null });
+  }
+
   listarUnidades(): Promise<UnidadMedida[]> {
     return this.unidades.find({ order: { nombre: 'ASC' } });
   }

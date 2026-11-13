@@ -95,4 +95,26 @@ describe("FichaProveedor", () => {
       expect(screen.queryByRole("button", { name: "Editar proveedor" })).not.toBeInTheDocument(),
     );
   });
+
+  it("un proveedor dado de baja solo ofrece reactivarlo, con confirmación", async () => {
+    const simulado = simularApi({ datos: ficha({ activo: false }) });
+    simulado.mockImplementation((url: string, opciones?: RequestInit) => {
+      if (url === "/api/auth/yo") {
+        return Promise.resolve(
+          json(200, { id: "u1", nombre: "Vane", rol: "Administrador", cambioObligatorio: false }),
+        );
+      }
+      if (url.endsWith("/reactivar") && opciones?.method === "POST") {
+        return Promise.resolve(json(200, ficha()));
+      }
+      return Promise.resolve(json(200, ficha({ activo: false })));
+    });
+    renderConProveedores(<FichaProveedor id="p1" />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Reactivar proveedor" }));
+    expect(screen.queryByRole("button", { name: "Editar proveedor" })).not.toBeInTheDocument();
+    const dialogo = await screen.findByRole("dialog");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Reactivar proveedor" }));
+    expect(await screen.findByText("El proveedor se reactivó.")).toBeInTheDocument();
+  });
 });

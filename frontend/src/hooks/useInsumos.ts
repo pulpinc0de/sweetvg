@@ -7,6 +7,7 @@ import type {
   DatosInsumo,
   FiltrosInsumos,
   InsumoFicha,
+  InsumoReactivado,
   InsumoResumen,
   UnidadMedida,
   Umbrales,
@@ -107,6 +108,14 @@ export function useDarDeBajaInsumo(id: string) {
         metodo: "POST",
         cuerpo: { confirmar: true },
       }),
+    onSuccess: alGuardar,
+  });
+}
+
+export function useReactivarInsumo(id: string) {
+  const alGuardar = useAlGuardar();
+  return useMutation({
+    mutationFn: () => api<InsumoReactivado>(`insumos/${id}/reactivar`, { metodo: "POST", cuerpo: {} }),
     onSuccess: alGuardar,
   });
 }

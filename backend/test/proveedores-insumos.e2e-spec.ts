@@ -546,4 +546,73 @@ describe('Proveedores e insumos (e2e)', () => {
         .expect(200);
     });
   });
+
+  describe('Reactivar Proveedor e Insumo', () => {
+    const darDeBaja = (ruta: string) =>
+      http()
+        .post(`/api/${ruta}/dar-de-baja`)
+        .set(como(tokenAdmin))
+        .send({ confirmar: true })
+        .expect(200);
+
+    it('reactiva un proveedor; el empleado no puede', async () => {
+      const { body: proveedor } = await registrarProveedor().expect(201);
+      await darDeBaja(`proveedores/${proveedor.id}`);
+      await http()
+        .post(`/api/proveedores/${proveedor.id}/reactivar`)
+        .set(como(tokenEmpleado))
+        .expect(403);
+
+      const { body } = await http()
+        .post(`/api/proveedores/${proveedor.id}/reactivar`)
+        .set(como(tokenAdmin))
+        .expect(200);
+      expect(body).toMatchObject({
+        activo: true,
+        restricciones: { reactivar: 'El proveedor ya está activo.' },
+      });
+      await http()
+        .post(`/api/proveedores/${proveedor.id}/reactivar`)
+        .set(como(tokenAdmin))
+        .expect(409);
+    });
+
+    it('reactiva un insumo con sus umbrales y le quita el proveedor dado de baja', async () => {
+      const { body: proveedor } = await registrarProveedor().expect(201);
+      const { body: insumo } = await registrarInsumo({
+        proveedorPrincipalId: proveedor.id,
+        stockMinimo: 1,
+        stockMaximo: 4,
+      }).expect(201);
+      await darDeBaja(`insumos/${insumo.id}`);
+      await darDeBaja(`proveedores/${proveedor.id}`);
+
+      const { body } = await http()
+        .post(`/api/insumos/${insumo.id}/reactivar`)
+        .set(como(tokenAdmin))
+        .expect(200);
+      expect(body).toMatchObject({
+        activo: true,
+        stockMinimo: 1,
+        stockMaximo: 4,
+        proveedorPrincipal: null,
+      });
+      expect(body.aviso).toContain(`${PREFIJO} Molino`);
+    });
+
+    it('reactiva un insumo sin aviso si su proveedor sigue activo', async () => {
+      const { body: proveedor } = await registrarProveedor().expect(201);
+      const { body: insumo } = await registrarInsumo({
+        proveedorPrincipalId: proveedor.id,
+      }).expect(201);
+      await darDeBaja(`insumos/${insumo.id}`);
+
+      const { body } = await http()
+        .post(`/api/insumos/${insumo.id}/reactivar`)
+        .set(como(tokenAdmin))
+        .expect(200);
+      expect(body.aviso).toBeNull();
+      expect(body.proveedorPrincipal).toMatchObject({ id: proveedor.id });
+    });
+  });
 });

@@ -10,7 +10,7 @@ import { CampoTexto } from "@/components/ui/Campo";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
-import { useConfigurarUmbrales, useDarDeBajaInsumo, useInsumo } from "@/hooks/useInsumos";
+import { useConfigurarUmbrales, useDarDeBajaInsumo, useInsumo, useReactivarInsumo } from "@/hooks/useInsumos";
 import { useSesion } from "@/hooks/useSesion";
 import { comoErrorDeApi } from "@/lib/errores";
 import { aplicarErroresDelServidor, comoTexto } from "@/lib/formularios";
@@ -107,7 +107,7 @@ export function FichaInsumo({ id }: { id: string }) {
                 setAvisos([]);
                 setModo("umbrales");
               }}
-              alDarDeBaja={() => setAvisos(["El insumo se dio de baja."])}
+              alTerminar={setAvisos}
             />
           )}
         </>
@@ -153,55 +153,62 @@ function Acciones({
   ficha,
   alEditar,
   alConfigurar,
-  alDarDeBaja,
+  alTerminar,
 }: {
   ficha: InsumoFicha;
   alEditar: () => void;
   alConfigurar: () => void;
-  alDarDeBaja: () => void;
+  alTerminar: (mensajes: string[]) => void;
 }) {
-  const [abierto, setAbierto] = useState(false);
+  const [abierta, setAbierta] = useState<"baja" | "reactivar" | null>(null);
   const [errores, setErrores] = useState<string[]>([]);
   const baja = useDarDeBajaInsumo(ficha.id);
+  const reactivar = useReactivarInsumo(ficha.id);
+  const ocupado = baja.isPending || reactivar.isPending;
   const { modificar, configurarUmbrales, darDeBaja } = ficha.restricciones;
 
   function cerrar() {
-    setAbierto(false);
+    setAbierta(null);
     setErrores([]);
   }
+
+  const alFallar = (error: unknown) => setErrores(comoErrorDeApi(error).mensajes);
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-3">
-        <Boton variante="secundario" disabled={Boolean(modificar)} onClick={alEditar}>
-          Modificar insumo
-        </Boton>
-        <Boton variante="secundario" disabled={Boolean(configurarUmbrales)} onClick={alConfigurar}>
-          Configurar alertas
-        </Boton>
-        {ficha.activo && (
-          <Boton variante="peligro" disabled={Boolean(darDeBaja)} onClick={() => setAbierto(true)}>
-            Dar de baja insumo
-          </Boton>
+        {ficha.activo ? (
+          <>
+            <Boton variante="secundario" disabled={Boolean(modificar)} onClick={alEditar}>
+              Modificar insumo
+            </Boton>
+            <Boton variante="secundario" disabled={Boolean(configurarUmbrales)} onClick={alConfigurar}>
+              Configurar alertas
+            </Boton>
+            <Boton variante="peligro" disabled={Boolean(darDeBaja)} onClick={() => setAbierta("baja")}>
+              Dar de baja insumo
+            </Boton>
+          </>
+        ) : (
+          <Boton onClick={() => setAbierta("reactivar")}>Reactivar insumo</Boton>
         )}
       </div>
       {/* El servidor explica por qué una acción no está disponible. */}
-      {modificar && <p className="max-w-xl text-sm text-ink-soft">{modificar}</p>}
       {ficha.activo && darDeBaja && <p className="max-w-xl text-sm text-ink-soft">{darDeBaja}</p>}
 
       <Dialogo
-        abierto={abierto}
+        abierto={abierta === "baja"}
         titulo={`¿Dar de baja ${ficha.nombre}?`}
         alCerrar={cerrar}
-        bloqueado={baja.isPending}
+        bloqueado={ocupado}
       >
         <p>
           No se va a poder usar en recetas nuevas ni registrar lotes, y no va a pedir cotizaciones. Sus lotes,
-          movimientos y precios se conservan.
+          movimientos y precios se conservan, y podés reactivarlo más adelante.
         </p>
         <Alerta tono="error" mensajes={errores} />
         <div className="flex flex-wrap justify-end gap-3">
-          <Boton variante="secundario" onClick={cerrar} disabled={baja.isPending}>
+          <Boton variante="secundario" onClick={cerrar} disabled={ocupado}>
             Cancelar
           </Boton>
           <Boton
@@ -209,15 +216,48 @@ function Acciones({
             cargando={baja.isPending}
             onClick={() =>
               baja.mutate(undefined, {
-                onError: (error) => setErrores(comoErrorDeApi(error).mensajes),
+                onError: alFallar,
                 onSuccess: () => {
                   cerrar();
-                  alDarDeBaja();
+                  alTerminar(["El insumo se dio de baja."]);
                 },
               })
             }
           >
             Confirmar baja
+          </Boton>
+        </div>
+      </Dialogo>
+
+      <Dialogo
+        abierto={abierta === "reactivar"}
+        titulo={`¿Reactivar ${ficha.nombre}?`}
+        alCerrar={cerrar}
+        bloqueado={ocupado}
+      >
+        <p>Vuelve a poder usarse en recetas y registrar lotes, con las mismas alertas de stock que tenía.</p>
+        <Alerta tono="error" mensajes={errores} />
+        <div className="flex flex-wrap justify-end gap-3">
+          <Boton variante="secundario" onClick={cerrar} disabled={ocupado}>
+            Cancelar
+          </Boton>
+          <Boton
+            cargando={reactivar.isPending}
+            onClick={() =>
+              reactivar.mutate(undefined, {
+                onError: alFallar,
+                onSuccess: (resultado) => {
+                  cerrar();
+                  alTerminar(
+                    resultado.aviso
+                      ? ["El insumo se reactivó.", resultado.aviso]
+                      : ["El insumo se reactivó."],
+                  );
+                },
+              })
+            }
+          >
+            Reactivar insumo
           </Boton>
         </div>
       </Dialogo>

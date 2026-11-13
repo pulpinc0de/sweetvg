@@ -19,6 +19,7 @@ import { ModificarInsumoDto } from './dto/modificar-insumo.dto';
 import { RegistrarInsumoDto } from './dto/registrar-insumo.dto';
 import type {
   InsumoFicha,
+  InsumoReactivado,
   InsumoResumen,
   UnidadMedidaOpcion,
 } from './dto/respuesta-insumo.dto';
@@ -26,7 +27,7 @@ import { GestionInsumosService } from './gestion-insumos.service';
 
 /**
  * Insumos del depósito. El Empleado los busca y consulta; darlos de alta, modificarlos, darlos de
- * baja y configurar sus umbrales es del Administrador.
+ * baja, reactivarlos y configurar sus umbrales es del Administrador.
  */
 @Controller('insumos')
 @Roles(NombreRol.Administrador, NombreRol.Empleado)
@@ -80,5 +81,12 @@ export class InsumosController {
     @Body() _confirmacion: DarDeBajaInsumoDto,
   ): Promise<InsumoFicha> {
     return this.gestion.darDeBaja(id);
+  }
+
+  @HttpCode(200)
+  @Post(':id/reactivar')
+  @Roles(NombreRol.Administrador)
+  reactivar(@Param('id', ParseUUIDPipe) id: string): Promise<InsumoReactivado> {
+    return this.gestion.reactivar(id);
   }
 }

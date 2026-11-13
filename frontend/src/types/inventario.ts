@@ -21,6 +21,7 @@ export interface ProveedorFicha extends ProveedorResumen {
   restricciones: {
     modificar: string | null;
     darDeBaja: string | null;
+    reactivar: string | null;
   };
 }
 
@@ -63,7 +64,13 @@ export interface InsumoFicha extends InsumoResumen {
     modificar: string | null;
     configurarUmbrales: string | null;
     darDeBaja: string | null;
+    reactivar: string | null;
   };
+}
+
+/** La ficha después de reactivar, con un aviso si hubo que quitarle el proveedor principal. */
+export interface InsumoReactivado extends InsumoFicha {
+  aviso: string | null;
 }
 
 export interface FiltrosInsumos {

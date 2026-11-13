@@ -23,6 +23,7 @@ import type { Proveedor } from './entities/proveedor.entity';
 import { ProveedoresService } from './proveedores.service';
 
 const MENSAJE_YA_DADO_DE_BAJA = 'El proveedor ya está dado de baja.';
+const MENSAJE_YA_ACTIVO = 'El proveedor ya está activo.';
 const MENSAJE_INACTIVO_NO_SE_MODIFICA =
   'El proveedor está dado de baja: sus datos quedan como estaban.';
 
@@ -37,7 +38,7 @@ export function mensajeProveedorPrincipal(insumos: string[]): string {
   );
 }
 
-/** Registrar, buscar, consultar, modificar y dar de baja proveedores. */
+/** Registrar, buscar, consultar, modificar, dar de baja y reactivar proveedores. */
 @Injectable()
 export class GestionProveedoresService {
   constructor(
@@ -89,6 +90,7 @@ export class GestionProveedoresService {
           : activos.length > 0
             ? mensajeProveedorPrincipal(activos)
             : null,
+        reactivar: proveedor.activo ? MENSAJE_YA_ACTIVO : null,
       },
     };
   }
@@ -122,6 +124,17 @@ export class GestionProveedoresService {
         throw new ErrorDeNegocio(mensajeProveedorPrincipal(activos), 409);
       }
       await this.proveedores.cambiarActivo(id, false, manager);
+    });
+    return this.ficha(id);
+  }
+
+  /** Vuelve a poder elegirse y a recibir cotizaciones, con los mismos datos que tenía. */
+  async reactivar(id: string): Promise<ProveedorFicha> {
+    await this.dataSource.transaction(async (manager) => {
+      const proveedor = await this.proveedores.bloquear(manager, id);
+      if (!proveedor) throw proveedorNoEncontrado();
+      if (proveedor.activo) throw new ErrorDeNegocio(MENSAJE_YA_ACTIVO, 409);
+      await this.proveedores.cambiarActivo(id, true, manager);
     });
     return this.ficha(id);
   }

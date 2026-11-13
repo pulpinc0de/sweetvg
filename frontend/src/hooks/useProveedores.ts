@@ -107,6 +107,14 @@ export function useDarDeBajaProveedor(id: string) {
   });
 }
 
+export function useReactivarProveedor(id: string) {
+  const alGuardar = useAlGuardar();
+  return useMutation({
+    mutationFn: () => api<ProveedorFicha>(`proveedores/${id}/reactivar`, { metodo: "POST", cuerpo: {} }),
+    onSuccess: alGuardar,
+  });
+}
+
 /** En el alta, lo opcional que quedó vacío no se envía. */
 function sinVacios(datos: DatosProveedor): Partial<DatosProveedor> {
   return Object.fromEntries(Object.entries(datos).filter(([, valor]) => valor.trim() !== ""));

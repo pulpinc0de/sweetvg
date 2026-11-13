@@ -16,6 +16,7 @@ import type { ModificarInsumoDto } from './dto/modificar-insumo.dto';
 import type { RegistrarInsumoDto } from './dto/registrar-insumo.dto';
 import type {
   InsumoFicha,
+  InsumoReactivado,
   InsumoResumen,
   UnidadMedidaOpcion,
 } from './dto/respuesta-insumo.dto';
@@ -25,11 +26,22 @@ import { InsumosService } from './insumos.service';
 
 const MENSAJE_YA_DADO_DE_BAJA = 'El insumo ya está dado de baja.';
 const MENSAJE_INACTIVO = 'El insumo está dado de baja: no se puede cambiar.';
+const MENSAJE_YA_ACTIVO = 'El insumo ya está activo.';
 
 const insumoNoEncontrado = () =>
   new ErrorDeNegocio('No encontramos el insumo.', 404, 'NO_ENCONTRADO');
 
-/** Registrar, buscar, consultar, modificar y dar de baja insumos, y configurar sus umbrales. */
+export function mensajeProveedorQuitado(proveedor: string): string {
+  return (
+    `Su proveedor principal, ${proveedor}, está dado de baja, así que el insumo quedó sin ` +
+    'proveedor principal. Asignale otro desde "Modificar insumo".'
+  );
+}
+
+/**
+ * Registrar, buscar, consultar, modificar, dar de baja y reactivar insumos, y configurar sus
+ * umbrales.
+ */
 @Injectable()
 export class GestionInsumosService {
   constructor(
@@ -87,6 +99,7 @@ export class GestionInsumosService {
         modificar: bloqueo,
         configurarUmbrales: bloqueo,
         darDeBaja: insumo.activo ? null : MENSAJE_YA_DADO_DE_BAJA,
+        reactivar: insumo.activo ? MENSAJE_YA_ACTIVO : null,
       },
     };
   }
@@ -145,6 +158,28 @@ export class GestionInsumosService {
       await this.insumos.cambiarActivo(id, false, manager);
     });
     return this.ficha(id);
+  }
+
+  /**
+   * Vuelve a poder usarse, con sus umbrales y su historial. Si su proveedor principal se dio de
+   * baja mientras tanto, se lo quita y avisa: un insumo activo no puede apuntar a un proveedor inactivo.
+   */
+  async reactivar(id: string): Promise<InsumoReactivado> {
+    const aviso = await this.dataSource.transaction(async (manager) => {
+      const bloqueado = await this.insumos.bloquear(manager, id);
+      if (!bloqueado) throw insumoNoEncontrado();
+      if (bloqueado.activo) throw new ErrorDeNegocio(MENSAJE_YA_ACTIVO, 409);
+
+      const insumo = await this.cargar(id);
+      await this.insumos.cambiarActivo(id, true, manager);
+      const proveedor = insumo.proveedorPrincipal;
+      if (proveedor && !proveedor.activo) {
+        await this.insumos.quitarProveedorPrincipal(id, manager);
+        return mensajeProveedorQuitado(proveedor.nombre);
+      }
+      return null;
+    });
+    return { ...(await this.ficha(id)), aviso };
   }
 
   private async cargar(id: string): Promise<Insumo> {

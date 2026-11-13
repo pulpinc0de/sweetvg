@@ -67,4 +67,11 @@ export class ProveedoresController {
   ): Promise<ProveedorFicha> {
     return this.gestion.darDeBaja(id);
   }
+
+  @HttpCode(200)
+  @Post(':id/reactivar')
+  @Roles(NombreRol.Administrador)
+  reactivar(@Param('id', ParseUUIDPipe) id: string): Promise<ProveedorFicha> {
+    return this.gestion.reactivar(id);
+  }
 }

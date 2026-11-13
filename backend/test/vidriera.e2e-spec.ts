@@ -151,7 +151,7 @@ describe('Producción y merma de vidriera (e2e)', () => {
         fechaVencimiento: '2029-06-30',
       })
       .expect(201);
-    const { body: torta } = await http()
+    await http()
       .post('/api/productos')
       .set(como(tokenAdmin))
       .send({

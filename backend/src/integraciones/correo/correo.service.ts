@@ -3,12 +3,22 @@ import { ConfigService } from '@nestjs/config';
 import { MailService } from '@sendgrid/mail';
 import { ErrorDeNegocio } from '../../common/errores/excepciones';
 import type { Configuracion } from '../../config/configuracion';
+import { aplicarMarco } from './marco';
+
+/** Un archivo que viaja con el correo (por ejemplo, el PDF de una solicitud de cotización). */
+export interface AdjuntoCorreo {
+  nombre: string;
+  tipoContenido: string;
+  contenido: Buffer;
+}
 
 export interface MensajeCorreo {
   para: string;
   asunto: string;
   texto: string;
+  /** Solo el cuerpo propio del correo: el servicio lo pone dentro del marco común. */
   html: string;
+  adjuntos?: AdjuntoCorreo[];
 }
 
 /**
@@ -37,7 +47,10 @@ export class CorreoService {
       if (this.esProduccion) throw servicioNoDisponible();
       this.logger.warn(
         `Sin SENDGRID_API_KEY: el correo no se envía, se muestra acá.\n` +
-          `Para: ${mensaje.para}\nAsunto: ${mensaje.asunto}\n${mensaje.texto}`,
+          `Para: ${mensaje.para}\nAsunto: ${mensaje.asunto}\n${mensaje.texto}` +
+          (mensaje.adjuntos?.length
+            ? `\nAdjuntos: ${mensaje.adjuntos.map((a) => a.nombre).join(', ')}`
+            : ''),
       );
       return;
     }
@@ -47,7 +60,13 @@ export class CorreoService {
         from: this.remitente,
         subject: mensaje.asunto,
         text: mensaje.texto,
-        html: mensaje.html,
+        html: aplicarMarco(mensaje.asunto, mensaje.html),
+        attachments: mensaje.adjuntos?.map((adjunto) => ({
+          filename: adjunto.nombre,
+          type: adjunto.tipoContenido,
+          content: adjunto.contenido.toString('base64'),
+          disposition: 'attachment',
+        })),
       });
     } catch (error) {
       // Se registra el motivo que informa SendGrid (por ejemplo, remitente sin verificar), nunca el contenido.

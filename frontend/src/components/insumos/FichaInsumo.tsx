@@ -15,8 +15,12 @@ import { useSesion } from "@/hooks/useSesion";
 import { comoErrorDeApi } from "@/lib/errores";
 import { aplicarErroresDelServidor, comoTexto } from "@/lib/formularios";
 import type { InsumoFicha } from "@/types/inventario";
+import { formatearPrecio } from "@/lib/formatos";
 import { formatearCantidad, leerCantidad, validarCantidad } from "./cantidades";
+import { FormularioEntradaLote } from "./FormularioEntradaLote";
 import { FormularioInsumo } from "./FormularioInsumo";
+import { FormularioMovimiento } from "./FormularioMovimiento";
+import { LotesDelInsumo } from "./LotesDelInsumo";
 
 const VOLVER = (
   <Link href="/panel/insumos" className="text-sm font-semibold text-terracotta-text hover:underline">
@@ -24,7 +28,7 @@ const VOLVER = (
   </Link>
 );
 
-type Modo = "ver" | "editar" | "umbrales";
+type Modo = "ver" | "editar" | "umbrales" | "lote" | "movimiento";
 
 /** Lee el identificador de la dirección. Va aparte para poder envolverlo en `Suspense`. */
 export function FichaInsumoPorRuta() {
@@ -34,9 +38,13 @@ export function FichaInsumoPorRuta() {
 
 export function FichaInsumo({ id }: { id: string }) {
   const consulta = useInsumo(id);
-  const recienCreado = useSearchParams().get("alta") === "1";
-  const [modo, setModo] = useState<Modo>("ver");
+  const parametros = useSearchParams();
+  const recienCreado = parametros.get("alta") === "1";
+  // Desde Lotes Próximos a Vencer se llega con el lote vencido a dar de baja ya elegido.
+  const loteADarDeBaja = parametros.get("baja") ?? undefined;
+  const [modo, setModo] = useState<Modo>(loteADarDeBaja ? "movimiento" : "ver");
   const [avisos, setAvisos] = useState<string[]>([]);
+  const [alertas, setAlertas] = useState<string[]>([]);
   // Mostrar u ocultar según el rol es solo comodidad: el servidor decide los permisos.
   const esAdministrador = useSesion().data?.rol === "Administrador";
 
@@ -63,9 +71,15 @@ export function FichaInsumo({ id }: { id: string }) {
   }
 
   const ficha = consulta.data;
-  const terminar = (mensaje: string) => {
+  const terminar = (mensaje: string, alertasDelServidor: string[] = []) => {
     setModo("ver");
     setAvisos([mensaje]);
+    setAlertas(alertasDelServidor);
+  };
+  const abrir = (nuevo: Modo) => {
+    setAvisos([]);
+    setAlertas([]);
+    setModo(nuevo);
   };
 
   return (
@@ -78,6 +92,7 @@ export function FichaInsumo({ id }: { id: string }) {
 
       {recienCreado && avisos.length === 0 && <Alerta tono="exito" mensajes={["El insumo se registró."]} />}
       <Alerta tono="exito" mensajes={avisos} />
+      <Alerta tono="error" mensajes={alertas} />
 
       {modo === "editar" && (
         <FormularioInsumo
@@ -93,23 +108,38 @@ export function FichaInsumo({ id }: { id: string }) {
           alGuardar={() => terminar("Las alertas de stock se guardaron.")}
         />
       )}
+      {modo === "lote" && (
+        <FormularioEntradaLote
+          ficha={ficha}
+          alCancelar={() => setModo("ver")}
+          alGuardar={(resultado) => terminar("La entrada de lote se registró.", resultado.avisos)}
+        />
+      )}
+      {modo === "movimiento" && (
+        <FormularioMovimiento
+          ficha={ficha}
+          loteInicial={loteADarDeBaja}
+          alCancelar={() => setModo("ver")}
+          alGuardar={(resultado) => terminar("El movimiento se registró.", resultado.avisos)}
+        />
+      )}
       {modo === "ver" && (
         <>
           <DatosDelInsumo ficha={ficha} />
+          <AccionesDeStock
+            ficha={ficha}
+            alRegistrarLote={() => abrir("lote")}
+            alRegistrarMovimiento={() => abrir("movimiento")}
+          />
           {esAdministrador && (
             <Acciones
               ficha={ficha}
-              alEditar={() => {
-                setAvisos([]);
-                setModo("editar");
-              }}
-              alConfigurar={() => {
-                setAvisos([]);
-                setModo("umbrales");
-              }}
+              alEditar={() => abrir("editar")}
+              alConfigurar={() => abrir("umbrales")}
               alTerminar={setAvisos}
             />
           )}
+          <LotesDelInsumo ficha={ficha} />
         </>
       )}
     </section>
@@ -119,6 +149,13 @@ export function FichaInsumo({ id }: { id: string }) {
 function DatosDelInsumo({ ficha }: { ficha: InsumoFicha }) {
   const sigla = ficha.unidad.sigla;
   const datos: [string, string][] = [
+    ["Stock actual", formatearCantidad(ficha.stockActual, sigla)],
+    [
+      "Precio vigente",
+      ficha.precioVigente === null
+        ? "Sin precio: todavía no ingresó ningún lote"
+        : `${formatearPrecio(ficha.precioVigente)} por ${sigla}`,
+    ],
     ["Descripción", comoTexto(ficha.descripcion, "Sin descripción")],
     ["Unidad de medida", `${ficha.unidad.nombre} (${sigla})`],
     ["Perecedero", ficha.esPerecedero ? "Sí: cada lote necesita fecha de vencimiento" : "No"],
@@ -146,6 +183,35 @@ function DatosDelInsumo({ ficha }: { ficha: InsumoFicha }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** Entrada de lote y movimientos: los registran el Administrador y el Empleado. */
+function AccionesDeStock({
+  ficha,
+  alRegistrarLote,
+  alRegistrarMovimiento,
+}: {
+  ficha: InsumoFicha;
+  alRegistrarLote: () => void;
+  alRegistrarMovimiento: () => void;
+}) {
+  const { registrarLote, registrarMovimiento } = ficha.restricciones;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-3">
+        <Boton disabled={Boolean(registrarLote)} onClick={alRegistrarLote}>
+          Registrar entrada de lote
+        </Boton>
+        <Boton variante="secundario" disabled={Boolean(registrarMovimiento)} onClick={alRegistrarMovimiento}>
+          Registrar movimiento
+        </Boton>
+      </div>
+      {/* El servidor explica por qué una acción no está disponible. */}
+      {ficha.activo && registrarMovimiento && (
+        <p className="max-w-xl text-sm text-ink-soft">{registrarMovimiento}</p>
+      )}
+    </div>
   );
 }
 

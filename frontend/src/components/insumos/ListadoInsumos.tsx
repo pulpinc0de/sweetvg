@@ -85,7 +85,7 @@ export function ListadoInsumos() {
                   Insumo
                 </th>
                 <th scope="col" className="px-4 py-3 font-semibold">
-                  Unidad
+                  Stock actual
                 </th>
                 <th scope="col" className="px-4 py-3 font-semibold">
                   Stock mínimo
@@ -109,7 +109,7 @@ export function ListadoInsumos() {
                       {insumo.nombre}
                     </Link>
                   </td>
-                  <td className="px-4 py-3">{insumo.unidad.nombre}</td>
+                  <td className="px-4 py-3">{formatearCantidad(insumo.stockActual, insumo.unidad.sigla)}</td>
                   <td className="px-4 py-3">
                     {formatearCantidad(insumo.stockMinimo, insumo.unidad.sigla, "Sin umbral")}
                   </td>

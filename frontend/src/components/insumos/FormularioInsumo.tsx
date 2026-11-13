@@ -134,7 +134,8 @@ export function FormularioInsumo({ ficha, alGuardar, alCancelar }: Props) {
         <CampoSeleccion
           etiqueta="Unidad de medida"
           required
-          ayuda="En esta unidad se cargan los lotes y el stock."
+          disabled={Boolean(ficha?.restricciones.cambiarUnidad)}
+          ayuda={ficha?.restricciones.cambiarUnidad ?? "En esta unidad se cargan los lotes y el stock."}
           error={errors.unidadMedidaId?.message}
           {...register("unidadMedidaId", {
             required: "Elegí la unidad de medida.",

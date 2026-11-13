@@ -1,0 +1,132 @@
+"use client";
+
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { Alerta } from "@/components/ui/Alerta";
+import { Boton } from "@/components/ui/Boton";
+import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { useRegistrarEntradaLote } from "@/hooks/useInsumos";
+import { useProveedoresActivos } from "@/hooks/useProveedores";
+import { aplicarErroresDelServidor } from "@/lib/formularios";
+import type { InsumoFicha, InventarioActualizado } from "@/types/inventario";
+import { leerCantidad, validarCantidad } from "./cantidades";
+
+interface Valores {
+  cantidad: string;
+  precioUnitario: string;
+  proveedorId: string;
+  fechaVencimiento: string;
+}
+
+const CAMPOS = ["cantidad", "precioUnitario", "proveedorId", "fechaVencimiento"] as const;
+
+const obligatorio = (texto: string) =>
+  texto.trim() === "" ? "Este dato es obligatorio." : validarCantidad(texto);
+
+/** Registrar Entrada de Lote: cantidad, precio de compra, proveedor y vencimiento. */
+export function FormularioEntradaLote({
+  ficha,
+  alGuardar,
+  alCancelar,
+}: {
+  ficha: InsumoFicha;
+  alGuardar: (resultado: InventarioActualizado) => void;
+  alCancelar: () => void;
+}) {
+  const proveedores = useProveedoresActivos();
+  const registrar = useRegistrarEntradaLote(ficha.id);
+  const [generales, setGenerales] = useState<string[]>([]);
+  const formulario = useForm<Valores>({
+    defaultValues: {
+      cantidad: "",
+      precioUnitario: "",
+      // Por defecto, el proveedor principal del insumo.
+      proveedorId: ficha.proveedorPrincipal?.id ?? "",
+      fechaVencimiento: "",
+    },
+  });
+  const {
+    register,
+    formState: { errors },
+  } = formulario;
+  const sigla = ficha.unidad.sigla;
+
+  return (
+    <form
+      noValidate
+      className="flex max-w-xl flex-col gap-4"
+      onSubmit={formulario.handleSubmit((valores) => {
+        setGenerales([]);
+        registrar.mutate(
+          {
+            cantidad: leerCantidad(valores.cantidad) ?? 0,
+            precioUnitario: leerCantidad(valores.precioUnitario) ?? 0,
+            proveedorId: valores.proveedorId || undefined,
+            fechaVencimiento: valores.fechaVencimiento || undefined,
+          },
+          {
+            onSuccess: alGuardar,
+            onError: (error) => setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS)),
+          },
+        );
+      })}
+    >
+      <h2 className="font-serif text-2xl">Registrar entrada de lote</h2>
+      <p className="text-ink-soft">
+        Stock actual: {ficha.stockActual.toLocaleString("es-AR")} {sigla}.{" "}
+        {ficha.esPerecedero ? "Es perecedero: la fecha de vencimiento es obligatoria." : ""}
+      </p>
+      <Alerta tono="error" mensajes={generales} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <CampoTexto
+          etiqueta={`Cantidad recibida (${sigla})`}
+          inputMode="decimal"
+          autoComplete="off"
+          required
+          error={errors.cantidad?.message}
+          {...register("cantidad", { validate: obligatorio })}
+        />
+        <CampoTexto
+          etiqueta={`Precio de compra por ${sigla} ($)`}
+          inputMode="decimal"
+          autoComplete="off"
+          required
+          error={errors.precioUnitario?.message}
+          {...register("precioUnitario", { validate: obligatorio })}
+        />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <CampoSeleccion
+          etiqueta="Proveedor (opcional)"
+          disabled={proveedores.isPending}
+          error={errors.proveedorId?.message}
+          {...register("proveedorId")}
+        >
+          <option value="">Sin proveedor</option>
+          {(proveedores.data ?? []).map((proveedor) => (
+            <option key={proveedor.id} value={proveedor.id}>
+              {proveedor.nombre}
+            </option>
+          ))}
+        </CampoSeleccion>
+        <CampoTexto
+          etiqueta={ficha.esPerecedero ? "Fecha de vencimiento" : "Fecha de vencimiento (opcional)"}
+          type="date"
+          required={ficha.esPerecedero}
+          error={errors.fechaVencimiento?.message}
+          {...register("fechaVencimiento", {
+            required: ficha.esPerecedero ? "Ingresá la fecha de vencimiento." : false,
+          })}
+        />
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Boton type="submit" cargando={registrar.isPending}>
+          Confirmar entrada de lote
+        </Boton>
+        <Boton variante="secundario" onClick={alCancelar} disabled={registrar.isPending}>
+          Cancelar
+        </Boton>
+      </div>
+    </form>
+  );
+}

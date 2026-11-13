@@ -52,19 +52,41 @@ export interface InsumoResumen {
   nombre: string;
   unidad: UnidadMedida;
   esPerecedero: boolean;
+  /** Suma de lo que les queda a sus lotes vigentes que no vencieron. */
+  stockActual: number;
   stockMinimo: number | null;
   stockMaximo: number | null;
   proveedorPrincipal: { id: string; nombre: string } | null;
   activo: boolean;
 }
 
+export type SituacionLote = "Vigente" | "PorVencer" | "Vencido";
+
+export interface LoteDeInsumo {
+  id: string;
+  fechaIngreso: string;
+  fechaVencimiento: string | null;
+  cantidadInicial: number;
+  cantidadRestante: number;
+  precioUnitarioCompra: number;
+  proveedor: { id: string; nombre: string } | null;
+  situacion: SituacionLote;
+  /** Negativo si ya venció; `null` si no vence. */
+  diasParaVencer: number | null;
+}
+
 export interface InsumoFicha extends InsumoResumen {
   descripcion: string | null;
+  precioVigente: number | null;
+  lotes: LoteDeInsumo[];
   restricciones: {
     modificar: string | null;
+    cambiarUnidad: string | null;
     configurarUmbrales: string | null;
     darDeBaja: string | null;
     reactivar: string | null;
+    registrarLote: string | null;
+    registrarMovimiento: string | null;
   };
 }
 
@@ -95,4 +117,73 @@ export interface DatosInsumo {
 export interface Umbrales {
   stockMinimo: number;
   stockMaximo: number;
+}
+
+/** La ficha después de una entrada o una salida, con los avisos a mostrar (por ejemplo, stock bajo el mínimo). */
+export interface InventarioActualizado extends InsumoFicha {
+  avisos: string[];
+}
+
+export interface DatosEntradaLote {
+  cantidad: number;
+  precioUnitario: number;
+  proveedorId?: string;
+  fechaVencimiento?: string;
+}
+
+export type TipoDeSalida = "EgresoConsumo" | "AjusteDesperdicio" | "BajaVencimiento";
+
+export interface DatosMovimiento {
+  tipoMovimiento: TipoDeSalida;
+  cantidad?: number;
+  motivo?: string;
+  loteId?: string;
+}
+
+export interface LotePorVencer {
+  loteId: string;
+  insumo: { id: string; nombre: string };
+  unidad: string;
+  proveedor: { id: string; nombre: string } | null;
+  fechaIngreso: string;
+  fechaVencimiento: string;
+  diasParaVencer: number;
+  situacion: "PorVencer" | "Vencido";
+  cantidadRestante: number;
+}
+
+export interface FiltrosLotesPorVencer {
+  insumoId: string;
+  proveedorId: string;
+  estado: "" | "PorVencer" | "Vencido";
+}
+
+export interface ResumenVencimientos {
+  porVencer: number;
+  vencidos: number;
+  diasAlerta: number;
+}
+
+export type Semaforo = "Rojo" | "Amarillo" | "Verde" | "SinUmbral";
+
+export interface ExistenciaInsumo {
+  id: string;
+  nombre: string;
+  unidad: string;
+  stockActual: number;
+  stockMinimo: number | null;
+  semaforo: Semaforo;
+  tieneLotesPorVencer: boolean;
+  tieneLotesVencidos: boolean;
+}
+
+export interface ExistenciaProducto {
+  id: string;
+  nombre: string;
+  categoria: string;
+  esCompuesto: boolean;
+  unidadBase: string;
+  stock: number;
+  desglose: { presentacion: string; cantidad: number }[];
+  semaforo: "Rojo" | "Verde";
 }

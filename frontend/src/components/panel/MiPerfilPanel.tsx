@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Boton } from "@/components/ui/Boton";
+import { BotonCerrarSesion } from "@/components/auth/BotonCerrarSesion";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
-import { useCerrarSesion, useSesion } from "@/hooks/useSesion";
+import { useSesion } from "@/hooks/useSesion";
 import { comoErrorDeApi } from "@/lib/errores";
 import { comoTexto } from "@/lib/formularios";
 import { RUTAS } from "@/lib/rutas";
@@ -17,9 +16,7 @@ const ENLACE =
  * Administrador puede editar sus datos desde su ficha de usuario; el Empleado se los pide a él.
  */
 export function MiPerfilPanel() {
-  const router = useRouter();
   const sesion = useSesion();
-  const cerrarSesion = useCerrarSesion();
 
   if (sesion.isPending) return <Cargando texto="Cargando tu perfil…" />;
   if (sesion.isError || !sesion.data) {
@@ -62,15 +59,7 @@ export function MiPerfilPanel() {
         <Link href={RUTAS.panel.cambiarContrasena} className={ENLACE}>
           Cambiar contraseña
         </Link>
-        <Boton
-          variante="secundario"
-          cargando={cerrarSesion.isPending}
-          onClick={() =>
-            cerrarSesion.mutate(undefined, { onSettled: () => router.replace(RUTAS.tienda.inicio) })
-          }
-        >
-          Cerrar sesión
-        </Boton>
+        <BotonCerrarSesion />
       </div>
       {!esAdministrador && (
         <p className="max-w-xl text-sm text-ink-soft">

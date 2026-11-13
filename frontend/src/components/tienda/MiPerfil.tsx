@@ -1,22 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Boton } from "@/components/ui/Boton";
+import { BotonCerrarSesion } from "@/components/auth/BotonCerrarSesion";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
-import { useCerrarSesion, useSesion } from "@/hooks/useSesion";
+import { useSesion } from "@/hooks/useSesion";
 import { comoErrorDeApi } from "@/lib/errores";
 import { comoTexto } from "@/lib/formularios";
-import { RUTAS } from "@/lib/rutas";
 
 const TARJETA =
   "flex h-full flex-col gap-1 rounded-xl border border-line bg-paper p-5 hover:border-terracotta";
 
 /** Mi perfil del cliente: sus datos y el acceso a sus pedidos, su historial y su cuenta. */
 export function MiPerfil() {
-  const router = useRouter();
   const sesion = useSesion();
-  const cerrarSesion = useCerrarSesion();
 
   if (sesion.isPending) return <Cargando texto="Cargando tu perfil…" />;
   if (sesion.isError || !sesion.data) {
@@ -76,15 +72,7 @@ export function MiPerfil() {
       </ul>
 
       <div>
-        <Boton
-          variante="secundario"
-          cargando={cerrarSesion.isPending}
-          onClick={() =>
-            cerrarSesion.mutate(undefined, { onSettled: () => router.replace(RUTAS.tienda.inicio) })
-          }
-        >
-          Cerrar sesión
-        </Boton>
+        <BotonCerrarSesion />
       </div>
     </section>
   );

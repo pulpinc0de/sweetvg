@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Boton } from "@/components/ui/Boton";
+import { BotonCerrarSesion } from "@/components/auth/BotonCerrarSesion";
 import { Logo } from "@/components/ui/Logo";
 import { useCarrito } from "@/hooks/useCarrito";
-import { useCerrarSesion, useSesion } from "@/hooks/useSesion";
+import { useSesion } from "@/hooks/useSesion";
 import { RUTAS } from "@/lib/rutas";
 import { esDelPanel } from "@/types/auth";
 
@@ -13,19 +12,12 @@ const ENLACE = "rounded-lg px-3 py-2 text-sm font-semibold text-terracotta-text 
 
 /** Encabezado de la tienda: según haya sesión o no, ofrece ingresar o el menú de la persona. */
 export function EncabezadoTienda() {
-  const router = useRouter();
   const sesion = useSesion();
-  const cerrarSesion = useCerrarSesion();
   const perfil = sesion.data;
   const esCliente = perfil?.rol === "Cliente";
   const carrito = useCarrito(esCliente);
   const unidades = carrito.data?.cantidadTotal ?? 0;
 
-  function salir() {
-    cerrarSesion.mutate(undefined, {
-      onSettled: () => router.replace(RUTAS.tienda.inicio),
-    });
-  }
 
   return (
     <header className="border-b border-line bg-white">
@@ -61,9 +53,7 @@ export function EncabezadoTienda() {
                   Mi perfil
                 </Link>
               ) : (
-                <Boton variante="texto" onClick={salir} cargando={cerrarSesion.isPending}>
-                  Cerrar sesión
-                </Boton>
+                <BotonCerrarSesion variante="texto" />
               )}
             </>
           ) : (

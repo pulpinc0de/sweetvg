@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
-import { Boton } from "@/components/ui/Boton";
+import { BotonCerrarSesion } from "@/components/auth/BotonCerrarSesion";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import { Logo } from "@/components/ui/Logo";
-import { useCerrarSesion, useSesion } from "@/hooks/useSesion";
+import { useSesion } from "@/hooks/useSesion";
 import { comoErrorDeApi } from "@/lib/errores";
 import { RUTAS } from "@/lib/rutas";
 import { esDelPanel, type PerfilUsuario } from "@/types/auth";
@@ -71,9 +71,6 @@ function Menu({ perfil, ruta }: { perfil: PerfilUsuario; ruta: string }) {
       <Enlace href="/panel/proveedores" actual={ruta}>
         Proveedores
       </Enlace>
-      <Enlace href="/panel/mi-perfil" actual={ruta}>
-        Mi perfil
-      </Enlace>
       {/* Mostrar u ocultar según el rol es solo comodidad: el servidor decide los permisos. */}
       {perfil.rol === "Administrador" && (
         <>
@@ -100,7 +97,6 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
   const router = useRouter();
   const ruta = usePathname();
   const sesion = useSesion();
-  const cerrarSesion = useCerrarSesion();
   const perfil = sesion.data;
 
   const sinAcceso = sesion.isSuccess && (!perfil || !esDelPanel(perfil.rol));
@@ -127,12 +123,6 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
     return <Cargando texto="Redirigiendo…" />;
   }
 
-  function salir() {
-    cerrarSesion.mutate(undefined, {
-      onSettled: () => router.replace(RUTAS.tienda.inicio),
-    });
-  }
-
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-line bg-white">
@@ -144,15 +134,17 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
             </span>
           </div>
           <div className="flex items-center gap-3">
-            <p className="text-right text-sm leading-tight">
-              <span className="block font-semibold">
-                {perfil.nombre} {perfil.apellido}
+            <Link
+              href="/panel/mi-perfil"
+              aria-label={`Mi perfil: ${perfil.nombre} ${perfil.apellido}, ${perfil.rol}`}
+              className="rounded-lg px-2 py-1 text-right text-sm leading-tight hover:bg-paper"
+            >
+              <span className="block font-semibold text-terracotta-text">Mi perfil</span>
+              <span className="block text-ink-soft">
+                {perfil.nombre} · {perfil.rol}
               </span>
-              <span className="block text-ink-soft">{perfil.rol}</span>
-            </p>
-            <Boton variante="secundario" onClick={salir} cargando={cerrarSesion.isPending}>
-              Cerrar sesión
-            </Boton>
+            </Link>
+            <BotonCerrarSesion />
           </div>
         </div>
       </header>

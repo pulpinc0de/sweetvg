@@ -103,6 +103,18 @@ async function reenviar(
     return respuestaJson(SIN_CONEXION, 503);
   }
 
+  // Los comprobantes en PDF (por ejemplo, el cierre de caja) pasan tal cual, sin tocar.
+  const tipoRespuesta = respuesta.headers.get("content-type") ?? "";
+  if (respuesta.ok && tipoRespuesta.startsWith("application/pdf")) {
+    const archivo = new NextResponse(await respuesta.arrayBuffer(), {
+      status: respuesta.status,
+      headers: { "content-type": "application/pdf", "cache-control": "no-store" },
+    });
+    const disposicion = respuesta.headers.get("content-disposition");
+    if (disposicion) archivo.headers.set("content-disposition", disposicion);
+    return archivo;
+  }
+
   const texto = await respuesta.text();
   let datos: unknown;
   try {

@@ -35,6 +35,12 @@ function Menu({ perfil, ruta }: { perfil: PerfilUsuario; ruta: string }) {
       <Enlace href={RUTAS.panel.inicio} actual={ruta}>
         Inicio
       </Enlace>
+      <Enlace href="/panel/punto-venta" actual={ruta}>
+        Punto de venta
+      </Enlace>
+      <Enlace href="/panel/ventas" actual={ruta}>
+        Ventas
+      </Enlace>
       <Enlace href="/panel/solicitudes" actual={ruta}>
         Solicitudes
       </Enlace>
@@ -50,6 +56,9 @@ function Menu({ perfil, ruta }: { perfil: PerfilUsuario; ruta: string }) {
       {/* Mostrar u ocultar según el rol es solo comodidad: el servidor decide los permisos. */}
       {perfil.rol === "Administrador" && (
         <>
+          <Enlace href="/panel/cierre-caja" actual={ruta}>
+            Cierre de caja
+          </Enlace>
           <Enlace href="/panel/empleados" actual={ruta}>
             Usuarios
           </Enlace>

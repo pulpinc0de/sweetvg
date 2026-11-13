@@ -272,7 +272,9 @@ describe('AutenticacionService', () => {
           'email',
           'id',
           'nombre',
+          'personaId',
           'rol',
+          'telefono',
         ].sort(),
       );
     });

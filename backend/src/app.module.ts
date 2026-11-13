@@ -6,6 +6,8 @@ import { FiltroExcepciones } from './common/errores/filtro-excepciones';
 import { crearPipeDeValidacion } from './common/errores/validacion.pipe';
 import { leerConfiguracion } from './config/configuracion';
 import { DatabaseModule } from './database/database.module';
+import { InsumosModule } from './modules/inventario-catalogo/insumos/insumos.module';
+import { ProveedoresModule } from './modules/inventario-catalogo/proveedores/proveedores.module';
 import { CierreCajaModule } from './modules/punto-venta/cierre-caja/cierre-caja.module';
 import { VentasMostradorModule } from './modules/punto-venta/ventas-mostrador/ventas-mostrador.module';
 import { PedidosPresencialesModule } from './modules/pedidos-produccion/pedidos-presenciales/pedidos-presenciales.module';
@@ -37,6 +39,8 @@ import { SaludModule } from './salud/salud.module';
     PedidosPresencialesModule,
     VentasMostradorModule,
     CierreCajaModule,
+    ProveedoresModule,
+    InsumosModule,
     SaludModule,
     // Los procesos automáticos no corren durante las pruebas.
     ...(process.env.NODE_ENV === 'test' ? [] : [TareasProgramadasModule]),

@@ -4,29 +4,47 @@ import {
   ErrorDeCampo,
   ErrorDeNegocio,
 } from '../../../common/errores/excepciones';
+import { fechaLocalISO, sumarDias } from '../../../common/utils/fechas';
 import {
   LIMITE_POR_DEFECTO,
   type Pagina,
 } from '../../../common/utils/paginacion';
+import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import type { Proveedor } from '../proveedores/entities/proveedor.entity';
 import { ProveedoresService } from '../proveedores/proveedores.service';
 import { EstadoInsumo, type BuscarInsumosDto } from './dto/buscar-insumos.dto';
 import type { ConfigurarUmbralesDto } from './dto/configurar-umbrales.dto';
+import {
+  Semaforo,
+  type ConsultarExistenciasDto,
+} from './dto/consultar-existencias.dto';
 import type { ModificarInsumoDto } from './dto/modificar-insumo.dto';
 import type { RegistrarInsumoDto } from './dto/registrar-insumo.dto';
 import type {
+  ExistenciaInsumo,
   InsumoFicha,
   InsumoReactivado,
   InsumoResumen,
+  LoteDeInsumo,
   UnidadMedidaOpcion,
 } from './dto/respuesta-insumo.dto';
 import type { Insumo } from './entities/insumo.entity';
+import type { LoteInsumo } from './entities/lote-insumo.entity';
 import type { UnidadMedida } from './entities/unidad-medida.entity';
 import { InsumosService } from './insumos.service';
+import { semaforoDelStock, situacionDelLote } from './inventario.calculos';
+import { LotesService } from './lotes.service';
 
 const MENSAJE_YA_DADO_DE_BAJA = 'El insumo ya está dado de baja.';
 const MENSAJE_INACTIVO = 'El insumo está dado de baja: no se puede cambiar.';
 const MENSAJE_YA_ACTIVO = 'El insumo ya está activo.';
+const MENSAJE_UNIDAD_CON_LOTES =
+  'El insumo ya tiene lotes registrados en esta unidad, así que no se puede cambiar.';
+const MENSAJE_SIN_LOTES_PARA_SALIDA =
+  'El insumo no tiene lotes con saldo. Registrá primero una entrada de lote.';
+
+/** Cuántos insumos se leen como máximo para el tablero de existencias. */
+const MAXIMO_EXISTENCIAS = 1000;
 
 const insumoNoEncontrado = () =>
   new ErrorDeNegocio('No encontramos el insumo.', 404, 'NO_ENCONTRADO');
@@ -48,6 +66,8 @@ export class GestionInsumosService {
     private readonly dataSource: DataSource,
     private readonly insumos: InsumosService,
     private readonly proveedores: ProveedoresService,
+    private readonly lotes: LotesService,
+    private readonly configuracion: ConfiguracionService,
   ) {}
 
   async unidades(): Promise<UnidadMedidaOpcion[]> {
@@ -86,22 +106,95 @@ export class GestionInsumosService {
       pagina,
       limite,
     });
-    return { items: filas.map(aResumen), total, pagina, limite };
+    const stock = await this.lotes.stockPorInsumo(
+      filas.map((i) => i.id),
+      fechaLocalISO(),
+    );
+    return {
+      items: filas.map((i) => aResumen(i, stock.get(i.id) ?? 0)),
+      total,
+      pagina,
+      limite,
+    };
   }
 
   async ficha(id: string): Promise<InsumoFicha> {
     const insumo = await this.cargar(id);
+    const hoy = fechaLocalISO();
+    const [stock, precios, lotes, tieneLotes, { diasAlertaVencimiento }] =
+      await Promise.all([
+        this.lotes.stockPorInsumo([id], hoy),
+        this.lotes.precioVigentePorInsumo([id]),
+        this.lotes.lotesConSaldo(id),
+        this.lotes.tieneLotes(id),
+        this.configuracion.obtener(),
+      ]);
     const bloqueo = insumo.activo ? null : MENSAJE_INACTIVO;
     return {
-      ...aResumen(insumo),
+      ...aResumen(insumo, stock.get(id) ?? 0),
       descripcion: insumo.descripcion,
+      precioVigente: precios.get(id) ?? null,
+      lotes: lotes.map((l) => aLote(l, hoy, diasAlertaVencimiento)),
       restricciones: {
         modificar: bloqueo,
+        cambiarUnidad: tieneLotes ? MENSAJE_UNIDAD_CON_LOTES : null,
         configurarUmbrales: bloqueo,
         darDeBaja: insumo.activo ? null : MENSAJE_YA_DADO_DE_BAJA,
         reactivar: insumo.activo ? MENSAJE_YA_ACTIVO : null,
+        registrarLote: bloqueo,
+        registrarMovimiento:
+          bloqueo ??
+          (lotes.length === 0 ? MENSAJE_SIN_LOTES_PARA_SALIDA : null),
       },
     };
+  }
+
+  /**
+   * Pestaña "Materias Primas" de Existencias: los insumos activos con su stock y su semáforo,
+   * primero los que están por debajo del mínimo y después el resto, por nombre.
+   */
+  async existencias(
+    filtros: ConsultarExistenciasDto,
+  ): Promise<ExistenciaInsumo[]> {
+    const { filas } = await this.insumos.buscar({
+      texto: filtros.busqueda,
+      activo: true,
+      pagina: 1,
+      limite: MAXIMO_EXISTENCIAS,
+    });
+    const ids = filas.map((i) => i.id);
+    const hoy = fechaLocalISO();
+    const { diasAlertaVencimiento } = await this.configuracion.obtener();
+    const [stock, alertas] = await Promise.all([
+      this.lotes.stockPorInsumo(ids, hoy),
+      this.lotes.alertasDeVencimiento(
+        ids,
+        hoy,
+        sumarDias(hoy, diasAlertaVencimiento),
+      ),
+    ]);
+    const existencias = filas.map((insumo): ExistenciaInsumo => {
+      const stockActual = stock.get(insumo.id) ?? 0;
+      const alerta = alertas.get(insumo.id);
+      return {
+        id: insumo.id,
+        nombre: insumo.nombre,
+        unidad: insumo.unidadMedida.sigla,
+        stockActual,
+        stockMinimo: insumo.stockMinimo,
+        semaforo: semaforoDelStock(stockActual, insumo.stockMinimo),
+        tieneLotesPorVencer: alerta?.porVencer ?? false,
+        tieneLotesVencidos: alerta?.vencidos ?? false,
+      };
+    });
+    return existencias
+      .filter((e) => !filtros.semaforo || e.semaforo === filtros.semaforo)
+      .sort(
+        (a, b) =>
+          Number(b.semaforo === Semaforo.Rojo) -
+            Number(a.semaforo === Semaforo.Rojo) ||
+          a.nombre.localeCompare(b.nombre, 'es'),
+      );
   }
 
   async modificar(id: string, datos: ModificarInsumoDto): Promise<InsumoFicha> {
@@ -220,14 +313,16 @@ export class GestionInsumosService {
   }
 
   /**
-   * La unidad se puede cambiar mientras el insumo no tenga lotes ni esté en recetas: si no, las
-   * cantidades ya registradas quedarían en otra unidad. Los lotes y las recetas llegan en los
-   * bloques siguientes del módulo; hasta entonces, el cambio siempre está permitido.
+   * La unidad se puede cambiar mientras el insumo no tenga lotes: si no, las cantidades ya
+   * registradas quedarían en otra unidad. (Cuando existan las recetas, tampoco si está en una.)
    */
-  private exigirCambioDeUnidad(
-    _insumo: Insumo,
+  private async exigirCambioDeUnidad(
+    insumo: Insumo,
     unidadId: string,
   ): Promise<UnidadMedida> {
+    if (await this.lotes.tieneLotes(insumo.id)) {
+      throw new ErrorDeCampo('unidadMedidaId', MENSAJE_UNIDAD_CON_LOTES, 409);
+    }
     return this.exigirUnidad(unidadId);
   }
 
@@ -273,12 +368,32 @@ function aUnidad(unidad: UnidadMedida): UnidadMedidaOpcion {
   return { id: unidad.id, nombre: unidad.nombre, sigla: unidad.sigla };
 }
 
-function aResumen(insumo: Insumo): InsumoResumen {
+function aLote(
+  lote: LoteInsumo,
+  hoy: string,
+  diasAlerta: number,
+): LoteDeInsumo {
+  return {
+    id: lote.id,
+    fechaIngreso: lote.fechaIngreso,
+    fechaVencimiento: lote.fechaVencimiento,
+    cantidadInicial: lote.cantidadInicial,
+    cantidadRestante: lote.cantidadRestante,
+    precioUnitarioCompra: lote.precioUnitarioCompra,
+    proveedor: lote.proveedor
+      ? { id: lote.proveedor.id, nombre: lote.proveedor.nombre }
+      : null,
+    ...situacionDelLote(lote.fechaVencimiento, hoy, diasAlerta),
+  };
+}
+
+function aResumen(insumo: Insumo, stockActual: number): InsumoResumen {
   return {
     id: insumo.id,
     nombre: insumo.nombre,
     unidad: aUnidad(insumo.unidadMedida),
     esPerecedero: insumo.esPerecedero,
+    stockActual,
     stockMinimo: insumo.stockMinimo,
     stockMaximo: insumo.stockMaximo,
     proveedorPrincipal: insumo.proveedorPrincipal

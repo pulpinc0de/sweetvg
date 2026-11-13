@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { VencimientosService } from '../../../inventario-catalogo/insumos/vencimientos.service';
 import { VencimientoDeSolicitudesService } from '../../../pedidos-produccion/solicitudes-negocio/vencimiento-solicitudes.service';
 import { ComprasService } from '../../../tienda-online/compras/compras.service';
 import { SenaImpagaService } from '../../../tienda-online/pagos-online/sena-impaga.service';
@@ -14,11 +15,13 @@ export class TareasProgramadasService {
   private cerrandoCompras = false;
   private venciendoSolicitudes = false;
   private cancelandoPedidos = false;
+  private venciendoLotes = false;
 
   constructor(
     private readonly compras: ComprasService,
     private readonly vencimiento: VencimientoDeSolicitudesService,
     private readonly senaImpaga: SenaImpagaService,
+    private readonly vencimientosDeLotes: VencimientosService,
   ) {}
 
   /** Cobros online que el cliente dejó sin terminar (ver `ComprasService.cerrarComprasAbandonadas`). */
@@ -81,6 +84,30 @@ export class TareasProgramadasService {
       );
     } finally {
       this.cancelandoPedidos = false;
+    }
+  }
+
+  /**
+   * Lotes de insumos cuya fecha de vencimiento pasó (ver `VencimientosService`). Corre cada hora:
+   * el stock ya no cuenta un lote vencido aunque todavía no se haya marcado, así que esto solo
+   * deja el estado al día.
+   */
+  @Cron(CronExpression.EVERY_HOUR)
+  async marcarLotesVencidos(): Promise<void> {
+    if (this.venciendoLotes) return;
+    this.venciendoLotes = true;
+    try {
+      const vencidos = await this.vencimientosDeLotes.marcarLotesVencidos();
+      if (vencidos > 0) {
+        this.logger.log(`Lotes de insumos vencidos: ${vencidos}.`);
+      }
+    } catch (error) {
+      this.logger.error(
+        'No se pudieron marcar los lotes vencidos.',
+        error instanceof Error ? error.stack : undefined,
+      );
+    } finally {
+      this.venciendoLotes = false;
     }
   }
 }

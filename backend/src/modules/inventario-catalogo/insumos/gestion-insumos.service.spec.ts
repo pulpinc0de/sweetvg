@@ -9,6 +9,8 @@ import type { Insumo } from './entities/insumo.entity';
 import type { UnidadMedida } from './entities/unidad-medida.entity';
 import { GestionInsumosService } from './gestion-insumos.service';
 import type { InsumosService } from './insumos.service';
+import type { LotesService } from './lotes.service';
+import type { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 
 const kilo = { id: 'kg', nombre: 'Kilogramo', sigla: 'kg' } as UnidadMedida;
 
@@ -50,6 +52,15 @@ describe('GestionInsumosService', () => {
     >
   >;
   let proveedores: jest.Mocked<Pick<ProveedoresService, 'buscarPorId'>>;
+  let lotes: jest.Mocked<
+    Pick<
+      LotesService,
+      | 'stockPorInsumo'
+      | 'precioVigentePorInsumo'
+      | 'lotesConSaldo'
+      | 'tieneLotes'
+    >
+  >;
   let servicio: GestionInsumosService;
   const manager = {} as EntityManager;
 
@@ -74,11 +85,43 @@ describe('GestionInsumosService', () => {
         trabajo(manager),
       ),
     } as unknown as DataSource;
+    lotes = {
+      stockPorInsumo: jest.fn().mockResolvedValue(new Map()),
+      precioVigentePorInsumo: jest.fn().mockResolvedValue(new Map()),
+      lotesConSaldo: jest.fn().mockResolvedValue([]),
+      tieneLotes: jest.fn().mockResolvedValue(false),
+    };
+    const configuracion = {
+      obtener: jest.fn().mockResolvedValue({ diasAlertaVencimiento: 15 }),
+    };
     servicio = new GestionInsumosService(
       dataSource,
       insumos as unknown as InsumosService,
       proveedores as unknown as ProveedoresService,
+      lotes as unknown as LotesService,
+      configuracion as unknown as ConfiguracionService,
     );
+  });
+
+  describe('modificar la unidad', () => {
+    const litro = { id: 'l', nombre: 'Litro', sigla: 'l' } as UnidadMedida;
+
+    it('la cambia si el insumo todavía no tiene lotes', async () => {
+      insumos.buscarUnidad.mockResolvedValue(litro);
+      await servicio.modificar('i1', { ...datosValidos, unidadMedidaId: 'l' });
+      expect(insumos.actualizar).toHaveBeenCalledWith(
+        'i1',
+        expect.objectContaining({ unidadMedida: litro }),
+      );
+    });
+
+    it('no la cambia si ya tiene lotes', async () => {
+      lotes.tieneLotes.mockResolvedValue(true);
+      await expect(
+        servicio.modificar('i1', { ...datosValidos, unidadMedidaId: 'l' }),
+      ).rejects.toMatchObject({ campo: 'unidadMedidaId' });
+      expect(insumos.actualizar).not.toHaveBeenCalled();
+    });
   });
 
   describe('registrar', () => {

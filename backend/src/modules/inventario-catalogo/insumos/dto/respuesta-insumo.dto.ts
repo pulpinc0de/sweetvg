@@ -1,3 +1,5 @@
+import type { Semaforo } from './consultar-existencias.dto';
+
 export interface UnidadMedidaOpcion {
   id: string;
   nombre: string;
@@ -10,10 +12,29 @@ export interface InsumoResumen {
   nombre: string;
   unidad: UnidadMedidaOpcion;
   esPerecedero: boolean;
+  /** Suma de lo que les queda a sus lotes vigentes que no vencieron. */
+  stockActual: number;
   stockMinimo: number | null;
   stockMaximo: number | null;
   proveedorPrincipal: { id: string; nombre: string } | null;
   activo: boolean;
+}
+
+/** Cómo está un lote respecto de su vencimiento. */
+export type SituacionLote = 'Vigente' | 'PorVencer' | 'Vencido';
+
+/** Un lote con saldo, como se muestra en la ficha del insumo. */
+export interface LoteDeInsumo {
+  id: string;
+  fechaIngreso: Date;
+  fechaVencimiento: string | null;
+  cantidadInicial: number;
+  cantidadRestante: number;
+  precioUnitarioCompra: number;
+  proveedor: { id: string; nombre: string } | null;
+  situacion: SituacionLote;
+  /** Días que faltan para el vencimiento (negativo si ya venció); `null` si no vence. */
+  diasParaVencer: number | null;
 }
 
 /**
@@ -22,15 +43,60 @@ export interface InsumoResumen {
  */
 export interface InsumoFicha extends InsumoResumen {
   descripcion: string | null;
+  /** Precio del último lote ingresado; `null` si todavía no entró ninguno. */
+  precioVigente: number | null;
+  /** Los lotes que todavía tienen saldo, del que vence antes al último. */
+  lotes: LoteDeInsumo[];
   restricciones: {
     modificar: string | null;
+    /** Por qué no se puede cambiar la unidad (por ejemplo, porque ya tiene lotes). */
+    cambiarUnidad: string | null;
     configurarUmbrales: string | null;
     darDeBaja: string | null;
     reactivar: string | null;
+    registrarLote: string | null;
+    registrarMovimiento: string | null;
   };
 }
 
 /** La ficha después de reactivar, con un aviso si hubo que quitarle el proveedor principal. */
 export interface InsumoReactivado extends InsumoFicha {
   aviso: string | null;
+}
+
+/** La ficha después de una entrada o una salida, con los avisos que haya que mostrar. */
+export interface InventarioActualizado extends InsumoFicha {
+  avisos: string[];
+}
+
+/** Un lote vencido o por vencer, para la consulta de Lotes Próximos a Vencer. */
+export interface LotePorVencer {
+  loteId: string;
+  insumo: { id: string; nombre: string };
+  unidad: string;
+  proveedor: { id: string; nombre: string } | null;
+  fechaIngreso: Date;
+  fechaVencimiento: string;
+  diasParaVencer: number;
+  situacion: 'PorVencer' | 'Vencido';
+  cantidadRestante: number;
+}
+
+/** Cuántos lotes requieren atención, para el aviso del inicio del panel. */
+export interface ResumenVencimientos {
+  porVencer: number;
+  vencidos: number;
+  diasAlerta: number;
+}
+
+/** Una fila de la pestaña "Materias Primas" de Existencias. */
+export interface ExistenciaInsumo {
+  id: string;
+  nombre: string;
+  unidad: string;
+  stockActual: number;
+  stockMinimo: number | null;
+  semaforo: Semaforo;
+  tieneLotesPorVencer: boolean;
+  tieneLotesVencidos: boolean;
 }

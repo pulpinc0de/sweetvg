@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ENLACE_PRINCIPAL } from "@/components/proveedores/ListadoProveedores";
 import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
@@ -28,10 +29,13 @@ function BotonNuevoInsumo() {
 
 /** La pantalla de insumos del depósito: búsqueda por nombre o proveedor, filtro por estado y paginación. */
 export function ListadoInsumos() {
+  // Desde el aviso del inicio se llega con el filtro de bajo stock ya puesto.
+  const bajoStockInicial = useSearchParams().get("bajoStock") === "1";
   const [escrito, setEscrito] = useState("");
   const [filtros, setFiltros] = useState<FiltrosInsumos>({
     busqueda: "",
     estado: "Activo",
+    bajoStock: bajoStockInicial,
     pagina: 1,
   });
 
@@ -109,7 +113,14 @@ export function ListadoInsumos() {
                       {insumo.nombre}
                     </Link>
                   </td>
-                  <td className="px-4 py-3">{formatearCantidad(insumo.stockActual, insumo.unidad.sigla)}</td>
+                  <td className="px-4 py-3">
+                    <span className="flex flex-wrap items-center gap-2">
+                      {formatearCantidad(insumo.stockActual, insumo.unidad.sigla)}
+                      {insumo.stockMinimo !== null && insumo.stockActual < insumo.stockMinimo && (
+                        <Insignia tono="peligro">Bajo el mínimo</Insignia>
+                      )}
+                    </span>
+                  </td>
                   <td className="px-4 py-3">
                     {formatearCantidad(insumo.stockMinimo, insumo.unidad.sigla, "Sin umbral")}
                   </td>
@@ -144,7 +155,7 @@ export function ListadoInsumos() {
         </div>
         <BotonNuevoInsumo />
       </header>
-      <div className="grid gap-4 md:grid-cols-[1fr_14rem]">
+      <div className="grid gap-4 md:grid-cols-[1fr_12rem_12rem]">
         <CampoTexto
           etiqueta="Buscar por insumo o proveedor"
           type="search"
@@ -166,6 +177,16 @@ export function ListadoInsumos() {
           <option value="Activo">Activos</option>
           <option value="Inactivo">Dados de baja</option>
           <option value="">Todos</option>
+        </CampoSeleccion>
+        <CampoSeleccion
+          etiqueta="Stock"
+          value={filtros.bajoStock ? "bajo" : ""}
+          onChange={(evento) =>
+            setFiltros({ ...filtros, bajoStock: evento.target.value === "bajo", pagina: 1 })
+          }
+        >
+          <option value="">Todos</option>
+          <option value="bajo">Bajo el mínimo</option>
         </CampoSeleccion>
       </div>
       {resultados}

@@ -103,6 +103,8 @@ export interface InsumoReactivado extends InsumoFicha {
 export interface FiltrosInsumos {
   busqueda: string;
   estado: "" | EstadoRegistro;
+  /** Solo los que están por debajo de su stock mínimo. */
+  bajoStock: boolean;
   pagina: number;
 }
 
@@ -191,4 +193,9 @@ export interface ExistenciaProducto {
   stock: number;
   desglose: { presentacion: string; cantidad: number }[];
   semaforo: "Rojo" | "Verde";
+}
+
+export interface ResumenStockBajo {
+  bajoMinimo: number;
+  nombres: string[];
 }

@@ -15,6 +15,7 @@ import type {
   InsumoReactivado,
   InventarioActualizado,
   LotePorVencer,
+  ResumenStockBajo,
   ResumenVencimientos,
   InsumoResumen,
   UnidadMedida,
@@ -37,6 +38,7 @@ function armarConsulta(filtros: FiltrosInsumos): string {
   });
   if (filtros.busqueda.trim()) parametros.set("busqueda", filtros.busqueda.trim());
   if (filtros.estado) parametros.set("estado", filtros.estado);
+  if (filtros.bajoStock) parametros.set("bajoStock", "true");
   return parametros.toString();
 }
 
@@ -197,5 +199,13 @@ export function useExistenciasVidriera(busqueda: string, semaforo: string) {
     queryFn: ({ signal }) =>
       api<ExistenciaProducto[]>(`stock-vidriera/existencias?${parametros.toString()}`, { signal }),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Para el aviso del inicio del panel: insumos por debajo de su mínimo. */
+export function useResumenStockBajo() {
+  return useQuery({
+    queryKey: ["insumos", "resumen-stock-bajo"],
+    queryFn: ({ signal }) => api<ResumenStockBajo>("insumos/resumen-stock-bajo", { signal }),
   });
 }

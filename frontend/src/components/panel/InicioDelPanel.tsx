@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AvisoDeStockBajo } from "@/components/insumos/AvisoDeStockBajo";
 import { AvisoDeVencimientos } from "@/components/insumos/AvisoDeVencimientos";
 import { useSesion } from "@/hooks/useSesion";
 
@@ -15,7 +16,10 @@ export function InicioDelPanel() {
         <p className="text-ink-soft">Bienvenida/o al panel interno de SweetVG.</p>
       </header>
 
-      <AvisoDeVencimientos />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <AvisoDeStockBajo />
+        <AvisoDeVencimientos />
+      </div>
 
       <ul className="grid gap-4 sm:grid-cols-2">
         <li>

@@ -1,13 +1,18 @@
 import { Module } from '@nestjs/common';
+import { AlmacenamientoModule } from '../../../integraciones/almacenamiento/almacenamiento.module';
+import { PedidosModule } from '../../pedidos-produccion/pedidos/pedidos.module';
 import { ConfiguracionModule } from '../../reportes-automatizaciones/configuracion/configuracion.module';
 import { InsumosModule } from '../insumos/insumos.module';
 import { PreciosModule } from '../precios/precios.module';
 import { ProductosModule } from '../productos/productos.module';
 import { RecetasModule } from '../recetas/recetas.module';
+import { ActualizacionPreciosService } from './actualizacion-precios.service';
 import { CostosProductoService } from './costos-producto.service';
 import { CubiertasService } from './cubiertas.service';
+import { EstadoProductosService } from './estado-productos.service';
 import { GestionProductosController } from './gestion-productos.controller';
 import { GestionProductosService } from './gestion-productos.service';
+import { ImagenesProductoService } from './imagenes-producto.service';
 
 /**
  * La gestión del catálogo (Registrar, Buscar y Modificar Producto) va en un módulo aparte del de
@@ -21,9 +26,18 @@ import { GestionProductosService } from './gestion-productos.service';
     PreciosModule,
     InsumosModule,
     ConfiguracionModule,
+    PedidosModule,
+    AlmacenamientoModule,
   ],
   controllers: [GestionProductosController],
-  providers: [GestionProductosService, CostosProductoService, CubiertasService],
-  exports: [CostosProductoService],
+  providers: [
+    GestionProductosService,
+    CostosProductoService,
+    CubiertasService,
+    EstadoProductosService,
+    ImagenesProductoService,
+    ActualizacionPreciosService,
+  ],
+  exports: [CostosProductoService, ImagenesProductoService],
 })
 export class GestionProductosModule {}

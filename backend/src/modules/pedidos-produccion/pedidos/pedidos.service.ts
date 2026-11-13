@@ -334,6 +334,19 @@ export class PedidosService {
     });
   }
 
+  /** Cuántos pedidos en los estados dados llevan el producto (por ejemplo, en su mesa dulce). */
+  contarConProductoEnEstados(
+    productoId: string,
+    estados: NombreEstadoPedido[],
+  ): Promise<number> {
+    return this.pedidos.count({
+      where: {
+        detalles: { producto: { id: productoId } },
+        estado: { nombre: In(estados) },
+      },
+    });
+  }
+
   /** El pedido con su estado, o null si no existe. */
   buscarPorId(pedidoId: string): Promise<Pedido | null> {
     return this.pedidos.findOne({

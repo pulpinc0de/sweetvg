@@ -1,4 +1,4 @@
-import { detectarImagen } from './solicitudes.imagenes';
+import { detectarImagen } from './imagenes';
 
 const conRelleno = (firma: number[], total = 32) =>
   Buffer.concat([Buffer.from(firma), Buffer.alloc(total - firma.length)]);

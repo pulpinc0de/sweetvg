@@ -45,7 +45,7 @@ export interface InsumoDeEscalaFicha {
 /** La ficha técnica completa, con su definición y sus costos actuales. */
 export interface ProductoFicha extends ProductoResumen {
   descripcion: string | null;
-  imagenes: string[];
+  imagenes: { ruta: string; url: string }[];
   unidadBase: string;
   escalaMaximaMesaDulce: number;
   porcentajeGastosIndirectos: number;
@@ -70,6 +70,9 @@ export interface ProductoFicha extends ProductoResumen {
   costos: CostosCalculados;
   restricciones: {
     modificar: string | null;
+    desactivar: string | null;
+    reactivar: string | null;
+    agregarImagen: string | null;
   };
 }
 

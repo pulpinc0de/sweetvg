@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { AlmacenamientoService } from '../../../integraciones/almacenamiento/almacenamiento.service';
 import { Producto } from '../../inventario-catalogo/productos/entities/producto.entity';
 import { ProductosService } from '../../inventario-catalogo/productos/productos.service';
 import { StockVidrieraService } from '../../inventario-catalogo/stock-vidriera/stock-vidriera.service';
@@ -16,9 +17,12 @@ function normalizar(texto: string): string {
 
 @Injectable()
 export class CatalogoPublicoService {
+  private readonly logger = new Logger(CatalogoPublicoService.name);
+
   constructor(
     private readonly productos: ProductosService,
     private readonly stockVidriera: StockVidrieraService,
+    private readonly almacenamiento: AlmacenamientoService,
   ) {}
 
   /**
@@ -64,6 +68,16 @@ export class CatalogoPublicoService {
       categorias.set(categoria.id, categoria);
     }
 
+    // Las imágenes subidas desde el panel están en el almacenamiento: se muestran con una
+    // dirección firmada. Las que empiezan con "/" son archivos del propio sitio.
+    await Promise.all(
+      [...categorias.values()]
+        .flatMap((c) => c.productos)
+        .map(async (producto) => {
+          producto.imagenes = await this.direcciones(producto.imagenes);
+        }),
+    );
+
     return {
       categorias: [...categorias.values()],
       categoriasDisponibles: [...categoriasDisponibles].map(([id, nombre]) => ({
@@ -71,6 +85,22 @@ export class CatalogoPublicoService {
         nombre,
       })),
     };
+  }
+
+  /** Si una imagen no se puede firmar, se omite: el catálogo se sigue viendo. */
+  private async direcciones(rutas: string[]): Promise<string[]> {
+    const urls = await Promise.all(
+      rutas.map(async (ruta) => {
+        if (ruta.startsWith('/')) return ruta;
+        try {
+          return await this.almacenamiento.urlFirmada(ruta);
+        } catch {
+          this.logger.warn(`No se pudo firmar la imagen ${ruta}.`);
+          return null;
+        }
+      }),
+    );
+    return urls.filter((u) => u !== null);
   }
 
   private armarProducto(

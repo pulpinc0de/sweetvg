@@ -26,7 +26,7 @@ import type {
   OpcionesDeSolicitud,
   SolicitudVista,
 } from './dto/respuesta-solicitud.dto';
-import type { ArchivoSubido } from './solicitudes.imagenes';
+import type { ArchivoSubido } from '../../../common/utils/imagenes';
 import { SolicitudesService } from './solicitudes.service';
 
 /** Solicitudes de torta y mesa dulce: solo el cliente, y siempre las suyas. */

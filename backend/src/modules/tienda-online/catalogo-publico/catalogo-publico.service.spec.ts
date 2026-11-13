@@ -1,3 +1,4 @@
+import type { AlmacenamientoService } from '../../../integraciones/almacenamiento/almacenamiento.service';
 import type { CategoriaProducto } from '../../inventario-catalogo/productos/entities/categoria-producto.entity';
 import type { ModalidadProducto } from '../../inventario-catalogo/productos/entities/modalidad-producto.entity';
 import type { Producto } from '../../inventario-catalogo/productos/entities/producto.entity';
@@ -55,6 +56,10 @@ describe('CatalogoPublicoService', () => {
     servicio = new CatalogoPublicoService(
       productos as unknown as ProductosService,
       stock as unknown as StockVidrieraService,
+      {
+        urlFirmada: (ruta: string) =>
+          Promise.resolve(`https://firmada/${ruta}`),
+      } as unknown as AlmacenamientoService,
     );
   });
 

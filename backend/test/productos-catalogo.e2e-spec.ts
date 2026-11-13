@@ -534,4 +534,131 @@ describe('Productos del catálogo con receta y costos (e2e)', () => {
       );
     }
   });
+
+  it('desactiva y reactiva un producto; la reactivación exige insumos activos', async () => {
+    const harina = await insumoConPrecio('Harina', 'kg', 1000);
+    const { body: creado } = await http()
+      .post('/api/productos')
+      .set(como(tokenAdmin))
+      .send(torta(harina))
+      .expect(201);
+    await http()
+      .post(`/api/productos/${creado.id}/desactivar`)
+      .set(como(tokenAdmin))
+      .send({ confirmar: false })
+      .expect(400);
+    const { body: inactivo } = await http()
+      .post(`/api/productos/${creado.id}/desactivar`)
+      .set(como(tokenAdmin))
+      .send({ confirmar: true })
+      .expect(200);
+    expect(inactivo).toMatchObject({
+      activo: false,
+      restricciones: { reactivar: null },
+    });
+
+    // Con un insumo dado de baja, no se puede reactivar.
+    await http()
+      .post(`/api/insumos/${harina}/dar-de-baja`)
+      .set(como(tokenAdmin))
+      .send({ confirmar: true })
+      .expect(200);
+    const { body: error } = await http()
+      .post(`/api/productos/${creado.id}/reactivar`)
+      .set(como(tokenAdmin))
+      .expect(409);
+    expect(error.erroresGenerales[0]).toContain(`${PREFIJO} Harina`);
+
+    await http()
+      .post(`/api/insumos/${harina}/reactivar`)
+      .set(como(tokenAdmin))
+      .expect(200);
+    const { body: activo } = await http()
+      .post(`/api/productos/${creado.id}/reactivar`)
+      .set(como(tokenAdmin))
+      .expect(200);
+    expect(activo.activo).toBe(true);
+  });
+
+  it('actualiza precios por porcentaje con vista previa, redondeo e historial', async () => {
+    const harina = await insumoConPrecio('Harina', 'kg', 1000);
+    const { body: creado } = await http()
+      .post('/api/productos')
+      .set(como(tokenAdmin))
+      .send(torta(harina))
+      .expect(201);
+    const [{ redondeoPrecios: redondeoAnterior }] = await dataSource.query(
+      `SELECT "redondeoPrecios" FROM "configuracion_sistema" LIMIT 1`,
+    );
+    await dataSource.query(
+      `UPDATE "configuracion_sistema" SET "redondeoPrecios" = 100`,
+    );
+    try {
+      const { body: vista } = await http()
+        .post('/api/productos/actualizacion-precios/vista-previa')
+        .set(como(tokenAdmin))
+        .send({ categoriaId, porcentaje: 12.5 })
+        .expect(200);
+      // Porción $3.000 → $3.375 → redondeado $3.400. Entera $20.000 → $22.500.
+      expect(
+        vista.precios.map(
+          (p: { presentacion: string; precioNuevo: number }) => [
+            p.presentacion,
+            p.precioNuevo,
+          ],
+        ),
+      ).toEqual([
+        ['Porción', 3400],
+        ['Entera', 22500],
+      ]);
+      // La vista previa no cambia nada.
+      const { body: ficha } = await http()
+        .get(`/api/productos/${creado.id}`)
+        .set(como(tokenAdmin))
+        .expect(200);
+      expect(
+        ficha.presentaciones.map((p: { precioVenta: number }) => p.precioVenta),
+      ).toEqual([3000, 20000]);
+
+      await http()
+        .post('/api/productos/actualizacion-precios')
+        .set(como(tokenAdmin))
+        .send({ categoriaId, porcentaje: 12.5 })
+        .expect(200);
+      const filas = await historial(creado.id as string);
+      expect(
+        filas.filter(
+          (f: { motivo: string }) => f.motivo === 'ActualizacionPorcentual',
+        ),
+      ).toHaveLength(2);
+
+      await http()
+        .post('/api/productos/actualizacion-precios/vista-previa')
+        .set(como(tokenAdmin))
+        .send({ categoriaId, porcentaje: 0 })
+        .expect(400);
+    } finally {
+      await dataSource.query(
+        `UPDATE "configuracion_sistema" SET "redondeoPrecios" = $1`,
+        [redondeoAnterior],
+      );
+    }
+  });
+
+  it('rechaza una imagen que no es JPG, PNG ni WebP', async () => {
+    const harina = await insumoConPrecio('Harina', 'kg', 1000);
+    const { body: creado } = await http()
+      .post('/api/productos')
+      .set(como(tokenAdmin))
+      .send(torta(harina))
+      .expect(201);
+    const { body } = await http()
+      .post(`/api/productos/${creado.id}/imagenes`)
+      .set(como(tokenAdmin))
+      .attach('imagen', Buffer.from('esto no es una imagen'), 'falsa.png')
+      .expect(422);
+    expect(body.errores.imagen).toEqual([
+      'Solo se aceptan imágenes en formato JPG, PNG o WebP.',
+    ]);
+  });
 });

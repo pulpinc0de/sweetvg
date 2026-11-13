@@ -30,6 +30,11 @@ import {
   type LineaACostear,
   type ProductoACostear,
 } from './costos-producto.service';
+import { EstadoProductosService } from './estado-productos.service';
+import {
+  ImagenesProductoService,
+  MAXIMO_IMAGENES,
+} from './imagenes-producto.service';
 import type { BuscarProductosDto } from './dto/buscar-productos.dto';
 import type {
   DefinicionProductoDto,
@@ -71,6 +76,8 @@ export class GestionProductosService implements OnModuleInit {
     private readonly costos: CostosProductoService,
     private readonly configuracion: ConfiguracionService,
     private readonly avisosDePrecio: AvisosDePrecioInsumo,
+    private readonly estado: EstadoProductosService,
+    private readonly imagenes: ImagenesProductoService,
   ) {}
 
   /** Cuando cambia el precio de un insumo, se registra el nuevo costo de los productos que lo usan. */
@@ -222,7 +229,7 @@ export class GestionProductosService implements OnModuleInit {
     return {
       ...aResumen(producto),
       descripcion: producto.descripcion,
-      imagenes: producto.imagenes,
+      imagenes: await this.imagenes.paraMostrar(producto.imagenes),
       unidadBase: producto.unidadBase,
       escalaMaximaMesaDulce: producto.escalaMaximaMesaDulce,
       porcentajeGastosIndirectos: producto.porcentajeGastosIndirectos,
@@ -249,7 +256,17 @@ export class GestionProductosService implements OnModuleInit {
         ? []
         : (escalas[0]?.detalles ?? []).map(aInsumoDeFicha),
       costos,
-      restricciones: { modificar: null },
+      restricciones: {
+        modificar: null,
+        desactivar: await this.estado.motivoParaNoDesactivar(producto),
+        reactivar: producto.activo
+          ? 'El producto ya está activo.'
+          : await this.estado.motivoParaNoReactivar(producto, costos),
+        agregarImagen:
+          producto.imagenes.length >= MAXIMO_IMAGENES
+            ? `Ya tiene ${MAXIMO_IMAGENES} imágenes: quitá una para agregar otra.`
+            : null,
+      },
     };
   }
 

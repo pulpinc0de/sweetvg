@@ -7,6 +7,7 @@ import {
 } from 'typeorm';
 import { transformadorNumerico } from '../../../../common/utils/dinero';
 import { Usuario } from '../../../seguridad-acceso/empleados/entities/usuario.entity';
+import { ProduccionVidriera } from '../../stock-vidriera/entities/produccion-vidriera.entity';
 import { LoteInsumo } from './lote-insumo.entity';
 
 export const TipoMovimientoInsumo = {
@@ -51,4 +52,11 @@ export class MovimientoInsumo {
 
   @ManyToOne(() => Usuario, { nullable: false, onDelete: 'RESTRICT' })
   usuario!: Usuario;
+
+  /** La producción de vidriera que consumió el insumo, si la salida fue por eso. */
+  @ManyToOne(() => ProduccionVidriera, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  produccionVidriera!: ProduccionVidriera | null;
 }

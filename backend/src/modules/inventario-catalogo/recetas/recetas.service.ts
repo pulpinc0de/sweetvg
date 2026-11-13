@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { ErrorDeNegocio } from '../../../common/errores/excepciones';
 import { type EntityManager, In, Repository } from 'typeorm';
 import type { Insumo } from '../insumos/entities/insumo.entity';
 import type { UnidadMedida } from '../insumos/entities/unidad-medida.entity';
@@ -71,7 +72,23 @@ export class RecetasService {
     const existentes = new Map(receta.escalas.map((e) => [e.unidadesRinde, e]));
     const quedan = new Set(escalas.map((e) => e.unidadesRinde));
     const sobran = receta.escalas.filter((e) => !quedan.has(e.unidadesRinde));
-    if (sobran.length > 0) await repoEscalas.delete(sobran.map((e) => e.id));
+    if (sobran.length > 0) {
+      try {
+        await repoEscalas.delete(sobran.map((e) => e.id));
+      } catch (error) {
+        // Una escala con producciones registradas no se borra: el historial la necesita.
+        if (
+          (error as { driverError?: { code?: string } }).driverError?.code ===
+          '23503'
+        ) {
+          throw new ErrorDeNegocio(
+            `No se puede quitar la escala de ${sobran.map((e) => e.unidadesRinde).join(', ')} unidades: ya se registraron producciones con ella.`,
+            409,
+          );
+        }
+        throw error;
+      }
+    }
     // Primero se sacan las referencias para no chocar con "una sola referencia por receta".
     await repoEscalas.update(
       { receta: { id: receta.id } },

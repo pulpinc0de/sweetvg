@@ -53,6 +53,12 @@ function Menu({ perfil, ruta }: { perfil: PerfilUsuario; ruta: string }) {
       <Enlace href="/panel/clientes" actual={ruta}>
         Clientes
       </Enlace>
+      <Enlace href="/panel/insumos" actual={ruta}>
+        Insumos
+      </Enlace>
+      <Enlace href="/panel/proveedores" actual={ruta}>
+        Proveedores
+      </Enlace>
       {/* Mostrar u ocultar según el rol es solo comodidad: el servidor decide los permisos. */}
       {perfil.rol === "Administrador" && (
         <>

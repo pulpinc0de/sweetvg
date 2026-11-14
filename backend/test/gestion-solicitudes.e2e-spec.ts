@@ -50,7 +50,6 @@ const PNG = Buffer.concat([
 
 const piso = (cambios: Record<string, unknown> = {}) => ({
   forma: 'Redonda',
-  tamano: 'Mediano',
   pesoKg: 2,
   sabor: 'Chocolate',
   relleno: 'DulceDeLeche',
@@ -389,7 +388,6 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
       expect(body.pisos).toHaveLength(2);
       expect(body.pisos[0]).toMatchObject({
         forma: 'Redonda',
-        tamano: 'Mediano',
         pesoKg: 2,
         porciones: 20,
       });
@@ -580,7 +578,7 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
       const { body } = await confirmar(creada.id, costosDeTorta).expect(200);
 
       const pisos = await dataSource.query(
-        `SELECT "numeroPiso", "forma", "tamano", "pesoKg" FROM "piso_torta" WHERE "pedidoId" = $1 ORDER BY "numeroPiso"`,
+        `SELECT "numeroPiso", "forma", "pesoKg" FROM "piso_torta" WHERE "pedidoId" = $1 ORDER BY "numeroPiso"`,
         [body.pedidoId],
       );
       expect(

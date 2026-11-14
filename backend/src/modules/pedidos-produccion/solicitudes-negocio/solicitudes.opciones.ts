@@ -1,4 +1,4 @@
-import { FormaTorta, TamanoTorta } from '../pedidos/entities/piso-torta.entity';
+import { FormaTorta } from '../pedidos/entities/piso-torta.entity';
 import {
   Cubierta,
   TipoPedido,
@@ -34,12 +34,6 @@ export const ETIQUETAS_FORMA: Record<FormaTorta, string> = {
   [FormaTorta.Mariposa]: 'Mariposa',
   [FormaTorta.Estrella]: 'Estrella',
   [FormaTorta.Otra]: 'Otra',
-};
-
-export const ETIQUETAS_TAMANO: Record<TamanoTorta, string> = {
-  [TamanoTorta.Pequeno]: 'Pequeño',
-  [TamanoTorta.Mediano]: 'Mediano',
-  [TamanoTorta.Grande]: 'Grande',
 };
 
 /** El peso de cada piso se elige de una lista: de 1 kg a 10 kg, de medio en medio. */

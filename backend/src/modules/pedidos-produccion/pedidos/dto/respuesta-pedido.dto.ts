@@ -34,7 +34,6 @@ export interface PedidoDeAgenda {
 export interface PisoDelPedido {
   numeroPiso: number;
   forma: string;
-  tamano: string;
   pesoKg: number;
   porciones: number;
   sabor: string;

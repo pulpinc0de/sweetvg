@@ -30,7 +30,6 @@ interface Opciones {
 
 const piso = (cambios: Record<string, unknown> = {}) => ({
   forma: 'Redonda',
-  tamano: 'Mediano',
   pesoKg: 2,
   sabor: 'Chocolate',
   relleno: 'DulceDeLeche',
@@ -240,11 +239,8 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       });
       expect(body.sabores).toContainEqual({ valor: 'Café', etiqueta: 'Café' });
       expect(body.rellenos.length).toBe(7);
-      expect(body.tamanos).toEqual([
-        { valor: 'Pequeno', etiqueta: 'Pequeño' },
-        { valor: 'Mediano', etiqueta: 'Mediano' },
-        { valor: 'Grande', etiqueta: 'Grande' },
-      ]);
+      // El tamaño ya no se pide: el precio y las porciones salen del peso.
+      expect(body).not.toHaveProperty('tamanos');
       // Los pesos se eligen de una lista: de 1 a 10 kg, de medio en medio.
       expect(body.pesosPorPiso).toHaveLength(19);
       expect(body.pesosPorPiso.slice(0, 3)).toEqual([1, 1.5, 2]);
@@ -361,18 +357,6 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
 
       expect(body.errores['pisos.1.pesoKg']).toEqual([
         'El peso mínimo por piso es de 1 kg.',
-      ]);
-    });
-
-    it('el tamaño se elige de la lista: pequeño, mediano o grande', async () => {
-      const { body } = await estimar({
-        tipoPedido: 'Torta',
-        cubierta: 'Crema',
-        pisos: [piso({ tamano: '20 cm' })],
-      }).expect(400);
-
-      expect(body.errores['pisos.0.tamano']).toEqual([
-        'Elegí el tamaño del piso.',
       ]);
     });
 
@@ -871,7 +855,6 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       expect(body.pisos).toHaveLength(2);
       expect(body.pisos[0]).toMatchObject({
         forma: 'Redonda',
-        tamano: 'Mediano',
         pesoKg: 2.5,
         sabor: 'Otro',
         saborPersonalizado: 'Coco',
@@ -956,19 +939,18 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       );
     });
 
-    it('un tamaño o un peso que no están en las listas de hoy se piden de nuevo', async () => {
+    it('un peso que no está en la lista de hoy se pide de nuevo', async () => {
       const vencida = await crearVencida();
       await dataSource.query(
-        `UPDATE "piso_torta" SET "tamano" = '20 cm', "pesoKg" = 2.25 WHERE "solicitudId" = $1`,
+        `UPDATE "piso_torta" SET "pesoKg" = 2.25 WHERE "solicitudId" = $1`,
         [vencida.id],
       );
 
       const { body } = await borrador(vencida.id).expect(200);
 
-      expect(body.pisos[0]).toMatchObject({ tamano: '', pesoKg: null });
-      expect(body.avisos).toContain(
-        'Elegí de nuevo el tamaño y el peso de los pisos.',
-      );
+      expect(body.pisos[0]).toMatchObject({ pesoKg: null });
+      expect(body.pisos[0]).not.toHaveProperty('tamano');
+      expect(body.avisos).toContain('Elegí de nuevo el peso de los pisos.');
     });
 
     it('se reenvía: queda una solicitud nueva pendiente, vinculada, y la vencida ya no se puede reenviar', async () => {

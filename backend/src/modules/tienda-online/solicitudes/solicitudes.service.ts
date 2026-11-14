@@ -54,7 +54,6 @@ import {
   armarTextos,
   ETIQUETAS_CUBIERTA,
   ETIQUETAS_FORMA,
-  ETIQUETAS_TAMANO,
   ETIQUETAS_TIPO_PEDIDO,
   PASO_DE_PESO_KG,
   PESO_MAXIMO_POR_PISO_KG,
@@ -167,7 +166,6 @@ export class SolicitudesService {
         precioPorKilo: precios[cubierta.valor],
       })),
       formas: aOpciones(ETIQUETAS_FORMA),
-      tamanos: aOpciones(ETIQUETAS_TAMANO),
       pesosPorPiso: pesosPorPiso(),
       // Los administra el negocio en Parámetros; "Otro" va siempre al final, con texto libre.
       sabores: conOtra(sabores),
@@ -295,7 +293,6 @@ export class SolicitudesService {
           piso.forma === FormaTorta.Otra
             ? aTexto(piso.formaPersonalizada)
             : null,
-        tamano: piso.tamano,
         pesoKg: piso.pesoKg,
         sabor: piso.sabor,
         saborPersonalizado:
@@ -393,16 +390,15 @@ export class SolicitudesService {
       .map((piso) => ({
         forma: piso.forma,
         formaPersonalizada: piso.formaPersonalizada ?? '',
-        // Una solicitud anterior pudo guardar un tamaño o un peso que hoy no están en la lista.
-        tamano: piso.tamano in ETIQUETAS_TAMANO ? piso.tamano : '',
+        // Una solicitud anterior pudo guardar un peso que hoy no está en la lista.
         pesoKg: pesosValidos.includes(piso.pesoKg) ? piso.pesoKg : null,
         sabor: piso.sabor,
         saborPersonalizado: piso.saborPersonalizado ?? '',
         relleno: piso.relleno,
         rellenoPersonalizado: piso.rellenoPersonalizado ?? '',
       }));
-    if (pisos.some((p) => p.tamano === '' || p.pesoKg === null)) {
-      avisos.push('Elegí de nuevo el tamaño y el peso de los pisos.');
+    if (pisos.some((p) => p.pesoKg === null)) {
+      avisos.push('Elegí de nuevo el peso de los pisos.');
     }
 
     const ofrecidos = new Set(
@@ -844,8 +840,6 @@ export class SolicitudesService {
         piso.forma === FormaTorta.Otra && piso.formaPersonalizada
           ? piso.formaPersonalizada
           : ETIQUETAS_FORMA[piso.forma],
-      // Una solicitud anterior pudo guardar el tamaño como texto libre: se muestra tal cual.
-      tamano: ETIQUETAS_TAMANO[piso.tamano] ?? piso.tamano,
       pesoKg: piso.pesoKg,
       porciones: porcionesDePeso(piso.pesoKg),
       sabor:

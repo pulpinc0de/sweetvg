@@ -16,10 +16,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Recortar } from '../../../../common/decorators/recortar.decorator';
-import {
-  FormaTorta,
-  TamanoTorta,
-} from '../../../pedidos-produccion/pedidos/entities/piso-torta.entity';
+import { FormaTorta } from '../../../pedidos-produccion/pedidos/entities/piso-torta.entity';
 import {
   Cubierta,
   TipoPedido,
@@ -42,9 +39,6 @@ export class PisoTortaDto {
   @IsNotEmpty({ message: 'Contanos qué forma querés.' })
   @MaxLength(60, { message: 'Usá hasta 60 caracteres.' })
   formaPersonalizada?: string;
-
-  @IsIn(Object.values(TamanoTorta), { message: 'Elegí el tamaño del piso.' })
-  tamano!: TamanoTorta;
 
   // Se evalúan de abajo hacia arriba: primero el mínimo, así con 0,5 se avisa "mínimo 1 kg".
   @IsNumber({}, { message: 'Elegí el peso del piso.' })

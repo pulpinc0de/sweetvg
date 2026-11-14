@@ -40,7 +40,6 @@ import {
 import {
   ETIQUETAS_CUBIERTA,
   ETIQUETAS_FORMA,
-  ETIQUETAS_TAMANO,
   ETIQUETAS_TIPO_PEDIDO,
 } from '../solicitudes-negocio/solicitudes.opciones';
 import { interpretarCriterio } from './criterio-busqueda';
@@ -521,7 +520,6 @@ export class ConsultaPedidosService {
         piso.forma === FormaTorta.Otra && piso.formaPersonalizada
           ? piso.formaPersonalizada
           : ETIQUETAS_FORMA[piso.forma],
-      tamano: ETIQUETAS_TAMANO[piso.tamano] ?? piso.tamano,
       pesoKg: piso.pesoKg,
       porciones: porcionesDePeso(piso.pesoKg),
       sabor:

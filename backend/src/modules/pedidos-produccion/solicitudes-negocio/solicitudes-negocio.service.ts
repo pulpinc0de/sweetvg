@@ -11,10 +11,7 @@ import {
 import type { Cliente } from '../../clientes/entities/cliente.entity';
 import type { ModalidadProducto } from '../../inventario-catalogo/productos/entities/modalidad-producto.entity';
 import type { Producto } from '../../inventario-catalogo/productos/entities/producto.entity';
-import type {
-  FormaTorta,
-  TamanoTorta,
-} from '../pedidos/entities/piso-torta.entity';
+import type { FormaTorta } from '../pedidos/entities/piso-torta.entity';
 import { PisoTorta } from '../pedidos/entities/piso-torta.entity';
 import type { Usuario } from '../../seguridad-acceso/empleados/entities/usuario.entity';
 import { PedidosService } from '../pedidos/pedidos.service';
@@ -43,7 +40,6 @@ export interface DatosDeSolicitud {
     numeroPiso: number;
     forma: FormaTorta;
     formaPersonalizada: string | null;
-    tamano: TamanoTorta;
     pesoKg: number;
     sabor: string;
     saborPersonalizado: string | null;

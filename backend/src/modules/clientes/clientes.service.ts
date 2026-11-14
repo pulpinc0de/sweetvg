@@ -24,6 +24,10 @@ export interface CriterioDeBusqueda {
   limite: number;
 }
 
+/** Un texto en minúsculas, sin tildes y sin espacios de más, para comparar nombres. La ñ se respeta. */
+const normalizado = (expresion: string) =>
+  `translate(lower(regexp_replace(btrim(${expresion}), '\\s+', ' ', 'g')), 'áéíóúü', 'aeiouu')`;
+
 /** Acceso a los datos de Cliente. Los otros módulos lo usan en lugar de tocar la tabla. */
 @Injectable()
 export class ClientesService {
@@ -90,6 +94,25 @@ export class ClientesService {
       .take(criterio.limite)
       .getManyAndCount();
     return { filas, total };
+  }
+
+  /**
+   * Los clientes (activos o dados de baja) con el mismo nombre y apellido, sin distinguir
+   * mayúsculas, tildes ni espacios de más: "maria  perez" coincide con "María Pérez".
+   */
+  buscarHomonimos(nombre: string, apellido: string): Promise<Cliente[]> {
+    return this.clientes
+      .createQueryBuilder('cliente')
+      .innerJoinAndSelect('cliente.persona', 'persona')
+      .where(`${normalizado('persona.nombre')} = ${normalizado(':nombre')}`, {
+        nombre,
+      })
+      .andWhere(
+        `${normalizado('persona.apellido')} = ${normalizado(':apellido')}`,
+        { apellido },
+      )
+      .orderBy('cliente.fechaRegistro', 'ASC')
+      .getMany();
   }
 
   /** Da de alta un cliente activo con fecha de hoy, dentro de la transacción en curso. */

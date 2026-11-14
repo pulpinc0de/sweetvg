@@ -111,11 +111,13 @@ describe('Clientes para el personal del negocio (e2e)', () => {
       .post(`/api/auth/${superficie}/login`)
       .send({ email, contrasena: CLAVE });
 
+  // Las pruebas registran varias "Ana" con el mismo apellido: confirman el homónimo salvo que la
+  // prueba diga lo contrario.
   const registrar = (datos: Record<string, unknown>, token = tokenEmpleado) =>
     http()
       .post('/api/clientes')
       .set(como(token))
-      .send({ apellido: APELLIDO, ...datos });
+      .send({ apellido: APELLIDO, confirmarHomonimo: true, ...datos });
 
   async function crearPedido(clienteId: string, estado: NombreEstadoPedido) {
     await dataSource.getRepository(Pedido).save({
@@ -245,6 +247,56 @@ describe('Clientes para el personal del negocio (e2e)', () => {
       expect(body.errores.telefono).toEqual([
         'Ese número de teléfono ya pertenece a otro cliente.',
       ]);
+    });
+
+    it('ante un homónimo pide confirmar y muestra las coincidencias, sin distinguir mayúsculas, tildes ni espacios', async () => {
+      const original = await registrar({
+        nombre: 'Anabela Sofía',
+        telefono: '3759000013',
+      }).expect(201);
+
+      const { body } = await registrar({
+        nombre: '  anabela   sofia ',
+        apellido: APELLIDO.toUpperCase(),
+        telefono: '3759000014',
+        confirmarHomonimo: false,
+      }).expect(409);
+      expect(body).toMatchObject({
+        codigo: 'POSIBLE_DUPLICADO',
+        erroresGenerales: [
+          'Ya hay un cliente registrado con ese nombre y apellido. Revisá si es la misma persona antes de registrarlo.',
+        ],
+      });
+
+      const { body: coincidencias } = await http()
+        .get('/api/clientes/coincidencias')
+        .query({ nombre: 'ANABELA SOFIA', apellido: APELLIDO })
+        .set(como(tokenEmpleado))
+        .expect(200);
+      expect(coincidencias).toHaveLength(1);
+      expect(coincidencias[0]).toMatchObject({
+        id: original.body.id,
+        telefono: '3759000013',
+        canalAlta: 'Presencial',
+        tieneCuentaOnline: false,
+      });
+
+      // Es otra persona: con la confirmación se registra.
+      await registrar({
+        nombre: 'Anabela Sofía',
+        telefono: '3759000014',
+      }).expect(201);
+    });
+
+    it('un nombre parecido pero distinto no es un homónimo', async () => {
+      await registrar({ nombre: 'Brunilda', telefono: '3759000015' }).expect(
+        201,
+      );
+      await registrar({
+        nombre: 'Brunilda Inés',
+        telefono: '3759000016',
+        confirmarHomonimo: false,
+      }).expect(201);
     });
 
     it('no usa el correo de un empleado', async () => {

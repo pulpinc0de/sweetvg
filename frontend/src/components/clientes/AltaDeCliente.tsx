@@ -9,6 +9,7 @@ export function AltaDeCliente() {
   return (
     <FormularioCliente
       alGuardar={(ficha) => router.push(`/panel/clientes/${ficha.id}?alta=1`)}
+      alElegirExistente={(ficha) => router.push(`/panel/clientes/${ficha.id}`)}
       alCancelar={() => router.push("/panel/clientes")}
     />
   );

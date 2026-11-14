@@ -413,10 +413,11 @@ export function agruparPorProveedor<T>(
 function resumenDeEstados(lista: InsumoDelReporte[]): string {
   const cuantos = (estado: EstadoStockReporte) =>
     lista.filter((i) => i.estado === estado).length;
-  return (
-    `${insumos(lista.length)} · ${cuantos(EstadoStockReporte.Critico)} críticos · ` +
-    `${cuantos(EstadoStockReporte.Agotado)} agotados`
-  );
+  return [
+    insumos(lista.length),
+    plural(cuantos(EstadoStockReporte.Critico), 'crítico', 'críticos'),
+    plural(cuantos(EstadoStockReporte.Agotado), 'agotado', 'agotados'),
+  ].join(' · ');
 }
 
 function lineasDelHistorial(

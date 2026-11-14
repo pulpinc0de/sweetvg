@@ -23,7 +23,6 @@ describe('PdfService', () => {
     const pdf = await new PdfService().solicitudCotizacion({
       numeroSdc: 7,
       fechaHora: '13/11/2026 10:30',
-      direccionDelNegocio: 'SweetVG, Eldorado, Misiones',
       proveedor: { nombre: 'Distribuidora de prueba', contacto: 'Ana' },
       items: [
         { insumo: 'Harina 0000', cantidad: 85, unidad: 'kg' },

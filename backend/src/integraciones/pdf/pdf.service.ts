@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import PDFDocument from 'pdfkit';
 import { formatearMonto } from '../../common/utils/dinero';
+import {
+  type ColumnaTabla,
+  type DatoEtiquetado,
+  DocumentoPdf,
+  type FilaTabla,
+} from './pdf.plantilla';
 
 /** Lo que muestra el comprobante del cierre de caja. Los montos ya vienen calculados. */
 export interface DatosPdfCierre {
@@ -26,8 +31,6 @@ export interface DatosPdfSolicitudCotizacion {
   numeroSdc: number;
   /** Por ejemplo, "13/11/2026 10:30". */
   fechaHora: string;
-  /** Los datos del negocio que pide la cotización. */
-  direccionDelNegocio: string;
   proveedor: { nombre: string; contacto: string | null };
   items: { insumo: string; cantidad: number; unidad: string }[];
 }
@@ -71,340 +74,229 @@ export interface DatosPdfReporte {
   sinDatos: string;
 }
 
-const MARGEN = 56;
-const COLOR_TEXTO = '#2b2420';
-const COLOR_SUAVE = '#6b5f57';
+/** Ancho de cada columna del detalle, en proporción del ancho útil (lo que sobra es del monto). */
+const PROPORCIONES_DETALLE = [0.2, 0.1, 0.3, 0.2];
 
-/** Genera los PDF del sistema. Ningún módulo de negocio usa pdfkit directamente. */
+/** Genera los PDF del sistema con el diseño común. Ningún módulo de negocio usa pdfkit directamente. */
 @Injectable()
 export class PdfService {
   cierreDeCaja(datos: DatosPdfCierre): Promise<Buffer> {
-    return generar((doc) => {
-      doc
-        .fillColor(COLOR_TEXTO)
-        .font('Helvetica-Bold')
-        .fontSize(20)
-        .text('SweetVG — Cierre de caja');
-      doc
-        .moveDown(0.3)
-        .font('Helvetica')
-        .fontSize(11)
-        .fillColor(COLOR_SUAVE)
-        .text(`${datos.fecha}, ${datos.hora} h`)
-        .text(`Realizado por: ${datos.realizadoPor}`);
-      if (datos.desde) {
-        doc.text(`Incluye cobros sin cerrar desde el ${datos.desde}.`);
-      }
-
-      titulo(doc, 'Por medio de pago');
-      fila(doc, 'Efectivo', datos.totalEfectivo);
-      fila(doc, 'Transferencia', datos.totalTransferencia);
-      fila(doc, 'QR', datos.totalQR);
-      linea(doc);
-      fila(doc, 'Total cobrado', datos.totalGeneral, true);
-
-      titulo(doc, 'Por concepto');
-      if (datos.conceptos.length === 0) {
-        doc
-          .font('Helvetica')
-          .fontSize(11)
-          .fillColor(COLOR_SUAVE)
-          .text('No se registraron movimientos.');
-      }
-      for (const concepto of datos.conceptos) {
-        fila(doc, `${concepto.nombre} (${concepto.cantidad})`, concepto.monto);
-      }
-
-      titulo(doc, 'Otros datos');
-      fila(doc, 'Descuentos aplicados en ventas', datos.totalDescuentos);
-      fila(doc, 'Cobrado online (billetera virtual)', datos.totalOnline);
-      doc
-        .moveDown(0.5)
-        .font('Helvetica')
-        .fontSize(9)
-        .fillColor(COLOR_SUAVE)
-        .text(
-          'Lo cobrado online se informa como referencia: no forma parte del cierre de caja.',
-        );
+    const pdf = new DocumentoPdf({
+      titulo: 'Cierre de caja',
+      datosClave: [
+        { etiqueta: 'Fecha', valor: datos.fecha },
+        { etiqueta: 'Hora', valor: `${datos.hora} h` },
+      ],
     });
+    pdf.banda([
+      { etiqueta: 'Realizado por', valor: datos.realizadoPor },
+      {
+        etiqueta: 'Cobros incluidos',
+        valor: datos.desde
+          ? `Desde el ${datos.desde} (días sin cerrar)`
+          : 'Los del día',
+      },
+      { etiqueta: 'Total cobrado', valor: formatearMonto(datos.totalGeneral) },
+    ]);
+
+    pdf.tituloDeSeccion('Resumen por medio de pago');
+    pdf.tabla(columnasConceptoMonto('Medio de pago'), [
+      filaConMonto('Efectivo', datos.totalEfectivo),
+      filaConMonto('Transferencia', datos.totalTransferencia),
+      filaConMonto('QR', datos.totalQR),
+      filaConMonto('TOTAL COBRADO', datos.totalGeneral, 'total'),
+    ]);
+
+    pdf.tituloDeSeccion('Detalle por concepto');
+    pdf.tabla(
+      [
+        { titulo: 'Concepto', proporcion: 0.55 },
+        { titulo: 'Cantidad', proporcion: 0.2, alinear: 'right' },
+        { titulo: 'Monto', proporcion: 0.25, alinear: 'right' },
+      ],
+      datos.conceptos.length === 0
+        ? [{ celdas: ['No se registraron movimientos.'], combinada: true }]
+        : datos.conceptos.map((c) => ({
+            celdas: [c.nombre, String(c.cantidad), formatearMonto(c.monto)],
+          })),
+    );
+
+    pdf.tituloDeSeccion('Otros datos');
+    pdf.tabla(columnasConceptoMonto('Concepto'), [
+      filaConMonto('Descuentos aplicados en ventas', datos.totalDescuentos),
+      filaConMonto('Cobrado online (billetera virtual)', datos.totalOnline),
+    ]);
+    pdf.vinetas([
+      'El total cobrado ya tiene restados los descuentos aplicados en el mostrador.',
+      'Lo cobrado online se informa como referencia: no forma parte del cierre de caja.',
+    ]);
+
+    pdf.firmas([
+      {
+        titulo: 'Firma de quien realizó el cierre',
+        aclaracion: datos.realizadoPor,
+      },
+      { titulo: 'Firma del Administrador' },
+    ]);
+    return pdf.terminar();
   }
 
   solicitudCotizacion(datos: DatosPdfSolicitudCotizacion): Promise<Buffer> {
-    return generar((doc) => {
-      doc
-        .fillColor(COLOR_TEXTO)
-        .font('Helvetica-Bold')
-        .fontSize(20)
-        .text('SweetVG — Solicitud de cotización');
-      doc
-        .moveDown(0.3)
-        .font('Helvetica')
-        .fontSize(11)
-        .fillColor(COLOR_SUAVE)
-        .text(`N° ${datos.numeroSdc} · ${datos.fechaHora} h`)
-        .text(datos.direccionDelNegocio);
-
-      titulo(doc, 'Para');
-      doc
-        .font('Helvetica')
-        .fontSize(11)
-        .fillColor(COLOR_TEXTO)
-        .text(datos.proveedor.nombre);
-      if (datos.proveedor.contacto) {
-        doc
-          .fillColor(COLOR_SUAVE)
-          .text(`Atención: ${datos.proveedor.contacto}`);
-      }
-
-      titulo(doc, 'Insumos a cotizar');
-      const ancho = doc.page.width - MARGEN * 2;
-      for (const item of datos.items) {
-        const y = doc.y;
-        doc
-          .font('Helvetica')
-          .fontSize(11)
-          .fillColor(COLOR_TEXTO)
-          .text(item.insumo, MARGEN, y, { width: ancho * 0.65 })
-          .text(formatearCantidad(item.cantidad, item.unidad), MARGEN, y, {
-            width: ancho,
-            align: 'right',
-          })
-          .moveDown(0.2);
-      }
-      linea(doc);
-      doc
-        .moveDown(0.5)
-        .font('Helvetica')
-        .fontSize(10)
-        .fillColor(COLOR_SUAVE)
-        .text(
-          'Las cantidades son las que necesitamos para reponer nuestro stock. Les pedimos que nos ' +
-            'envíen el precio unitario de cada insumo y el plazo de entrega. Quedamos atentos a su respuesta.',
-          MARGEN,
-          doc.y,
-          { width: ancho },
-        );
+    const pdf = new DocumentoPdf({
+      titulo: 'Solicitud de cotización',
+      datosClave: [
+        { etiqueta: 'Número', valor: `N° ${datos.numeroSdc}` },
+        { etiqueta: 'Fecha y hora', valor: `${datos.fechaHora} h` },
+      ],
     });
+    pdf.banda([
+      { etiqueta: 'Para', valor: datos.proveedor.nombre },
+      { etiqueta: 'Atención', valor: datos.proveedor.contacto ?? '—' },
+      { etiqueta: 'Insumos', valor: String(datos.items.length) },
+    ]);
+    pdf.tituloDeSeccion('Insumos a cotizar');
+    pdf.tabla(
+      [
+        { titulo: 'Insumo', proporcion: 0.7 },
+        { titulo: 'Cantidad', proporcion: 0.3, alinear: 'right' },
+      ],
+      datos.items.map((item) => ({
+        celdas: [item.insumo, formatearCantidad(item.cantidad, item.unidad)],
+      })),
+    );
+    pdf.tituloDeSeccion('Qué les pedimos');
+    pdf.vinetas([
+      'Las cantidades son las que necesitamos para reponer nuestro stock.',
+      'Les pedimos el precio unitario de cada insumo y el plazo de entrega.',
+      'Quedamos atentos a su respuesta. ¡Muchas gracias!',
+    ]);
+    return pdf.terminar();
   }
+
   /**
    * Un reporte con corte de control: cada grupo lista sus filas (o sus subgrupos) y cierra con
    * su subtotal; al final va el total general.
    */
   reporte(datos: DatosPdfReporte): Promise<Buffer> {
-    return generar((doc) => {
-      doc
-        .fillColor(COLOR_TEXTO)
-        .font('Helvetica-Bold')
-        .fontSize(18)
-        .text(`SweetVG — ${datos.titulo}`);
-      doc.moveDown(0.3).font('Helvetica').fontSize(10).fillColor(COLOR_SUAVE);
-      for (const filtro of datos.filtros) doc.text(filtro);
+    const pdf = new DocumentoPdf({ titulo: datos.titulo, datosClave: [] });
+    const porFila = (cantidad: number) => Math.min(4, Math.max(1, cantidad));
+    pdf.banda(
+      datos.filtros.map(aDatoEtiquetado),
+      porFila(datos.filtros.length),
+    );
 
-      titulo(doc, 'Resumen');
-      for (const indicador of datos.indicadores) {
-        filaDeTexto(doc, indicador.etiqueta, indicador.valor);
-      }
-      for (const seccion of datos.secciones) {
-        titulo(doc, seccion.titulo);
-        if (seccion.filas.length === 0) filaDeTexto(doc, 'Sin datos', '');
-        for (const f of seccion.filas) filaDeTexto(doc, f.etiqueta, f.valor);
-      }
+    pdf.tituloDeSeccion('Resumen');
+    pdf.banda(datos.indicadores, porFila(datos.indicadores.length));
+    for (const seccion of datos.secciones) {
+      pdf.tituloDeSeccion(seccion.titulo);
+      pdf.tabla(
+        [
+          { titulo: 'Concepto', proporcion: 0.65 },
+          { titulo: 'Valor', proporcion: 0.35, alinear: 'right' },
+        ],
+        seccion.filas.length === 0
+          ? [{ celdas: ['Sin datos.'], combinada: true }]
+          : seccion.filas.map((f) => ({ celdas: [f.etiqueta, f.valor] })),
+      );
+    }
 
-      // El detalle empieza en una hoja nueva solo si antes hubo tablas de resumen.
-      if (datos.secciones.length > 0) doc.addPage();
-      titulo(doc, 'Detalle');
-      if (datos.detalle.length === 0) {
-        doc
-          .font('Helvetica')
-          .fontSize(11)
-          .fillColor(COLOR_SUAVE)
-          .text(datos.sinDatos);
-        return;
-      }
-      const tabla: TablaDetalle = {
-        proporciones: datos.proporcionesDetalle ?? PROPORCIONES_DETALLE,
-        conMonto: datos.conMonto ?? true,
-      };
-      encabezadoDetalle(doc, datos.columnasDetalle, tabla);
-      for (const grupo of datos.detalle) dibujarGrupo(doc, grupo, 0, tabla);
-      asegurarEspacio(doc, 40);
-      linea(doc);
-      fila(doc, datos.totalGeneral.texto, datos.totalGeneral.monto, true);
-    });
+    // El detalle empieza en una hoja nueva solo si antes hubo tablas de resumen.
+    if (datos.secciones.length > 0) pdf.nuevaPagina();
+    pdf.tituloDeSeccion('Detalle');
+    if (datos.detalle.length === 0) {
+      pdf.parrafo(datos.sinDatos);
+      return pdf.terminar();
+    }
+    const conMonto = datos.conMonto ?? true;
+    const proporciones = datos.proporcionesDetalle ?? PROPORCIONES_DETALLE;
+    const columnas: ColumnaTabla[] = datos.columnasDetalle.map((titulo, i) => ({
+      titulo,
+      proporcion: proporciones[i] ?? 0,
+    }));
+    if (conMonto) {
+      const usado = proporciones.reduce((suma, p) => suma + p, 0);
+      columnas.push({
+        titulo: 'Monto',
+        proporcion: 1 - usado,
+        alinear: 'right',
+      });
+    }
+    const filas = datos.detalle.flatMap((grupo) =>
+      filasDelGrupo(grupo, 0, conMonto),
+    );
+    filas.push(filaDeCierre(datos.totalGeneral, 'total', 0));
+    pdf.tabla(columnas, filas);
+    return pdf.terminar();
   }
+}
+
+function columnasConceptoMonto(titulo: string): ColumnaTabla[] {
+  return [
+    { titulo, proporcion: 0.7 },
+    { titulo: 'Monto', proporcion: 0.3, alinear: 'right' },
+  ];
+}
+
+function filaConMonto(
+  texto: string,
+  monto: number,
+  tipo: FilaTabla['tipo'] = 'normal',
+): FilaTabla {
+  return { celdas: [texto, formatearMonto(monto)], tipo };
+}
+
+/** "Período: 01/11/2026 al 30/11/2026" → etiqueta "Período" y valor "01/11/2026 al 30/11/2026". */
+function aDatoEtiquetado(linea: string): DatoEtiquetado {
+  const [etiqueta, ...resto] = linea.split(': ');
+  return resto.length === 0
+    ? { etiqueta: '', valor: linea }
+    : { etiqueta, valor: resto.join(': ') };
+}
+
+/** Subtotal o total: el texto ocupa las columnas de datos y el monto (si hay) va a la derecha. */
+function filaDeCierre(
+  cierre: { texto: string; monto?: number },
+  tipo: 'subtotal' | 'total',
+  sangria: number,
+): FilaTabla {
+  return {
+    celdas:
+      cierre.monto === undefined
+        ? [cierre.texto]
+        : [cierre.texto, formatearMonto(cierre.monto)],
+    tipo,
+    combinada: true,
+    sangria,
+  };
+}
+
+function filasDelGrupo(
+  grupo: GrupoPdf,
+  nivel: number,
+  conMonto: boolean,
+): FilaTabla[] {
+  const sangria = nivel * 10;
+  return [
+    {
+      celdas: [grupo.titulo],
+      tipo: nivel === 0 ? 'grupo' : 'subgrupo',
+      combinada: true,
+      sangria,
+    },
+    ...(grupo.filas ?? []).map((f) => ({
+      celdas:
+        conMonto && f.monto !== undefined
+          ? [...f.columnas, formatearMonto(f.monto)]
+          : f.columnas,
+    })),
+    ...(grupo.subgrupos ?? []).flatMap((sub) =>
+      filasDelGrupo(sub, nivel + 1, conMonto),
+    ),
+    filaDeCierre(grupo.subtotal, 'subtotal', sangria),
+  ];
 }
 
 /** Cantidad con coma decimal y hasta tres decimales: "12,5 kg". */
 function formatearCantidad(cantidad: number, unidad: string): string {
   return `${cantidad.toLocaleString('es-AR', { maximumFractionDigits: 3 })} ${unidad}`;
-}
-
-function generar(dibujar: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: MARGEN });
-    const partes: Buffer[] = [];
-    doc.on('data', (parte: Buffer) => partes.push(parte));
-    doc.on('end', () => resolve(Buffer.concat(partes)));
-    doc.on('error', reject);
-    dibujar(doc);
-    doc.end();
-  });
-}
-
-function titulo(doc: PDFKit.PDFDocument, texto: string): void {
-  doc
-    .moveDown(1.2)
-    .font('Helvetica-Bold')
-    .fontSize(13)
-    .fillColor(COLOR_TEXTO)
-    .text(texto)
-    .moveDown(0.3);
-}
-
-function fila(
-  doc: PDFKit.PDFDocument,
-  etiqueta: string,
-  monto: number | undefined,
-  destacada = false,
-): void {
-  const y = doc.y;
-  const ancho = doc.page.width - MARGEN * 2;
-  doc
-    .font(destacada ? 'Helvetica-Bold' : 'Helvetica')
-    .fontSize(destacada ? 12 : 11)
-    .fillColor(COLOR_TEXTO)
-    .text(etiqueta, MARGEN, y, {
-      width: monto === undefined ? ancho : ancho * 0.65,
-    });
-  if (monto !== undefined) {
-    doc.text(formatearMonto(monto), MARGEN, y, {
-      width: ancho,
-      align: 'right',
-    });
-  }
-  doc.moveDown(0.2);
-}
-
-function linea(doc: PDFKit.PDFDocument): void {
-  doc
-    .moveTo(MARGEN, doc.y)
-    .lineTo(doc.page.width - MARGEN, doc.y)
-    .strokeColor('#d9cfc7')
-    .stroke()
-    .moveDown(0.3);
-}
-
-/** Ancho de cada columna del detalle, en proporción del ancho útil (lo que sobra es del monto). */
-const PROPORCIONES_DETALLE = [0.2, 0.1, 0.3, 0.2];
-
-/** Cómo se reparten las columnas del detalle de un reporte. */
-interface TablaDetalle {
-  proporciones: number[];
-  conMonto: boolean;
-}
-
-function asegurarEspacio(doc: PDFKit.PDFDocument, alto: number): void {
-  if (doc.y + alto > doc.page.height - MARGEN) doc.addPage();
-}
-
-function filaDeTexto(
-  doc: PDFKit.PDFDocument,
-  etiqueta: string,
-  valor: string,
-): void {
-  asegurarEspacio(doc, 18);
-  const y = doc.y;
-  const ancho = doc.page.width - MARGEN * 2;
-  doc
-    .font('Helvetica')
-    .fontSize(10)
-    .fillColor(COLOR_TEXTO)
-    .text(etiqueta, MARGEN, y, { width: ancho * 0.7 })
-    .text(valor, MARGEN, y, { width: ancho, align: 'right' })
-    .moveDown(0.2);
-}
-
-function columnasDelDetalle(doc: PDFKit.PDFDocument, tabla: TablaDetalle) {
-  const ancho = doc.page.width - MARGEN * 2;
-  let x = MARGEN;
-  return tabla.proporciones.map((proporcion) => {
-    const columna = { x, ancho: ancho * proporcion };
-    x += columna.ancho;
-    return columna;
-  });
-}
-
-function encabezadoDetalle(
-  doc: PDFKit.PDFDocument,
-  titulos: string[],
-  tabla: TablaDetalle,
-): void {
-  const y = doc.y;
-  const ancho = doc.page.width - MARGEN * 2;
-  doc.font('Helvetica-Bold').fontSize(9).fillColor(COLOR_SUAVE);
-  columnasDelDetalle(doc, tabla).forEach((columna, i) => {
-    doc.text(titulos[i] ?? '', columna.x, y, { width: columna.ancho - 4 });
-  });
-  if (tabla.conMonto) {
-    doc.text('Monto', MARGEN, y, { width: ancho, align: 'right' });
-  }
-  doc.moveDown(0.4);
-}
-
-function dibujarGrupo(
-  doc: PDFKit.PDFDocument,
-  grupo: GrupoPdf,
-  nivel: number,
-  tabla: TablaDetalle,
-): void {
-  asegurarEspacio(doc, 40);
-  doc
-    .moveDown(nivel === 0 ? 0.8 : 0.4)
-    .font('Helvetica-Bold')
-    .fontSize(nivel === 0 ? 12 : 10)
-    .fillColor(COLOR_TEXTO)
-    .text(grupo.titulo, MARGEN + nivel * 12, doc.y)
-    .moveDown(0.2);
-
-  const ancho = doc.page.width - MARGEN * 2;
-  for (const f of grupo.filas ?? []) {
-    asegurarEspacio(doc, 16);
-    const y = doc.y;
-    doc.font('Helvetica').fontSize(9).fillColor(COLOR_TEXTO);
-    columnasDelDetalle(doc, tabla).forEach((columna, i) => {
-      doc.text(f.columnas[i] ?? '', columna.x, y, {
-        width: columna.ancho - 4,
-        lineBreak: false,
-        ellipsis: true,
-      });
-    });
-    if (f.monto !== undefined) {
-      doc.text(formatearMonto(f.monto), MARGEN, y, {
-        width: ancho,
-        align: 'right',
-      });
-    }
-    doc.moveDown(0.15);
-  }
-  for (const subgrupo of grupo.subgrupos ?? []) {
-    dibujarGrupo(doc, subgrupo, nivel + 1, tabla);
-  }
-
-  asegurarEspacio(doc, 18);
-  const y = doc.y;
-  const { texto, monto } = grupo.subtotal;
-  doc
-    .font('Helvetica-Bold')
-    .fontSize(nivel === 0 ? 10 : 9)
-    .fillColor(nivel === 0 ? COLOR_TEXTO : COLOR_SUAVE)
-    .text(texto, MARGEN + nivel * 12, y, {
-      width: monto === undefined ? ancho : ancho * 0.7,
-    });
-  if (monto !== undefined) {
-    doc.text(formatearMonto(monto), MARGEN, y, {
-      width: ancho,
-      align: 'right',
-    });
-  }
-  doc.moveDown(0.3);
 }

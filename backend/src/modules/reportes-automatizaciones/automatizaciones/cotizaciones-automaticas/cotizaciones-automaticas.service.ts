@@ -5,7 +5,6 @@ import {
 } from '../../../../common/utils/fechas';
 import { AlmacenamientoService } from '../../../../integraciones/almacenamiento/almacenamiento.service';
 import { CorreoService } from '../../../../integraciones/correo/correo.service';
-import { DIRECCION_DEL_LOCAL } from '../../../../integraciones/correo/plantillas/compra-confirmada.plantilla';
 import {
   type CotizacionPedida,
   formatearCantidad,
@@ -110,7 +109,6 @@ export class CotizacionesAutomaticasService implements OnModuleInit {
     const archivo = await this.pdf.solicitudCotizacion({
       numeroSdc: solicitud.numeroSdc,
       fechaHora: formatearFechaHora(ahora),
-      direccionDelNegocio: DIRECCION_DEL_LOCAL,
       proveedor: { nombre: proveedor.nombre, contacto: proveedor.contacto },
       items,
     });

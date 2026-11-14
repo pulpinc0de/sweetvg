@@ -204,7 +204,9 @@ describe('Reportes de pedidos y capacidad, y de stock y cotizaciones (e2e)', () 
       const fechas = body.solicitudes.map(
         (s: { fechaEnvio: string }) => s.fechaEnvio,
       );
-      expect(fechas).toEqual([...fechas].sort().reverse());
+      expect(fechas).toEqual(
+        [...fechas].sort((a: string, b: string) => b.localeCompare(a)),
+      );
     });
 
     it('valida el período, el estado y el proveedor', async () => {

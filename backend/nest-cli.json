@@ -8,6 +8,10 @@
       {
         "include": "integraciones/correo/plantillas/*.html",
         "watchAssets": true
+      },
+      {
+        "include": "integraciones/pdf/recursos/*.png",
+        "watchAssets": true
       }
     ]
   }

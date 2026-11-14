@@ -1,9 +1,10 @@
 import { formatearFechaHora } from '../../../common/utils/fechas';
 import type { MensajeCorreo } from '../correo.service';
 
-/** Dirección de ejemplo: se reemplaza por la real del local antes de usar el sistema en producción. */
-export const DIRECCION_DEL_LOCAL =
-  'SweetVG, Av. Libertad 1234, Eldorado, Misiones';
+import { DATOS_DEL_NEGOCIO } from '../../../config/negocio';
+
+/** Dónde se retira: los datos de ejemplo del negocio (ver `config/negocio.ts`). */
+export const DIRECCION_DEL_LOCAL = `${DATOS_DEL_NEGOCIO.nombre}, ${DATOS_DEL_NEGOCIO.direccion}`;
 
 export interface LineaDeCompra {
   descripcion: string;

@@ -1,4 +1,9 @@
 import { DataSource } from 'typeorm';
+import {
+  CampanaReactivacion,
+  PLANTILLA_INACTIVOS,
+  PLANTILLA_SIN_COMPRAS,
+} from '../../modules/reportes-automatizaciones/automatizaciones/campana-reactivacion/entities/campana-reactivacion.entity';
 import { ConfiguracionSistema } from '../../modules/reportes-automatizaciones/configuracion/entities/configuracion-sistema.entity';
 import { HorarioAtencion } from '../../modules/reportes-automatizaciones/configuracion/entities/horario-atencion.entity';
 import { Seed } from './seed.interface';
@@ -17,12 +22,21 @@ const HORARIO_POR_DEFECTO = [
  * proyecto y el horario de atención actual. No pisa lo que el Administrador ya haya cambiado.
  */
 export const configuracionSeed: Seed = {
-  nombre: 'configuración y horario de atención',
+  nombre: 'configuración, horario de atención y campaña de reactivación',
   async ejecutar(dataSource: DataSource): Promise<void> {
     const configuracion = dataSource.getRepository(ConfiguracionSistema);
     if ((await configuracion.count()) === 0) {
       // Los valores por defecto están definidos en la entidad.
       await configuracion.insert({});
+    }
+
+    // La campaña de reactivación (MI-03) nace desactivada y con los mensajes de ejemplo.
+    const campana = dataSource.getRepository(CampanaReactivacion);
+    if ((await campana.count()) === 0) {
+      await campana.insert({
+        plantillaCorreo: PLANTILLA_INACTIVOS,
+        plantillaCorreoSinCompras: PLANTILLA_SIN_COMPRAS,
+      });
     }
 
     const horarios = dataSource.getRepository(HorarioAtencion);

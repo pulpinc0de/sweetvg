@@ -1,0 +1,30 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { CorreoModule } from '../../../../integraciones/correo/correo.module';
+import { ClientesModule } from '../../../clientes/clientes.module';
+import { PedidosModule } from '../../../pedidos-produccion/pedidos/pedidos.module';
+import { VentasModule } from '../../../punto-venta/ventas/ventas.module';
+import { CampanaReactivacionController } from './campana-reactivacion.controller';
+import { CampanaReactivacionService } from './campana-reactivacion.service';
+import { CampanaReactivacion } from './entities/campana-reactivacion.entity';
+import { ClienteCampana } from './entities/cliente-campana.entity';
+import { EjecucionCampana } from './entities/ejecucion-campana.entity';
+
+/** MI-03: campaña de reactivación de clientes inactivos o que nunca compraron. */
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([
+      CampanaReactivacion,
+      EjecucionCampana,
+      ClienteCampana,
+    ]),
+    ClientesModule,
+    VentasModule,
+    PedidosModule,
+    CorreoModule,
+  ],
+  controllers: [CampanaReactivacionController],
+  providers: [CampanaReactivacionService],
+  exports: [CampanaReactivacionService],
+})
+export class CampanaReactivacionModule {}

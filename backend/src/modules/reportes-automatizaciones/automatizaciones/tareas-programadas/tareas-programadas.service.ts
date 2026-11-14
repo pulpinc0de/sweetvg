@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { CampanaReactivacionService } from '../campana-reactivacion/campana-reactivacion.service';
 import { VencimientosService } from '../../../inventario-catalogo/insumos/vencimientos.service';
 import { VencimientoDeSolicitudesService } from '../../../pedidos-produccion/solicitudes-negocio/vencimiento-solicitudes.service';
 import { ComprasService } from '../../../tienda-online/compras/compras.service';
@@ -16,12 +17,15 @@ export class TareasProgramadasService {
   private venciendoSolicitudes = false;
   private cancelandoPedidos = false;
   private venciendoLotes = false;
+  private revisandoCampana = false;
+  private cerrandoSeguimientos = false;
 
   constructor(
     private readonly compras: ComprasService,
     private readonly vencimiento: VencimientoDeSolicitudesService,
     private readonly senaImpaga: SenaImpagaService,
     private readonly vencimientosDeLotes: VencimientosService,
+    private readonly campana: CampanaReactivacionService,
   ) {}
 
   /** Cobros online que el cliente dejó sin terminar (ver `ComprasService.cerrarComprasAbandonadas`). */
@@ -108,6 +112,47 @@ export class TareasProgramadasService {
       );
     } finally {
       this.venciendoLotes = false;
+    }
+  }
+
+  /**
+   * MI-03: cada 5 minutos se fija si a la campaña de reactivación le toca correr (día y hora
+   * configurados). Corre una sola vez por semana, y solo si está activa.
+   */
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  async ejecutarCampanaDeReactivacion(): Promise<void> {
+    if (this.revisandoCampana) return;
+    this.revisandoCampana = true;
+    try {
+      const resultado = await this.campana.ejecutarSiCorresponde();
+      if (resultado) this.logger.log(resultado.mensaje);
+    } catch (error) {
+      this.logger.error(
+        'No se pudo ejecutar la campaña de reactivación.',
+        error instanceof Error ? error.stack : undefined,
+      );
+    } finally {
+      this.revisandoCampana = false;
+    }
+  }
+
+  /** MI-03: los contactos que pasaron el plazo de seguimiento sin comprar pasan a "No respondió". */
+  @Cron(CronExpression.EVERY_HOUR)
+  async cerrarSeguimientosDeCampana(): Promise<void> {
+    if (this.cerrandoSeguimientos) return;
+    this.cerrandoSeguimientos = true;
+    try {
+      const cerrados = await this.campana.cerrarSeguimientosVencidos();
+      if (cerrados > 0) {
+        this.logger.log(`Campaña de reactivación: ${cerrados} sin respuesta.`);
+      }
+    } catch (error) {
+      this.logger.error(
+        'No se pudieron cerrar los seguimientos de la campaña.',
+        error instanceof Error ? error.stack : undefined,
+      );
+    } finally {
+      this.cerrandoSeguimientos = false;
     }
   }
 }

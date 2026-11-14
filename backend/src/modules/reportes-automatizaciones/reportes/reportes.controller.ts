@@ -9,6 +9,7 @@ import {
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { ProductosService } from '../../inventario-catalogo/productos/productos.service';
 import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
+import { ConsultarReporteCampanaDto } from './dto/consultar-reporte-campana.dto';
 import { ConsultarReporteCapacidadDto } from './dto/consultar-reporte-capacidad.dto';
 import {
   ConsultarHistorialCotizacionesDto,
@@ -20,6 +21,7 @@ import type {
   OpcionProducto,
   ReporteRentabilidad,
 } from './dto/respuesta-reporte-rentabilidad.dto';
+import type { ReporteCampana } from './dto/respuesta-reporte-campana.dto';
 import type { ReporteCapacidad } from './dto/respuesta-reporte-capacidad.dto';
 import type {
   DetalleSolicitudCotizacion,
@@ -28,6 +30,7 @@ import type {
   ReporteStock,
 } from './dto/respuesta-reporte-stock.dto';
 import type { ReporteVentas } from './dto/respuesta-reporte-ventas.dto';
+import { ReporteCampanaService } from './reporte-campana.service';
 import { ReporteCapacidadService } from './reporte-capacidad.service';
 import { ReporteRentabilidadService } from './reporte-rentabilidad.service';
 import { ReporteStockService } from './reporte-stock.service';
@@ -57,6 +60,7 @@ export class ReportesController {
     private readonly capacidad: ReporteCapacidadService,
     private readonly stockYCotizaciones: ReporteStockService,
     private readonly rentabilidad: ReporteRentabilidadService,
+    private readonly efectividad: ReporteCampanaService,
     private readonly productos: ProductosService,
   ) {}
 
@@ -205,6 +209,30 @@ export class ReportesController {
   ): Promise<StreamableFile> {
     return descarga(
       await this.rentabilidad.excelDelReporte(filtros),
+      TIPO_EXCEL,
+    );
+  }
+
+  @Get('campana-reactivacion')
+  reporteCampana(
+    @Query() filtros: ConsultarReporteCampanaDto,
+  ): Promise<ReporteCampana> {
+    return this.efectividad.generar(filtros);
+  }
+
+  @Get('campana-reactivacion/pdf')
+  async campanaPdf(
+    @Query() filtros: ConsultarReporteCampanaDto,
+  ): Promise<StreamableFile> {
+    return descarga(await this.efectividad.pdfDelReporte(filtros), TIPO_PDF);
+  }
+
+  @Get('campana-reactivacion/excel')
+  async campanaExcel(
+    @Query() filtros: ConsultarReporteCampanaDto,
+  ): Promise<StreamableFile> {
+    return descarga(
+      await this.efectividad.excelDelReporte(filtros),
       TIPO_EXCEL,
     );
   }

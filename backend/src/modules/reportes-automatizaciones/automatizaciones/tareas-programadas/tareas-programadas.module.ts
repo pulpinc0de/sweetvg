@@ -4,6 +4,7 @@ import { InsumosModule } from '../../../inventario-catalogo/insumos/insumos.modu
 import { SolicitudesNegocioModule } from '../../../pedidos-produccion/solicitudes-negocio/solicitudes-negocio.module';
 import { ComprasModule } from '../../../tienda-online/compras/compras.module';
 import { PagosOnlineModule } from '../../../tienda-online/pagos-online/pagos-online.module';
+import { CampanaReactivacionModule } from '../campana-reactivacion/campana-reactivacion.module';
 import { TareasProgramadasService } from './tareas-programadas.service';
 
 @Module({
@@ -13,6 +14,7 @@ import { TareasProgramadasService } from './tareas-programadas.service';
     SolicitudesNegocioModule,
     PagosOnlineModule,
     InsumosModule,
+    CampanaReactivacionModule,
   ],
   providers: [TareasProgramadasService],
 })

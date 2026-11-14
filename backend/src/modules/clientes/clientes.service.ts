@@ -6,6 +6,7 @@ import {
   escaparBusqueda,
   registrosASaltear,
 } from '../../common/utils/paginacion';
+import { AvisosDeCompraCliente } from './avisos-compra-cliente';
 import { CanalAlta, Cliente, EstadoCliente } from './entities/cliente.entity';
 
 /** Los datos propios de un cliente nuevo; los de contacto van en su Persona. */
@@ -28,6 +29,7 @@ export interface CriterioDeBusqueda {
 export class ClientesService {
   constructor(
     @InjectRepository(Cliente) private readonly clientes: Repository<Cliente>,
+    private readonly avisos: AvisosDeCompraCliente,
   ) {}
 
   buscarPorPersonaId(personaId: string): Promise<Cliente | null> {
@@ -132,6 +134,22 @@ export class ClientesService {
     await manager
       .getRepository(Cliente)
       .update(clienteId, { fechaUltimaCompra: fecha });
+    // Una compra nueva siempre es de hoy. Al anular una venta, la fecha se recalcula con una
+    // compra anterior: eso no es una compra nueva y no se avisa.
+    if (fecha === fechaLocalISO())
+      await this.avisos.notificar(clienteId, manager);
+  }
+
+  /** Para la campaña de reactivación: los clientes activos que tienen correo, con su persona. */
+  activosConCorreo(): Promise<Cliente[]> {
+    return this.clientes
+      .createQueryBuilder('cliente')
+      .innerJoinAndSelect('cliente.persona', 'persona')
+      .where('cliente.estado = :activo', { activo: EstadoCliente.Activo })
+      .andWhere('persona.email IS NOT NULL')
+      .orderBy('persona.apellido', 'ASC')
+      .addOrderBy('persona.nombre', 'ASC')
+      .getMany();
   }
 
   /** Con `manager` participa de una transacción en curso. */

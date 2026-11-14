@@ -28,6 +28,7 @@
     "migration:revert": "node --env-file=.env -r ts-node/register ./node_modules/typeorm/cli.js -d src/database/data-source.ts migration:revert",
     "migration:show": "node --env-file=.env -r ts-node/register ./node_modules/typeorm/cli.js -d src/database/data-source.ts migration:show",
     "seed": "node --env-file=.env -r ts-node/register src/database/seeds/seed.ts",
+    "demo:reactivacion": "node --env-file=.env -r ts-node/register src/database/demo/demo-reactivacion.ts",
     "correos:vista-previa": "node -r ts-node/register src/integraciones/correo/vista-previa.ts"
   },
   "dependencies": {

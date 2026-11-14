@@ -58,6 +58,21 @@ export interface CriterioVentasMostrador {
   limite: number;
 }
 
+/** Una compra de un cliente, para medir la campaña de reactivación. */
+export interface CompraDeCliente {
+  clienteId: string;
+  fechaHora: Date;
+  monto: number;
+  /** "Venta N° 41" o "Pedido N° 15". */
+  comprobante: string;
+}
+
+export interface UnidadesPorCategoria {
+  clienteId: string;
+  categoria: string;
+  unidades: number;
+}
+
 /** Las compras que cuentan para la última compra de un cliente. */
 const COMPRAS_VALIDAS = `(
   (venta.canalOrigen = '${CanalOrigenVenta.Presencial}' AND venta.estado = '${EstadoVenta.Activa}')
@@ -375,6 +390,61 @@ export class VentasService {
       .andWhere(COMPRAS_VALIDAS)
       .getRawOne<{ ultima: Date | null }>();
     return fila?.ultima ?? null;
+  }
+
+  /**
+   * Para la campaña de reactivación: las compras válidas (mostrador no anuladas y online pagadas)
+   * de los clientes dados entre dos instantes, por la fecha de la venta.
+   */
+  async comprasDeClientes(
+    clienteIds: string[],
+    desde: Date,
+    hasta: Date,
+  ): Promise<CompraDeCliente[]> {
+    if (clienteIds.length === 0) return [];
+    const filas = await this.ventas
+      .createQueryBuilder('venta')
+      .select('venta.clienteId', 'clienteId')
+      .addSelect('venta.fechaHora', 'fechaHora')
+      .addSelect('venta.montoTotal', 'monto')
+      .addSelect('venta.numeroVenta', 'numero')
+      .where('venta.clienteId IN (:...clienteIds)', { clienteIds })
+      .andWhere(COMPRAS_VALIDAS)
+      .andWhere('venta.fechaHora BETWEEN :desde AND :hasta', { desde, hasta })
+      .orderBy('venta.fechaHora', 'ASC')
+      .getRawMany<{
+        clienteId: string;
+        fechaHora: Date;
+        monto: string;
+        numero: number;
+      }>();
+    return filas.map((f) => ({
+      clienteId: f.clienteId,
+      fechaHora: new Date(f.fechaHora),
+      monto: Number(f.monto),
+      comprobante: `Venta N° ${f.numero}`,
+    }));
+  }
+
+  /** Para la categoría favorita: cuántas unidades compró cada cliente de cada categoría. */
+  async unidadesPorCategoriaDeClientes(
+    clienteIds: string[],
+  ): Promise<UnidadesPorCategoria[]> {
+    if (clienteIds.length === 0) return [];
+    const filas = await this.ventas
+      .createQueryBuilder('venta')
+      .innerJoin('venta.detalles', 'detalle')
+      .innerJoin('detalle.producto', 'producto')
+      .innerJoin('producto.categoria', 'categoria')
+      .select('venta.clienteId', 'clienteId')
+      .addSelect('categoria.nombre', 'categoria')
+      .addSelect('SUM(detalle.cantidad)', 'unidades')
+      .where('venta.clienteId IN (:...clienteIds)', { clienteIds })
+      .andWhere(COMPRAS_VALIDAS)
+      .groupBy('venta.clienteId')
+      .addGroupBy('categoria.nombre')
+      .getRawMany<{ clienteId: string; categoria: string; unidades: string }>();
+    return filas.map((f) => ({ ...f, unidades: Number(f.unidades) }));
   }
 
   /** Las ventas dadas con sus líneas, para calcular cuánto se descontó en cada una. */

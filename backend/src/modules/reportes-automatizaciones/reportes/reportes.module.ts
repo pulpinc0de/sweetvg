@@ -9,7 +9,9 @@ import { ProductosModule } from '../../inventario-catalogo/productos/productos.m
 import { ProveedoresModule } from '../../inventario-catalogo/proveedores/proveedores.module';
 import { PedidosModule } from '../../pedidos-produccion/pedidos/pedidos.module';
 import { VentasModule } from '../../punto-venta/ventas/ventas.module';
+import { CampanaReactivacionModule } from '../automatizaciones/campana-reactivacion/campana-reactivacion.module';
 import { ConfiguracionModule } from '../configuracion/configuracion.module';
+import { ReporteCampanaService } from './reporte-campana.service';
 import { ReporteCapacidadService } from './reporte-capacidad.service';
 import { ReporteRentabilidadService } from './reporte-rentabilidad.service';
 import { ReporteStockService } from './reporte-stock.service';
@@ -27,6 +29,7 @@ import { ReportesController } from './reportes.controller';
     PreciosModule,
     ProveedoresModule,
     ConfiguracionModule,
+    CampanaReactivacionModule,
     AlmacenamientoModule,
     PdfModule,
     ExcelModule,
@@ -37,6 +40,7 @@ import { ReportesController } from './reportes.controller';
     ReporteCapacidadService,
     ReporteStockService,
     ReporteRentabilidadService,
+    ReporteCampanaService,
   ],
 })
 export class ReportesModule {}

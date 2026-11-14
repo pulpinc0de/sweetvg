@@ -19,6 +19,7 @@ import { SolicitudesModule } from './modules/tienda-online/solicitudes/solicitud
 import { CatalogoPublicoModule } from './modules/tienda-online/catalogo-publico/catalogo-publico.module';
 import { ReportesModule } from './modules/reportes-automatizaciones/reportes/reportes.module';
 import { PeriodosNoLaborablesModule } from './modules/reportes-automatizaciones/periodos-no-laborables/periodos-no-laborables.module';
+import { CampanaReactivacionModule } from './modules/reportes-automatizaciones/automatizaciones/campana-reactivacion/campana-reactivacion.module';
 import { CotizacionesAutomaticasModule } from './modules/reportes-automatizaciones/automatizaciones/cotizaciones-automaticas/cotizaciones-automaticas.module';
 import { TareasProgramadasModule } from './modules/reportes-automatizaciones/automatizaciones/tareas-programadas/tareas-programadas.module';
 import { AutenticacionModule } from './modules/seguridad-acceso/autenticacion/autenticacion.module';
@@ -49,6 +50,7 @@ import { SaludModule } from './salud/salud.module';
     SaludModule,
     // Los procesos automáticos no corren durante las pruebas.
     CotizacionesAutomaticasModule,
+    CampanaReactivacionModule,
     PeriodosNoLaborablesModule,
     ReportesModule,
     ...(process.env.NODE_ENV === 'test' ? [] : [TareasProgramadasModule]),

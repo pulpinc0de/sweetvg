@@ -1,9 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import {
   contrasenaCoincide,
   hashearContrasena,
 } from '../../../common/utils/contrasena';
 import { normalizarEmail } from '../../../common/utils/email';
+import { AuditoriaService } from '../../reportes-automatizaciones/auditoria/auditoria.service';
+import { NombreTipoAccion } from '../../reportes-automatizaciones/auditoria/entities/tipo-accion-auditoria.entity';
 import type { Usuario } from '../empleados/entities/usuario.entity';
 import { UsuariosService } from '../empleados/usuarios.service';
 import {
@@ -28,9 +30,12 @@ export class AutenticacionService {
   /** Hash de relleno para tardar lo mismo cuando el correo no existe (no revela qué cuentas hay). */
   private hashDeRelleno?: Promise<string>;
 
+  private readonly logger = new Logger(AutenticacionService.name);
+
   constructor(
     private readonly usuarios: UsuariosService,
     private readonly sesiones: SesionesService,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
   async iniciarSesion(
@@ -64,8 +69,9 @@ export class AutenticacionService {
     return this.sesiones.abrirSesion(usuario, ahora);
   }
 
-  async cerrarSesion(sesionId: string): Promise<void> {
+  async cerrarSesion(sesionId: string, usuarioId: string): Promise<void> {
     await this.usuarios.cerrarSesion(sesionId);
+    await this.registrarEvento(NombreTipoAccion.CierreSesion, usuarioId);
   }
 
   async obtenerPerfil(
@@ -78,6 +84,11 @@ export class AutenticacionService {
   }
 
   private async registrarFallo(usuario: Usuario, ahora: Date): Promise<never> {
+    // Queda a nombre de la cuenta en la que se intentó entrar.
+    await this.registrarEvento(
+      NombreTipoAccion.InicioSesionFallido,
+      usuario.id,
+    );
     const intentos = await this.usuarios.sumarIntentoFallido(usuario.id);
     if (intentos >= INTENTOS_MAXIMOS) {
       const bloqueadoHasta = new Date(
@@ -90,6 +101,26 @@ export class AutenticacionService {
       throw cuentaBloqueada(bloqueadoHasta, ahora);
     }
     throw credencialesIncorrectas();
+  }
+
+  /** Un evento de sesión para la auditoría; si no se puede registrar, no frena el ingreso. */
+  private async registrarEvento(
+    tipo: NombreTipoAccion,
+    usuarioId: string,
+  ): Promise<void> {
+    await this.auditoria
+      .registrarEvento({
+        tipo,
+        entidad: 'Usuario',
+        idRegistro: usuarioId,
+        usuarioId,
+      })
+      .catch((error: unknown) =>
+        this.logger.error(
+          'No se pudo registrar un evento de sesión en la auditoría.',
+          error instanceof Error ? error.stack : undefined,
+        ),
+      );
   }
 
   private async gastarTiempoDeVerificacion(contrasena: string): Promise<false> {

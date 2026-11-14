@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'node:crypto';
 import type { PayloadToken } from '../../../common/guards/usuario-autenticado';
 import { hashearToken } from '../../../common/utils/hash-token';
+import { AuditoriaService } from '../../reportes-automatizaciones/auditoria/auditoria.service';
+import { NombreTipoAccion } from '../../reportes-automatizaciones/auditoria/entities/tipo-accion-auditoria.entity';
 import type { Usuario } from '../empleados/entities/usuario.entity';
 import { UsuariosService } from '../empleados/usuarios.service';
 import type {
@@ -13,9 +15,12 @@ import type {
 /** Abre sesiones: emite el token y deja registrada la sesión en el servidor. */
 @Injectable()
 export class SesionesService {
+  private readonly logger = new Logger(SesionesService.name);
+
   constructor(
     private readonly usuarios: UsuariosService,
     private readonly jwt: JwtService,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
   /**
@@ -46,6 +51,19 @@ export class SesionesService {
       bloqueadoHasta: null,
       ultimoAcceso: ahora,
     });
+    await this.auditoria
+      .registrarEvento({
+        tipo: NombreTipoAccion.InicioSesion,
+        entidad: 'Usuario',
+        idRegistro: usuario.id,
+        usuarioId: usuario.id,
+      })
+      .catch((error: unknown) =>
+        this.logger.error(
+          'No se pudo registrar el inicio de sesión en la auditoría.',
+          error instanceof Error ? error.stack : undefined,
+        ),
+      );
 
     const { exp } = this.jwt.decode<{ exp: number }>(token);
     return {

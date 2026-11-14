@@ -6,6 +6,7 @@ import {
   Query,
   StreamableFile,
 } from '@nestjs/common';
+import { ConsultaAuditada } from '../../../common/decorators/consulta-auditada.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { ProductosService } from '../../inventario-catalogo/productos/productos.service';
 import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
@@ -74,6 +75,7 @@ export class ReportesController {
   }
 
   @Get('ventas')
+  @ConsultaAuditada('Reporte de ventas')
   reporteVentas(
     @Query() filtros: ConsultarReporteVentasDto,
   ): Promise<ReporteVentas> {
@@ -81,6 +83,7 @@ export class ReportesController {
   }
 
   @Get('ventas/pdf')
+  @ConsultaAuditada('Reporte de ventas')
   async ventasPdf(
     @Query() filtros: ConsultarReporteVentasDto,
   ): Promise<StreamableFile> {
@@ -92,6 +95,7 @@ export class ReportesController {
   }
 
   @Get('ventas/excel')
+  @ConsultaAuditada('Reporte de ventas')
   async ventasExcel(
     @Query() filtros: ConsultarReporteVentasDto,
   ): Promise<StreamableFile> {
@@ -103,6 +107,7 @@ export class ReportesController {
   }
 
   @Get('pedidos-capacidad')
+  @ConsultaAuditada('Reporte de estado de pedidos y capacidad')
   reporteCapacidad(
     @Query() filtros: ConsultarReporteCapacidadDto,
   ): Promise<ReporteCapacidad> {
@@ -110,6 +115,7 @@ export class ReportesController {
   }
 
   @Get('pedidos-capacidad/pdf')
+  @ConsultaAuditada('Reporte de estado de pedidos y capacidad')
   async capacidadPdf(
     @Query() filtros: ConsultarReporteCapacidadDto,
   ): Promise<StreamableFile> {
@@ -123,6 +129,7 @@ export class ReportesController {
   }
 
   @Get('stock-insumos')
+  @ConsultaAuditada('Reporte de stock de insumos')
   reporteStock(
     @Query() filtros: ConsultarReporteStockDto,
   ): Promise<ReporteStock> {
@@ -130,6 +137,7 @@ export class ReportesController {
   }
 
   @Get('stock-insumos/pdf')
+  @ConsultaAuditada('Reporte de stock de insumos')
   async stockPdf(
     @Query() filtros: ConsultarReporteStockDto,
   ): Promise<StreamableFile> {
@@ -140,6 +148,7 @@ export class ReportesController {
   }
 
   @Get('stock-insumos/excel')
+  @ConsultaAuditada('Reporte de stock de insumos')
   async stockExcel(
     @Query() filtros: ConsultarReporteStockDto,
   ): Promise<StreamableFile> {
@@ -150,6 +159,7 @@ export class ReportesController {
   }
 
   @Get('solicitudes-cotizacion')
+  @ConsultaAuditada('Historial de solicitudes de cotización')
   historialCotizaciones(
     @Query() filtros: ConsultarHistorialCotizacionesDto,
   ): Promise<HistorialCotizaciones> {
@@ -157,6 +167,7 @@ export class ReportesController {
   }
 
   @Get('solicitudes-cotizacion/pdf')
+  @ConsultaAuditada('Historial de solicitudes de cotización')
   async historialPdf(
     @Query() filtros: ConsultarHistorialCotizacionesDto,
   ): Promise<StreamableFile> {
@@ -167,6 +178,7 @@ export class ReportesController {
   }
 
   @Get('solicitudes-cotizacion/excel')
+  @ConsultaAuditada('Historial de solicitudes de cotización')
   async historialExcel(
     @Query() filtros: ConsultarHistorialCotizacionesDto,
   ): Promise<StreamableFile> {
@@ -190,6 +202,7 @@ export class ReportesController {
   }
 
   @Get('rentabilidad')
+  @ConsultaAuditada('Reporte de rentabilidad')
   reporteRentabilidad(
     @Query() filtros: ConsultarReporteRentabilidadDto,
   ): Promise<ReporteRentabilidad> {
@@ -197,6 +210,7 @@ export class ReportesController {
   }
 
   @Get('rentabilidad/pdf')
+  @ConsultaAuditada('Reporte de rentabilidad')
   async rentabilidadPdf(
     @Query() filtros: ConsultarReporteRentabilidadDto,
   ): Promise<StreamableFile> {
@@ -204,6 +218,7 @@ export class ReportesController {
   }
 
   @Get('rentabilidad/excel')
+  @ConsultaAuditada('Reporte de rentabilidad')
   async rentabilidadExcel(
     @Query() filtros: ConsultarReporteRentabilidadDto,
   ): Promise<StreamableFile> {
@@ -214,6 +229,7 @@ export class ReportesController {
   }
 
   @Get('campana-reactivacion')
+  @ConsultaAuditada('Reporte de efectividad de la campaña')
   reporteCampana(
     @Query() filtros: ConsultarReporteCampanaDto,
   ): Promise<ReporteCampana> {
@@ -221,6 +237,7 @@ export class ReportesController {
   }
 
   @Get('campana-reactivacion/pdf')
+  @ConsultaAuditada('Reporte de efectividad de la campaña')
   async campanaPdf(
     @Query() filtros: ConsultarReporteCampanaDto,
   ): Promise<StreamableFile> {
@@ -228,6 +245,7 @@ export class ReportesController {
   }
 
   @Get('campana-reactivacion/excel')
+  @ConsultaAuditada('Reporte de efectividad de la campaña')
   async campanaExcel(
     @Query() filtros: ConsultarReporteCampanaDto,
   ): Promise<StreamableFile> {

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, IsNull, MoreThan, Not, Repository } from 'typeorm';
+import { EntityManager, In, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { Empleado } from './entities/empleado.entity';
 import type { Persona } from './entities/persona.entity';
 import { NombreRol, Rol } from './entities/rol.entity';
@@ -50,6 +50,18 @@ export class UsuariosService {
     private readonly empleados: Repository<Empleado>,
     @InjectRepository(Rol) private readonly roles: Repository<Rol>,
   ) {}
+
+  /** Para la auditoría: el nombre y apellido de cada usuario dado (también los inactivos). */
+  async nombresDeUsuarios(ids: string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const usuarios = await this.usuarios.find({
+      where: { id: In(ids) },
+      relations: { persona: true },
+    });
+    return new Map(
+      usuarios.map((u) => [u.id, `${u.persona.nombre} ${u.persona.apellido}`]),
+    );
+  }
 
   buscarRol(nombre: NombreRol): Promise<Rol> {
     return this.roles.findOneByOrFail({ nombre });

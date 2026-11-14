@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { AutenticacionGuard } from '../../../common/guards/autenticacion.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
+import { AuditoriaModule } from '../../reportes-automatizaciones/auditoria/auditoria.module';
 import { ValidadorSesion } from '../../../common/guards/validador-sesion';
 import type { Configuracion } from '../../../config/configuracion';
 import { GoogleModule } from '../../../integraciones/google/google.module';
@@ -21,6 +22,7 @@ import { ValidadorSesionServidor } from './validador-sesion.servidor';
 @Module({
   imports: [
     EmpleadosModule,
+    AuditoriaModule,
     ClientesModule,
     CorreoModule,
     GoogleModule,

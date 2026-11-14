@@ -389,6 +389,54 @@ export class VentasService {
     });
   }
 
+  /**
+   * Para el reporte de ventas: las ventas de mostrador no anuladas hechas entre dos instantes, y
+   * las compras online pagadas cuyo pago se acreditó entre esos instantes. Con sus renglones
+   * (producto, categoría y presentación), su cliente y su pago.
+   */
+  paraReporte(desde: Date, hasta: Date): Promise<Venta[]> {
+    return this.ventas
+      .createQueryBuilder('venta')
+      .leftJoinAndSelect('venta.detalles', 'detalle')
+      .leftJoinAndSelect('detalle.producto', 'producto')
+      .leftJoinAndSelect('producto.categoria', 'categoria')
+      .leftJoinAndSelect('detalle.modalidad', 'modalidad')
+      .leftJoinAndSelect('venta.cliente', 'cliente')
+      .leftJoinAndSelect('cliente.persona', 'persona')
+      .leftJoinAndSelect('venta.pago', 'pago')
+      .leftJoinAndSelect('pago.medioPago', 'medioPago')
+      .where(
+        new Brackets((mostrador) =>
+          mostrador
+            .where('venta.canalOrigen = :presencial', {
+              presencial: CanalOrigenVenta.Presencial,
+            })
+            .andWhere('venta.estado <> :anulada', {
+              anulada: EstadoVenta.Anulada,
+            })
+            .andWhere('venta.fechaHora BETWEEN :desde AND :hasta'),
+        ),
+      )
+      .orWhere(
+        new Brackets((online) =>
+          online
+            .where('venta.canalOrigen = :online', {
+              online: CanalOrigenVenta.Online,
+            })
+            .andWhere('venta.estado IN (:...pagadas)', {
+              pagadas: [
+                EstadoVenta.PagadoPendienteDeRetiro,
+                EstadoVenta.Retirada,
+              ],
+            })
+            .andWhere('pago.fechaHora BETWEEN :desde AND :hasta'),
+        ),
+      )
+      .setParameters({ desde, hasta })
+      .orderBy('venta.numeroVenta', 'ASC')
+      .getMany();
+  }
+
   async marcarPagada(manager: EntityManager, venta: Venta): Promise<void> {
     await manager
       .getRepository(Venta)

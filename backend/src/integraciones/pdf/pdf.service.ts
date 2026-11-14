@@ -32,6 +32,37 @@ export interface DatosPdfSolicitudCotizacion {
   items: { insumo: string; cantidad: number; unidad: string }[];
 }
 
+/** Un renglón del detalle de un reporte con corte de control. */
+export interface FilaPdfDetalle {
+  columnas: string[];
+  monto: number;
+}
+
+/** Un nivel de corte: su título, sus filas o subgrupos, y el subtotal que lo cierra. */
+export interface GrupoPdf {
+  titulo: string;
+  filas?: FilaPdfDetalle[];
+  subgrupos?: GrupoPdf[];
+  /** Por ejemplo, "Subtotal del día: 2 ventas". */
+  subtotal: { texto: string; monto: number };
+}
+
+/** Un reporte con encabezado, indicadores, secciones y detalle con corte de control. */
+export interface DatosPdfReporte {
+  titulo: string;
+  /** Los filtros aplicados, uno por línea: "Período: 01/11/2026 al 30/11/2026". */
+  filtros: string[];
+  indicadores: { etiqueta: string; valor: string }[];
+  /** Tablas cortas (por ejemplo, los más vendidos): cada fila con su texto y su valor. */
+  secciones: { titulo: string; filas: { etiqueta: string; valor: string }[] }[];
+  /** Títulos de las columnas del detalle (sin la del monto, que va siempre a la derecha). */
+  columnasDetalle: string[];
+  detalle: GrupoPdf[];
+  totalGeneral: { texto: string; monto: number };
+  /** Se muestra si no hay detalle. */
+  sinDatos: string;
+}
+
 const MARGEN = 56;
 const COLOR_TEXTO = '#2b2420';
 const COLOR_SUAVE = '#6b5f57';
@@ -147,6 +178,47 @@ export class PdfService {
         );
     });
   }
+  /**
+   * Un reporte con corte de control: cada grupo lista sus filas (o sus subgrupos) y cierra con
+   * su subtotal; al final va el total general.
+   */
+  reporte(datos: DatosPdfReporte): Promise<Buffer> {
+    return generar((doc) => {
+      doc
+        .fillColor(COLOR_TEXTO)
+        .font('Helvetica-Bold')
+        .fontSize(18)
+        .text(`SweetVG — ${datos.titulo}`);
+      doc.moveDown(0.3).font('Helvetica').fontSize(10).fillColor(COLOR_SUAVE);
+      for (const filtro of datos.filtros) doc.text(filtro);
+
+      titulo(doc, 'Resumen');
+      for (const indicador of datos.indicadores) {
+        filaDeTexto(doc, indicador.etiqueta, indicador.valor);
+      }
+      for (const seccion of datos.secciones) {
+        titulo(doc, seccion.titulo);
+        if (seccion.filas.length === 0) filaDeTexto(doc, 'Sin datos', '');
+        for (const f of seccion.filas) filaDeTexto(doc, f.etiqueta, f.valor);
+      }
+
+      doc.addPage();
+      titulo(doc, 'Detalle');
+      if (datos.detalle.length === 0) {
+        doc
+          .font('Helvetica')
+          .fontSize(11)
+          .fillColor(COLOR_SUAVE)
+          .text(datos.sinDatos);
+        return;
+      }
+      encabezadoDetalle(doc, datos.columnasDetalle);
+      for (const grupo of datos.detalle) dibujarGrupo(doc, grupo, 0);
+      asegurarEspacio(doc, 40);
+      linea(doc);
+      fila(doc, datos.totalGeneral.texto, datos.totalGeneral.monto, true);
+    });
+  }
 }
 
 /** Cantidad con coma decimal y hasta tres decimales: "12,5 kg". */
@@ -199,5 +271,100 @@ function linea(doc: PDFKit.PDFDocument): void {
     .lineTo(doc.page.width - MARGEN, doc.y)
     .strokeColor('#d9cfc7')
     .stroke()
+    .moveDown(0.3);
+}
+
+/** Ancho de cada columna del detalle, en proporción del ancho útil (la última es el monto). */
+const PROPORCIONES_DETALLE = [0.2, 0.1, 0.3, 0.2];
+
+function asegurarEspacio(doc: PDFKit.PDFDocument, alto: number): void {
+  if (doc.y + alto > doc.page.height - MARGEN) doc.addPage();
+}
+
+function filaDeTexto(
+  doc: PDFKit.PDFDocument,
+  etiqueta: string,
+  valor: string,
+): void {
+  asegurarEspacio(doc, 18);
+  const y = doc.y;
+  const ancho = doc.page.width - MARGEN * 2;
+  doc
+    .font('Helvetica')
+    .fontSize(10)
+    .fillColor(COLOR_TEXTO)
+    .text(etiqueta, MARGEN, y, { width: ancho * 0.7 })
+    .text(valor, MARGEN, y, { width: ancho, align: 'right' })
+    .moveDown(0.2);
+}
+
+function columnasDelDetalle(doc: PDFKit.PDFDocument) {
+  const ancho = doc.page.width - MARGEN * 2;
+  let x = MARGEN;
+  return PROPORCIONES_DETALLE.map((proporcion) => {
+    const columna = { x, ancho: ancho * proporcion };
+    x += columna.ancho;
+    return columna;
+  });
+}
+
+function encabezadoDetalle(doc: PDFKit.PDFDocument, titulos: string[]): void {
+  const y = doc.y;
+  const ancho = doc.page.width - MARGEN * 2;
+  doc.font('Helvetica-Bold').fontSize(9).fillColor(COLOR_SUAVE);
+  columnasDelDetalle(doc).forEach((columna, i) => {
+    doc.text(titulos[i] ?? '', columna.x, y, { width: columna.ancho - 4 });
+  });
+  doc.text('Monto', MARGEN, y, { width: ancho, align: 'right' }).moveDown(0.4);
+}
+
+function dibujarGrupo(
+  doc: PDFKit.PDFDocument,
+  grupo: GrupoPdf,
+  nivel: number,
+): void {
+  asegurarEspacio(doc, 40);
+  doc
+    .moveDown(nivel === 0 ? 0.8 : 0.4)
+    .font('Helvetica-Bold')
+    .fontSize(nivel === 0 ? 12 : 10)
+    .fillColor(COLOR_TEXTO)
+    .text(grupo.titulo, MARGEN + nivel * 12, doc.y)
+    .moveDown(0.2);
+
+  const ancho = doc.page.width - MARGEN * 2;
+  for (const f of grupo.filas ?? []) {
+    asegurarEspacio(doc, 16);
+    const y = doc.y;
+    doc.font('Helvetica').fontSize(9).fillColor(COLOR_TEXTO);
+    columnasDelDetalle(doc).forEach((columna, i) => {
+      doc.text(f.columnas[i] ?? '', columna.x, y, {
+        width: columna.ancho - 4,
+        lineBreak: false,
+        ellipsis: true,
+      });
+    });
+    doc
+      .text(formatearMonto(f.monto), MARGEN, y, {
+        width: ancho,
+        align: 'right',
+      })
+      .moveDown(0.15);
+  }
+  for (const subgrupo of grupo.subgrupos ?? []) {
+    dibujarGrupo(doc, subgrupo, nivel + 1);
+  }
+
+  asegurarEspacio(doc, 18);
+  const y = doc.y;
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(nivel === 0 ? 10 : 9)
+    .fillColor(nivel === 0 ? COLOR_TEXTO : COLOR_SUAVE)
+    .text(grupo.subtotal.texto, MARGEN + nivel * 12, y, { width: ancho * 0.7 })
+    .text(formatearMonto(grupo.subtotal.monto), MARGEN, y, {
+      width: ancho,
+      align: 'right',
+    })
     .moveDown(0.3);
 }

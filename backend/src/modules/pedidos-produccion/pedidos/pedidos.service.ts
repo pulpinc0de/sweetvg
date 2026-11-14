@@ -321,6 +321,35 @@ export class PedidosService {
     });
   }
 
+  /**
+   * Para el reporte de ventas: los pedidos que pasaron a Entregado entre dos instantes, con sus
+   * renglones (producto, categoría y presentación), su cliente, sus pagos y sus cambios de estado.
+   */
+  async entregadosEntre(desde: Date, hasta: Date): Promise<Pedido[]> {
+    const ids = await this.pedidos
+      .createQueryBuilder('pedido')
+      .innerJoin('pedido.cambios', 'cambio')
+      .innerJoin('cambio.estado', 'estadoCambio')
+      .innerJoin('pedido.estado', 'estado')
+      .where('estado.nombre = :entregado')
+      .andWhere('estadoCambio.nombre = :entregado')
+      .andWhere('cambio.fechaHora BETWEEN :desde AND :hasta')
+      .setParameters({ entregado: NombreEstadoPedido.Entregado, desde, hasta })
+      .select('pedido.id', 'id')
+      .getRawMany<{ id: string }>();
+    if (ids.length === 0) return [];
+    return this.pedidos.find({
+      where: { id: In(ids.map((fila) => fila.id)) },
+      relations: {
+        detalles: { producto: { categoria: true }, modalidad: true },
+        cliente: { persona: true },
+        pagos: { medioPago: true },
+        cambios: { estado: true },
+      },
+      order: { numeroPedido: 'ASC' },
+    });
+  }
+
   /** El pedido con su estado y la fila bloqueada hasta que termine la transacción; null si no existe. */
   bloquearPorId(
     manager: EntityManager,

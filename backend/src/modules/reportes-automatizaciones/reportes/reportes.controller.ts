@@ -14,7 +14,12 @@ import {
   ConsultarHistorialCotizacionesDto,
   ConsultarReporteStockDto,
 } from './dto/consultar-reporte-stock.dto';
+import { ConsultarReporteRentabilidadDto } from './dto/consultar-reporte-rentabilidad.dto';
 import { ConsultarReporteVentasDto } from './dto/consultar-reporte-ventas.dto';
+import type {
+  OpcionProducto,
+  ReporteRentabilidad,
+} from './dto/respuesta-reporte-rentabilidad.dto';
 import type { ReporteCapacidad } from './dto/respuesta-reporte-capacidad.dto';
 import type {
   DetalleSolicitudCotizacion,
@@ -24,6 +29,7 @@ import type {
 } from './dto/respuesta-reporte-stock.dto';
 import type { ReporteVentas } from './dto/respuesta-reporte-ventas.dto';
 import { ReporteCapacidadService } from './reporte-capacidad.service';
+import { ReporteRentabilidadService } from './reporte-rentabilidad.service';
 import { ReporteStockService } from './reporte-stock.service';
 import { ReporteVentasService } from './reporte-ventas.service';
 
@@ -50,6 +56,7 @@ export class ReportesController {
     private readonly ventas: ReporteVentasService,
     private readonly capacidad: ReporteCapacidadService,
     private readonly stockYCotizaciones: ReporteStockService,
+    private readonly rentabilidad: ReporteRentabilidadService,
     private readonly productos: ProductosService,
   ) {}
 
@@ -170,5 +177,35 @@ export class ReportesController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<DetalleSolicitudCotizacion> {
     return this.stockYCotizaciones.detalle(id);
+  }
+
+  /** Los productos, para el filtro del reporte de rentabilidad. */
+  @Get('productos')
+  opcionesDeProducto(): Promise<OpcionProducto[]> {
+    return this.rentabilidad.opcionesDeProducto();
+  }
+
+  @Get('rentabilidad')
+  reporteRentabilidad(
+    @Query() filtros: ConsultarReporteRentabilidadDto,
+  ): Promise<ReporteRentabilidad> {
+    return this.rentabilidad.generar(filtros);
+  }
+
+  @Get('rentabilidad/pdf')
+  async rentabilidadPdf(
+    @Query() filtros: ConsultarReporteRentabilidadDto,
+  ): Promise<StreamableFile> {
+    return descarga(await this.rentabilidad.pdfDelReporte(filtros), TIPO_PDF);
+  }
+
+  @Get('rentabilidad/excel')
+  async rentabilidadExcel(
+    @Query() filtros: ConsultarReporteRentabilidadDto,
+  ): Promise<StreamableFile> {
+    return descarga(
+      await this.rentabilidad.excelDelReporte(filtros),
+      TIPO_EXCEL,
+    );
   }
 }

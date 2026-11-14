@@ -4,12 +4,14 @@ import { ExcelModule } from '../../../integraciones/excel/excel.module';
 import { PdfModule } from '../../../integraciones/pdf/pdf.module';
 import { ClientesModule } from '../../clientes/clientes.module';
 import { InsumosModule } from '../../inventario-catalogo/insumos/insumos.module';
+import { PreciosModule } from '../../inventario-catalogo/precios/precios.module';
 import { ProductosModule } from '../../inventario-catalogo/productos/productos.module';
 import { ProveedoresModule } from '../../inventario-catalogo/proveedores/proveedores.module';
 import { PedidosModule } from '../../pedidos-produccion/pedidos/pedidos.module';
 import { VentasModule } from '../../punto-venta/ventas/ventas.module';
 import { ConfiguracionModule } from '../configuracion/configuracion.module';
 import { ReporteCapacidadService } from './reporte-capacidad.service';
+import { ReporteRentabilidadService } from './reporte-rentabilidad.service';
 import { ReporteStockService } from './reporte-stock.service';
 import { ReporteVentasService } from './reporte-ventas.service';
 import { ReportesController } from './reportes.controller';
@@ -22,6 +24,7 @@ import { ReportesController } from './reportes.controller';
     ProductosModule,
     ClientesModule,
     InsumosModule,
+    PreciosModule,
     ProveedoresModule,
     ConfiguracionModule,
     AlmacenamientoModule,
@@ -33,6 +36,7 @@ import { ReportesController } from './reportes.controller';
     ReporteVentasService,
     ReporteCapacidadService,
     ReporteStockService,
+    ReporteRentabilidadService,
   ],
 })
 export class ReportesModule {}

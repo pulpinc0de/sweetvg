@@ -19,6 +19,14 @@ export interface PrecioVigente {
   precioVenta: number;
 }
 
+/** Un tramo del historial: el costo que tuvo una presentación entre dos momentos. */
+export interface PeriodoDeCosto {
+  costoTotal: number | null;
+  fechaDesde: Date;
+  /** Nula si es el costo vigente. */
+  fechaHasta: Date | null;
+}
+
 /**
  * El historial de precios de insumos y de presentaciones de productos. Los registros no se
  * modifican ni se borran: un cambio cierra el vigente (le pone fecha de fin) y abre uno nuevo.
@@ -65,6 +73,32 @@ export class PreciosService {
         { costoTotal: f.costoTotal, precioVenta: f.precioVenta },
       ]),
     );
+  }
+
+  /**
+   * Para el reporte de rentabilidad: todo el historial de costo de las presentaciones dadas, de la
+   * más vieja a la más nueva, para saber qué costo tenía cada una en la fecha de una venta.
+   */
+  async historialDePresentaciones(
+    modalidadIds: string[],
+  ): Promise<Map<string, PeriodoDeCosto[]>> {
+    const historial = new Map<string, PeriodoDeCosto[]>();
+    if (modalidadIds.length === 0) return historial;
+    const filas = await this.historialProductos.find({
+      where: { modalidad: { id: In(modalidadIds) } },
+      relations: { modalidad: true },
+      order: { fechaDesde: 'ASC' },
+    });
+    for (const fila of filas) {
+      const periodos = historial.get(fila.modalidad.id) ?? [];
+      periodos.push({
+        costoTotal: fila.costoTotal,
+        fechaDesde: fila.fechaDesde,
+        fechaHasta: fila.fechaHasta,
+      });
+      historial.set(fila.modalidad.id, periodos);
+    }
+    return historial;
   }
 
   /** Cierra el registro vigente de la presentación (si hay) y abre uno con el costo y el precio nuevos. */

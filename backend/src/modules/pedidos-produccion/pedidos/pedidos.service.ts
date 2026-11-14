@@ -375,6 +375,35 @@ export class PedidosService {
         cliente: { persona: true },
         pagos: { medioPago: true },
         cambios: { estado: true },
+        estimacion: true,
+      },
+      order: { numeroPedido: 'ASC' },
+    });
+  }
+
+  /**
+   * Para el reporte de rentabilidad: los pedidos que pasaron a Cancelado entre dos instantes, con
+   * sus pagos (la seña no se reintegra), su cliente y sus cambios de estado.
+   */
+  async canceladosEntre(desde: Date, hasta: Date): Promise<Pedido[]> {
+    const ids = await this.pedidos
+      .createQueryBuilder('pedido')
+      .innerJoin('pedido.cambios', 'cambio')
+      .innerJoin('cambio.estado', 'estadoCambio')
+      .innerJoin('pedido.estado', 'estado')
+      .where('estado.nombre = :cancelado')
+      .andWhere('estadoCambio.nombre = :cancelado')
+      .andWhere('cambio.fechaHora BETWEEN :desde AND :hasta')
+      .setParameters({ cancelado: NombreEstadoPedido.Cancelado, desde, hasta })
+      .select('pedido.id', 'id')
+      .getRawMany<{ id: string }>();
+    if (ids.length === 0) return [];
+    return this.pedidos.find({
+      where: { id: In(ids.map((fila) => fila.id)) },
+      relations: {
+        cliente: { persona: true },
+        pagos: true,
+        cambios: { estado: true },
       },
       order: { numeroPedido: 'ASC' },
     });

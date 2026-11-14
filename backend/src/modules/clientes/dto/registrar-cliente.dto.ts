@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsEmail,
   IsNotEmpty,
   IsOptional,
@@ -45,4 +46,12 @@ export class RegistrarClientePresencialDto {
   @IsString()
   @MaxLength(500)
   notaInterna?: string;
+
+  /**
+   * Ya hay un cliente con el mismo nombre y apellido y el operador confirmó que es otra persona.
+   * Sin esta confirmación, el servidor no registra a un homónimo.
+   */
+  @IsOptional()
+  @IsBoolean()
+  confirmarHomonimo?: boolean;
 }

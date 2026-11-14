@@ -13,6 +13,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import type { Pagina } from '../../common/utils/paginacion';
 import { NombreRol } from '../seguridad-acceso/empleados/entities/rol.entity';
 import { BuscarClientesDto } from './dto/buscar-clientes.dto';
+import { CoincidenciasClienteDto } from './dto/coincidencias-cliente.dto';
 import { DarDeBajaClienteDto } from './dto/dar-de-baja-cliente.dto';
 import { ModificarClienteDto } from './dto/modificar-cliente.dto';
 import { RegistrarClientePresencialDto } from './dto/registrar-cliente.dto';
@@ -39,6 +40,14 @@ export class ClientesController {
   @Get()
   buscar(@Query() filtros: BuscarClientesDto): Promise<Pagina<ClienteResumen>> {
     return this.gestion.buscar(filtros);
+  }
+
+  /** Los clientes con el mismo nombre y apellido, antes de registrar uno nuevo. */
+  @Get('coincidencias')
+  coincidencias(
+    @Query() datos: CoincidenciasClienteDto,
+  ): Promise<ClienteFicha[]> {
+    return this.gestion.coincidencias(datos.nombre, datos.apellido);
   }
 
   @Get(':id')

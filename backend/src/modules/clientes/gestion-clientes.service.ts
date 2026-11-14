@@ -44,6 +44,8 @@ const MENSAJE_YA_DADO_DE_BAJA = 'El cliente ya está dado de baja.';
 const MENSAJE_YA_ACTIVO = 'El cliente ya está activo.';
 const MENSAJE_INACTIVO_NO_SE_MODIFICA =
   'El cliente está dado de baja. Reactivalo para modificar sus datos.';
+export const MENSAJE_POSIBLE_DUPLICADO =
+  'Ya hay un cliente registrado con ese nombre y apellido. Revisá si es la misma persona antes de registrarlo.';
 const MENSAJE_CORREO_DE_LA_CUENTA =
   'Es el correo con el que el cliente entra a la tienda online, así que no se puede cambiar desde acá.';
 
@@ -97,6 +99,18 @@ export class GestionClientesService {
     const email = datos.email ? normalizarEmail(datos.email) : null;
     await this.exigirTelefonoLibre(datos.telefono);
     if (email) await this.exigirCorreoLibre(email);
+    // Dos personas pueden llamarse igual: no se bloquea, pero el operador tiene que confirmarlo.
+    if (
+      !datos.confirmarHomonimo &&
+      (await this.clientes.buscarHomonimos(datos.nombre, datos.apellido))
+        .length > 0
+    ) {
+      throw new ErrorDeNegocio(
+        MENSAJE_POSIBLE_DUPLICADO,
+        409,
+        'POSIBLE_DUPLICADO',
+      );
+    }
 
     const id = await this.dataSource.transaction(async (manager) => {
       const persona = await this.personas.crear(
@@ -119,6 +133,18 @@ export class GestionClientesService {
       return persona.id;
     });
     return this.ficha(id);
+  }
+
+  /**
+   * Los clientes que se llaman igual que uno que se va a registrar, con su ficha, para que el
+   * operador vea si es la misma persona.
+   */
+  async coincidencias(
+    nombre: string,
+    apellido: string,
+  ): Promise<ClienteFicha[]> {
+    const homonimos = await this.clientes.buscarHomonimos(nombre, apellido);
+    return Promise.all(homonimos.map((cliente) => this.ficha(cliente.id)));
   }
 
   async buscar(filtros: BuscarClientesDto): Promise<Pagina<ClienteResumen>> {

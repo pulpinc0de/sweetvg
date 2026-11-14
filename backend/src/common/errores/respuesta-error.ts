@@ -20,6 +20,8 @@ export type CodigoError =
   | 'SESION_REQUERIDA'
   | 'SIN_PERMISO'
   | 'NO_ENCONTRADO'
+  /** Ya hay un cliente con el mismo nombre y apellido: hay que confirmar que es otra persona. */
+  | 'POSIBLE_DUPLICADO'
   | 'DEMASIADOS_INTENTOS'
   | 'SERVICIO_NO_DISPONIBLE'
   | 'ERROR_INTERNO';

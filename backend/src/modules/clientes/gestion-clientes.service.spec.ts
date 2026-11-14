@@ -15,6 +15,7 @@ import {
 import {
   GestionClientesService,
   MENSAJE_PEDIDOS_ACTIVOS,
+  MENSAJE_POSIBLE_DUPLICADO,
 } from './gestion-clientes.service';
 
 function crearCliente(
@@ -56,6 +57,7 @@ describe('GestionClientesService', () => {
       | 'actualizarNota'
       | 'cambiarEstado'
       | 'buscar'
+      | 'buscarHomonimos'
     >
   >;
   let personas: jest.Mocked<
@@ -87,6 +89,7 @@ describe('GestionClientesService', () => {
       actualizarNota: jest.fn().mockResolvedValue(undefined),
       cambiarEstado: jest.fn().mockResolvedValue(undefined),
       buscar: jest.fn(),
+      buscarHomonimos: jest.fn().mockResolvedValue([]),
     };
     personas = {
       buscarPorTelefono: jest.fn().mockResolvedValue(null),
@@ -139,6 +142,29 @@ describe('GestionClientesService', () => {
         },
         manager,
       );
+    });
+
+    it('si ya hay un cliente con el mismo nombre y apellido, pide confirmar que es otra persona', async () => {
+      clientes.buscarHomonimos.mockResolvedValue([crearCliente()]);
+
+      await expect(servicio.registrar(datosValidos)).rejects.toMatchObject({
+        codigo: 'POSIBLE_DUPLICADO',
+        mensaje: MENSAJE_POSIBLE_DUPLICADO,
+      });
+      expect(clientes.buscarHomonimos).toHaveBeenCalledWith(
+        datosValidos.nombre,
+        datosValidos.apellido,
+      );
+      expect(personas.crear).not.toHaveBeenCalled();
+    });
+
+    it('con la confirmación, registra al homónimo', async () => {
+      clientes.buscarHomonimos.mockResolvedValue([crearCliente()]);
+
+      await servicio.registrar({ ...datosValidos, confirmarHomonimo: true });
+
+      expect(clientes.buscarHomonimos).not.toHaveBeenCalled();
+      expect(personas.crear).toHaveBeenCalled();
     });
 
     it('rechaza un teléfono que ya tiene otra persona', async () => {

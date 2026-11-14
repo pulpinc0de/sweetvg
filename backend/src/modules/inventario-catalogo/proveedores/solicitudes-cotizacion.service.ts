@@ -35,14 +35,12 @@ export class SolicitudesCotizacionService {
         emailDestino: datos.emailDestino,
         fechaEnvio: datos.fechaEnvio,
         estado: EstadoSolicitudCotizacion.ErrorEnvio,
-        fechaRespuesta: null,
         rutaPdf: null,
         detalles: datos.items.map(
           (item) =>
             ({
               insumo: item.insumo,
               cantidadSolicitada: item.cantidadSolicitada,
-              precioCotizado: null,
             }) as DetalleSdc,
         ),
       }),

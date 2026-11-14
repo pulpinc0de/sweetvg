@@ -79,8 +79,8 @@ describe('PeriodosNoLaborablesService', () => {
         telefono: '3751400000',
         email: null,
         fechaEntregaComprometida: '2026-12-20T15:00:00.000Z',
-        estado: 'Senado',
-        tipoPedido: 'Torta',
+        estado: 'Señado',
+        tipoPedido: 'Torta personalizada',
       },
     ]);
   });

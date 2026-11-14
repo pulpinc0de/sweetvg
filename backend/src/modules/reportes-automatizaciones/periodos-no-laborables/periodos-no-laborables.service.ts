@@ -5,7 +5,9 @@ import {
 } from '../../../common/errores/excepciones';
 import { fechaLocalISO } from '../../../common/utils/fechas';
 import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.entity';
+import { ETIQUETAS_ESTADO_PEDIDO } from '../../pedidos-produccion/pedidos/pedidos.opciones';
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
+import { ETIQUETAS_TIPO_PEDIDO } from '../../pedidos-produccion/solicitudes-negocio/solicitudes.opciones';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
 import type { PeriodoNoLaborable } from '../configuracion/entities/periodo-no-laborable.entity';
 import type { RegistrarPeriodoNoLaborableDto } from './dto/registrar-periodo-no-laborable.dto';
@@ -136,7 +138,7 @@ function aPedidoAfectado(pedido: Pedido): PedidoAfectado {
     telefono: persona.telefono,
     email: persona.email,
     fechaEntregaComprometida: pedido.fechaEntregaComprometida.toISOString(),
-    estado: pedido.estado.nombre,
-    tipoPedido: pedido.tipoPedido,
+    estado: ETIQUETAS_ESTADO_PEDIDO[pedido.estado.nombre],
+    tipoPedido: ETIQUETAS_TIPO_PEDIDO[pedido.tipoPedido],
   };
 }

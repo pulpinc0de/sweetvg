@@ -11,7 +11,7 @@ coverage/
 out/
 next-env.d.ts
 
-# Variables de entorno (nunca subir claves)
+# Variables de entorno 
 .env
 .env.*
 !.env.example
@@ -30,3 +30,9 @@ Thumbs.db
 # Herramientas locales
 backend/vista-previa-correos/
 .obsidian/
+
+# Documentación del trabajo final (se guarda en Drive, no en el repositorio)
+documentacion/
+documentacion-sistema/
+diagramas/
+explicacion-base-de-datos.md

@@ -18,6 +18,11 @@ import {
 const URL_BACKEND = process.env.BACKEND_URL ?? "http://localhost:3000";
 const ESPERA_MAXIMA_MS = 15_000;
 const METODOS_CON_CUERPO = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+/** Lo que el servidor puede devolver como archivo para descargar. */
+const TIPOS_DE_ARCHIVO = [
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+];
 
 /**
  * Las únicas rutas que reciben archivos (las imágenes de referencia de una solicitud y las de un
@@ -105,12 +110,14 @@ async function reenviar(
     return respuestaJson(SIN_CONEXION, 503);
   }
 
-  // Los comprobantes en PDF (por ejemplo, el cierre de caja) pasan tal cual, sin tocar.
+  // Los archivos para descargar (el PDF del cierre de caja, los reportes en PDF o Excel) pasan tal
+  // cual, sin tocar.
   const tipoRespuesta = respuesta.headers.get("content-type") ?? "";
-  if (respuesta.ok && tipoRespuesta.startsWith("application/pdf")) {
+  const tipoDeArchivo = TIPOS_DE_ARCHIVO.find((tipo) => tipoRespuesta.startsWith(tipo));
+  if (respuesta.ok && tipoDeArchivo) {
     const archivo = new NextResponse(await respuesta.arrayBuffer(), {
       status: respuesta.status,
-      headers: { "content-type": "application/pdf", "cache-control": "no-store" },
+      headers: { "content-type": tipoDeArchivo, "cache-control": "no-store" },
     });
     const disposicion = respuesta.headers.get("content-disposition");
     if (disposicion) archivo.headers.set("content-disposition", disposicion);

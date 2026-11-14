@@ -68,10 +68,20 @@ function useAlGuardar() {
 export function useRegistrarCliente() {
   const alGuardar = useAlGuardar();
   return useMutation({
-    mutationFn: (datos: DatosCliente) =>
-      api<ClienteFicha>("clientes", { metodo: "POST", cuerpo: sinVacios(datos) }),
+    /** `confirmarHomonimo`: ya hay un cliente con ese nombre y el operador confirmó que es otra persona. */
+    mutationFn: ({ confirmarHomonimo, ...datos }: DatosCliente & { confirmarHomonimo?: boolean }) =>
+      api<ClienteFicha>("clientes", {
+        metodo: "POST",
+        cuerpo: { ...sinVacios(datos), ...(confirmarHomonimo ? { confirmarHomonimo: true } : {}) },
+      }),
     onSuccess: alGuardar,
   });
+}
+
+/** Los clientes que se llaman igual, para que el operador vea si es la misma persona. */
+export function consultarCoincidencias(nombre: string, apellido: string) {
+  const consulta = new URLSearchParams({ nombre: nombre.trim(), apellido: apellido.trim() });
+  return api<ClienteFicha[]>(`clientes/coincidencias?${consulta.toString()}`);
 }
 
 export function useModificarCliente(id: string) {

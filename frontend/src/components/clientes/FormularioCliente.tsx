@@ -5,9 +5,11 @@ import { useForm } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoAreaDeTexto, CampoTexto } from "@/components/ui/Campo";
-import { useModificarCliente, useRegistrarCliente } from "@/hooks/useClientes";
+import { consultarCoincidencias, useModificarCliente, useRegistrarCliente } from "@/hooks/useClientes";
+import { comoErrorDeApi } from "@/lib/errores";
 import { aplicarErroresDelServidor } from "@/lib/formularios";
 import type { ClienteFicha, DatosCliente } from "@/types/clientes";
+import { CoincidenciasDeCliente } from "./CoincidenciasDeCliente";
 
 const FORMATO_DE_CORREO = /^\S+@\S+\.\S+$/;
 const CAMPOS = ["nombre", "apellido", "telefono", "email", "notaInterna"] as const;
@@ -16,13 +18,21 @@ interface Props {
   /** Sin ficha es un alta; con ficha, la edición de ese cliente. */
   ficha?: ClienteFicha;
   alGuardar: (ficha: ClienteFicha) => void;
+  /** Al registrar, el operador eligió un cliente que ya existía. Si no se indica, se usa `alGuardar`. */
+  alElegirExistente?: (ficha: ClienteFicha) => void;
   alCancelar: () => void;
   textoGuardar?: string;
 }
 
 /** Alta presencial o edición de un cliente. Las reglas (teléfono único, correo) las valida el servidor. */
-export function FormularioCliente({ ficha, alGuardar, alCancelar, textoGuardar }: Props) {
+export function FormularioCliente({ ficha, alGuardar, alElegirExistente, alCancelar, textoGuardar }: Props) {
   const [generales, setGenerales] = useState<string[]>([]);
+  /** Los clientes que se llaman igual, con los datos que se iban a registrar. */
+  const [homonimos, setHomonimos] = useState<{
+    mensaje: string;
+    coincidencias: ClienteFicha[];
+    valores: DatosCliente;
+  } | null>(null);
   const formulario = useForm<DatosCliente>({
     defaultValues: {
       nombre: ficha?.nombre ?? "",
@@ -52,8 +62,23 @@ export function FormularioCliente({ ficha, alGuardar, alCancelar, textoGuardar }
           onError: (error: unknown) =>
             setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS)),
         };
-        if (ficha) modificar.mutate(valores, opciones);
-        else registrar.mutate(valores, opciones);
+        if (ficha) {
+          modificar.mutate(valores, opciones);
+          return;
+        }
+        registrar.mutate(valores, {
+          onSuccess: alGuardar,
+          onError: (error: unknown) => {
+            const deApi = comoErrorDeApi(error);
+            if (deApi.codigo !== "POSIBLE_DUPLICADO") {
+              opciones.onError(error);
+              return;
+            }
+            consultarCoincidencias(valores.nombre, valores.apellido)
+              .then((coincidencias) => setHomonimos({ mensaje: deApi.mensajes[0], coincidencias, valores }))
+              .catch((otro: unknown) => setGenerales(comoErrorDeApi(otro).mensajes));
+          },
+        });
       })}
     >
       <Alerta tono="error" mensajes={generales} />
@@ -104,14 +129,36 @@ export function FormularioCliente({ ficha, alGuardar, alCancelar, textoGuardar }
         error={errors.notaInterna?.message}
         {...register("notaInterna")}
       />
-      <div className="flex flex-wrap gap-3">
-        <Boton type="submit" cargando={guardando}>
-          {textoGuardar ?? (ficha ? "Guardar cambios" : "Registrar cliente")}
-        </Boton>
-        <Boton variante="secundario" onClick={alCancelar} disabled={guardando}>
-          Cancelar
-        </Boton>
-      </div>
+      {homonimos ? (
+        <CoincidenciasDeCliente
+          mensaje={homonimos.mensaje}
+          coincidencias={homonimos.coincidencias}
+          registrando={registrar.isPending}
+          alElegir={alElegirExistente ?? alGuardar}
+          alRegistrarIgual={() =>
+            registrar.mutate(
+              { ...homonimos.valores, confirmarHomonimo: true },
+              {
+                onSuccess: alGuardar,
+                onError: (error: unknown) => {
+                  setHomonimos(null);
+                  setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS));
+                },
+              },
+            )
+          }
+          alCorregir={() => setHomonimos(null)}
+        />
+      ) : (
+        <div className="flex flex-wrap gap-3">
+          <Boton type="submit" cargando={guardando}>
+            {textoGuardar ?? (ficha ? "Guardar cambios" : "Registrar cliente")}
+          </Boton>
+          <Boton variante="secundario" onClick={alCancelar} disabled={guardando}>
+            Cancelar
+          </Boton>
+        </div>
+      )}
     </form>
   );
 }

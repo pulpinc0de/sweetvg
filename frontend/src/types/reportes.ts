@@ -177,3 +177,62 @@ export interface ProveedorDeReporte {
   nombre: string;
   activo: boolean;
 }
+
+// ——— Reporte de Rentabilidad por Producto/Categoría ———
+
+/** Margen sobre ventas: ganancia dividida por los ingresos que tienen costo registrado. */
+export interface Rentabilidad {
+  unidades: number;
+  ingresos: number;
+  ingresosSinCosto: number;
+  costo: number | null;
+  ganancia: number | null;
+  margen: number | null;
+  costoCambio: boolean;
+}
+
+export interface PresentacionRentable extends Rentabilidad {
+  modalidadId: string;
+  nombre: string;
+}
+
+export interface ProductoRentable extends Rentabilidad {
+  productoId: string;
+  nombre: string;
+  categoria: string;
+  presentaciones: PresentacionRentable[];
+}
+
+export interface CategoriaRentable extends Rentabilidad {
+  categoriaId: string;
+  nombre: string;
+  productos: number;
+}
+
+export interface ReporteRentabilidad {
+  filtros: { desde: string; hasta: string; canal: string; categoria: string; producto: string };
+  hayVentas: boolean;
+  resumen: Rentabilidad;
+  productos: ProductoRentable[];
+  categorias: CategoriaRentable[];
+  totalProductos: Rentabilidad;
+  tortas: (Rentabilidad & { leyenda: string }) | null;
+  senasRetenidas: {
+    total: number;
+    pedidos: { pedido: string; cliente: string; fecha: string; monto: number }[];
+  } | null;
+}
+
+export interface FiltrosReporteRentabilidad {
+  desde: string;
+  hasta: string;
+  canal: "" | CanalReporte;
+  categoriaId: string;
+  productoId: string;
+}
+
+export interface ProductoDeReporte {
+  id: string;
+  nombre: string;
+  categoriaId: string;
+}

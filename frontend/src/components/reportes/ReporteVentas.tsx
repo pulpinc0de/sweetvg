@@ -5,21 +5,12 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { Boton } from "@/components/ui/Boton";
 import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
-import { rutaDeExportacion, useCategoriasDeReporte, useReporteVentas } from "@/hooks/useReportes";
+import { rutaDeExportacion, useReporteVentas } from "@/hooks/useReportes";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearFecha, formatearPrecio } from "@/lib/formatos";
 import type { ClienteResumen } from "@/types/clientes";
 import type { FiltrosReporteVentas, ProductoVendido, ReporteVentas as Reporte } from "@/types/reportes";
-import { ENLACE_DESCARGA, FiltroDeCliente, Indicador } from "./comunes";
-
-/** El mes en curso, para completar los campos de fecha (el servidor usa lo mismo si llegan vacíos). */
-function mesEnCurso(): Pick<FiltrosReporteVentas, "desde" | "hasta"> {
-  const hoy = new Date();
-  const dos = (n: number) => String(n).padStart(2, "0");
-  const ultimo = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
-  const mes = `${hoy.getFullYear()}-${dos(hoy.getMonth() + 1)}`;
-  return { desde: `${mes}-01`, hasta: `${mes}-${dos(ultimo)}` };
-}
+import { ENLACE_DESCARGA, FiltroDeCategoria, FiltroDeCliente, Indicador, mesEnCurso } from "./comunes";
 
 /** Reporte de Ventas por Período: filtros, indicadores, gráfico y detalle con corte de control. */
 export function ReporteVentas() {
@@ -113,34 +104,6 @@ export function ReporteVentas() {
         <ContenidoDelReporte reporte={consulta.data} />
       )}
     </div>
-  );
-}
-
-function FiltroDeCategoria({
-  valor,
-  error,
-  alCambiar,
-}: {
-  valor: string;
-  error?: string;
-  alCambiar: (categoriaId: string) => void;
-}) {
-  const categorias = useCategoriasDeReporte();
-  return (
-    <CampoSeleccion
-      etiqueta="Categoría"
-      value={valor}
-      error={error}
-      disabled={!categorias.data}
-      onChange={(e) => alCambiar(e.target.value)}
-    >
-      <option value="">Todas</option>
-      {categorias.data?.map((categoria) => (
-        <option key={categoria.id} value={categoria.id}>
-          {categoria.nombre}
-        </option>
-      ))}
-    </CampoSeleccion>
   );
 }
 

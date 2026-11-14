@@ -7,11 +7,14 @@ import type {
   DetalleSolicitudCotizacion,
   FiltrosHistorialCotizaciones,
   FiltrosReporteCapacidad,
+  FiltrosReporteRentabilidad,
   FiltrosReporteStock,
   FiltrosReporteVentas,
   HistorialCotizaciones,
+  ProductoDeReporte,
   ProveedorDeReporte,
   ReporteCapacidad,
+  ReporteRentabilidad,
   ReporteStock,
   ReporteVentas,
 } from "@/types/reportes";
@@ -50,6 +53,17 @@ export function useReporteStock(filtros: FiltrosReporteStock) {
 
 export function useHistorialCotizaciones(filtros: FiltrosHistorialCotizaciones) {
   return useQuery(consultarReporte<HistorialCotizaciones>("solicitudes-cotizacion", { ...filtros }));
+}
+
+export function useReporteRentabilidad(filtros: FiltrosReporteRentabilidad) {
+  return useQuery(consultarReporte<ReporteRentabilidad>("rentabilidad", { ...filtros }));
+}
+
+export function useProductosDeReporte() {
+  return useQuery({
+    queryKey: ["reportes", "productos"],
+    queryFn: ({ signal }) => api<ProductoDeReporte[]>("reportes/productos", { signal }),
+  });
 }
 
 export function useDetalleCotizacion(id: string | null) {

@@ -7,6 +7,11 @@ const REPORTES = [
     texto: "Total recaudado, ticket promedio, canales, los más vendidos y el detalle, en PDF o Excel.",
   },
   {
+    href: "/panel/reportes/rentabilidad",
+    titulo: "Rentabilidad por producto",
+    texto: "Cuánto se ganó con cada producto y categoría: ingresos, costo, ganancia y margen, en PDF o Excel.",
+  },
+  {
     href: "/panel/reportes/pedidos-capacidad",
     titulo: "Estado de pedidos y capacidad",
     texto: "Los pedidos de cada semana por estado y cuánto de la capacidad semanal ocupan, en PDF.",

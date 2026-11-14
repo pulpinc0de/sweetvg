@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { BuscadorDeClientes } from "@/components/clientes/ListadoClientes";
 import { Boton } from "@/components/ui/Boton";
+import { CampoSeleccion } from "@/components/ui/Campo";
+import { useCategoriasDeReporte } from "@/hooks/useReportes";
 import type { ClienteResumen } from "@/types/clientes";
 
 /** Piezas que comparten las pantallas de reportes. */
@@ -58,5 +60,43 @@ export function FiltroDeCliente({
         {cliente ? "Cambiar" : "Elegir un cliente"}
       </Boton>
     </div>
+  );
+}
+
+/** El mes en curso, para completar los campos de fecha (el servidor usa lo mismo si llegan vacíos). */
+export function mesEnCurso(): { desde: string; hasta: string } {
+  const hoy = new Date();
+  const dos = (n: number) => String(n).padStart(2, "0");
+  const ultimo = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
+  const mes = `${hoy.getFullYear()}-${dos(hoy.getMonth() + 1)}`;
+  return { desde: `${mes}-01`, hasta: `${mes}-${dos(ultimo)}` };
+}
+
+/** Elegir una categoría para filtrar (o "Todas"). */
+export function FiltroDeCategoria({
+  valor,
+  error,
+  alCambiar,
+}: {
+  valor: string;
+  error?: string;
+  alCambiar: (categoriaId: string) => void;
+}) {
+  const categorias = useCategoriasDeReporte();
+  return (
+    <CampoSeleccion
+      etiqueta="Categoría"
+      value={valor}
+      error={error}
+      disabled={!categorias.data}
+      onChange={(e) => alCambiar(e.target.value)}
+    >
+      <option value="">Todas</option>
+      {categorias.data?.map((categoria) => (
+        <option key={categoria.id} value={categoria.id}>
+          {categoria.nombre}
+        </option>
+      ))}
+    </CampoSeleccion>
   );
 }

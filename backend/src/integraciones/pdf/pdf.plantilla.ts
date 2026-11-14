@@ -10,15 +10,16 @@ import { DATOS_DEL_NEGOCIO } from '../../config/negocio';
  * Los colores salen de la paleta de la marca y están todos acá.
  */
 export const COLORES = {
-  verdeOscuro: '#0A3323',
-  verdeMusgo: '#839958',
-  beige: '#F7F4D5',
-  rosado: '#D3968C',
-  verdeNoche: '#105666',
-  texto: '#1F2A24',
-  suave: '#5B6660',
-  linea: '#DCDCCF',
-  grupo: '#E9EEDD',
+  verdeOscuro: '#103523',
+  verdeMusgo: '#809658',
+  beige: '#EBE8C9',
+  rosado: '#C89083',
+  verdeNoche: '#105260',
+  /** Café oscuro de la paleta: el color del texto. */
+  texto: '#4B3D1A',
+  suave: '#6B6250',
+  linea: '#DDD9C0',
+  grupo: '#E3E8D6',
   blanco: '#FFFFFF',
 } as const;
 

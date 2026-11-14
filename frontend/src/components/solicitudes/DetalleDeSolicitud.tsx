@@ -118,7 +118,7 @@ function Contenido({ solicitud }: { solicitud: Solicitud }) {
                   Piso
                 </th>
                 <th scope="col" className="px-4 py-3 font-semibold">
-                  Forma y tamaño
+                  Forma
                 </th>
                 <th scope="col" className="px-4 py-3 text-right font-semibold">
                   Peso
@@ -136,7 +136,7 @@ function Contenido({ solicitud }: { solicitud: Solicitud }) {
                 <tr key={piso.numeroPiso} className="border-t border-line">
                   <td className="px-4 py-3">{piso.numeroPiso}</td>
                   <td className="px-4 py-3">
-                    {piso.forma} · {piso.tamano}
+                    {piso.forma}
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">{piso.pesoKg} kg</td>
                   <td className="px-4 py-3 text-right">{piso.porciones}</td>

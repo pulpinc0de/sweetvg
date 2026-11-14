@@ -21,13 +21,6 @@ export const FormaTorta = {
 } as const;
 export type FormaTorta = (typeof FormaTorta)[keyof typeof FormaTorta];
 
-export const TamanoTorta = {
-  Pequeno: 'Pequeno',
-  Mediano: 'Mediano',
-  Grande: 'Grande',
-} as const;
-export type TamanoTorta = (typeof TamanoTorta)[keyof typeof TamanoTorta];
-
 /**
  * Un piso de una torta personalizada. Pertenece a una solicitud o, una vez confirmada, a un
  * pedido (que recibe una copia), nunca a ambos. Las porciones de un piso no se guardan: se calculan.
@@ -52,9 +45,6 @@ export class PisoTorta {
   /** Solo si la forma es "Otra". */
   @Column({ type: 'varchar', length: 60, nullable: true })
   formaPersonalizada!: string | null;
-
-  @Column({ type: 'varchar', length: 50 })
-  tamano!: TamanoTorta;
 
   @Column({
     type: 'numeric',

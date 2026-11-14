@@ -23,7 +23,6 @@ const detalle = (cambios = {}) => ({
     {
       numeroPiso: 1,
       forma: "Redonda",
-      tamano: "Mediano",
       pesoKg: 2,
       porciones: 20,
       sabor: "Chocolate",

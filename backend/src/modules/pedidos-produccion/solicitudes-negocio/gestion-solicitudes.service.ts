@@ -46,7 +46,6 @@ import {
 import {
   ETIQUETAS_CUBIERTA,
   ETIQUETAS_FORMA,
-  ETIQUETAS_TAMANO,
   ETIQUETAS_TIPO_PEDIDO,
   PRESENTACION_POR_KILO,
   PRODUCTO_DE_CUBIERTA,
@@ -99,7 +98,6 @@ export interface DetalleDeSolicitud extends SolicitudPendiente {
   pisos: {
     numeroPiso: number;
     forma: string;
-    tamano: string;
     pesoKg: number;
     porciones: number;
     sabor: string;
@@ -187,7 +185,6 @@ export class GestionSolicitudesService {
         piso.forma === FormaTorta.Otra && piso.formaPersonalizada
           ? piso.formaPersonalizada
           : ETIQUETAS_FORMA[piso.forma],
-      tamano: ETIQUETAS_TAMANO[piso.tamano] ?? piso.tamano,
       pesoKg: piso.pesoKg,
       porciones: porcionesDePeso(piso.pesoKg),
       sabor:

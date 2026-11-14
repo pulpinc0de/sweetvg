@@ -24,7 +24,6 @@ export interface DetalleDeSolicitudNegocio extends SolicitudPendiente {
   pisos: {
     numeroPiso: number;
     forma: string;
-    tamano: string;
     pesoKg: number;
     porciones: number;
     sabor: string;

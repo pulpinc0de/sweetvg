@@ -61,7 +61,6 @@ export interface DatosNuevoPedido {
 export interface DatosDePiso {
   forma: PisoTorta['forma'];
   formaPersonalizada: string | null;
-  tamano: PisoTorta['tamano'];
   pesoKg: number;
   sabor: PisoTorta['sabor'];
   saborPersonalizado: string | null;
@@ -183,7 +182,6 @@ export class PedidosService {
           numeroPiso: piso.numeroPiso,
           forma: piso.forma,
           formaPersonalizada: piso.formaPersonalizada,
-          tamano: piso.tamano,
           pesoKg: piso.pesoKg,
           sabor: piso.sabor,
           saborPersonalizado: piso.saborPersonalizado,

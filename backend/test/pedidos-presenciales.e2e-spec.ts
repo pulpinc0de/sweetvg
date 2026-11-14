@@ -44,7 +44,6 @@ const HORA = 3_600_000;
 
 const PISO = {
   forma: 'Redonda',
-  tamano: 'Mediano',
   pesoKg: 2,
   sabor: 'Chocolate',
   relleno: 'DulceDeLeche',

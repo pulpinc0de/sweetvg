@@ -59,7 +59,6 @@ function aDatosDePiso(piso: BorradorDePiso): DatosDePiso {
   return {
     forma: piso.forma,
     ...(piso.forma === "Otra" ? { formaPersonalizada: piso.formaPersonalizada } : {}),
-    tamano: piso.tamano,
     // Un texto que no es un número viaja vacío: el servidor es quien avisa qué corregir.
     pesoKg: peso === "" || Number.isNaN(Number(peso)) ? null : Number(peso),
     sabor: piso.sabor,
@@ -260,7 +259,6 @@ function Formulario({
                 numero={indice + 1}
                 piso={piso}
                 formas={opciones.formas}
-                tamanos={opciones.tamanos}
                 pesos={opciones.pesosPorPiso}
                 sabores={opciones.sabores}
                 rellenos={opciones.rellenos}

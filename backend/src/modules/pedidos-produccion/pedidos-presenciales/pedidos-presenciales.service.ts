@@ -196,7 +196,6 @@ export class PedidosPresencialesService {
             piso.forma === FormaTorta.Otra
               ? aTexto(piso.formaPersonalizada)
               : null,
-          tamano: piso.tamano,
           pesoKg: piso.pesoKg,
           sabor: piso.sabor,
           saborPersonalizado:

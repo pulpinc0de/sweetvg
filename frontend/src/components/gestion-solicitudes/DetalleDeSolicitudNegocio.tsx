@@ -150,7 +150,7 @@ function Datos({ solicitud }: { solicitud: DetalleDeSolicitudNegocio }) {
             <thead className="bg-paper text-ink-soft">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold">Piso</th>
-                <th scope="col" className="px-4 py-3 font-semibold">Forma y tamaño</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Forma</th>
                 <th scope="col" className="px-4 py-3 text-right font-semibold">Peso</th>
                 <th scope="col" className="px-4 py-3 text-right font-semibold">Porciones</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Sabor y relleno</th>
@@ -161,7 +161,7 @@ function Datos({ solicitud }: { solicitud: DetalleDeSolicitudNegocio }) {
                 <tr key={piso.numeroPiso} className="border-t border-line">
                   <td className="px-4 py-3">{piso.numeroPiso}</td>
                   <td className="px-4 py-3">
-                    {piso.forma} · {piso.tamano}
+                    {piso.forma}
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">{piso.pesoKg} kg</td>
                   <td className="px-4 py-3 text-right">{piso.porciones}</td>

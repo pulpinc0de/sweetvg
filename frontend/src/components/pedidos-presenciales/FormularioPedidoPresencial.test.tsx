@@ -12,7 +12,6 @@ const opciones = {
   ],
   cubiertas: [{ valor: "Crema", etiqueta: "Crema", precioPorKilo: 20000 }],
   formas: [{ valor: "Redonda", etiqueta: "Redonda" }],
-  tamanos: [{ valor: "Mediano", etiqueta: "Mediano" }],
   pesosPorPiso: [1, 2],
   sabores: [{ valor: "Chocolate", etiqueta: "Chocolate" }],
   rellenos: [{ valor: "DulceDeLeche", etiqueta: "Dulce de leche" }],

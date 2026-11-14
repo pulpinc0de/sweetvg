@@ -20,10 +20,6 @@ const opciones = {
     { valor: "Redonda", etiqueta: "Redonda" },
     { valor: "Otra", etiqueta: "Otra" },
   ],
-  tamanos: [
-    { valor: "Pequeno", etiqueta: "Pequeño" },
-    { valor: "Mediano", etiqueta: "Mediano" },
-  ],
   pesosPorPiso: [1, 1.5, 2, 2.5, 3],
   sabores: [
     { valor: "Chocolate", etiqueta: "Chocolate" },
@@ -74,7 +70,6 @@ const borrador = (cambios = {}) => ({
     {
       forma: "Otra",
       formaPersonalizada: "Dinosaurio",
-      tamano: "Mediano",
       pesoKg: 2.5,
       sabor: "Chocolate",
       saborPersonalizado: "",
@@ -145,7 +140,6 @@ describe("ReenviarSolicitud", () => {
     expect(screen.getByRole("radio", { name: /Pasta de azúcar/ })).toBeChecked();
     expect(screen.getByLabelText(/^Forma/)).toHaveValue("Otra");
     expect(screen.getByLabelText(/¿Qué forma querés\?/)).toHaveValue("Dinosaurio");
-    expect(screen.getByLabelText(/^Tamaño/)).toHaveValue("Mediano");
     expect(screen.getByLabelText(/^Peso estimado/)).toHaveValue("2.5");
     expect(screen.getByLabelText(/¿Qué relleno querés\?/)).toHaveValue("Coco rallado");
     expect(screen.getByLabelText(/Dedicatoria/)).toHaveValue("Feliz cumple Leo");
@@ -222,7 +216,7 @@ describe("ReenviarSolicitud", () => {
     expect(JSON.parse(llamada?.[1]?.body as string)).toMatchObject({
       tipoPedido: "Torta",
       cubierta: "PastaDeAzucar",
-      pisos: [{ forma: "Otra", formaPersonalizada: "Dinosaurio", tamano: "Mediano", pesoKg: 2.5 }],
+      pisos: [{ forma: "Otra", formaPersonalizada: "Dinosaurio", pesoKg: 2.5 }],
       fecha: "2026-11-06",
       hora: "08:30",
       dedicatoria: "Feliz cumple Santi",

@@ -201,6 +201,31 @@ export class ProductosService {
     return { filas, total };
   }
 
+  /**
+   * Para el histórico de precios: los productos cuyo nombre coincide, de todo el catálogo (también
+   * las cubiertas y los desactivados), con todas sus presentaciones (también las desactivadas).
+   */
+  buscarConPresentaciones(texto: string, limite: number): Promise<Producto[]> {
+    return this.productos
+      .createQueryBuilder('producto')
+      .leftJoinAndSelect('producto.modalidades', 'modalidad')
+      .where('producto.nombre ILIKE :texto', {
+        texto: `%${escaparBusqueda(texto)}%`,
+      })
+      .orderBy('producto.nombre', 'ASC')
+      .addOrderBy('modalidad.nombre', 'ASC')
+      .take(limite)
+      .getMany();
+  }
+
+  /** Una presentación con su producto (activa o no). */
+  buscarPresentacion(id: string): Promise<ModalidadProducto | null> {
+    return this.modalidades.findOne({
+      where: { id },
+      relations: { producto: true },
+    });
+  }
+
   listarCategorias(): Promise<CategoriaProducto[]> {
     return this.categorias.find({ order: { nombre: 'ASC' } });
   }

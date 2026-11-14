@@ -8,6 +8,7 @@ import { crearPipeDeValidacion } from './common/errores/validacion.pipe';
 import { leerConfiguracion } from './config/configuracion';
 import { DatabaseModule } from './database/database.module';
 import { GestionProductosModule } from './modules/inventario-catalogo/gestion-productos/gestion-productos.module';
+import { HistoricoPreciosModule } from './modules/inventario-catalogo/historico-precios/historico-precios.module';
 import { InsumosModule } from './modules/inventario-catalogo/insumos/insumos.module';
 import { ProveedoresModule } from './modules/inventario-catalogo/proveedores/proveedores.module';
 import { CierreCajaModule } from './modules/punto-venta/cierre-caja/cierre-caja.module';
@@ -48,6 +49,7 @@ import { SaludModule } from './salud/salud.module';
     CierreCajaModule,
     ProveedoresModule,
     InsumosModule,
+    HistoricoPreciosModule,
     GestionProductosModule,
     SaludModule,
     // Los procesos automáticos no corren durante las pruebas.

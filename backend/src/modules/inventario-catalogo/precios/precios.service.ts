@@ -101,6 +101,28 @@ export class PreciosService {
     return historial;
   }
 
+  /** Para el histórico: todos los precios de un insumo, del más viejo al más nuevo, con su usuario. */
+  historialDeInsumo(insumoId: string): Promise<HistorialPrecioInsumo[]> {
+    return this.historialProductos.manager
+      .getRepository(HistorialPrecioInsumo)
+      .find({
+        where: { insumo: { id: insumoId } },
+        relations: { usuario: true },
+        order: { fechaDesde: 'ASC' },
+      });
+  }
+
+  /** Para el histórico: todos los costos y precios de una presentación, del más viejo al más nuevo. */
+  historialDePresentacion(
+    modalidadId: string,
+  ): Promise<HistorialPrecioProducto[]> {
+    return this.historialProductos.find({
+      where: { modalidad: { id: modalidadId } },
+      relations: { usuario: true },
+      order: { fechaDesde: 'ASC' },
+    });
+  }
+
   /** Cierra el registro vigente de la presentación (si hay) y abre uno con el costo y el precio nuevos. */
   async registrarPresentacion(
     manager: EntityManager,

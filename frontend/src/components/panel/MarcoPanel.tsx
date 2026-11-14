@@ -80,6 +80,9 @@ function Menu({ perfil, ruta }: { perfil: PerfilUsuario; ruta: string }) {
           <Enlace href="/panel/reportes" actual={ruta}>
             Reportes
           </Enlace>
+          <Enlace href="/panel/historico-precios" actual={ruta}>
+            Histórico de precios
+          </Enlace>
           <Enlace href="/panel/empleados" actual={ruta}>
             Usuarios
           </Enlace>

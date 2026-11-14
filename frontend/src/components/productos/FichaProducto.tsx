@@ -60,6 +60,14 @@ export function FichaProducto({ id }: { id: string }) {
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="font-serif text-3xl">{ficha.nombre}</h1>
         <Insignia tono={ficha.activo ? "ok" : "apagado"}>{ficha.activo ? "Activo" : "Inactivo"}</Insignia>
+        {ficha.costos.presentaciones[0]?.id && (
+          <Link
+            href={`/panel/historico-precios?presentacion=${ficha.costos.presentaciones[0].id}`}
+            className="text-sm font-semibold text-terracotta-text hover:underline"
+          >
+            Ver histórico de precios
+          </Link>
+        )}
       </header>
       {recienCreado && avisos.length === 0 && <Alerta tono="exito" mensajes={["El producto se registró."]} />}
       <Alerta tono="exito" mensajes={avisos} />

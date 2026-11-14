@@ -27,61 +27,94 @@ function Enlace({ href, actual, children }: { href: string; actual: string; chil
   );
 }
 
+/**
+ * Bloque del menú: en escritorio, título arriba y línea separadora entre bloques;
+ * en celular, el menú es una fila, así que el separador es una línea vertical y no hay título.
+ */
+function Grupo({ titulo, primero, children }: { titulo: string; primero?: boolean; children: ReactNode }) {
+  return (
+    <>
+      {!primero && (
+        <span
+          aria-hidden="true"
+          className="mx-1 w-px self-stretch bg-line md:mx-0 md:my-2 md:h-px md:w-full md:self-auto"
+        />
+      )}
+      <div role="group" aria-label={titulo} className="flex gap-1 md:flex-col">
+        <p className="hidden px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-soft md:block">
+          {titulo}
+        </p>
+        {children}
+      </div>
+    </>
+  );
+}
+
 function Menu({ perfil, ruta }: { perfil: PerfilUsuario; ruta: string }) {
   // Mientras tenga la contraseña provisoria solo puede cambiarla: el servidor no le deja usar otra cosa.
   if (perfil.cambioObligatorio) return null;
+  // Mostrar u ocultar según el rol es solo comodidad: el servidor decide los permisos.
+  const esAdministrador = perfil.rol === "Administrador";
   return (
-    <nav aria-label="Secciones del panel" className="flex gap-1 md:flex-col">
-      <Enlace href={RUTAS.panel.inicio} actual={ruta}>
-        Inicio
-      </Enlace>
-      <Enlace href="/panel/punto-venta" actual={ruta}>
-        Punto de venta
-      </Enlace>
-      <Enlace href="/panel/ventas" actual={ruta}>
-        Ventas
-      </Enlace>
-      <Enlace href="/panel/solicitudes" actual={ruta}>
-        Solicitudes
-      </Enlace>
-      <Enlace href="/panel/pedidos" actual={ruta}>
-        Pedidos
-      </Enlace>
-      <Enlace href="/panel/produccion" actual={ruta}>
-        Producción
-      </Enlace>
-      <Enlace href="/panel/clientes" actual={ruta}>
-        Clientes
-      </Enlace>
-      <Enlace href="/panel/productos" actual={ruta}>
-        Productos
-      </Enlace>
-      <Enlace href="/panel/vidriera" actual={ruta}>
-        Vidriera
-      </Enlace>
-      <Enlace href="/panel/existencias" actual={ruta}>
-        Existencias
-      </Enlace>
-      <Enlace href="/panel/insumos" actual={ruta}>
-        Insumos
-      </Enlace>
-      <Enlace href="/panel/lotes-por-vencer" actual={ruta}>
-        Lotes por vencer
-      </Enlace>
-      <Enlace href="/panel/proveedores" actual={ruta}>
-        Proveedores
-      </Enlace>
-      {/* Mostrar u ocultar según el rol es solo comodidad: el servidor decide los permisos. */}
-      {perfil.rol === "Administrador" && (
-        <>
+    <nav
+      aria-label="Secciones del panel"
+      className="flex flex-wrap items-center gap-1 md:flex-col md:items-stretch"
+    >
+      <Grupo titulo="Principal" primero>
+        <Enlace href={RUTAS.panel.inicio} actual={ruta}>
+          Inicio
+        </Enlace>
+        <Enlace href="/panel/punto-venta" actual={ruta}>
+          Punto de venta
+        </Enlace>
+        <Enlace href="/panel/ventas" actual={ruta}>
+          Ventas
+        </Enlace>
+        <Enlace href="/panel/solicitudes" actual={ruta}>
+          Solicitudes
+        </Enlace>
+        <Enlace href="/panel/pedidos" actual={ruta}>
+          Pedidos
+        </Enlace>
+        <Enlace href="/panel/produccion" actual={ruta}>
+          Producción
+        </Enlace>
+        <Enlace href="/panel/clientes" actual={ruta}>
+          Clientes
+        </Enlace>
+      </Grupo>
+      <Grupo titulo="Catálogo y stock">
+        <Enlace href="/panel/productos" actual={ruta}>
+          Productos
+        </Enlace>
+        <Enlace href="/panel/vidriera" actual={ruta}>
+          Vidriera
+        </Enlace>
+        <Enlace href="/panel/existencias" actual={ruta}>
+          Existencias
+        </Enlace>
+        <Enlace href="/panel/insumos" actual={ruta}>
+          Insumos
+        </Enlace>
+        <Enlace href="/panel/lotes-por-vencer" actual={ruta}>
+          Lotes por vencer
+        </Enlace>
+        <Enlace href="/panel/proveedores" actual={ruta}>
+          Proveedores
+        </Enlace>
+        {esAdministrador && (
+          <Enlace href="/panel/historico-precios" actual={ruta}>
+            Histórico de precios
+          </Enlace>
+        )}
+      </Grupo>
+      {esAdministrador && (
+        <Grupo titulo="Administración">
           <Enlace href="/panel/cierre-caja" actual={ruta}>
             Cierre de caja
           </Enlace>
           <Enlace href="/panel/reportes" actual={ruta}>
             Reportes
-          </Enlace>
-          <Enlace href="/panel/historico-precios" actual={ruta}>
-            Histórico de precios
           </Enlace>
           <Enlace href="/panel/empleados" actual={ruta}>
             Usuarios
@@ -98,7 +131,7 @@ function Menu({ perfil, ruta }: { perfil: PerfilUsuario; ruta: string }) {
           <Enlace href="/panel/auditoria" actual={ruta}>
             Auditoría
           </Enlace>
-        </>
+        </Grupo>
       )}
     </nav>
   );

@@ -170,10 +170,11 @@ El panel interno (empleados y administrador) y la tienda online tienen accesos s
 
 **Seña y cancelación**
 - **La seña NUNCA se reintegra.** El cliente debe ver un aviso en pantalla antes de pagarla y antes de confirmar una cancelación.
-- Se puede cancelar mientras el pedido no haya entrado en producción y dentro de un plazo contado **desde la acreditación de la seña**: 24 horas (solo torta), 4 días (solo mesa dulce) o 7 días (torta con mesa dulce).
+- Se puede cancelar mientras el pedido no haya entrado en producción y dentro de un plazo contado **desde la acreditación de la seña**, configurable por tipo: por defecto 24 horas (solo torta), 4 días (solo mesa dulce) o 7 días (torta con mesa dulce). Cada pedido guarda el plazo vigente al crearse (`plazoCancelacionHoras`): un cambio posterior del parámetro no altera los pedidos ya creados. El cliente ve el plazo antes de pagar la seña.
+- Un pedido online "Pendiente de Seña" el cliente lo puede cancelar sin cargo (todavía no pagó nada).
 
 **Descuentos en el mostrador**
-- Se aplican solo en una venta del punto de venta, sobre el total de la venta (no por ítem), como un porcentaje. Es opcional. No aplican a pedidos personalizados ni al código de la campaña de reactivación.
+- Se aplican solo en una venta del punto de venta, sobre el total de la venta (no por ítem), como un porcentaje. Es opcional. No aplican a pedidos personalizados. La campaña de reactivación no genera códigos de descuento.
 - Quien lo aplica debe indicar un **motivo** (`motivoDescuento`, por ejemplo "cliente frecuente"). `operadorDescuento` guarda quién lo autorizó.
 - El Administrador puede aplicar cualquier porcentaje. El Empleado, hasta el tope `porcentajeDescuentoMaximoEmpleado` (configurable por el Administrador); si lo supera, el servidor lo rechaza.
 - El servidor calcula el descuento y el total; el pago se registra por el total ya descontado. Cada descuento aplicado queda en la auditoría.
@@ -196,9 +197,13 @@ El panel interno (empleados y administrador) y la tienda online tienen accesos s
 | Pedidos personalizados activos por cliente | 1 |
 | Alerta de lotes por vencer | 15 días |
 | Seña | 50% |
+| Plazo de cancelación, solo torta | 24 horas (de 1 a 168) |
+| Plazo de cancelación, solo mesa dulce | 4 días (de 1 a 60) |
+| Plazo de cancelación, torta con mesa dulce | 7 días (de 1 a 60) |
 | Tope de descuento del Empleado | A definir por el Administrador |
+| Cotización automática a proveedores (MI-02) | Activa (se puede apagar) |
 
-Pendiente de confirmar: los plazos de cancelación (24 h, 4 días, 7 días) podrían ser configurables también.
+Fijos (no configurables): el aviso de días no laborables aparece en la tienda 15 días antes del período; el horario de atención se guarda en `HorarioAtencion`.
 
 **Solicitudes:** estados Pendiente, Confirmada, Rechazada y Vencida. Si el negocio no responde a tiempo pasa a Vencida y el cliente puede **reenviarla** con los mismos datos.
 
@@ -206,9 +211,9 @@ Pendiente de confirmar: los plazos de cancelación (24 h, 4 días, 7 días) podr
 
 **Mesa dulce:** cantidades siempre en **múltiplos de 6** (mínimo 6). Las recetas tienen escalas de 6 en 6 hasta un máximo por producto (60 por defecto); para cantidades mayores se combinan escalas.
 
-**Torta personalizada:** se arma por pisos (1 a 5; forma, tamaño, peso mínimo 1 kg por piso, sabor y relleno), con cubierta de crema o pasta de azúcar. Precio = peso total × precio por kg de la cubierta + estimación del negocio (diseño + insumos especiales + horas de mano de obra × valor por hora) + mesa dulce si la hay. "Otro" en sabor o relleno es texto libre y no suma al costo automático.
+**Torta personalizada:** se arma por pisos (1 a 5; forma, peso de 1 a 10 kg por piso de medio en medio, sabor y relleno), con cubierta de crema o pasta de azúcar. No se pide tamaño: el precio y las porciones (10 por kilo) salen del peso. Precio = peso total × precio por kg de la cubierta + estimación del negocio (diseño + insumos especiales + horas de mano de obra × valor por hora) + mesa dulce si la hay. Los sabores del bizcochuelo y los rellenos los administra el Administrador en Parámetros (`OpcionTorta`); **no cambian el precio**. Cada piso guarda el nombre elegido, así renombrar o desactivar una opción no altera los pedidos ya hechos. "Otro" en sabor o relleno es texto libre.
 
-**Cliente opcional:** nadie está obligado a registrarse para comprar en el mostrador. Una venta sin cliente es "Consumidor final". El registro presencial pide solo nombre y apellido; teléfono y correo son opcionales, pero para tomar un pedido personalizado se exige teléfono o correo. El registro online pide todos los datos. Si alguien se registra online con un correo que ya existe en un perfil presencial, se vincula previa verificación del correo.
+**Cliente opcional:** nadie está obligado a registrarse para comprar en el mostrador. Una venta sin cliente es "Consumidor final". El registro presencial pide nombre, apellido y **teléfono (obligatorio y único)**; correo y nota, opcionales (el correo, único si se carga). Si ya hay un cliente con el mismo nombre y apellido (sin distinguir mayúsculas, tildes ni espacios), el sistema avisa y muestra las coincidencias: el operador elige ese cliente o confirma que es otra persona. El registro online pide todos los datos. Si alguien se registra online con un correo que ya existe en un perfil presencial, se vincula previa verificación del correo.
 
 **Catálogo y recetas:**
 - Un producto puede tener varias **presentaciones** (por ejemplo, torta entera o por porción). El stock de vidriera se cuenta en una **unidad base** (por ejemplo, porción) y cada presentación descuenta sus unidades base.
@@ -219,16 +224,16 @@ Pendiente de confirmar: los plazos de cancelación (24 h, 4 días, 7 días) podr
 
 **Inventario:**
 - Los insumos se controlan **por lote**, con fecha de vencimiento (obligatoria en perecederos). Las salidas descuentan con criterio **FEFO** (primero vence, primero sale). El stock actual de un insumo es la suma de sus lotes vigentes. Los lotes vencidos no se consumen: se dan de baja.
-- Registrar la producción de vidriera suma stock al producto y descuenta los insumos de su receta.
+- Registrar la producción de vidriera suma stock al producto y descuenta los insumos de su receta. Lo que se pierde sin venderse se registra como merma (`MermaVidriera`), con motivo.
 
 **Auditoría:** se registra de forma inmutable quién hizo qué, sobre qué dato, cuándo, desde qué IP (opcional) y qué valores cambiaron (valor anterior y nuevo). Las acciones automáticas no tienen usuario. Nunca se guardan contraseñas ni claves.
 
 ## Automatizaciones (módulos inteligentes)
 
 - **MI-01, ingreso con Google (OAuth 2.0):** un cliente nuevo desde la tienda web se da de alta automáticamente. Empleados y administradores solo ingresan por Google si el Administrador ya registró su correo.
-- **MI-02, solicitudes de cotización automáticas:** cuando el stock calculado de un insumo cae por debajo de su mínimo, el sistema calcula la cantidad a reponer (máximo menos stock actual), agrupa los faltantes por proveedor principal, genera un PDF por proveedor y lo envía por correo. Se dispara de inmediato, no una vez por semana.
-- **MI-03, campaña de reactivación:** un proceso programado (por defecto, lunes 09:00) detecta clientes inactivos (umbral configurable, mínimo 7 días, por defecto 60), les envía un correo personalizado y registra el resultado. Tiene su reporte de efectividad. Pendiente de definir si genera un código de descuento.
-- Procesos automáticos que no son módulos inteligentes pero deben existir: vencimiento de solicitudes sin respuesta, cancelación de pedidos con seña impaga a las 48 horas, y paso de lotes a vencidos.
+- **MI-02, solicitudes de cotización automáticas:** cuando el stock calculado de un insumo cae por debajo de su mínimo, el sistema calcula la cantidad a reponer (máximo menos stock actual), agrupa los faltantes por proveedor principal, genera un PDF por proveedor y lo envía por correo. Se dispara de inmediato, no una vez por semana: solo cuando el stock **cruza** el mínimo hacia abajo. Se puede apagar desde Parámetros. La respuesta del proveedor no se registra en el sistema (estados de la solicitud: Enviada o Error de envío).
+- **MI-03, campaña de reactivación:** un proceso programado (por defecto, lunes 09:00) detecta clientes inactivos (umbral configurable, mínimo 7 días, por defecto 60) y les envía un correo personalizado. Hay dos mensajes: uno para quienes se registraron y nunca compraron y otro para quienes hace tiempo no compran. **No genera código de descuento.** Un cliente cuenta como reactivado si compra dentro de los días de seguimiento (`diasSeguimiento`, por defecto 30). Tiene su reporte de efectividad.
+- Procesos automáticos que no son módulos inteligentes pero deben existir: vencimiento de solicitudes sin respuesta, cancelación de pedidos con seña impaga al vencer el plazo para pagarla, y paso de lotes a vencidos.
 
 ## Orden de construcción
 
@@ -265,16 +270,16 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - **DetalleVenta:** cantidad, precioUnitario
 - **Pago:** monto, fechaHora, tipo, estado, comprobante, idOperacionExterno, montoRecibido
 - **MedioPago:** nombre, descripcion
-- **CierreCaja:** fecha, hora, totalEfectivo, totalTransferencia, totalQR, totalGeneral
+- **CierreCaja:** fecha, hora, totalEfectivo, totalTransferencia, totalQR, totalDescuentos, totalGeneral
 
 **Pedidos y producción**
-- **Pedido:** numeroPedido, fechaPedido, fechaEntregaComprometida, canalOrigen, tipoPedido, cubierta, tematica, dedicatoria, notasProduccion, imagenesReferencia, montoTotal, porcentajeSena, montoSena, estadoPago, fechaLimiteSena, fechaAcreditacionSena, notaParaCliente, motivoCancelacion
+- **Pedido:** numeroPedido, fechaPedido, fechaEntregaComprometida, canalOrigen, tipoPedido, cubierta, tematica, dedicatoria, notasProduccion, imagenesReferencia, montoTotal, porcentajeSena, plazoCancelacionHoras, montoSena, fechaLimiteSena, fechaAcreditacionSena, notaParaCliente, motivoCancelacion
 - **DetallePedido:** cantidad, precioUnitario
 - **EstadoPedido:** nombre, descripcion (valores: PendienteDeSena, Senado, EnProduccion, ListoParaEntrega, Entregado, Cancelado)
 - **CambioEstadoPedido:** fechaHora
-- **PisoTorta:** numeroPiso, forma, formaPersonalizada, tamano, pesoKg, porcionesEstimadas, sabor, saborPersonalizado, relleno, rellenoPersonalizado
+- **PisoTorta:** numeroPiso, forma, formaPersonalizada, pesoKg, sabor, saborPersonalizado, relleno, rellenoPersonalizado (sabor y relleno guardan el nombre elegido de OpcionTorta, u "Otro")
 - **EstimacionCostoTorta:** costoDiseno, descripcionInsumosEspeciales, montoInsumosEspeciales, horasManoObra, valorHoraAplicado, fechaHora
-- **OrdenDeProduccion:** fechaCreacion, fechaInicioSugerida, tiempoEstimadoDias, ajusteManual, enRiesgo, estado
+- **OrdenDeProduccion:** fechaCreacion, fechaInicioSugerida, tiempoEstimadoDias, ajusteManual, estado
 
 **Catálogo y recetas**
 - **CategoriaProducto:** nombre, descripcion
@@ -287,6 +292,7 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - **HistorialPrecioProducto:** costoTotal, precioVenta, fechaDesde, fechaHasta, motivo
 - **StockVidriera:** cantidadDisponible, fechaUltimaActualizacion
 - **ProduccionVidriera:** fechaHora, cantidadEscalas
+- **MermaVidriera:** fechaHora, cantidad, motivo
 
 **Inventario y proveedores**
 - **UnidadMedida:** nombre, sigla
@@ -295,15 +301,17 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - **MovimientoInsumo:** tipoMovimiento, cantidad, fechaHora, motivo
 - **HistorialPrecioInsumo:** precioUnitario, fechaDesde, fechaHasta, origen
 - **Proveedor:** nombre, contacto, email, telefono, observaciones, activo
-- **SolicitudCotizacion:** numeroSdc, fechaEnvio, emailDestino, estado, fechaRespuesta, rutaPdf
-- **DetalleSdc:** cantidadSolicitada, precioCotizado
+- **SolicitudCotizacion:** numeroSdc, fechaEnvio, emailDestino, estado, rutaPdf
+- **DetalleSdc:** cantidadSolicitada
 
 **Configuración, campañas y auditoría**
-- **ConfiguracionSistema:** capacidadMaxSemanal, porcentajeAlertaCapacidad, anticipacionMinimaTortaDias, anticipacionMinimaMesaDulceDias, anticipacionMinimaTortaMesaDulceDias, limitePedidosPorCliente, plazoRespuestaDias, plazoPagoSenaHoras, minutosEsperaPago, porcentajeSenaDefecto, diasAlertaVencimiento, costoManoObraHora, redondeoPrecios, porcentajeDescuentoMaximoEmpleado, horasTrabajoPorDia
+- **ConfiguracionSistema:** capacidadMaxSemanal, porcentajeAlertaCapacidad, anticipacionMinimaTortaDias, anticipacionMinimaMesaDulceDias, anticipacionMinimaTortaMesaDulceDias, limitePedidosPorCliente, plazoRespuestaDias, plazoPagoSenaHoras, minutosEsperaPago, porcentajeSenaDefecto, plazoCancelacionTortaHoras, plazoCancelacionMesaDulceDias, plazoCancelacionTortaMesaDulceDias, diasAlertaVencimiento, costoManoObraHora, redondeoPrecios, porcentajeDescuentoMaximoEmpleado, horasTrabajoPorDia, cotizacionAutomaticaActiva
 - **PeriodoNoLaborable:** fechaDesde, fechaHasta, motivo
-- **CampanaReactivacion:** umbralInactividadDias, plantillaCorreo, diaEjecucion, horaEjecucion, duracionCodigoDias, porcentajeDescuento, activa (los dos del código y del descuento están pendientes)
-- **EjecucionCampana:** fechaEjecucion, totalContactados, totalReactivados
-- **ClienteCampana:** codigoDescuento, fechaContacto, fechaVencimientoCodigo, fechaReactivacion, estado (el código y su vencimiento están pendientes)
+- **HorarioAtencion:** diaSemana, horaDesde, horaHasta (un registro por tramo; un día con horario cortado tiene dos)
+- **OpcionTorta:** nombre, tipo (Sabor o Relleno), activo
+- **CampanaReactivacion:** umbralInactividadDias, plantillaCorreo, plantillaCorreoSinCompras, diaEjecucion, horaEjecucion, diasSeguimiento, activa
+- **EjecucionCampana:** fechaEjecucion, umbralAplicadoDias
+- **ClienteCampana:** fechaContacto, fechaReactivacion, estado, tipoMensaje (SinCompras o Inactivo)
 - **Auditoria:** fechaHora, entidadAfectada, idRegistroAfectado, direccionIP
 - **DetalleAuditoria:** campoModificado, valorAnterior, valorNuevo
 - **TipoAccionAuditoria:** nombre
@@ -311,10 +319,12 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 **Valores que se calculan y NO se guardan** (el backend los calcula cuando se piden):
 - Stock actual de un Insumo: suma de cantidadRestante de sus lotes vigentes.
 - Precio unitario vigente de un Insumo: el del último lote ingresado.
-- Subtotales, total del carrito, saldo pendiente y monto abonado de un Pedido, vuelto de un pago en efectivo.
-- Peso total, precio base de la torta y porciones totales de un pedido o solicitud.
+- Subtotales, total del carrito, saldo pendiente, monto abonado y estado de pago de un Pedido, vuelto de un pago en efectivo.
+- Peso total, precio base de la torta y porciones (de cada piso y totales, 10 por kilo) de un pedido o solicitud.
 - Costos de un Producto (ingredientes, mano de obra, indirectos, total y por unidad base), costo y precio base de cada ModalidadProducto, y su margen real.
-- Estado de un StockVidriera (Disponible o Agotado), y fecha límite de cancelación de un Pedido.
+- Estado de un StockVidriera (Disponible o Agotado), y fecha límite de cancelación de un Pedido (acreditación de la seña + `plazoCancelacionHoras`).
+- Si una OrdenDeProduccion está en riesgo o atrasada.
+- Totales de una EjecucionCampana (contactados y reactivados): se cuentan desde sus ClienteCampana.
 
 ### Relaciones
 
@@ -327,7 +337,7 @@ Multiplicidad: se lee primero el lado de Concepto A y después el de Concepto B.
 | Empleado | especializa a | Persona | 0..1 — 1 | herencia |
 | Usuario | tiene asignado | Rol | 0..* — 1 | asociación |
 | Usuario | inicia | Sesion | 1 — 0..* | asociación |
-| Cliente | posee | CarritoOnline | 1 — 0..1 | asociación |
+| Cliente | posee | CarritoOnline | 1 — 0..* (a lo sumo uno activo; los demás ya se convirtieron en compra) | asociación |
 | CarritoOnline | contiene | ItemCarrito | 1 — 0..* | composición |
 | ItemCarrito | referencia | Producto | 0..* — 1 | asociación |
 | ItemCarrito | referencia | ModalidadProducto | 0..* — 1 | asociación |
@@ -377,6 +387,8 @@ Multiplicidad: se lee primero el lado de Concepto A y después el de Concepto B.
 | Producto | se elabora en | ProduccionVidriera | 1 — 0..* | asociación |
 | ProduccionVidriera | usa | EscalaReceta | 0..* — 1 | asociación |
 | Usuario | registra | ProduccionVidriera | 1 — 0..* | asociación |
+| Producto | registra | MermaVidriera | 1 — 0..* | asociación |
+| Usuario | registra | MermaVidriera | 1 — 0..* | asociación |
 | ProduccionVidriera | consume | MovimientoInsumo | 0..1 — 0..* | asociación |
 | OrdenDeProduccion | consume | MovimientoInsumo | 0..1 — 0..* | asociación |
 | Insumo | se mide en | UnidadMedida | 0..* — 1 | asociación |
@@ -399,7 +411,7 @@ Multiplicidad: se lee primero el lado de Concepto A y después el de Concepto B.
 
 **Restricción:** un Pago pertenece a una Venta o a un Pedido, nunca a ambos.
 
-`ConfiguracionSistema` (una sola instancia) y `PeriodoNoLaborable` no se relacionan con otros conceptos.
+`ConfiguracionSistema` (una sola instancia), `PeriodoNoLaborable`, `HorarioAtencion` y `OpcionTorta` no se relacionan con otros conceptos (PisoTorta guarda el nombre de la opción, no una referencia).
 
 ## Casos de uso
 
@@ -467,6 +479,11 @@ La numeración es provisoria y se rehace al final. **Referite a los casos de uso
 - Desactivar Producto del Catálogo
 - Reactivar Producto del Catálogo
 - Registrar Producción de Vidriera
+- Registrar Merma de Vidriera
+- Registrar Insumo
+- Modificar Insumo
+- Dar de Baja Insumo
+- Reactivar Insumo
 - Registrar Entrada de Lote de Insumo
 - Registrar Movimiento de Inventario de Materia Prima
 - Buscar Insumo de Materia Prima
@@ -478,6 +495,7 @@ La numeración es provisoria y se rehace al final. **Referite a los casos de uso
 - Buscar Proveedor
 - Modificar Proveedor
 - Dar de Baja Proveedor
+- Reactivar Proveedor
 
 **Reportes y Automatizaciones**
 - Reporte de Ventas por Período
@@ -485,6 +503,7 @@ La numeración es provisoria y se rehace al final. **Referite a los casos de uso
 - Reporte de Rentabilidad por Producto/Categoría
 - Reporte de Estado de Pedidos y Capacidad
 - Configurar Parámetros de Alerta y Capacidad Semanal
+- Administrar Sabores y Rellenos de Torta
 - Configurar Campaña de Reactivación de Clientes
 - Reporte de Efectividad de Campaña de Reactivación
 - Reporte de Stock de Insumos e Historial de Solicitudes de Cotización
@@ -494,14 +513,13 @@ La numeración es provisoria y se rehace al final. **Referite a los casos de uso
 
 No implementes nada de esto sin preguntarme primero:
 
-- **Alta, modificación y baja de insumos:** ningún caso de uso lo cubre todavía.
-- **Opciones de torta personalizada** (cubiertas, sabores y rellenos con precio y receta por kg): postergadas. Hoy solo la cubierta tiene precio por kg.
-- **Retiro de compras online:** falta definir cómo se marca una compra como retirada.
-- **Respuesta de una cotización:** falta el caso de uso que registre la respuesta del proveedor y su precio.
-- **Desistir antes de pagar:** el cliente todavía no puede anular una solicitud pendiente ni un pedido pendiente de seña.
-- **Estimación de costo en pedidos presenciales** y **descuento por código de la campaña de reactivación**: sin definir. (El descuento manual en ventas del mostrador ya está definido: ver "Descuentos en el mostrador".)
-- **Duplicados de clientes** sin teléfono ni correo: sin definir.
-- **Plazos de cancelación configurables:** sin definir.
+- **Anular una solicitud pendiente:** el cliente todavía no puede retirar una solicitud que el negocio no respondió. (Un pedido "Pendiente de Seña" sí lo puede cancelar sin cargo.)
+- **Retiro de compras online:** el servidor ya puede marcar una compra pagada como retirada, pero no hay pantalla ni caso de uso para hacerlo desde el panel.
+- **Baja de los correos de la campaña:** falta definir cómo un cliente deja de recibir los correos de reactivación.
+
+Resueltas el 12, 13 y 14/11/2026 (detalle en `documentacion-sistema/cambios-documentacion.md`): alta, modificación y baja de insumos; opciones de torta (sabores y rellenos administrables, sin precio); respuesta de cotización (no se registra); estimación de costo en pedidos presenciales (igual que la online); descuento por código de la campaña (no hay código); duplicados de clientes (teléfono obligatorio y único, aviso de homónimos); plazos de cancelación configurables.
+
+**Mejoras futuras** (fuera de la entrega): receta por kilo de sabores, rellenos y cubiertas (costo completo de las tortas); unificar dos fichas de la misma persona; roles de base de datos de mínimo privilegio.
 
 ## Fuera de alcance
 

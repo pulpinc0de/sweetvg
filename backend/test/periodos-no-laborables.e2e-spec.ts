@@ -109,7 +109,7 @@ describe('Períodos no laborables (e2e)', () => {
     await app.close();
   });
 
-  it('el Administrador registra un período, la tienda ve sus fechas sin el motivo, y se puede eliminar', async () => {
+  it('el Administrador registra un período, la tienda no avisa con tanta anticipación, y se puede eliminar', async () => {
     const { body } = await registrar({
       fechaDesde: '2099-01-10',
       fechaHasta: '2099-01-20',
@@ -125,7 +125,8 @@ describe('Períodos no laborables (e2e)', () => {
     const { body: proximos } = await http()
       .get('/api/periodos-no-laborables/proximos')
       .expect(200);
-    expect(proximos).toContainEqual({
+    // Falta mucho: el aviso aparece recién 15 días antes (las fechas igual ya quedan bloqueadas).
+    expect(proximos).not.toContainEqual({
       fechaDesde: '2099-01-10',
       fechaHasta: '2099-01-20',
     });

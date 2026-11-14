@@ -3,7 +3,7 @@ import {
   ErrorDeCampo,
   ErrorDeNegocio,
 } from '../../../common/errores/excepciones';
-import { fechaLocalISO } from '../../../common/utils/fechas';
+import { fechaLocalISO, sumarDias } from '../../../common/utils/fechas';
 import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.entity';
 import { ETIQUETAS_ESTADO_PEDIDO } from '../../pedidos-produccion/pedidos/pedidos.opciones';
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
@@ -17,6 +17,12 @@ import type {
   PeriodoNoLaborableVista,
   PeriodoRegistrado,
 } from './dto/respuesta-periodo-no-laborable.dto';
+
+/**
+ * Con cuántos días de anticipación la tienda avisa que el local no va a estar disponible (decisión
+ * del 14/11/2026). Las fechas del período quedan bloqueadas desde que se registra, falte lo que falte.
+ */
+export const DIAS_DE_AVISO_NO_LABORABLE = 15;
 
 /** "13/11/2026" a partir de `AAAA-MM-DD`. */
 const fechaCorta = (fecha: string) => fecha.split('-').reverse().join('/');
@@ -40,11 +46,16 @@ export class PeriodosNoLaborablesService {
     );
   }
 
-  /** Para el aviso de la tienda: los períodos que todavía no terminaron, sin el motivo. */
+  /**
+   * Para el aviso de la tienda: los períodos que todavía no terminaron y empiezan dentro de los
+   * próximos 15 días, sin el motivo.
+   */
   async proximos(): Promise<PeriodoCerrado[]> {
-    return (
-      await this.configuracion.periodosNoLaborablesDesde(fechaLocalISO())
-    ).map(({ fechaDesde, fechaHasta }) => ({ fechaDesde, fechaHasta }));
+    const hoy = fechaLocalISO();
+    const limite = sumarDias(hoy, DIAS_DE_AVISO_NO_LABORABLE);
+    return (await this.configuracion.periodosNoLaborablesDesde(hoy))
+      .filter(({ fechaDesde }) => fechaDesde <= limite)
+      .map(({ fechaDesde, fechaHasta }) => ({ fechaDesde, fechaHasta }));
   }
 
   /**

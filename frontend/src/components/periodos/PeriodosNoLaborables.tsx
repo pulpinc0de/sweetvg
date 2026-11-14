@@ -32,7 +32,8 @@ export function PeriodosNoLaborables() {
         <h1 className="font-serif text-3xl">Días no laborables</h1>
         <p className="text-ink-soft">
           Vacaciones, feriados o días en que el local no abre. En esas fechas no se pueden elegir retiros en
-          la tienda ni en los pedidos presenciales.
+          la tienda ni en los pedidos presenciales. La tienda muestra un aviso desde 15 días antes de que
+          empiece cada período.
         </p>
       </header>
       <FormularioPeriodo alRegistrar={setRegistrado} />

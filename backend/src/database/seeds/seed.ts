@@ -3,9 +3,12 @@ import { administradorSeed } from './administrador.seed';
 import { catalogoSeed } from './catalogo.seed';
 import { configuracionSeed } from './configuracion.seed';
 import { estadosPedidoSeed } from './estados-pedido.seed';
+import { inventarioSeed } from './inventario.seed';
+import { recetasSeed } from './recetas.seed';
 import { mediosPagoSeed } from './medios-pago.seed';
 import { rolesSeed } from './roles.seed';
 import { Seed } from './seed.interface';
+import { unidadesMedidaSeed } from './unidades-medida.seed';
 
 /** Seeds en orden de ejecución. Se agregan acá a medida que cada módulo los necesita. */
 const seeds: Seed[] = [
@@ -14,7 +17,10 @@ const seeds: Seed[] = [
   configuracionSeed,
   mediosPagoSeed,
   estadosPedidoSeed,
+  unidadesMedidaSeed,
   catalogoSeed,
+  inventarioSeed,
+  recetasSeed,
 ];
 
 async function ejecutarSeeds(): Promise<void> {

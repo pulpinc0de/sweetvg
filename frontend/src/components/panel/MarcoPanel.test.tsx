@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
@@ -86,7 +86,11 @@ describe("MarcoPanel", () => {
     expect(screen.getByRole("link", { name: "Usuarios" })).toHaveAttribute("href", "/panel/empleados");
     expect(screen.getByRole("link", { name: "Parámetros" })).toHaveAttribute("href", "/panel/parametros");
     expect(screen.getByRole("link", { name: "Solicitudes" })).toHaveAttribute("href", "/panel/solicitudes");
-    expect(screen.getByText("Vanesa Gamón")).toBeInTheDocument();
+    // Mi perfil está arriba, en el encabezado, con el nombre y el rol.
+    expect(screen.getByRole("link", { name: /Mi perfil: Vanesa Gamón, Administrador/ })).toHaveAttribute(
+      "href",
+      "/panel/mi-perfil",
+    );
   });
 
   it("un empleado no ve la sección de usuarios", async () => {
@@ -106,15 +110,18 @@ describe("MarcoPanel", () => {
     expect(screen.getByRole("button", { name: "Intentar de nuevo" })).toBeInTheDocument();
   });
 
-  it("cerrar sesión llama al servidor y vuelve al ingreso", async () => {
+  it("cerrar sesión pide confirmación, llama al servidor y vuelve al inicio de la tienda", async () => {
     const fetchSimulado = simularRespuestas(
       { status: 200, cuerpo: perfil() },
       { status: 204 },
     );
     dibujar();
     await userEvent.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
+    const dialogo = await screen.findByRole("dialog");
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Cerrar sesión" }));
 
-    await waitFor(() => expect(reemplazar).toHaveBeenCalledWith("/panel/ingresar"));
+    await waitFor(() => expect(reemplazar).toHaveBeenCalledWith("/"));
     expect(fetchSimulado.mock.calls[1][0]).toBe("/api/auth/cerrar-sesion");
     expect(fetchSimulado.mock.calls[1][1]).toMatchObject({
       method: "POST",

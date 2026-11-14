@@ -1,7 +1,13 @@
 import type { ConfiguracionSistema } from './entities/configuracion-sistema.entity';
 
-/** Los parámetros que el Administrador puede ver y cambiar. */
-export type ClaveParametro = Exclude<keyof ConfiguracionSistema, 'id'>;
+/**
+ * Los parámetros numéricos que el Administrador puede ver y cambiar. El interruptor de la
+ * cotización automática no es un número: se cambia por separado.
+ */
+export type ClaveParametro = Exclude<
+  keyof ConfiguracionSistema,
+  'id' | 'cotizacionAutomaticaActiva'
+>;
 
 export type GrupoParametro =
   | 'Pedidos y plazos'

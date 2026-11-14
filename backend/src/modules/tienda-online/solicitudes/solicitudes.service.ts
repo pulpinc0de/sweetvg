@@ -83,7 +83,10 @@ import {
   sumarSubtotales,
 } from '../../pedidos-produccion/solicitudes-negocio/solicitudes.calculos';
 
-import { detectarImagen, type ArchivoSubido } from './solicitudes.imagenes';
+import {
+  detectarImagen,
+  type ArchivoSubido,
+} from '../../../common/utils/imagenes';
 
 const MAXIMO_PISOS = 5;
 const MAXIMO_IMAGENES = 5;

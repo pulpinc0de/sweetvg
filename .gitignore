@@ -26,3 +26,7 @@ next-env.d.ts
 .DS_Store
 Thumbs.db
 
+
+# Herramientas locales
+backend/vista-previa-correos/
+.obsidian/

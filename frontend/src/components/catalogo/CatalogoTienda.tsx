@@ -33,8 +33,9 @@ export function CatalogoTienda() {
     return () => clearTimeout(espera);
   }, [escrito]);
 
-  const consulta = useCatalogo(filtros);
   const sesion = useSesion();
+  // Se espera a saber si hay sesión: de eso depende que lleguen los precios.
+  const consulta = useCatalogo(filtros, sesion.data?.id ?? null, !sesion.isPending);
   // Solo un cliente con sesión compra; el servidor lo vuelve a controlar en cada pedido.
   const puedeComprar = sesion.data?.rol === "Cliente";
   const esVisitante = !sesion.isPending && sesion.data === null;
@@ -45,7 +46,7 @@ export function CatalogoTienda() {
     setFiltros({ busqueda: "", categoriaId: "" });
   }
 
-  if (consulta.isPending) return <Cargando texto="Cargando el catálogo…" />;
+  if (sesion.isPending || consulta.isPending) return <Cargando texto="Cargando el catálogo…" />;
 
   if (consulta.isError) {
     return (
@@ -71,7 +72,7 @@ export function CatalogoTienda() {
 
       {esVisitante && (
         <p className="text-ink-soft">
-          Para comprar,{" "}
+          Para ver precios y disponibilidad y para comprar,{" "}
           <Link href="/ingresar" className="font-semibold text-terracotta-text underline">
             ingresá
           </Link>{" "}

@@ -18,4 +18,19 @@ describe('PdfService', () => {
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
     expect(pdf.length).toBeGreaterThan(500);
   });
+
+  it('genera el PDF de una solicitud de cotización', async () => {
+    const pdf = await new PdfService().solicitudCotizacion({
+      numeroSdc: 7,
+      fechaHora: '13/11/2026 10:30',
+      direccionDelNegocio: 'SweetVG, Eldorado, Misiones',
+      proveedor: { nombre: 'Distribuidora de prueba', contacto: 'Ana' },
+      items: [
+        { insumo: 'Harina 0000', cantidad: 85, unidad: 'kg' },
+        { insumo: 'Esencia de vainilla', cantidad: 0.5, unidad: 'l' },
+      ],
+    });
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(pdf.length).toBeGreaterThan(500);
+  });
 });

@@ -83,4 +83,11 @@ export class ConfiguracionSistema {
    */
   @Column({ ...NUMERICO_PORCENTAJE, default: 0 })
   porcentajeDescuentoMaximoEmpleado!: number;
+
+  /**
+   * Si el sistema pide cotización solo a los proveedores cuando un insumo baja de su mínimo
+   * (MI-02). Apagada, el stock bajo se sigue avisando pero no se envía nada.
+   */
+  @Column({ type: 'boolean', default: true })
+  cotizacionAutomaticaActiva!: boolean;
 }

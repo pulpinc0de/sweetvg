@@ -20,11 +20,12 @@ const ESPERA_MAXIMA_MS = 15_000;
 const METODOS_CON_CUERPO = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 
 /**
- * La única ruta que recibe archivos (las imágenes de referencia): el resto solo acepta JSON.
- * Además del tipo de contenido se exige un encabezado propio, que un formulario de otro sitio
- * no puede agregar: así nadie puede subir archivos con la sesión del usuario desde afuera.
+ * Las únicas rutas que reciben archivos (las imágenes de referencia de una solicitud y las de un
+ * producto): el resto solo acepta JSON. Además del tipo de contenido se exige un encabezado
+ * propio, que un formulario de otro sitio no puede agregar: así nadie puede subir archivos con la
+ * sesión del usuario desde afuera.
  */
-const RUTA_DE_SUBIDA = "solicitudes/imagenes";
+const RUTAS_DE_SUBIDA = [/^solicitudes\/imagenes$/, /^productos\/[0-9a-f-]{36}\/imagenes$/];
 const ENCABEZADO_DE_SUBIDA = "x-requested-with";
 const VALOR_DEL_ENCABEZADO_DE_SUBIDA = "fetch";
 /** Un poco más que el máximo de una imagen: el backend valida el tamaño exacto. */
@@ -67,7 +68,8 @@ async function reenviar(
   let cuerpo: string | ArrayBuffer | undefined;
   if (METODOS_CON_CUERPO.has(request.method)) {
     const tipo = request.headers.get("content-type") ?? "";
-    const esSubida = ruta.join("/") === RUTA_DE_SUBIDA && tipo.startsWith("multipart/form-data");
+    const esSubida =
+      RUTAS_DE_SUBIDA.some((patron) => patron.test(ruta.join("/"))) && tipo.startsWith("multipart/form-data");
     if (esSubida) {
       const llevaElEncabezado =
         request.headers.get(ENCABEZADO_DE_SUBIDA) === VALOR_DEL_ENCABEZADO_DE_SUBIDA;

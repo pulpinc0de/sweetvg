@@ -297,6 +297,18 @@ describe("proxy hacia el backend", () => {
       expect(simulado).not.toHaveBeenCalled();
     });
 
+    it("también deja subir las imágenes de un producto", async () => {
+      const id = "3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f607";
+      const simulado = backendResponde(201, { id });
+      const respuesta = await POST(
+        subida({ "x-requested-with": "fetch" }, `productos/${id}/imagenes`),
+        contexto(`productos/${id}/imagenes`),
+      );
+
+      expect(respuesta.status).toBe(201);
+      expect(simulado).toHaveBeenCalled();
+    });
+
     it("en cualquier otra ruta, un archivo sigue sin pasar", async () => {
       const simulado = backendResponde(200, {});
       const respuesta = await POST(

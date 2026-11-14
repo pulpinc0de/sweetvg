@@ -21,6 +21,17 @@ export interface DatosPdfCierre {
   totalOnline: number;
 }
 
+/** Lo que muestra el PDF de una solicitud de cotización (MI-02). */
+export interface DatosPdfSolicitudCotizacion {
+  numeroSdc: number;
+  /** Por ejemplo, "13/11/2026 10:30". */
+  fechaHora: string;
+  /** Los datos del negocio que pide la cotización. */
+  direccionDelNegocio: string;
+  proveedor: { nombre: string; contacto: string | null };
+  items: { insumo: string; cantidad: number; unidad: string }[];
+}
+
 const MARGEN = 56;
 const COLOR_TEXTO = '#2b2420';
 const COLOR_SUAVE = '#6b5f57';
@@ -78,6 +89,69 @@ export class PdfService {
         );
     });
   }
+
+  solicitudCotizacion(datos: DatosPdfSolicitudCotizacion): Promise<Buffer> {
+    return generar((doc) => {
+      doc
+        .fillColor(COLOR_TEXTO)
+        .font('Helvetica-Bold')
+        .fontSize(20)
+        .text('SweetVG — Solicitud de cotización');
+      doc
+        .moveDown(0.3)
+        .font('Helvetica')
+        .fontSize(11)
+        .fillColor(COLOR_SUAVE)
+        .text(`N° ${datos.numeroSdc} · ${datos.fechaHora} h`)
+        .text(datos.direccionDelNegocio);
+
+      titulo(doc, 'Para');
+      doc
+        .font('Helvetica')
+        .fontSize(11)
+        .fillColor(COLOR_TEXTO)
+        .text(datos.proveedor.nombre);
+      if (datos.proveedor.contacto) {
+        doc
+          .fillColor(COLOR_SUAVE)
+          .text(`Atención: ${datos.proveedor.contacto}`);
+      }
+
+      titulo(doc, 'Insumos a cotizar');
+      const ancho = doc.page.width - MARGEN * 2;
+      for (const item of datos.items) {
+        const y = doc.y;
+        doc
+          .font('Helvetica')
+          .fontSize(11)
+          .fillColor(COLOR_TEXTO)
+          .text(item.insumo, MARGEN, y, { width: ancho * 0.65 })
+          .text(formatearCantidad(item.cantidad, item.unidad), MARGEN, y, {
+            width: ancho,
+            align: 'right',
+          })
+          .moveDown(0.2);
+      }
+      linea(doc);
+      doc
+        .moveDown(0.5)
+        .font('Helvetica')
+        .fontSize(10)
+        .fillColor(COLOR_SUAVE)
+        .text(
+          'Las cantidades son las que necesitamos para reponer nuestro stock. Les pedimos que nos ' +
+            'envíen el precio unitario de cada insumo y el plazo de entrega. Quedamos atentos a su respuesta.',
+          MARGEN,
+          doc.y,
+          { width: ancho },
+        );
+    });
+  }
+}
+
+/** Cantidad con coma decimal y hasta tres decimales: "12,5 kg". */
+function formatearCantidad(cantidad: number, unidad: string): string {
+  return `${cantidad.toLocaleString('es-AR', { maximumFractionDigits: 3 })} ${unidad}`;
 }
 
 function generar(dibujar: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {

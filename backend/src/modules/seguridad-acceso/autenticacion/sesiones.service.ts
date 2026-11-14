@@ -66,6 +66,8 @@ export class SesionesService {
       nombre: persona.nombre,
       apellido: persona.apellido,
       email: persona.email,
+      telefono: persona.telefono,
+      personaId: persona.id,
       rol: usuario.rol.nombre,
       cambioObligatorio:
         cambioObligatorio ??

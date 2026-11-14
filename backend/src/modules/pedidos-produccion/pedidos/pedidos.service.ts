@@ -297,6 +297,30 @@ export class PedidosService {
     });
   }
 
+  /**
+   * Los pedidos señados, en producción o listos que se retiran entre dos días `AAAA-MM-DD`
+   * (ambos incluidos), con su cliente: los que afecta un período no laborable.
+   */
+  listarActivosConRetiroEntre(desde: string, hasta: string): Promise<Pedido[]> {
+    return this.pedidos.find({
+      where: {
+        estado: {
+          nombre: In([
+            NombreEstadoPedido.Senado,
+            NombreEstadoPedido.EnProduccion,
+            NombreEstadoPedido.ListoParaEntrega,
+          ]),
+        },
+        fechaEntregaComprometida: Between(
+          instanteLocal(desde, '00:00'),
+          new Date(instanteLocal(sumarDias(hasta, 1), '00:00').getTime() - 1),
+        ),
+      },
+      relations: { estado: true, cliente: { persona: true } },
+      order: { fechaEntregaComprometida: 'ASC' },
+    });
+  }
+
   /** El pedido con su estado y la fila bloqueada hasta que termine la transacción; null si no existe. */
   bloquearPorId(
     manager: EntityManager,

@@ -17,6 +17,7 @@ import { ComprasModule } from './modules/tienda-online/compras/compras.module';
 import { PagosOnlineModule } from './modules/tienda-online/pagos-online/pagos-online.module';
 import { SolicitudesModule } from './modules/tienda-online/solicitudes/solicitudes.module';
 import { CatalogoPublicoModule } from './modules/tienda-online/catalogo-publico/catalogo-publico.module';
+import { PeriodosNoLaborablesModule } from './modules/reportes-automatizaciones/periodos-no-laborables/periodos-no-laborables.module';
 import { CotizacionesAutomaticasModule } from './modules/reportes-automatizaciones/automatizaciones/cotizaciones-automaticas/cotizaciones-automaticas.module';
 import { TareasProgramadasModule } from './modules/reportes-automatizaciones/automatizaciones/tareas-programadas/tareas-programadas.module';
 import { AutenticacionModule } from './modules/seguridad-acceso/autenticacion/autenticacion.module';
@@ -47,6 +48,7 @@ import { SaludModule } from './salud/salud.module';
     SaludModule,
     // Los procesos automáticos no corren durante las pruebas.
     CotizacionesAutomaticasModule,
+    PeriodosNoLaborablesModule,
     ...(process.env.NODE_ENV === 'test' ? [] : [TareasProgramadasModule]),
   ],
   providers: [

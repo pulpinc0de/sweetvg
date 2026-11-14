@@ -40,8 +40,6 @@ import {
 import {
   ETIQUETAS_CUBIERTA,
   ETIQUETAS_FORMA,
-  ETIQUETAS_RELLENO,
-  ETIQUETAS_SABOR,
   ETIQUETAS_TAMANO,
   ETIQUETAS_TIPO_PEDIDO,
 } from '../solicitudes-negocio/solicitudes.opciones';
@@ -65,12 +63,7 @@ import type {
 } from './dto/respuesta-pedido.dto';
 import { NombreEstadoPedido } from './entities/estado-pedido.entity';
 import { Pedido } from './entities/pedido.entity';
-import {
-  FormaTorta,
-  RellenoTorta,
-  SaborTorta,
-  type PisoTorta,
-} from './entities/piso-torta.entity';
+import { FormaTorta, type PisoTorta } from './entities/piso-torta.entity';
 import {
   calcularEstadoDePago,
   calcularFechaLimiteCancelacion,
@@ -86,6 +79,7 @@ import {
   ETIQUETAS_ESTADO_PEDIDO,
   ETIQUETAS_TIPO_PAGO,
 } from './pedidos.opciones';
+import { OPCION_OTRA } from '../../reportes-automatizaciones/configuracion/entities/opcion-torta.entity';
 
 const ETIQUETAS_ESTADO_ORDEN: Record<EstadoOrdenDeProduccion, string> = {
   [EstadoOrdenDeProduccion.Pendiente]: 'Pendiente',
@@ -531,13 +525,13 @@ export class ConsultaPedidosService {
       pesoKg: piso.pesoKg,
       porciones: porcionesDePeso(piso.pesoKg),
       sabor:
-        piso.sabor === SaborTorta.Otro && piso.saborPersonalizado
+        piso.sabor === OPCION_OTRA && piso.saborPersonalizado
           ? piso.saborPersonalizado
-          : ETIQUETAS_SABOR[piso.sabor],
+          : piso.sabor,
       relleno:
-        piso.relleno === RellenoTorta.Otro && piso.rellenoPersonalizado
+        piso.relleno === OPCION_OTRA && piso.rellenoPersonalizado
           ? piso.rellenoPersonalizado
-          : ETIQUETAS_RELLENO[piso.relleno],
+          : piso.relleno,
     };
   }
 

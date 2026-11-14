@@ -22,6 +22,11 @@ import { Usuario } from '../src/modules/seguridad-acceso/empleados/entities/usua
 
 /** Un apellido que no usa nadie más en la base: los usuarios de esta prueba lo llevan. */
 const APELLIDO = 'Campanaprueba';
+/**
+ * Umbral alto y clientes de prueba con fechas de hace más de 5 años: así, aunque otras pruebas
+ * corran a la vez, la campaña no les escribe a sus clientes (ni a los reales de la base).
+ */
+const UMBRAL = 1500;
 const CLAVE = 'Clave2026';
 
 describe('Campaña de reactivación, MI-03 (e2e)', () => {
@@ -143,21 +148,21 @@ describe('Campaña de reactivación, MI-03 (e2e)', () => {
       await dataSource.getRepository(Cliente).save({
         id: persona.id,
         estado: 'Activo',
-        fechaRegistro: sumarDias(hoy, -200),
+        fechaRegistro: sumarDias(hoy, -3000),
         canalAlta: 'Online',
         fechaUltimaCompra: null,
         ...datos,
       } as unknown as Cliente);
       ids[clave] = persona.id;
     };
-    await crear('A', 'Ana', { fechaUltimaCompra: sumarDias(hoy, -45) });
+    await crear('A', 'Ana', { fechaUltimaCompra: sumarDias(hoy, -2000) });
     await crear('B', 'Beto', { fechaUltimaCompra: sumarDias(hoy, -10) });
     await crear('C', 'Ceci', {
       estado: 'Inactivo',
-      fechaUltimaCompra: sumarDias(hoy, -90),
+      fechaUltimaCompra: sumarDias(hoy, -2500),
     });
     await crear('D', 'Dani', { fechaRegistro: hoy });
-    await crear('E', 'Eli', { fechaRegistro: sumarDias(hoy, -40) });
+    await crear('E', 'Eli', { fechaRegistro: sumarDias(hoy, -2000) });
   }, 60_000);
 
   afterAll(async () => {
@@ -177,7 +182,7 @@ describe('Campaña de reactivación, MI-03 (e2e)', () => {
   });
 
   const configuracion = (cambios: Record<string, unknown> = {}) => ({
-    umbralInactividadDias: 30,
+    umbralInactividadDias: UMBRAL,
     diasSeguimiento: 30,
     diaEjecucion: 1,
     horaEjecucion: '09:00',

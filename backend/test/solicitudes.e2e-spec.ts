@@ -238,7 +238,7 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
         valor: 'Corazon',
         etiqueta: 'Corazón',
       });
-      expect(body.sabores).toContainEqual({ valor: 'Cafe', etiqueta: 'Café' });
+      expect(body.sabores).toContainEqual({ valor: 'Café', etiqueta: 'Café' });
       expect(body.rellenos.length).toBe(7);
       expect(body.tamanos).toEqual([
         { valor: 'Pequeno', etiqueta: 'Pequeño' },
@@ -875,7 +875,7 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
         pesoKg: 2.5,
         sabor: 'Otro',
         saborPersonalizado: 'Coco',
-        relleno: 'DulceDeLeche',
+        relleno: 'Dulce de leche',
       });
       expect(body.fecha).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(body.hora).toMatch(/^\d{2}:\d{2}$/);

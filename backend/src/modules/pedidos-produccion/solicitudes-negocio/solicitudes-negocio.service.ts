@@ -13,8 +13,6 @@ import type { ModalidadProducto } from '../../inventario-catalogo/productos/enti
 import type { Producto } from '../../inventario-catalogo/productos/entities/producto.entity';
 import type {
   FormaTorta,
-  RellenoTorta,
-  SaborTorta,
   TamanoTorta,
 } from '../pedidos/entities/piso-torta.entity';
 import { PisoTorta } from '../pedidos/entities/piso-torta.entity';
@@ -47,9 +45,9 @@ export interface DatosDeSolicitud {
     formaPersonalizada: string | null;
     tamano: TamanoTorta;
     pesoKg: number;
-    sabor: SaborTorta;
+    sabor: string;
     saborPersonalizado: string | null;
-    relleno: RellenoTorta;
+    relleno: string;
     rellenoPersonalizado: string | null;
   }[];
   items: {

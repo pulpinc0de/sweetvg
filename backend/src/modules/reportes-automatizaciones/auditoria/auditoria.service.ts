@@ -69,6 +69,7 @@ const ETIQUETAS_ENTIDAD: Record<string, string> = {
   PeriodoNoLaborable: 'Período no laborable',
   CampanaReactivacion: 'Campaña de reactivación',
   EjecucionCampana: 'Ejecución de la campaña',
+  OpcionTorta: 'Sabor o relleno de torta',
 };
 
 const etiquetaDeEntidad = (entidad: string) =>

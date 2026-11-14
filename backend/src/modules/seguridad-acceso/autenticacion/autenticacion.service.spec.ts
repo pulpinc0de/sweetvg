@@ -4,6 +4,7 @@ import { hashearToken } from '../../../common/utils/hash-token';
 import type { Usuario } from '../empleados/entities/usuario.entity';
 import type { UsuariosService } from '../empleados/usuarios.service';
 import { AutenticacionService } from './autenticacion.service';
+import { AuditoriaService } from '../../reportes-automatizaciones/auditoria/auditoria.service';
 import { SesionesService } from './sesiones.service';
 
 const CONTRASENA = 'Clave2026';
@@ -50,6 +51,7 @@ describe('AutenticacionService', () => {
     >
   >;
   let servicio: AutenticacionService;
+  let auditoria: { registrarEvento: jest.Mock };
 
   beforeEach(() => {
     usuarios = {
@@ -63,9 +65,12 @@ describe('AutenticacionService', () => {
       cerrarSesion: jest.fn().mockResolvedValue(undefined),
     };
     const repositorio = usuarios as unknown as UsuariosService;
+    auditoria = { registrarEvento: jest.fn().mockResolvedValue(undefined) };
+    const registro = auditoria as unknown as AuditoriaService;
     servicio = new AutenticacionService(
       repositorio,
-      new SesionesService(repositorio, jwt),
+      new SesionesService(repositorio, jwt, registro),
+      registro,
     );
   });
 
@@ -287,8 +292,11 @@ describe('AutenticacionService', () => {
     });
   });
 
-  it('cerrar sesión cierra la sesión indicada', async () => {
-    await servicio.cerrarSesion('s1');
+  it('cerrar sesión cierra la sesión indicada y lo registra en la auditoría', async () => {
+    await servicio.cerrarSesion('s1', 'u1');
     expect(usuarios.cerrarSesion).toHaveBeenCalledWith('s1');
+    expect(auditoria.registrarEvento).toHaveBeenCalledWith(
+      expect.objectContaining({ tipo: 'CierreSesion', usuarioId: 'u1' }),
+    );
   });
 });

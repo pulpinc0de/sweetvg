@@ -14,8 +14,6 @@ export const EstadoSolicitudCotizacion = {
   Enviada: 'Enviada',
   /** Se generó, pero el correo no se pudo enviar. */
   ErrorEnvio: 'ErrorEnvio',
-  /** El proveedor contestó con sus precios. */
-  Respondida: 'Respondida',
 } as const;
 export type EstadoSolicitudCotizacion =
   (typeof EstadoSolicitudCotizacion)[keyof typeof EstadoSolicitudCotizacion];
@@ -44,9 +42,6 @@ export class SolicitudCotizacion {
 
   @Column({ type: 'varchar', length: 20 })
   estado!: EstadoSolicitudCotizacion;
-
-  @Column({ type: 'timestamptz', nullable: true })
-  fechaRespuesta!: Date | null;
 
   /** Dónde quedó guardado el PDF en el almacenamiento. Sin ruta si no se pudo guardar. */
   @Column({ type: 'varchar', length: 500, nullable: true })

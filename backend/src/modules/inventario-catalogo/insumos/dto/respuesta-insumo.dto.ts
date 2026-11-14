@@ -16,6 +16,8 @@ export interface InsumoResumen {
   stockActual: number;
   stockMinimo: number | null;
   stockMaximo: number | null;
+  /** Rojo bajo el mínimo, amarillo desde el mínimo hasta un 20 % más, verde por encima. */
+  semaforo: Semaforo;
   proveedorPrincipal: { id: string; nombre: string } | null;
   activo: boolean;
 }

@@ -2,6 +2,7 @@ import dataSource from '../data-source';
 import { administradorSeed } from './administrador.seed';
 import { catalogoSeed } from './catalogo.seed';
 import { configuracionSeed } from './configuracion.seed';
+import { cargarCostosIniciales } from './costos-iniciales';
 import { estadosPedidoSeed } from './estados-pedido.seed';
 import { inventarioSeed } from './inventario.seed';
 import { recetasSeed } from './recetas.seed';
@@ -34,10 +35,12 @@ async function ejecutarSeeds(): Promise<void> {
       console.log(`Ejecutando seed: ${seed.nombre}`);
       await seed.ejecutar(dataSource);
     }
-    console.log('Seeds finalizados.');
   } finally {
     await dataSource.destroy();
   }
+  // Va al final: necesita los productos, las recetas y los lotes que cargaron los seeds anteriores.
+  await cargarCostosIniciales();
+  console.log('Seeds finalizados.');
 }
 
 ejecutarSeeds().catch((error: unknown) => {

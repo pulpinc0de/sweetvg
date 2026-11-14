@@ -551,6 +551,7 @@ function aResumen(insumo: Insumo, stockActual: number): InsumoResumen {
     stockActual,
     stockMinimo: insumo.stockMinimo,
     stockMaximo: insumo.stockMaximo,
+    semaforo: semaforoDelStock(stockActual, insumo.stockMinimo),
     proveedorPrincipal: insumo.proveedorPrincipal
       ? {
           id: insumo.proveedorPrincipal.id,

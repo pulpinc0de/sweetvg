@@ -76,6 +76,7 @@ import {
   calcularFechaLimiteCancelacion,
   calcularMontoAbonado,
   calcularSaldoPendiente,
+  describirPreparacion,
 } from './pedidos.calculos';
 import {
   ESTADOS_DE_LA_AGENDA,
@@ -95,21 +96,6 @@ const ETIQUETAS_ESTADO_ORDEN: Record<EstadoOrdenDeProduccion, string> = {
 /** Minutos desde la medianoche → `HH:mm`. */
 const aHora = (minutos: number) =>
   `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
-
-/** Qué hay que preparar, en una línea: los pisos y el peso de la torta, y las unidades de mesa dulce. */
-function describirPreparacion(pedido: Pedido): string {
-  const partes: string[] = [];
-  if (pedido.pisos.length > 0) {
-    const peso = pedido.pisos.reduce((total, piso) => total + piso.pesoKg, 0);
-    const pisos = pedido.pisos.length;
-    partes.push(
-      `Torta de ${pisos} ${pisos === 1 ? 'piso' : 'pisos'}, ${Math.round(peso * 100) / 100} kg`,
-    );
-  }
-  const unidades = pedido.detalles.reduce((total, d) => total + d.cantidad, 0);
-  if (unidades > 0) partes.push(`${unidades} u. de mesa dulce`);
-  return partes.join(' · ');
-}
 
 const nombreCompleto = (persona: Persona) =>
   `${persona.nombre} ${persona.apellido}`;

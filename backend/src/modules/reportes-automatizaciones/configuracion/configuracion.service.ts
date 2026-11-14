@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MoreThanOrEqual, Repository } from 'typeorm';
+import { LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
 import { ActualizarParametrosDto } from './dto/actualizar-parametros.dto';
 import {
@@ -60,6 +60,47 @@ export class ConfiguracionService {
     return this.horarios.find({
       order: { diaSemana: 'ASC', horaDesde: 'ASC' },
     });
+  }
+
+  /** Todos los períodos no laborables, del más reciente al más antiguo. */
+  listarPeriodosNoLaborables(): Promise<PeriodoNoLaborable[]> {
+    return this.periodos.find({ order: { fechaDesde: 'DESC' } });
+  }
+
+  buscarPeriodoNoLaborable(id: string): Promise<PeriodoNoLaborable | null> {
+    return this.periodos.findOneBy({ id });
+  }
+
+  /**
+   * Guarda el período si no se superpone con otro. La tabla se bloquea durante la operación para
+   * que dos altas simultáneas no se superpongan entre sí. Si se superpone, devuelve el existente
+   * y no guarda nada.
+   */
+  async registrarPeriodoNoLaborable(
+    datos: Pick<PeriodoNoLaborable, 'fechaDesde' | 'fechaHasta' | 'motivo'>,
+  ): Promise<
+    | { periodo: PeriodoNoLaborable; superpuesto?: undefined }
+    | { periodo?: undefined; superpuesto: PeriodoNoLaborable }
+  > {
+    return this.periodos.manager.transaction(async (manager) => {
+      await manager.query(
+        'LOCK TABLE "periodo_no_laborable" IN SHARE ROW EXCLUSIVE MODE',
+      );
+      const repositorio = manager.getRepository(PeriodoNoLaborable);
+      const superpuesto = await repositorio.findOne({
+        where: {
+          fechaDesde: LessThanOrEqual(datos.fechaHasta),
+          fechaHasta: MoreThanOrEqual(datos.fechaDesde),
+        },
+        order: { fechaDesde: 'ASC' },
+      });
+      if (superpuesto) return { superpuesto };
+      return { periodo: await repositorio.save(repositorio.create(datos)) };
+    });
+  }
+
+  async eliminarPeriodoNoLaborable(id: string): Promise<void> {
+    await this.periodos.delete({ id });
   }
 
   /** Los períodos no laborables que todavía no terminaron a la fecha dada (`AAAA-MM-DD`). */

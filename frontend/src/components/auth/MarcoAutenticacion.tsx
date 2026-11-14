@@ -5,7 +5,7 @@ import { Logo } from "@/components/ui/Logo";
 export function MarcoAutenticacion({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col items-center bg-paper px-4 py-10">
-      <Logo />
+      <Logo tamano="grande" />
       <main className="mt-8 w-full max-w-md rounded-2xl border border-line bg-white p-6 shadow-sm md:p-8">
         {children}
       </main>

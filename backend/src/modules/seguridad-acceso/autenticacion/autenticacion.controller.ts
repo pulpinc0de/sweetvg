@@ -154,7 +154,7 @@ export class AutenticacionController {
   async cerrarSesion(
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<void> {
-    await this.autenticacion.cerrarSesion(usuario.sesionId);
+    await this.autenticacion.cerrarSesion(usuario.sesionId, usuario.id);
   }
 
   @PermiteContrasenaProvisoria()

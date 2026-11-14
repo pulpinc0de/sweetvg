@@ -28,6 +28,7 @@
     "migration:revert": "node --env-file=.env -r ts-node/register ./node_modules/typeorm/cli.js -d src/database/data-source.ts migration:revert",
     "migration:show": "node --env-file=.env -r ts-node/register ./node_modules/typeorm/cli.js -d src/database/data-source.ts migration:show",
     "seed": "node --env-file=.env -r ts-node/register src/database/seeds/seed.ts",
+    "demo:reactivacion": "node --env-file=.env -r ts-node/register src/database/demo/demo-reactivacion.ts",
     "correos:vista-previa": "node -r ts-node/register src/integraciones/correo/vista-previa.ts"
   },
   "dependencies": {
@@ -43,6 +44,7 @@
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "exceljs": "^4.4.0",
     "google-auth-library": "^11.3.3",
     "pdfkit": "^0.20.2",
     "pg": "^8.23.1",

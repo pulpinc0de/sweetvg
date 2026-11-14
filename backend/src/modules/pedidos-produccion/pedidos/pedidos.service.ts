@@ -6,6 +6,10 @@ import { instanteLocal, sumarDias } from '../../../common/utils/fechas';
 import type { Cliente } from '../../clientes/entities/cliente.entity';
 import type { ModalidadProducto } from '../../inventario-catalogo/productos/entities/modalidad-producto.entity';
 import type { Producto } from '../../inventario-catalogo/productos/entities/producto.entity';
+import type {
+  CompraDeCliente,
+  UnidadesPorCategoria,
+} from '../../punto-venta/ventas/ventas.service';
 import type { Usuario } from '../../seguridad-acceso/empleados/entities/usuario.entity';
 import type { OrdenDeProduccion } from '../produccion/entities/orden-de-produccion.entity';
 import { ProduccionService } from '../produccion/produccion.service';
@@ -297,6 +301,118 @@ export class PedidosService {
     });
   }
 
+  /**
+   * Los pedidos señados, en producción o listos que se retiran entre dos días `AAAA-MM-DD`
+   * (ambos incluidos), con su cliente: los que afecta un período no laborable.
+   */
+  listarActivosConRetiroEntre(desde: string, hasta: string): Promise<Pedido[]> {
+    return this.pedidos.find({
+      where: {
+        estado: {
+          nombre: In([
+            NombreEstadoPedido.Senado,
+            NombreEstadoPedido.EnProduccion,
+            NombreEstadoPedido.ListoParaEntrega,
+          ]),
+        },
+        fechaEntregaComprometida: Between(
+          instanteLocal(desde, '00:00'),
+          new Date(instanteLocal(sumarDias(hasta, 1), '00:00').getTime() - 1),
+        ),
+      },
+      relations: { estado: true, cliente: { persona: true } },
+      order: { fechaEntregaComprometida: 'ASC' },
+    });
+  }
+
+  /**
+   * Para el Reporte de Estado de Pedidos y Capacidad: los pedidos en los estados indicados que se
+   * retiran entre dos días `AAAA-MM-DD` (ambos incluidos), de un cliente si se indica, con lo que
+   * hace falta para describirlos. Del retiro más cercano al más lejano.
+   */
+  listarParaReporteDeCapacidad(
+    desde: string,
+    hasta: string,
+    estados: NombreEstadoPedido[],
+    clienteId?: string,
+  ): Promise<Pedido[]> {
+    return this.pedidos.find({
+      where: {
+        estado: { nombre: In(estados) },
+        fechaEntregaComprometida: Between(
+          instanteLocal(desde, '00:00'),
+          new Date(instanteLocal(sumarDias(hasta, 1), '00:00').getTime() - 1),
+        ),
+        ...(clienteId ? { cliente: { id: clienteId } } : {}),
+      },
+      relations: {
+        estado: true,
+        cliente: { persona: true },
+        pisos: true,
+        detalles: true,
+      },
+      order: { fechaEntregaComprometida: 'ASC', numeroPedido: 'ASC' },
+    });
+  }
+
+  /**
+   * Para el reporte de ventas: los pedidos que pasaron a Entregado entre dos instantes, con sus
+   * renglones (producto, categoría y presentación), su cliente, sus pagos y sus cambios de estado.
+   */
+  async entregadosEntre(desde: Date, hasta: Date): Promise<Pedido[]> {
+    const ids = await this.pedidos
+      .createQueryBuilder('pedido')
+      .innerJoin('pedido.cambios', 'cambio')
+      .innerJoin('cambio.estado', 'estadoCambio')
+      .innerJoin('pedido.estado', 'estado')
+      .where('estado.nombre = :entregado')
+      .andWhere('estadoCambio.nombre = :entregado')
+      .andWhere('cambio.fechaHora BETWEEN :desde AND :hasta')
+      .setParameters({ entregado: NombreEstadoPedido.Entregado, desde, hasta })
+      .select('pedido.id', 'id')
+      .getRawMany<{ id: string }>();
+    if (ids.length === 0) return [];
+    return this.pedidos.find({
+      where: { id: In(ids.map((fila) => fila.id)) },
+      relations: {
+        detalles: { producto: { categoria: true }, modalidad: true },
+        cliente: { persona: true },
+        pagos: { medioPago: true },
+        cambios: { estado: true },
+        estimacion: true,
+      },
+      order: { numeroPedido: 'ASC' },
+    });
+  }
+
+  /**
+   * Para el reporte de rentabilidad: los pedidos que pasaron a Cancelado entre dos instantes, con
+   * sus pagos (la seña no se reintegra), su cliente y sus cambios de estado.
+   */
+  async canceladosEntre(desde: Date, hasta: Date): Promise<Pedido[]> {
+    const ids = await this.pedidos
+      .createQueryBuilder('pedido')
+      .innerJoin('pedido.cambios', 'cambio')
+      .innerJoin('cambio.estado', 'estadoCambio')
+      .innerJoin('pedido.estado', 'estado')
+      .where('estado.nombre = :cancelado')
+      .andWhere('estadoCambio.nombre = :cancelado')
+      .andWhere('cambio.fechaHora BETWEEN :desde AND :hasta')
+      .setParameters({ cancelado: NombreEstadoPedido.Cancelado, desde, hasta })
+      .select('pedido.id', 'id')
+      .getRawMany<{ id: string }>();
+    if (ids.length === 0) return [];
+    return this.pedidos.find({
+      where: { id: In(ids.map((fila) => fila.id)) },
+      relations: {
+        cliente: { persona: true },
+        pagos: true,
+        cambios: { estado: true },
+      },
+      order: { numeroPedido: 'ASC' },
+    });
+  }
+
   /** El pedido con su estado y la fila bloqueada hasta que termine la transacción; null si no existe. */
   bloquearPorId(
     manager: EntityManager,
@@ -386,6 +502,53 @@ export class PedidosService {
       .where('pedido.clienteId = :clienteId', { clienteId })
       .getRawOne<{ ultima: Date | null }>();
     return fila?.ultima ?? null;
+  }
+
+  /**
+   * Para la campaña de reactivación: los pedidos de los clientes dados cuya seña se acreditó entre
+   * dos instantes (un pedido señado cuenta como compra), por su monto total.
+   */
+  async comprasDeClientes(
+    clienteIds: string[],
+    desde: Date,
+    hasta: Date,
+  ): Promise<CompraDeCliente[]> {
+    if (clienteIds.length === 0) return [];
+    const pedidos = await this.pedidos.find({
+      where: {
+        cliente: { id: In(clienteIds) },
+        fechaAcreditacionSena: Between(desde, hasta),
+      },
+      relations: { cliente: true },
+      order: { fechaAcreditacionSena: 'ASC' },
+    });
+    return pedidos.map((p) => ({
+      clienteId: p.cliente.id,
+      fechaHora: p.fechaAcreditacionSena!,
+      monto: p.montoTotal,
+      comprobante: `Pedido N° ${p.numeroPedido}`,
+    }));
+  }
+
+  /** Para la categoría favorita: las unidades de mesa dulce de los pedidos señados, por categoría. */
+  async unidadesPorCategoriaDeClientes(
+    clienteIds: string[],
+  ): Promise<UnidadesPorCategoria[]> {
+    if (clienteIds.length === 0) return [];
+    const filas = await this.pedidos
+      .createQueryBuilder('pedido')
+      .innerJoin('pedido.detalles', 'detalle')
+      .innerJoin('detalle.producto', 'producto')
+      .innerJoin('producto.categoria', 'categoria')
+      .select('pedido.clienteId', 'clienteId')
+      .addSelect('categoria.nombre', 'categoria')
+      .addSelect('SUM(detalle.cantidad)', 'unidades')
+      .where('pedido.clienteId IN (:...clienteIds)', { clienteIds })
+      .andWhere('pedido.fechaAcreditacionSena IS NOT NULL')
+      .groupBy('pedido.clienteId')
+      .addGroupBy('categoria.nombre')
+      .getRawMany<{ clienteId: string; categoria: string; unidades: string }>();
+    return filas.map((f) => ({ ...f, unidades: Number(f.unidades) }));
   }
 
   /** Todos los pedidos del cliente, del que se retira antes al que se retira después. */

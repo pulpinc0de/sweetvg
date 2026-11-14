@@ -4,6 +4,7 @@ import {
   type Pago,
 } from '../../punto-venta/pagos/entities/pago.entity';
 import { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import type { Pedido } from './entities/pedido.entity';
 
 const MS_POR_HORA = 3_600_000;
 
@@ -60,4 +61,19 @@ export function calcularSaldoPendiente(
   pagos: readonly Pago[],
 ): number {
   return Math.max(0, sumarMontos([montoTotal, -calcularMontoAbonado(pagos)]));
+}
+
+/** Qué hay que preparar, en una línea: los pisos y el peso de la torta, y las unidades de mesa dulce. */
+export function describirPreparacion(pedido: Pedido): string {
+  const partes: string[] = [];
+  if (pedido.pisos.length > 0) {
+    const peso = pedido.pisos.reduce((total, piso) => total + piso.pesoKg, 0);
+    const pisos = pedido.pisos.length;
+    partes.push(
+      `Torta de ${pisos} ${pisos === 1 ? 'piso' : 'pisos'}, ${Math.round(peso * 100) / 100} kg`,
+    );
+  }
+  const unidades = pedido.detalles.reduce((total, d) => total + d.cantidad, 0);
+  if (unidades > 0) partes.push(`${unidades} u. de mesa dulce`);
+  return partes.join(' · ');
 }

@@ -320,6 +320,51 @@ export class GestionProductosService implements OnModuleInit {
     }
   }
 
+  /**
+   * Datos iniciales: las presentaciones activas que todavía no tienen historial (las que cargó el
+   * seed sin pasar por el alta) reciben un registro de "Alta" con su costo calculado hoy y su
+   * precio, vigente desde `desde`. Las que ya tienen historial no se tocan. Devuelve cuántas cargó.
+   */
+  async registrarCostosIniciales(desde: Date): Promise<number> {
+    const { filas } = await this.productos.buscarParaGestion({
+      activo: true,
+      pagina: 1,
+      limite: 1000,
+    });
+    let cargadas = 0;
+    for (const { id } of filas) {
+      const producto = await this.productos.cargarCompleto(id);
+      if (!producto) continue;
+      const activas = producto.modalidades.filter((m) => m.activo);
+      const vigentes = await this.precios.vigentesDePresentaciones(
+        activas.map((m) => m.id),
+      );
+      const sinHistorial = activas.filter((m) => !vigentes.has(m.id));
+      if (sinHistorial.length === 0) continue;
+      const costos = await this.costos.deProductoGuardado(producto);
+      await this.dataSource.transaction(async (manager) => {
+        for (const modalidad of sinHistorial) {
+          const costo =
+            costos.presentaciones.find((p) => p.id === modalidad.id)?.costo ??
+            null;
+          await this.precios.registrarPresentacion(
+            manager,
+            {
+              modalidad,
+              costoTotal: costo,
+              precioVenta: modalidad.precioVenta,
+              motivo: MotivoPrecioProducto.Alta,
+              usuarioId: null,
+            },
+            desde,
+          );
+          cargadas++;
+        }
+      });
+    }
+    return cargadas;
+  }
+
   // ---------- Auxiliares ----------
 
   /** Reglas de la definición (por campo) y nombre único. */

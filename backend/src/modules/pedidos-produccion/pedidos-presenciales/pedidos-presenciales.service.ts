@@ -22,11 +22,7 @@ import {
   SolicitudesService,
   type LineaResuelta,
 } from '../../tienda-online/solicitudes/solicitudes.service';
-import {
-  FormaTorta,
-  RellenoTorta,
-  SaborTorta,
-} from '../pedidos/entities/piso-torta.entity';
+import { FormaTorta } from '../pedidos/entities/piso-torta.entity';
 import { PedidosService } from '../pedidos/pedidos.service';
 import type { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
 import {
@@ -44,6 +40,8 @@ import type {
   PedidoPresencialRegistrado,
   PresupuestoPresencial,
 } from './dto/respuesta-pedido-presencial.dto';
+import { OPCION_OTRA } from '../../reportes-automatizaciones/configuracion/entities/opcion-torta.entity';
+import { OpcionesTortaService } from '../../reportes-automatizaciones/configuracion/opciones-torta.service';
 
 const ETIQUETAS_MEDIO: Record<(typeof MEDIOS_PRESENCIALES)[number], string> = {
   [NombreMedioPago.Efectivo]: 'Efectivo',
@@ -77,6 +75,7 @@ export class PedidosPresencialesService {
     private readonly pagos: PagosService,
     private readonly clientes: ClientesService,
     private readonly configuracion: ConfiguracionService,
+    private readonly opcionesTorta: OpcionesTortaService,
   ) {}
 
   async opciones(): Promise<OpcionesPedidoPresencial> {
@@ -136,6 +135,9 @@ export class PedidosPresencialesService {
     datos: RegistrarPedidoPresencialDto,
   ): Promise<PedidoPresencialRegistrado> {
     await this.verificarCliente(datos.clienteId);
+    if (datos.pisos?.length) {
+      datos.pisos = await this.opcionesTorta.normalizarPisos(datos.pisos);
+    }
     const config = await this.configuracion.obtener();
     const fechaRetiro = await this.solicitudes.validarRetiro(datos, config);
     const { presupuesto, costos, lineas } = await this.calcular(datos, config);
@@ -198,12 +200,10 @@ export class PedidosPresencialesService {
           pesoKg: piso.pesoKg,
           sabor: piso.sabor,
           saborPersonalizado:
-            piso.sabor === SaborTorta.Otro
-              ? aTexto(piso.saborPersonalizado)
-              : null,
+            piso.sabor === OPCION_OTRA ? aTexto(piso.saborPersonalizado) : null,
           relleno: piso.relleno,
           rellenoPersonalizado:
-            piso.relleno === RellenoTorta.Otro
+            piso.relleno === OPCION_OTRA
               ? aTexto(piso.rellenoPersonalizado)
               : null,
         })),

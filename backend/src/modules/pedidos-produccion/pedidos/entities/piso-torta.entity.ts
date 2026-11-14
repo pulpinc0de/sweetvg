@@ -28,27 +28,6 @@ export const TamanoTorta = {
 } as const;
 export type TamanoTorta = (typeof TamanoTorta)[keyof typeof TamanoTorta];
 
-export const SaborTorta = {
-  Marmolado: 'Marmolado',
-  Chocolate: 'Chocolate',
-  Cafe: 'Cafe',
-  Vainilla: 'Vainilla',
-  Limon: 'Limon',
-  Otro: 'Otro',
-} as const;
-export type SaborTorta = (typeof SaborTorta)[keyof typeof SaborTorta];
-
-export const RellenoTorta = {
-  DulceDeLeche: 'DulceDeLeche',
-  HojaldreYDulceDeLeche: 'HojaldreYDulceDeLeche',
-  CremaDeFrutosRojos: 'CremaDeFrutosRojos',
-  CremaConFrutilla: 'CremaConFrutilla',
-  Nutella: 'Nutella',
-  CremaOreo: 'CremaOreo',
-  Otro: 'Otro',
-} as const;
-export type RellenoTorta = (typeof RellenoTorta)[keyof typeof RellenoTorta];
-
 /**
  * Un piso de una torta personalizada. Pertenece a una solicitud o, una vez confirmada, a un
  * pedido (que recibe una copia), nunca a ambos. Las porciones de un piso no se guardan: se calculan.
@@ -85,15 +64,21 @@ export class PisoTorta {
   })
   pesoKg!: number;
 
-  @Column({ type: 'varchar', length: 20 })
-  sabor!: SaborTorta;
+  /**
+   * El nombre del sabor tal como se eligió de la lista que administra el negocio (OpcionTorta), u
+   * "Otro". Se guarda el nombre y no una referencia, para que un cambio posterior en la lista no
+   * altere los pedidos ya hechos.
+   */
+  @Column({ type: 'varchar', length: 60 })
+  sabor!: string;
 
   /** Solo si el sabor es "Otro". */
   @Column({ type: 'varchar', length: 80, nullable: true })
   saborPersonalizado!: string | null;
 
-  @Column({ type: 'varchar', length: 30 })
-  relleno!: RellenoTorta;
+  /** El nombre del relleno elegido, u "Otro" (igual que el sabor). */
+  @Column({ type: 'varchar', length: 60 })
+  relleno!: string;
 
   /** Solo si el relleno es "Otro". No suma al costo automático. */
   @Column({ type: 'varchar', length: 80, nullable: true })

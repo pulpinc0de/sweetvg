@@ -19,11 +19,7 @@ import { ProductosService } from '../../inventario-catalogo/productos/productos.
 import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import type { ConfiguracionSistema } from '../../reportes-automatizaciones/configuracion/entities/configuracion-sistema.entity';
 import { UsuariosService } from '../../seguridad-acceso/empleados/usuarios.service';
-import {
-  RellenoTorta,
-  SaborTorta,
-  FormaTorta,
-} from '../pedidos/entities/piso-torta.entity';
+import { FormaTorta } from '../pedidos/entities/piso-torta.entity';
 import { PedidosService } from '../pedidos/pedidos.service';
 import { ConfirmarSolicitudDto } from './dto/confirmar-solicitud.dto';
 import type { EstimarCostoDto } from './dto/estimar-costo.dto';
@@ -50,13 +46,12 @@ import {
 import {
   ETIQUETAS_CUBIERTA,
   ETIQUETAS_FORMA,
-  ETIQUETAS_RELLENO,
-  ETIQUETAS_SABOR,
   ETIQUETAS_TAMANO,
   ETIQUETAS_TIPO_PEDIDO,
   PRESENTACION_POR_KILO,
   PRODUCTO_DE_CUBIERTA,
 } from './solicitudes.opciones';
+import { OPCION_OTRA } from '../../reportes-automatizaciones/configuracion/entities/opcion-torta.entity';
 
 const MS_POR_MINUTO = 60_000;
 
@@ -196,13 +191,13 @@ export class GestionSolicitudesService {
       pesoKg: piso.pesoKg,
       porciones: porcionesDePeso(piso.pesoKg),
       sabor:
-        piso.sabor === SaborTorta.Otro && piso.saborPersonalizado
+        piso.sabor === OPCION_OTRA && piso.saborPersonalizado
           ? piso.saborPersonalizado
-          : ETIQUETAS_SABOR[piso.sabor],
+          : piso.sabor,
       relleno:
-        piso.relleno === RellenoTorta.Otro && piso.rellenoPersonalizado
+        piso.relleno === OPCION_OTRA && piso.rellenoPersonalizado
           ? piso.rellenoPersonalizado
-          : ETIQUETAS_RELLENO[piso.relleno],
+          : piso.relleno,
     }));
     const torta = calcularTorta(
       solicitud.pisos.map((p) => p.pesoKg),

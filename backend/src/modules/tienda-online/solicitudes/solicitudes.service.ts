@@ -16,11 +16,7 @@ import { ProductosService } from '../../inventario-catalogo/productos/productos.
 import { Cliente, EstadoCliente } from '../../clientes/entities/cliente.entity';
 import { ClientesService } from '../../clientes/clientes.service';
 import type { Producto } from '../../inventario-catalogo/productos/entities/producto.entity';
-import {
-  FormaTorta,
-  RellenoTorta,
-  SaborTorta,
-} from '../../pedidos-produccion/pedidos/entities/piso-torta.entity';
+import { FormaTorta } from '../../pedidos-produccion/pedidos/entities/piso-torta.entity';
 import type { PisoTorta } from '../../pedidos-produccion/pedidos/entities/piso-torta.entity';
 import {
   EstadoSolicitud,
@@ -58,8 +54,6 @@ import {
   armarTextos,
   ETIQUETAS_CUBIERTA,
   ETIQUETAS_FORMA,
-  ETIQUETAS_RELLENO,
-  ETIQUETAS_SABOR,
   ETIQUETAS_TAMANO,
   ETIQUETAS_TIPO_PEDIDO,
   PASO_DE_PESO_KG,
@@ -87,6 +81,17 @@ import {
   detectarImagen,
   type ArchivoSubido,
 } from '../../../common/utils/imagenes';
+import {
+  OPCION_OTRA,
+  TipoOpcionTorta,
+} from '../../reportes-automatizaciones/configuracion/entities/opcion-torta.entity';
+import { OpcionesTortaService } from '../../reportes-automatizaciones/configuracion/opciones-torta.service';
+
+/** Las opciones activas para el formulario, con "Otro" al final. */
+const conOtra = (nombres: string[]) => [
+  ...nombres.map((nombre) => ({ valor: nombre, etiqueta: nombre })),
+  { valor: OPCION_OTRA, etiqueta: OPCION_OTRA },
+];
 
 const MAXIMO_PISOS = 5;
 const MAXIMO_IMAGENES = 5;
@@ -132,16 +137,20 @@ export class SolicitudesService {
     private readonly configuracion: ConfiguracionService,
     private readonly negocio: SolicitudesNegocioService,
     private readonly almacenamiento: AlmacenamientoService,
+    private readonly opcionesTorta: OpcionesTortaService,
   ) {}
 
   /** Las opciones del formulario (cubiertas con su precio, formas, sabores, mesa dulce) y sus reglas. */
   async opciones(): Promise<OpcionesDeSolicitud> {
-    const [config, mesaDulce, crema, pasta] = await Promise.all([
-      this.configuracion.obtener(),
-      this.productos.listarDeMesaDulce(),
-      this.precioPorKilo('Crema'),
-      this.precioPorKilo('PastaDeAzucar'),
-    ]);
+    const [config, mesaDulce, crema, pasta, sabores, rellenos] =
+      await Promise.all([
+        this.configuracion.obtener(),
+        this.productos.listarDeMesaDulce(),
+        this.precioPorKilo('Crema'),
+        this.precioPorKilo('PastaDeAzucar'),
+        this.opcionesTorta.activas(TipoOpcionTorta.Sabor),
+        this.opcionesTorta.activas(TipoOpcionTorta.Relleno),
+      ]);
     const precios: Record<Cubierta, number | null> = {
       Crema: crema,
       PastaDeAzucar: pasta,
@@ -160,8 +169,9 @@ export class SolicitudesService {
       formas: aOpciones(ETIQUETAS_FORMA),
       tamanos: aOpciones(ETIQUETAS_TAMANO),
       pesosPorPiso: pesosPorPiso(),
-      sabores: aOpciones(ETIQUETAS_SABOR),
-      rellenos: aOpciones(ETIQUETAS_RELLENO),
+      // Los administra el negocio en Parámetros; "Otro" va siempre al final, con texto libre.
+      sabores: conOtra(sabores),
+      rellenos: conOtra(rellenos),
       mesaDulce: mesaDulce.map((producto) => {
         const docena = producto.modalidades[0];
         return {
@@ -240,6 +250,9 @@ export class SolicitudesService {
       await this.verificarReenviable(cliente.id, solicitudOriginalId);
     }
     this.validarCoherencia(datos);
+    if (datos.pisos?.length) {
+      datos.pisos = await this.opcionesTorta.normalizarPisos(datos.pisos);
+    }
     if (datos.tipoPedido === TipoPedido.MesaDulce && !datos.aceptaTerminos) {
       throw new ErrorDeCampo(
         'aceptaTerminos',
@@ -286,12 +299,10 @@ export class SolicitudesService {
         pesoKg: piso.pesoKg,
         sabor: piso.sabor,
         saborPersonalizado:
-          piso.sabor === SaborTorta.Otro
-            ? aTexto(piso.saborPersonalizado)
-            : null,
+          piso.sabor === OPCION_OTRA ? aTexto(piso.saborPersonalizado) : null,
         relleno: piso.relleno,
         rellenoPersonalizado:
-          piso.relleno === RellenoTorta.Otro
+          piso.relleno === OPCION_OTRA
             ? aTexto(piso.rellenoPersonalizado)
             : null,
       })),
@@ -838,13 +849,13 @@ export class SolicitudesService {
       pesoKg: piso.pesoKg,
       porciones: porcionesDePeso(piso.pesoKg),
       sabor:
-        piso.sabor === SaborTorta.Otro && piso.saborPersonalizado
+        piso.sabor === OPCION_OTRA && piso.saborPersonalizado
           ? piso.saborPersonalizado
-          : ETIQUETAS_SABOR[piso.sabor],
+          : piso.sabor,
       relleno:
-        piso.relleno === RellenoTorta.Otro && piso.rellenoPersonalizado
+        piso.relleno === OPCION_OTRA && piso.rellenoPersonalizado
           ? piso.rellenoPersonalizado
-          : ETIQUETAS_RELLENO[piso.relleno],
+          : piso.relleno,
     };
   }
 }

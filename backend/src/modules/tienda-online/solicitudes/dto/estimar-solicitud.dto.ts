@@ -7,6 +7,7 @@ import {
   IsInt,
   IsNotEmpty,
   IsNumber,
+  IsString,
   IsUUID,
   Max,
   MaxLength,
@@ -17,8 +18,6 @@ import {
 import { Recortar } from '../../../../common/decorators/recortar.decorator';
 import {
   FormaTorta,
-  RellenoTorta,
-  SaborTorta,
   TamanoTorta,
 } from '../../../pedidos-produccion/pedidos/entities/piso-torta.entity';
 import {
@@ -32,6 +31,7 @@ import {
   PESO_MINIMO_POR_PISO_KG,
 } from '../../../pedidos-produccion/solicitudes-negocio/solicitudes.opciones';
 import { EsMultiploDe } from './es-multiplo-de.decorator';
+import { OPCION_OTRA } from '../../../reportes-automatizaciones/configuracion/entities/opcion-torta.entity';
 
 export class PisoTortaDto {
   @IsIn(Object.values(FormaTorta), { message: 'Elegí la forma del piso.' })
@@ -55,19 +55,24 @@ export class PisoTortaDto {
   })
   pesoKg!: number;
 
-  @IsIn(Object.values(SaborTorta), { message: 'Elegí el sabor de la masa.' })
-  sabor!: SaborTorta;
+  // Que sea un sabor de la lista lo valida el servicio: la lista la administra el negocio.
+  @IsString({ message: 'Elegí el sabor de la masa.' })
+  @IsNotEmpty({ message: 'Elegí el sabor de la masa.' })
+  @MaxLength(60, { message: 'Elegí el sabor de la masa.' })
+  sabor!: string;
 
-  @ValidateIf((piso: PisoTortaDto) => piso.sabor === SaborTorta.Otro)
+  @ValidateIf((piso: PisoTortaDto) => piso.sabor === OPCION_OTRA)
   @Recortar()
   @IsNotEmpty({ message: 'Describí el sabor que querés.' })
   @MaxLength(80, { message: 'Usá hasta 80 caracteres.' })
   saborPersonalizado?: string;
 
-  @IsIn(Object.values(RellenoTorta), { message: 'Elegí el relleno.' })
-  relleno!: RellenoTorta;
+  @IsString({ message: 'Elegí el relleno.' })
+  @IsNotEmpty({ message: 'Elegí el relleno.' })
+  @MaxLength(60, { message: 'Elegí el relleno.' })
+  relleno!: string;
 
-  @ValidateIf((piso: PisoTortaDto) => piso.relleno === RellenoTorta.Otro)
+  @ValidateIf((piso: PisoTortaDto) => piso.relleno === OPCION_OTRA)
   @Recortar()
   @IsNotEmpty({ message: 'Describí el relleno que querés.' })
   @MaxLength(80, { message: 'Usá hasta 80 caracteres.' })

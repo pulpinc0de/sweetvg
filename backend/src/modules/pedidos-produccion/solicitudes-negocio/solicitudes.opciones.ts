@@ -1,9 +1,4 @@
-import {
-  FormaTorta,
-  RellenoTorta,
-  SaborTorta,
-  TamanoTorta,
-} from '../pedidos/entities/piso-torta.entity';
+import { FormaTorta, TamanoTorta } from '../pedidos/entities/piso-torta.entity';
 import {
   Cubierta,
   TipoPedido,
@@ -60,25 +55,6 @@ export function pesosPorPiso(): number[] {
     (_, i) => PESO_MINIMO_POR_PISO_KG + i * PASO_DE_PESO_KG,
   );
 }
-
-export const ETIQUETAS_SABOR: Record<SaborTorta, string> = {
-  [SaborTorta.Marmolado]: 'Marmolado',
-  [SaborTorta.Chocolate]: 'Chocolate',
-  [SaborTorta.Cafe]: 'Café',
-  [SaborTorta.Vainilla]: 'Vainilla',
-  [SaborTorta.Limon]: 'Limón',
-  [SaborTorta.Otro]: 'Otro',
-};
-
-export const ETIQUETAS_RELLENO: Record<RellenoTorta, string> = {
-  [RellenoTorta.DulceDeLeche]: 'Dulce de leche',
-  [RellenoTorta.HojaldreYDulceDeLeche]: 'Hojaldre y dulce de leche',
-  [RellenoTorta.CremaDeFrutosRojos]: 'Crema de frutos rojos',
-  [RellenoTorta.CremaConFrutilla]: 'Crema con frutilla',
-  [RellenoTorta.Nutella]: 'Nutella',
-  [RellenoTorta.CremaOreo]: 'Crema Oreo',
-  [RellenoTorta.Otro]: 'Otro',
-};
 
 export const aOpciones = <T extends string>(etiquetas: Record<T, string>) =>
   (Object.entries(etiquetas) as [T, string][]).map(([valor, etiqueta]) => ({

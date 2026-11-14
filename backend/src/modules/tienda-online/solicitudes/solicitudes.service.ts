@@ -200,6 +200,7 @@ export class SolicitudesService {
       textos: armarTextos(
         config.plazoRespuestaDias,
         config.porcentajeSenaDefecto,
+        config.plazoCancelacionMesaDulceDias,
       ),
     };
   }

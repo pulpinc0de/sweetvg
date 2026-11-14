@@ -220,6 +220,8 @@ describe('Seña de un pedido (e2e)', () => {
       imagenesReferencia: [],
       montoTotal: SENA * 2,
       porcentajeSena: 50,
+      // El plazo que el pedido guarda al crearse (los valores por defecto).
+      plazoCancelacionHoras: 24,
       montoSena: SENA,
       fechaLimiteSena: datos.limiteSena ?? new Date(Date.now() + 48 * HORA),
       fechaAcreditacionSena: null,

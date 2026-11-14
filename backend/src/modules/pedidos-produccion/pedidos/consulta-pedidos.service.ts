@@ -252,7 +252,7 @@ export class ConsultaPedidosService {
     const persona = pedido.cliente.persona;
     const estadoPago = calcularEstadoDePago(pedido.montoTotal, pedido.pagos);
     const fechaLimiteCancelacion = calcularFechaLimiteCancelacion(
-      pedido.tipoPedido,
+      pedido.plazoCancelacionHoras,
       pedido.fechaAcreditacionSena,
     );
     const orden = pedido.ordenDeProduccion;
@@ -295,7 +295,7 @@ export class ConsultaPedidosService {
         motivoSinCancelar: motivoParaNoCancelar(
           {
             estado: pedido.estado.nombre,
-            tipoPedido: pedido.tipoPedido,
+            plazoCancelacionHoras: pedido.plazoCancelacionHoras,
             fechaAcreditacionSena: pedido.fechaAcreditacionSena,
           },
           ahora,

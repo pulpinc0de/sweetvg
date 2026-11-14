@@ -155,7 +155,7 @@ export class GestionPedidosService {
       const motivo = motivoParaNoCancelar(
         {
           estado: pedido.estado.nombre,
-          tipoPedido: pedido.tipoPedido,
+          plazoCancelacionHoras: pedido.plazoCancelacionHoras,
           fechaAcreditacionSena: pedido.fechaAcreditacionSena,
         },
         ahora,

@@ -107,6 +107,12 @@ describe('Modificar, cancelar y producir pedidos desde el panel (e2e)', () => {
       imagenesReferencia: [],
       montoTotal: 40000,
       porcentajeSena: 50,
+      // El plazo que el pedido guarda al crearse (los valores por defecto).
+      plazoCancelacionHoras: {
+        Torta: 24,
+        MesaDulce: 96,
+        TortaConMesaDulce: 168,
+      }[tipo],
       montoSena: 20000,
       fechaLimiteSena: null,
       fechaAcreditacionSena: acreditada,

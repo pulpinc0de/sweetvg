@@ -171,6 +171,12 @@ describe('Pedidos para el personal del negocio (e2e)', () => {
       imagenesReferencia: [],
       montoTotal,
       porcentajeSena: 50,
+      // El plazo que el pedido guarda al crearse (los valores por defecto).
+      plazoCancelacionHoras: {
+        Torta: 24,
+        MesaDulce: 96,
+        TortaConMesaDulce: 168,
+      }[datos.tipo ?? TipoPedido.Torta],
       montoSena: montoTotal / 2,
       fechaLimiteSena: null,
       fechaAcreditacionSena: datos.acreditada ?? null,

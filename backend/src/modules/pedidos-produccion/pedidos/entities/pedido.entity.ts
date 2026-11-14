@@ -98,6 +98,13 @@ export class Pedido {
   })
   porcentajeSena!: number;
 
+  /**
+   * Cuántas horas, desde que se acredita la seña, se puede cancelar el pedido. Es el plazo vigente
+   * para su tipo cuando se creó: un cambio posterior del parámetro no lo altera.
+   */
+  @Column({ type: 'integer' })
+  plazoCancelacionHoras!: number;
+
   @Column(NUMERICO_DINERO)
   montoSena!: number;
 

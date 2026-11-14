@@ -128,6 +128,8 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
       imagenesReferencia: [],
       montoTotal: 40000,
       porcentajeSena: 50,
+      // El plazo que el pedido guarda al crearse (el valor por defecto).
+      plazoCancelacionHoras: 24,
       montoSena: 20000,
       fechaLimiteSena:
         estado === NombreEstadoPedido.PendienteDeSena
@@ -450,6 +452,36 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
         pedidoValido(clienteId, { fecha: '2020-01-01' }),
       ).expect(422);
       expect(body.errores.fecha).toBeDefined();
+    });
+
+    it('el pedido guarda el plazo de cancelación vigente: cambiarlo después no lo altera', async () => {
+      const clienteId = await crearCliente('Rocío', '3758000007');
+      const [{ plazoCancelacionTortaHoras: anterior }] = await dataSource.query(
+        `SELECT "plazoCancelacionTortaHoras" FROM "configuracion_sistema"`,
+      );
+      let pedidoId: string;
+      try {
+        await dataSource.query(
+          `UPDATE "configuracion_sistema" SET "plazoCancelacionTortaHoras" = 36`,
+        );
+        const { body } = await registrar(pedidoValido(clienteId)).expect(201);
+        pedidoId = body.pedidoId as string;
+      } finally {
+        await dataSource.query(
+          `UPDATE "configuracion_sistema" SET "plazoCancelacionTortaHoras" = $1`,
+          [anterior],
+        );
+      }
+
+      // Con el parámetro ya restablecido, el pedido conserva sus 36 horas.
+      const { body } = await http()
+        .get(`/api/pedidos/${pedidoId}`)
+        .set(como(tokenEmpleado))
+        .expect(200);
+      const acreditada = new Date(body.control.fechaAcreditacionSena).getTime();
+      expect(new Date(body.control.fechaLimiteCancelacion).getTime()).toBe(
+        acreditada + 36 * 3_600_000,
+      );
     });
   });
 

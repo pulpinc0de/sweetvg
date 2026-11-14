@@ -1,4 +1,3 @@
-import { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
 import { NombreEstadoPedido } from './entities/estado-pedido.entity';
 import {
   camposModificables,
@@ -34,33 +33,24 @@ describe('reglas de los pedidos', () => {
   });
 
   describe('cancelación por el negocio', () => {
-    const senado = (tipo: TipoPedido, horas: number) => ({
+    /** Un pedido señado hace `horas`, con el plazo de cancelación que guardó al crearse. */
+    const senado = (plazoCancelacionHoras: number, horas: number) => ({
       estado: NombreEstadoPedido.Senado,
-      tipoPedido: tipo,
+      plazoCancelacionHoras,
       fechaAcreditacionSena: haceHoras(horas),
     });
 
-    it('una torta se cancela dentro de las 24 horas de acreditada la seña', () => {
-      expect(
-        motivoParaNoCancelar(senado(TipoPedido.Torta, 23), ahora),
-      ).toBeNull();
-      expect(motivoParaNoCancelar(senado(TipoPedido.Torta, 24), ahora)).toMatch(
+    it('se cancela dentro del plazo que guardó el pedido, contado desde la seña', () => {
+      expect(motivoParaNoCancelar(senado(24, 23), ahora)).toBeNull();
+      expect(motivoParaNoCancelar(senado(24, 24), ahora)).toMatch(
         /plazo para cancelar/,
       );
     });
 
-    it('torta con mesa dulce: 7 días', () => {
+    it('un plazo de 7 días permite cancelar al sexto día, no al séptimo', () => {
+      expect(motivoParaNoCancelar(senado(7 * 24, 6 * 24), ahora)).toBeNull();
       expect(
-        motivoParaNoCancelar(
-          senado(TipoPedido.TortaConMesaDulce, 6 * 24),
-          ahora,
-        ),
-      ).toBeNull();
-      expect(
-        motivoParaNoCancelar(
-          senado(TipoPedido.TortaConMesaDulce, 7 * 24),
-          ahora,
-        ),
+        motivoParaNoCancelar(senado(7 * 24, 7 * 24), ahora),
       ).not.toBeNull();
     });
 
@@ -69,7 +59,7 @@ describe('reglas de los pedidos', () => {
         motivoParaNoCancelar(
           {
             estado: NombreEstadoPedido.EnProduccion,
-            tipoPedido: TipoPedido.Torta,
+            plazoCancelacionHoras: 24,
             fechaAcreditacionSena: ahora,
           },
           ahora,

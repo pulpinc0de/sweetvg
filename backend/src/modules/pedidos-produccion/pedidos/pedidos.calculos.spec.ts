@@ -9,33 +9,50 @@ import {
   calcularFechaLimiteCancelacion,
   calcularMontoAbonado,
   calcularSaldoPendiente,
+  plazoCancelacionHorasDe,
+  textoDePlazo,
 } from './pedidos.calculos';
 
 const acreditada = new Date('2026-11-10T15:00:00.000Z');
 const pago = (monto: number, estado: EstadoPago): Pago =>
   ({ monto, estado }) as Pago;
 
-describe('calcularFechaLimiteCancelacion', () => {
-  it('solo torta: 24 horas desde la acreditación', () => {
-    expect(
-      calcularFechaLimiteCancelacion(TipoPedido.Torta, acreditada),
-    ).toEqual(new Date('2026-11-11T15:00:00.000Z'));
+describe('plazo de cancelación', () => {
+  const config = {
+    plazoCancelacionTortaHoras: 24,
+    plazoCancelacionMesaDulceDias: 4,
+    plazoCancelacionTortaMesaDulceDias: 7,
+  };
+
+  it('sale de los parámetros según el tipo, siempre en horas', () => {
+    expect(plazoCancelacionHorasDe(TipoPedido.Torta, config)).toBe(24);
+    expect(plazoCancelacionHorasDe(TipoPedido.MesaDulce, config)).toBe(96);
+    expect(plazoCancelacionHorasDe(TipoPedido.TortaConMesaDulce, config)).toBe(
+      168,
+    );
   });
 
-  it('solo mesa dulce: 4 días', () => {
-    expect(
-      calcularFechaLimiteCancelacion(TipoPedido.MesaDulce, acreditada),
-    ).toEqual(new Date('2026-11-14T15:00:00.000Z'));
-  });
-
-  it('torta con mesa dulce: 7 días', () => {
-    expect(
-      calcularFechaLimiteCancelacion(TipoPedido.TortaConMesaDulce, acreditada),
-    ).toEqual(new Date('2026-11-17T15:00:00.000Z'));
+  it('la fecha límite suma el plazo guardado a la acreditación de la seña', () => {
+    expect(calcularFechaLimiteCancelacion(24, acreditada)).toEqual(
+      new Date('2026-11-11T15:00:00.000Z'),
+    );
+    expect(calcularFechaLimiteCancelacion(96, acreditada)).toEqual(
+      new Date('2026-11-14T15:00:00.000Z'),
+    );
+    expect(calcularFechaLimiteCancelacion(36, acreditada)).toEqual(
+      new Date('2026-11-12T03:00:00.000Z'),
+    );
   });
 
   it('sin seña acreditada no hay fecha límite', () => {
-    expect(calcularFechaLimiteCancelacion(TipoPedido.Torta, null)).toBeNull();
+    expect(calcularFechaLimiteCancelacion(24, null)).toBeNull();
+  });
+
+  it('en palabras: días si son días enteros de más de uno; si no, horas', () => {
+    expect(textoDePlazo(24)).toBe('24 horas');
+    expect(textoDePlazo(36)).toBe('36 horas');
+    expect(textoDePlazo(96)).toBe('4 días');
+    expect(textoDePlazo(1)).toBe('1 hora');
   });
 });
 

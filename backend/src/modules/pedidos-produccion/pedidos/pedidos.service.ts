@@ -48,6 +48,8 @@ export interface DatosNuevoPedido {
   montoTotal: number;
   montoSena: number;
   porcentajeSena: number;
+  /** El plazo de cancelación vigente para su tipo. */
+  plazoCancelacionHoras: number;
   fechaLimiteSena: Date;
   notaParaCliente: string | null;
   /** Solo si el pedido incluye una torta. */
@@ -79,6 +81,8 @@ export interface DatosPedidoPresencial {
   montoTotal: number;
   montoSena: number;
   porcentajeSena: number;
+  /** El plazo de cancelación vigente para su tipo. */
+  plazoCancelacionHoras: number;
   /** Solo si el pedido incluye una torta. */
   estimacion: DatosDeEstimacion | null;
   pisos: DatosDePiso[];
@@ -161,6 +165,7 @@ export class PedidosService {
       imagenesReferencia: solicitud.imagenesReferencia,
       montoTotal: datos.montoTotal,
       porcentajeSena: datos.porcentajeSena,
+      plazoCancelacionHoras: datos.plazoCancelacionHoras,
       montoSena: datos.montoSena,
       fechaLimiteSena: datos.fechaLimiteSena,
       fechaAcreditacionSena: null,
@@ -237,6 +242,7 @@ export class PedidosService {
         imagenesReferencia: [],
         montoTotal: datos.montoTotal,
         porcentajeSena: datos.porcentajeSena,
+        plazoCancelacionHoras: datos.plazoCancelacionHoras,
         montoSena: datos.montoSena,
         fechaLimiteSena: null,
         fechaAcreditacionSena: ahora,
@@ -750,7 +756,7 @@ export class PedidosService {
         break;
       case NombreEstadoPedido.Senado: {
         const limite = calcularFechaLimiteCancelacion(
-          pedido.tipoPedido,
+          pedido.plazoCancelacionHoras,
           pedido.fechaAcreditacionSena,
         );
         if (!limite || ahora >= limite) {

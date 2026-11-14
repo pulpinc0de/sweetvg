@@ -43,6 +43,15 @@ export class ActualizarParametrosDto {
   @Parametro('porcentajeSenaDefecto')
   porcentajeSenaDefecto?: number;
 
+  @Parametro('plazoCancelacionTortaHoras')
+  plazoCancelacionTortaHoras?: number;
+
+  @Parametro('plazoCancelacionMesaDulceDias')
+  plazoCancelacionMesaDulceDias?: number;
+
+  @Parametro('plazoCancelacionTortaMesaDulceDias')
+  plazoCancelacionTortaMesaDulceDias?: number;
+
   @Parametro('limitePedidosPorCliente')
   limitePedidosPorCliente?: number;
 

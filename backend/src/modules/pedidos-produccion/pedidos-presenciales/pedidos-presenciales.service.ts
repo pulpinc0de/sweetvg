@@ -23,6 +23,7 @@ import {
   type LineaResuelta,
 } from '../../tienda-online/solicitudes/solicitudes.service';
 import { FormaTorta } from '../pedidos/entities/piso-torta.entity';
+import { plazoCancelacionHorasDe } from '../pedidos/pedidos.calculos';
 import { PedidosService } from '../pedidos/pedidos.service';
 import type { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
 import {
@@ -181,6 +182,10 @@ export class PedidosPresencialesService {
         montoTotal: presupuesto.total,
         montoSena: presupuesto.sena,
         porcentajeSena: config.porcentajeSenaDefecto,
+        plazoCancelacionHoras: plazoCancelacionHorasDe(
+          datos.tipoPedido,
+          config,
+        ),
         estimacion: costos
           ? {
               ...costos,

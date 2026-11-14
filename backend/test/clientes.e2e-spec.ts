@@ -130,6 +130,8 @@ describe('Clientes para el personal del negocio (e2e)', () => {
       imagenesReferencia: [],
       montoTotal: 40000,
       porcentajeSena: 50,
+      // El plazo que el pedido guarda al crearse (los valores por defecto).
+      plazoCancelacionHoras: 24,
       montoSena: 20000,
       fechaLimiteSena: null,
       fechaAcreditacionSena: new Date(),

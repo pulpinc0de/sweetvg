@@ -100,6 +100,39 @@ export const DEFINICIONES_PARAMETROS: DefinicionParametro[] = [
     maximo: 100,
   },
   {
+    clave: 'plazoCancelacionTortaHoras',
+    grupo: 'Pedidos y plazos',
+    etiqueta: 'Plazo de cancelación: solo torta',
+    descripcion:
+      'Horas que tiene el cliente para cancelar una torta desde que se acredita la seña, si todavía no entró en producción. Vale para los pedidos que se confirmen de ahora en adelante.',
+    unidad: 'horas',
+    entero: true,
+    minimo: 1,
+    maximo: 168,
+  },
+  {
+    clave: 'plazoCancelacionMesaDulceDias',
+    grupo: 'Pedidos y plazos',
+    etiqueta: 'Plazo de cancelación: solo mesa dulce',
+    descripcion:
+      'Días que tiene el cliente para cancelar una mesa dulce desde que se acredita la seña, si todavía no entró en producción. Vale para los pedidos que se confirmen de ahora en adelante.',
+    unidad: 'días',
+    entero: true,
+    minimo: 1,
+    maximo: 60,
+  },
+  {
+    clave: 'plazoCancelacionTortaMesaDulceDias',
+    grupo: 'Pedidos y plazos',
+    etiqueta: 'Plazo de cancelación: torta con mesa dulce',
+    descripcion:
+      'Días que tiene el cliente para cancelar una torta con mesa dulce desde que se acredita la seña, si todavía no entró en producción. Vale para los pedidos que se confirmen de ahora en adelante.',
+    unidad: 'días',
+    entero: true,
+    minimo: 1,
+    maximo: 60,
+  },
+  {
     clave: 'limitePedidosPorCliente',
     grupo: 'Pedidos y plazos',
     etiqueta: 'Pedidos personalizados activos por cliente',

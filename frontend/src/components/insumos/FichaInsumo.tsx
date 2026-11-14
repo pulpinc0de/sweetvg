@@ -89,6 +89,14 @@ export function FichaInsumo({ id }: { id: string }) {
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="font-serif text-3xl">{ficha.nombre}</h1>
         <Insignia tono={ficha.activo ? "ok" : "apagado"}>{ficha.activo ? "Activo" : "Dado de baja"}</Insignia>
+        {esAdministrador && (
+          <Link
+            href={`/panel/historico-precios?insumo=${ficha.id}`}
+            className="text-sm font-semibold text-terracotta-text hover:underline"
+          >
+            Ver histórico de precios
+          </Link>
+        )}
       </header>
 
       {recienCreado && avisos.length === 0 && <Alerta tono="exito" mensajes={["El insumo se registró."]} />}

@@ -116,9 +116,8 @@ export function ListadoInsumos() {
                   <td className="px-4 py-3">
                     <span className="flex flex-wrap items-center gap-2">
                       {formatearCantidad(insumo.stockActual, insumo.unidad.sigla)}
-                      {insumo.stockMinimo !== null && insumo.stockActual < insumo.stockMinimo && (
-                        <Insignia tono="peligro">Bajo el mínimo</Insignia>
-                      )}
+                      {insumo.semaforo === "Rojo" && <Insignia tono="peligro">Bajo el mínimo</Insignia>}
+                      {insumo.semaforo === "Amarillo" && <Insignia tono="aviso">Cerca del mínimo</Insignia>}
                     </span>
                   </td>
                   <td className="px-4 py-3">

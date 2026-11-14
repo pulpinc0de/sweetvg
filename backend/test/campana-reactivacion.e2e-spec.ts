@@ -163,7 +163,7 @@ describe('Campaña de reactivación, MI-03 (e2e)', () => {
   afterAll(async () => {
     // Deja la campaña como estaba antes de la prueba.
     const original = configuracionOriginal as Record<string, unknown>;
-    await http().put('/api/campana-reactivacion').set(como(tokenAdmin)).send({
+    await http().patch('/api/campana-reactivacion').set(como(tokenAdmin)).send({
       umbralInactividadDias: original.umbralInactividadDias,
       diasSeguimiento: original.diasSeguimiento,
       diaEjecucion: original.diaEjecucion,
@@ -189,7 +189,7 @@ describe('Campaña de reactivación, MI-03 (e2e)', () => {
   });
   const guardar = (cambios: Record<string, unknown> = {}, token = tokenAdmin) =>
     http()
-      .put('/api/campana-reactivacion')
+      .patch('/api/campana-reactivacion')
       .set(como(token))
       .send(configuracion(cambios));
   const ejecutar = () =>

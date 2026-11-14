@@ -89,6 +89,9 @@ function Menu({ perfil, ruta }: { perfil: PerfilUsuario; ruta: string }) {
           <Enlace href="/panel/periodos-no-laborables" actual={ruta}>
             Días no laborables
           </Enlace>
+          <Enlace href="/panel/campana-reactivacion" actual={ruta}>
+            Campaña de reactivación
+          </Enlace>
         </>
       )}
     </nav>

@@ -12,6 +12,11 @@ const REPORTES = [
     texto: "Cuánto se ganó con cada producto y categoría: ingresos, costo, ganancia y margen, en PDF o Excel.",
   },
   {
+    href: "/panel/reportes/campana-reactivacion",
+    titulo: "Efectividad de la campaña",
+    texto: "Cuántos clientes contactó la campaña de reactivación, cuántos volvieron a comprar y cuánto compraron.",
+  },
+  {
     href: "/panel/reportes/pedidos-capacidad",
     titulo: "Estado de pedidos y capacidad",
     texto: "Los pedidos de cada semana por estado y cuánto de la capacidad semanal ocupan, en PDF.",

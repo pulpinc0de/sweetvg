@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post } from '@nestjs/common';
 import { Roles } from '../../../../common/decorators/roles.decorator';
 import { NombreRol } from '../../../seguridad-acceso/empleados/entities/rol.entity';
 import { CampanaReactivacionService } from './campana-reactivacion.service';
@@ -25,7 +25,7 @@ export class CampanaReactivacionController {
     return this.campana.obtener();
   }
 
-  @Put()
+  @Patch()
   guardar(@Body() datos: GuardarCampanaDto): Promise<ConfiguracionGuardada> {
     return this.campana.guardar(datos);
   }

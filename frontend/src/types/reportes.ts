@@ -236,3 +236,39 @@ export interface ProductoDeReporte {
   nombre: string;
   categoriaId: string;
 }
+
+// ——— Reporte de Efectividad de Campaña de Reactivación ———
+
+export interface EfectividadCampana {
+  contactados: number;
+  reactivados: number;
+  noRespondieron: number;
+  enSeguimiento: number;
+  tasaReactivacion: number | null;
+  ventasAtribuidas: number;
+}
+
+export interface ReporteCampana {
+  filtros: { desde: string; hasta: string; ejecucion: string };
+  hayEjecuciones: boolean;
+  ejecuciones: { id: string; fechaEjecucion: string; umbralAplicadoDias: number }[];
+  diasSeguimiento: number;
+  resumen: EfectividadCampana;
+  porTipo: { tipo: string; etiqueta: string; efectividad: EfectividadCampana }[];
+  contactos: {
+    cliente: string;
+    tipoMensaje: string;
+    tipoMensajeEtiqueta: string;
+    fechaContacto: string;
+    estado: string;
+    estadoEtiqueta: string;
+    fechaReactivacion: string | null;
+    montoReactivacion: number | null;
+  }[];
+}
+
+export interface FiltrosReporteCampana {
+  desde: string;
+  hasta: string;
+  ejecucionId: string;
+}

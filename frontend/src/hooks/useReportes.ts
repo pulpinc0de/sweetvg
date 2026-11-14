@@ -6,6 +6,7 @@ import type {
   CategoriaDeReporte,
   DetalleSolicitudCotizacion,
   FiltrosHistorialCotizaciones,
+  FiltrosReporteCampana,
   FiltrosReporteCapacidad,
   FiltrosReporteRentabilidad,
   FiltrosReporteStock,
@@ -13,6 +14,7 @@ import type {
   HistorialCotizaciones,
   ProductoDeReporte,
   ProveedorDeReporte,
+  ReporteCampana,
   ReporteCapacidad,
   ReporteRentabilidad,
   ReporteStock,
@@ -57,6 +59,10 @@ export function useHistorialCotizaciones(filtros: FiltrosHistorialCotizaciones) 
 
 export function useReporteRentabilidad(filtros: FiltrosReporteRentabilidad) {
   return useQuery(consultarReporte<ReporteRentabilidad>("rentabilidad", { ...filtros }));
+}
+
+export function useReporteCampana(filtros: FiltrosReporteCampana) {
+  return useQuery(consultarReporte<ReporteCampana>("campana-reactivacion", { ...filtros }));
 }
 
 export function useProductosDeReporte() {

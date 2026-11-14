@@ -19,7 +19,6 @@ export interface OpcionesDeSolicitud {
   })[];
   cubiertas: (OpcionDeLista & { precioPorKilo: number | null })[];
   formas: OpcionDeLista[];
-  tamanos: OpcionDeLista[];
   /** Los pesos que se pueden elegir para un piso, en kilos. */
   pesosPorPiso: number[];
   sabores: OpcionDeLista[];
@@ -84,7 +83,6 @@ export interface ImagenSubida {
 export interface PisoDeSolicitud {
   numeroPiso: number;
   forma: string;
-  tamano: string;
   pesoKg: number;
   porciones: number;
   sabor: string;
@@ -124,7 +122,6 @@ export interface BorradorDeReenvio {
   pisos: {
     forma: string;
     formaPersonalizada: string;
-    tamano: string;
     pesoKg: number | null;
     sabor: string;
     saborPersonalizado: string;
@@ -146,7 +143,6 @@ export interface BorradorDeReenvio {
 export interface DatosDePiso {
   forma: string;
   formaPersonalizada?: string;
-  tamano: string;
   pesoKg: number | null;
   sabor: string;
   saborPersonalizado?: string;

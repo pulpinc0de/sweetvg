@@ -66,7 +66,6 @@ export interface FiltrosDeAgenda extends FiltrosDeFecha {
 export interface PisoDelPedido {
   numeroPiso: number;
   forma: string;
-  tamano: string;
   pesoKg: number;
   porciones: number;
   sabor: string;

@@ -8,7 +8,6 @@ import type { OpcionDeLista } from "@/types/solicitudes";
 export interface BorradorDePiso {
   forma: string;
   formaPersonalizada: string;
-  tamano: string;
   pesoKg: string;
   sabor: string;
   saborPersonalizado: string;
@@ -19,7 +18,6 @@ export interface BorradorDePiso {
 export const PISO_VACIO: BorradorDePiso = {
   forma: "",
   formaPersonalizada: "",
-  tamano: "",
   pesoKg: "",
   sabor: "",
   saborPersonalizado: "",
@@ -31,7 +29,6 @@ interface Props {
   numero: number;
   piso: BorradorDePiso;
   formas: OpcionDeLista[];
-  tamanos: OpcionDeLista[];
   /** Los pesos que se pueden elegir, en kilos (los define el servidor). */
   pesos: number[];
   sabores: OpcionDeLista[];
@@ -46,12 +43,11 @@ interface Props {
   alQuitar: () => void;
 }
 
-/** Un piso de la torta: forma, tamaño, peso, sabor y relleno. "Otro" pide describirlo con palabras. */
+/** Un piso de la torta: forma, peso, sabor y relleno. "Otro" pide describirlo con palabras. */
 export function PisoDeTorta({
   numero,
   piso,
   formas,
-  tamanos,
   pesos,
   sabores,
   rellenos,
@@ -96,20 +92,6 @@ export function PisoDeTorta({
             onChange={(e) => alCambiar({ formaPersonalizada: e.target.value })}
           />
         )}
-        <CampoSeleccion
-          etiqueta="Tamaño"
-          required
-          value={piso.tamano}
-          error={errores.tamano}
-          onChange={(e) => alCambiar({ tamano: e.target.value })}
-        >
-          <option value="">Elegí un tamaño</option>
-          {tamanos.map((tamano) => (
-            <option key={tamano.valor} value={tamano.valor}>
-              {tamano.etiqueta}
-            </option>
-          ))}
-        </CampoSeleccion>
         <CampoSeleccion
           etiqueta="Peso estimado"
           required

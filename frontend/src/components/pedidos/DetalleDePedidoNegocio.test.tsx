@@ -29,8 +29,8 @@ const detalle = (cambios = {}) => ({
     pesoTotalKg: 3.5,
     porcionesTotales: 35,
     pisos: [
-      { numeroPiso: 1, forma: "Redonda", tamano: "Grande", pesoKg: 2.5, porciones: 25, sabor: "Chocolate", relleno: "Dulce de leche" },
-      { numeroPiso: 2, forma: "Castillo", tamano: "Pequeño", pesoKg: 1, porciones: 10, sabor: "Vainilla", relleno: "Mousse de maracuyá" },
+      { numeroPiso: 1, forma: "Redonda", pesoKg: 2.5, porciones: 25, sabor: "Chocolate", relleno: "Dulce de leche" },
+      { numeroPiso: 2, forma: "Castillo", pesoKg: 1, porciones: 10, sabor: "Vainilla", relleno: "Mousse de maracuyá" },
     ],
     estimacion: {
       costoDiseno: 3000,
@@ -119,7 +119,7 @@ describe("DetalleDePedidoNegocio", () => {
 
     const torta = bloque("Torta");
     expect(within(torta).getByText("Crema")).toBeInTheDocument();
-    expect(within(torta).getByText("Castillo · Pequeño")).toBeInTheDocument();
+    expect(within(torta).getByText("Castillo")).toBeInTheDocument();
     expect(within(torta).getByText("Vainilla · Mousse de maracuyá")).toBeInTheDocument();
     expect(within(torta).getByText("3.5 kg")).toBeInTheDocument();
     expect(within(torta).getByText("Flores de azúcar")).toBeInTheDocument();

@@ -40,7 +40,6 @@ function aDatosDePiso(piso: BorradorDePiso): DatosDePiso {
   return {
     forma: piso.forma,
     ...(piso.forma === "Otra" ? { formaPersonalizada: piso.formaPersonalizada } : {}),
-    tamano: piso.tamano,
     pesoKg: aNumero(piso.pesoKg) ?? null,
     sabor: piso.sabor,
     ...(piso.sabor === "Otro" ? { saborPersonalizado: piso.saborPersonalizado } : {}),
@@ -260,7 +259,6 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
                 numero={indice + 1}
                 piso={piso}
                 formas={opciones.formas}
-                tamanos={opciones.tamanos}
                 pesos={opciones.pesosPorPiso}
                 sabores={opciones.sabores}
                 rellenos={opciones.rellenos}

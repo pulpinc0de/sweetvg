@@ -23,11 +23,6 @@ const opciones = {
     { valor: "Redonda", etiqueta: "Redonda" },
     { valor: "Otra", etiqueta: "Otra" },
   ],
-  tamanos: [
-    { valor: "Pequeno", etiqueta: "Pequeño" },
-    { valor: "Mediano", etiqueta: "Mediano" },
-    { valor: "Grande", etiqueta: "Grande" },
-  ],
   pesosPorPiso: [1, 1.5, 2, 2.5, 3],
   sabores: [
     { valor: "Chocolate", etiqueta: "Chocolate" },
@@ -191,19 +186,14 @@ describe("FormularioSolicitud", () => {
     expect(agregar).toBeEnabled();
   });
 
-  it("el tamaño y el peso se eligen de listas que informa el servidor", async () => {
+  it("el peso se elige de la lista que informa el servidor, y no se pide tamaño", async () => {
     simularServidor();
     renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
     await screen.findByRole("group", { name: "Piso 1" });
 
-    const tamano = screen.getByLabelText(/^Tamaño/);
+    expect(screen.queryByLabelText(/^Tamaño/)).not.toBeInTheDocument();
     const peso = screen.getByLabelText(/^Peso estimado/);
 
-    expect(
-      within(tamano)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["Elegí un tamaño", "Pequeño", "Mediano", "Grande"]);
     expect(
       within(peso)
         .getAllByRole("option")
@@ -334,7 +324,6 @@ describe("FormularioSolicitud", () => {
 
       await userEvent.click(screen.getByRole("radio", { name: /Crema/ }));
       await userEvent.selectOptions(screen.getByLabelText(/^Forma/), "Redonda");
-      await userEvent.selectOptions(screen.getByLabelText(/^Tamaño/), "Mediano");
       await userEvent.selectOptions(screen.getByLabelText(/^Peso estimado/), "2.5");
       await userEvent.selectOptions(screen.getByLabelText(/^Sabor de la masa/), "Chocolate");
       await userEvent.selectOptions(screen.getByLabelText(/^Relleno/), "DulceDeLeche");
@@ -349,7 +338,6 @@ describe("FormularioSolicitud", () => {
         pisos: [
           {
             forma: "Redonda",
-            tamano: "Mediano",
             pesoKg: 2.5,
             sabor: "Chocolate",
             relleno: "DulceDeLeche",

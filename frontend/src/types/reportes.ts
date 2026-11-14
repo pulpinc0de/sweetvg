@@ -68,3 +68,112 @@ export interface CategoriaDeReporte {
   id: string;
   nombre: string;
 }
+
+// ——— Reporte de Estado de Pedidos y Capacidad ———
+
+export type NivelCapacidad = "Normal" | "Alerta" | "Excedida" | "NoConfigurada";
+
+export type EstadoActivoDelReporte = "PendienteDeSena" | "Senado" | "EnProduccion" | "ListoParaEntrega";
+
+export interface ReporteCapacidad {
+  semana: { desde: string; hasta: string; esLaActual: boolean };
+  filtros: { estado: string; cliente: string; incluirTerminados: boolean };
+  capacidad: {
+    pedidos: number;
+    capacidadMaxima: number | null;
+    porcentaje: number | null;
+    porcentajeAlerta: number;
+    nivel: NivelCapacidad;
+    mensaje: string;
+  };
+  pedidos: {
+    id: string;
+    numero: number;
+    cliente: string;
+    fechaEntrega: string;
+    estado: string;
+    estadoEtiqueta: string;
+    descripcion: string;
+    montoTotal: number;
+  }[];
+  totales: { cantidad: number; montoTotal: number };
+}
+
+/** Vacío = sin filtro. `semana` es cualquier día de la semana (vacía = la actual). */
+export interface FiltrosReporteCapacidad {
+  semana: string;
+  estado: "" | EstadoActivoDelReporte;
+  clienteId: string;
+  incluirTerminados: boolean;
+}
+
+// ——— Reporte de Stock de Insumos e Historial de Solicitudes de Cotización ———
+
+export type EstadoStockReporte = "Normal" | "Critico" | "Agotado";
+
+export interface InsumoDelReporte {
+  id: string;
+  nombre: string;
+  unidad: string;
+  stockActual: number;
+  stockMinimo: number | null;
+  stockMaximo: number | null;
+  proveedor: string | null;
+  estado: EstadoStockReporte;
+  estadoEtiqueta: string;
+}
+
+export interface ReporteStock {
+  filtros: { estado: string; proveedor: string };
+  hayInsumos: boolean;
+  resumen: { total: number; normal: number; critico: number; agotado: number };
+  insumos: InsumoDelReporte[];
+}
+
+export interface FiltrosReporteStock {
+  estado: "" | EstadoStockReporte;
+  proveedorId: string;
+}
+
+export type EstadoSolicitudCotizacion = "Enviada" | "ErrorEnvio";
+
+export interface SolicitudDelHistorial {
+  id: string;
+  numero: number;
+  fechaEnvio: string;
+  proveedor: string;
+  insumos: string[];
+  estado: EstadoSolicitudCotizacion;
+  estadoEtiqueta: string;
+}
+
+export interface HistorialCotizaciones {
+  filtros: { proveedor: string; desde: string | null; hasta: string | null; estado: string };
+  haySolicitudes: boolean;
+  solicitudes: SolicitudDelHistorial[];
+}
+
+export interface FiltrosHistorialCotizaciones {
+  proveedorId: string;
+  desde: string;
+  hasta: string;
+  estado: "" | EstadoSolicitudCotizacion;
+}
+
+export interface DetalleSolicitudCotizacion {
+  id: string;
+  numero: number;
+  fechaEnvio: string;
+  proveedor: { nombre: string; contacto: string | null; telefono: string | null };
+  emailDestino: string;
+  estado: EstadoSolicitudCotizacion;
+  estadoEtiqueta: string;
+  items: { insumo: string; cantidad: number; unidad: string }[];
+  urlPdf: string | null;
+}
+
+export interface ProveedorDeReporte {
+  id: string;
+  nombre: string;
+  activo: boolean;
+}

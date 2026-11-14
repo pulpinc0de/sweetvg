@@ -6,6 +6,16 @@ const REPORTES = [
     titulo: "Ventas por período",
     texto: "Total recaudado, ticket promedio, canales, los más vendidos y el detalle, en PDF o Excel.",
   },
+  {
+    href: "/panel/reportes/pedidos-capacidad",
+    titulo: "Estado de pedidos y capacidad",
+    texto: "Los pedidos de cada semana por estado y cuánto de la capacidad semanal ocupan, en PDF.",
+  },
+  {
+    href: "/panel/reportes/stock-cotizaciones",
+    titulo: "Stock de insumos y cotizaciones",
+    texto: "El stock actual de cada insumo y las solicitudes de cotización enviadas, en PDF o Excel.",
+  },
 ];
 
 /** La sección Reportes del panel: un acceso por reporte. */

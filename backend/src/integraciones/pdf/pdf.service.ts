@@ -35,7 +35,8 @@ export interface DatosPdfSolicitudCotizacion {
 /** Un renglón del detalle de un reporte con corte de control. */
 export interface FilaPdfDetalle {
   columnas: string[];
-  monto: number;
+  /** Sin monto en los reportes que no manejan importes (por ejemplo, el de stock). */
+  monto?: number;
 }
 
 /** Un nivel de corte: su título, sus filas o subgrupos, y el subtotal que lo cierra. */
@@ -44,7 +45,7 @@ export interface GrupoPdf {
   filas?: FilaPdfDetalle[];
   subgrupos?: GrupoPdf[];
   /** Por ejemplo, "Subtotal del día: 2 ventas". */
-  subtotal: { texto: string; monto: number };
+  subtotal: { texto: string; monto?: number };
 }
 
 /** Un reporte con encabezado, indicadores, secciones y detalle con corte de control. */
@@ -57,8 +58,15 @@ export interface DatosPdfReporte {
   secciones: { titulo: string; filas: { etiqueta: string; valor: string }[] }[];
   /** Títulos de las columnas del detalle (sin la del monto, que va siempre a la derecha). */
   columnasDetalle: string[];
+  /**
+   * Ancho de cada columna del detalle, en proporción del ancho útil. Por defecto, cuatro columnas
+   * que dejan lugar al monto.
+   */
+  proporcionesDetalle?: number[];
+  /** Si el detalle lleva la columna del monto. Por defecto, sí. */
+  conMonto?: boolean;
   detalle: GrupoPdf[];
-  totalGeneral: { texto: string; monto: number };
+  totalGeneral: { texto: string; monto?: number };
   /** Se muestra si no hay detalle. */
   sinDatos: string;
 }
@@ -202,7 +210,8 @@ export class PdfService {
         for (const f of seccion.filas) filaDeTexto(doc, f.etiqueta, f.valor);
       }
 
-      doc.addPage();
+      // El detalle empieza en una hoja nueva solo si antes hubo tablas de resumen.
+      if (datos.secciones.length > 0) doc.addPage();
       titulo(doc, 'Detalle');
       if (datos.detalle.length === 0) {
         doc
@@ -212,8 +221,12 @@ export class PdfService {
           .text(datos.sinDatos);
         return;
       }
-      encabezadoDetalle(doc, datos.columnasDetalle);
-      for (const grupo of datos.detalle) dibujarGrupo(doc, grupo, 0);
+      const tabla: TablaDetalle = {
+        proporciones: datos.proporcionesDetalle ?? PROPORCIONES_DETALLE,
+        conMonto: datos.conMonto ?? true,
+      };
+      encabezadoDetalle(doc, datos.columnasDetalle, tabla);
+      for (const grupo of datos.detalle) dibujarGrupo(doc, grupo, 0, tabla);
       asegurarEspacio(doc, 40);
       linea(doc);
       fila(doc, datos.totalGeneral.texto, datos.totalGeneral.monto, true);
@@ -251,7 +264,7 @@ function titulo(doc: PDFKit.PDFDocument, texto: string): void {
 function fila(
   doc: PDFKit.PDFDocument,
   etiqueta: string,
-  monto: number,
+  monto: number | undefined,
   destacada = false,
 ): void {
   const y = doc.y;
@@ -260,9 +273,16 @@ function fila(
     .font(destacada ? 'Helvetica-Bold' : 'Helvetica')
     .fontSize(destacada ? 12 : 11)
     .fillColor(COLOR_TEXTO)
-    .text(etiqueta, MARGEN, y, { width: ancho * 0.65 })
-    .text(formatearMonto(monto), MARGEN, y, { width: ancho, align: 'right' })
-    .moveDown(0.2);
+    .text(etiqueta, MARGEN, y, {
+      width: monto === undefined ? ancho : ancho * 0.65,
+    });
+  if (monto !== undefined) {
+    doc.text(formatearMonto(monto), MARGEN, y, {
+      width: ancho,
+      align: 'right',
+    });
+  }
+  doc.moveDown(0.2);
 }
 
 function linea(doc: PDFKit.PDFDocument): void {
@@ -274,8 +294,14 @@ function linea(doc: PDFKit.PDFDocument): void {
     .moveDown(0.3);
 }
 
-/** Ancho de cada columna del detalle, en proporción del ancho útil (la última es el monto). */
+/** Ancho de cada columna del detalle, en proporción del ancho útil (lo que sobra es del monto). */
 const PROPORCIONES_DETALLE = [0.2, 0.1, 0.3, 0.2];
+
+/** Cómo se reparten las columnas del detalle de un reporte. */
+interface TablaDetalle {
+  proporciones: number[];
+  conMonto: boolean;
+}
 
 function asegurarEspacio(doc: PDFKit.PDFDocument, alto: number): void {
   if (doc.y + alto > doc.page.height - MARGEN) doc.addPage();
@@ -298,30 +324,38 @@ function filaDeTexto(
     .moveDown(0.2);
 }
 
-function columnasDelDetalle(doc: PDFKit.PDFDocument) {
+function columnasDelDetalle(doc: PDFKit.PDFDocument, tabla: TablaDetalle) {
   const ancho = doc.page.width - MARGEN * 2;
   let x = MARGEN;
-  return PROPORCIONES_DETALLE.map((proporcion) => {
+  return tabla.proporciones.map((proporcion) => {
     const columna = { x, ancho: ancho * proporcion };
     x += columna.ancho;
     return columna;
   });
 }
 
-function encabezadoDetalle(doc: PDFKit.PDFDocument, titulos: string[]): void {
+function encabezadoDetalle(
+  doc: PDFKit.PDFDocument,
+  titulos: string[],
+  tabla: TablaDetalle,
+): void {
   const y = doc.y;
   const ancho = doc.page.width - MARGEN * 2;
   doc.font('Helvetica-Bold').fontSize(9).fillColor(COLOR_SUAVE);
-  columnasDelDetalle(doc).forEach((columna, i) => {
+  columnasDelDetalle(doc, tabla).forEach((columna, i) => {
     doc.text(titulos[i] ?? '', columna.x, y, { width: columna.ancho - 4 });
   });
-  doc.text('Monto', MARGEN, y, { width: ancho, align: 'right' }).moveDown(0.4);
+  if (tabla.conMonto) {
+    doc.text('Monto', MARGEN, y, { width: ancho, align: 'right' });
+  }
+  doc.moveDown(0.4);
 }
 
 function dibujarGrupo(
   doc: PDFKit.PDFDocument,
   grupo: GrupoPdf,
   nivel: number,
+  tabla: TablaDetalle,
 ): void {
   asegurarEspacio(doc, 40);
   doc
@@ -337,34 +371,40 @@ function dibujarGrupo(
     asegurarEspacio(doc, 16);
     const y = doc.y;
     doc.font('Helvetica').fontSize(9).fillColor(COLOR_TEXTO);
-    columnasDelDetalle(doc).forEach((columna, i) => {
+    columnasDelDetalle(doc, tabla).forEach((columna, i) => {
       doc.text(f.columnas[i] ?? '', columna.x, y, {
         width: columna.ancho - 4,
         lineBreak: false,
         ellipsis: true,
       });
     });
-    doc
-      .text(formatearMonto(f.monto), MARGEN, y, {
+    if (f.monto !== undefined) {
+      doc.text(formatearMonto(f.monto), MARGEN, y, {
         width: ancho,
         align: 'right',
-      })
-      .moveDown(0.15);
+      });
+    }
+    doc.moveDown(0.15);
   }
   for (const subgrupo of grupo.subgrupos ?? []) {
-    dibujarGrupo(doc, subgrupo, nivel + 1);
+    dibujarGrupo(doc, subgrupo, nivel + 1, tabla);
   }
 
   asegurarEspacio(doc, 18);
   const y = doc.y;
+  const { texto, monto } = grupo.subtotal;
   doc
     .font('Helvetica-Bold')
     .fontSize(nivel === 0 ? 10 : 9)
     .fillColor(nivel === 0 ? COLOR_TEXTO : COLOR_SUAVE)
-    .text(grupo.subtotal.texto, MARGEN + nivel * 12, y, { width: ancho * 0.7 })
-    .text(formatearMonto(grupo.subtotal.monto), MARGEN, y, {
+    .text(texto, MARGEN + nivel * 12, y, {
+      width: monto === undefined ? ancho : ancho * 0.7,
+    });
+  if (monto !== undefined) {
+    doc.text(formatearMonto(monto), MARGEN, y, {
       width: ancho,
       align: 'right',
-    })
-    .moveDown(0.3);
+    });
+  }
+  doc.moveDown(0.3);
 }

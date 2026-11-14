@@ -40,23 +40,14 @@ import {
   type RenglonVendido,
   type TransaccionVendida,
 } from './reporte-ventas.calculos';
+import { fechaCorta, horaCorta, plural } from './reportes.formato';
 
 /** Un período de hasta un año: más largo, el reporte deja de ser útil y se vuelve pesado. */
 const MAXIMO_DIAS = 366;
 export const SIN_REGISTROS = 'Sin registros para el período seleccionado.';
 
-const fechaCorta = (fecha: string) => fecha.split('-').reverse().join('/');
-const horaCorta = (fecha: Date) =>
-  new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'America/Argentina/Buenos_Aires',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(fecha);
 const nombreDe = (persona?: { nombre: string; apellido: string } | null) =>
   persona ? `${persona.nombre} ${persona.apellido}` : 'Consumidor final';
-const plural = (cantidad: number, singular: string, varios: string) =>
-  `${cantidad} ${cantidad === 1 ? singular : varios}`;
 
 /** Reporte de Ventas por Período (UC-63): consulta, PDF con corte de control y Excel. */
 @Injectable()

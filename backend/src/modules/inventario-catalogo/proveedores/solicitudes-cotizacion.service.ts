@@ -16,6 +16,14 @@ export interface NuevaSolicitudCotizacion {
   items: { insumo: Insumo; cantidadSolicitada: number }[];
 }
 
+export interface FiltrosSolicitudesCotizacion {
+  proveedorId?: string;
+  /** Instantes: desde el comienzo del primer día hasta el final del último. */
+  desde?: Date;
+  hasta?: Date;
+  estado?: EstadoSolicitudCotizacion;
+}
+
 /** Acceso a los datos de las solicitudes de cotización. Las genera la automatización MI-02. */
 @Injectable()
 export class SolicitudesCotizacionService {
@@ -45,6 +53,63 @@ export class SolicitudesCotizacionService {
         ),
       }),
     );
+  }
+
+  /**
+   * Para el historial del reporte: las solicitudes que cumplen los filtros, con su proveedor y sus
+   * insumos, de la más nueva a la más vieja.
+   */
+  listar(
+    filtros: FiltrosSolicitudesCotizacion,
+  ): Promise<SolicitudCotizacion[]> {
+    const consulta = this.solicitudes
+      .createQueryBuilder('solicitud')
+      .innerJoinAndSelect('solicitud.proveedor', 'proveedor')
+      .innerJoinAndSelect('solicitud.detalles', 'detalle')
+      .innerJoinAndSelect('detalle.insumo', 'insumo')
+      .innerJoinAndSelect('insumo.unidadMedida', 'unidad');
+    if (filtros.proveedorId) {
+      consulta.andWhere('proveedor.id = :proveedorId', {
+        proveedorId: filtros.proveedorId,
+      });
+    }
+    if (filtros.desde) {
+      consulta.andWhere('solicitud.fechaEnvio >= :desde', {
+        desde: filtros.desde,
+      });
+    }
+    if (filtros.hasta) {
+      consulta.andWhere('solicitud.fechaEnvio <= :hasta', {
+        hasta: filtros.hasta,
+      });
+    }
+    if (filtros.estado) {
+      consulta.andWhere('solicitud.estado = :estado', {
+        estado: filtros.estado,
+      });
+    }
+    return consulta
+      .orderBy('solicitud.fechaEnvio', 'DESC')
+      .addOrderBy('solicitud.numeroSdc', 'DESC')
+      .addOrderBy('insumo.nombre', 'ASC')
+      .getMany();
+  }
+
+  /** Si el sistema generó alguna vez una solicitud de cotización. */
+  async hayAlguna(): Promise<boolean> {
+    return (await this.solicitudes.count({ take: 1 })) > 0;
+  }
+
+  /** Una solicitud con su proveedor y sus insumos (con la unidad de cada uno). */
+  buscarCompleta(id: string): Promise<SolicitudCotizacion | null> {
+    return this.solicitudes.findOne({
+      where: { id },
+      relations: {
+        proveedor: true,
+        detalles: { insumo: { unidadMedida: true } },
+      },
+      order: { detalles: { insumo: { nombre: 'ASC' } } },
+    });
   }
 
   async actualizar(

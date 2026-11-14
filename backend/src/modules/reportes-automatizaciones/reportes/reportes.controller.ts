@@ -1,13 +1,46 @@
-import { Controller, Get, Query, StreamableFile } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  StreamableFile,
+} from '@nestjs/common';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { ProductosService } from '../../inventario-catalogo/productos/productos.service';
 import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
+import { ConsultarReporteCapacidadDto } from './dto/consultar-reporte-capacidad.dto';
+import {
+  ConsultarHistorialCotizacionesDto,
+  ConsultarReporteStockDto,
+} from './dto/consultar-reporte-stock.dto';
 import { ConsultarReporteVentasDto } from './dto/consultar-reporte-ventas.dto';
+import type { ReporteCapacidad } from './dto/respuesta-reporte-capacidad.dto';
+import type {
+  DetalleSolicitudCotizacion,
+  HistorialCotizaciones,
+  OpcionProveedor,
+  ReporteStock,
+} from './dto/respuesta-reporte-stock.dto';
 import type { ReporteVentas } from './dto/respuesta-reporte-ventas.dto';
+import { ReporteCapacidadService } from './reporte-capacidad.service';
+import { ReporteStockService } from './reporte-stock.service';
 import { ReporteVentasService } from './reporte-ventas.service';
 
+const TIPO_PDF = 'application/pdf';
 const TIPO_EXCEL =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** Un archivo para descargar con su nombre. */
+function descarga(
+  { archivo, nombre }: { archivo: Buffer; nombre: string },
+  type: string,
+): StreamableFile {
+  return new StreamableFile(archivo, {
+    type,
+    disposition: `attachment; filename="${nombre}"`,
+  });
+}
 
 /** Reportes del negocio: solo el Administrador. */
 @Controller('reportes')
@@ -15,6 +48,8 @@ const TIPO_EXCEL =
 export class ReportesController {
   constructor(
     private readonly ventas: ReporteVentasService,
+    private readonly capacidad: ReporteCapacidadService,
+    private readonly stockYCotizaciones: ReporteStockService,
     private readonly productos: ProductosService,
   ) {}
 
@@ -54,5 +89,86 @@ export class ReportesController {
       type: TIPO_EXCEL,
       disposition: `attachment; filename="${nombre}"`,
     });
+  }
+
+  @Get('pedidos-capacidad')
+  reporteCapacidad(
+    @Query() filtros: ConsultarReporteCapacidadDto,
+  ): Promise<ReporteCapacidad> {
+    return this.capacidad.generar(filtros);
+  }
+
+  @Get('pedidos-capacidad/pdf')
+  async capacidadPdf(
+    @Query() filtros: ConsultarReporteCapacidadDto,
+  ): Promise<StreamableFile> {
+    return descarga(await this.capacidad.pdfDelReporte(filtros), TIPO_PDF);
+  }
+
+  /** Los proveedores, para los filtros del reporte de stock y del historial. */
+  @Get('proveedores')
+  proveedores(): Promise<OpcionProveedor[]> {
+    return this.stockYCotizaciones.opcionesDeProveedor();
+  }
+
+  @Get('stock-insumos')
+  reporteStock(
+    @Query() filtros: ConsultarReporteStockDto,
+  ): Promise<ReporteStock> {
+    return this.stockYCotizaciones.stock(filtros);
+  }
+
+  @Get('stock-insumos/pdf')
+  async stockPdf(
+    @Query() filtros: ConsultarReporteStockDto,
+  ): Promise<StreamableFile> {
+    return descarga(
+      await this.stockYCotizaciones.pdfDelStock(filtros),
+      TIPO_PDF,
+    );
+  }
+
+  @Get('stock-insumos/excel')
+  async stockExcel(
+    @Query() filtros: ConsultarReporteStockDto,
+  ): Promise<StreamableFile> {
+    return descarga(
+      await this.stockYCotizaciones.excelDelStock(filtros),
+      TIPO_EXCEL,
+    );
+  }
+
+  @Get('solicitudes-cotizacion')
+  historialCotizaciones(
+    @Query() filtros: ConsultarHistorialCotizacionesDto,
+  ): Promise<HistorialCotizaciones> {
+    return this.stockYCotizaciones.historial(filtros);
+  }
+
+  @Get('solicitudes-cotizacion/pdf')
+  async historialPdf(
+    @Query() filtros: ConsultarHistorialCotizacionesDto,
+  ): Promise<StreamableFile> {
+    return descarga(
+      await this.stockYCotizaciones.pdfDelHistorial(filtros),
+      TIPO_PDF,
+    );
+  }
+
+  @Get('solicitudes-cotizacion/excel')
+  async historialExcel(
+    @Query() filtros: ConsultarHistorialCotizacionesDto,
+  ): Promise<StreamableFile> {
+    return descarga(
+      await this.stockYCotizaciones.excelDelHistorial(filtros),
+      TIPO_EXCEL,
+    );
+  }
+
+  @Get('solicitudes-cotizacion/:id')
+  detalleCotizacion(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<DetalleSolicitudCotizacion> {
+    return this.stockYCotizaciones.detalle(id);
   }
 }

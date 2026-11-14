@@ -92,6 +92,9 @@ function Menu({ perfil, ruta }: { perfil: PerfilUsuario; ruta: string }) {
           <Enlace href="/panel/campana-reactivacion" actual={ruta}>
             Campaña de reactivación
           </Enlace>
+          <Enlace href="/panel/auditoria" actual={ruta}>
+            Auditoría
+          </Enlace>
         </>
       )}
     </nav>

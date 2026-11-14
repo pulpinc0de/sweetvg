@@ -1053,7 +1053,7 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
         .set(como(tokenAdmin))
         .expect(200);
 
-      expect(body).toHaveLength(15);
+      expect(body).toHaveLength(18);
       expect(
         body.find((p: { clave: string }) => p.clave === 'horasTrabajoPorDia'),
       ).toMatchObject({
@@ -1077,6 +1077,33 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
       for (const parametro of body) {
         expect(parametro.descripcion.length).toBeGreaterThan(10);
       }
+    });
+
+    it('los plazos de cancelación: la torta en horas (1 a 168) y las mesas dulces en días (1 a 60)', async () => {
+      const { body } = await http()
+        .get('/api/configuracion')
+        .set(como(tokenAdmin))
+        .expect(200);
+      expect(valoresDe(body)).toMatchObject({
+        plazoCancelacionTortaHoras: 24,
+        plazoCancelacionMesaDulceDias: 4,
+        plazoCancelacionTortaMesaDulceDias: 7,
+      });
+
+      const rechazo = await http()
+        .patch('/api/configuracion')
+        .set(como(tokenAdmin))
+        .send({
+          plazoCancelacionTortaHoras: 0,
+          plazoCancelacionMesaDulceDias: 61,
+          plazoCancelacionTortaMesaDulceDias: 2.5,
+        })
+        .expect(400);
+      expect(rechazo.body.errores).toMatchObject({
+        plazoCancelacionTortaHoras: ['Ingresá un valor entre 1 y 168.'],
+        plazoCancelacionMesaDulceDias: ['Ingresá un valor entre 1 y 60.'],
+        plazoCancelacionTortaMesaDulceDias: ['Ingresá un número entero.'],
+      });
     });
 
     it('cambia varios parámetros a la vez y deja los demás como estaban', async () => {

@@ -1,4 +1,5 @@
 import { sumarMontos } from '../../../common/utils/dinero';
+import type { ConfiguracionSistema } from '../../reportes-automatizaciones/configuracion/entities/configuracion-sistema.entity';
 import {
   EstadoPago,
   type Pago,
@@ -7,25 +8,50 @@ import { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedido-onl
 import type { Pedido } from './entities/pedido.entity';
 
 const MS_POR_HORA = 3_600_000;
+const HORAS_POR_DIA = 24;
+
+type PlazosDeCancelacion = Pick<
+  ConfiguracionSistema,
+  | 'plazoCancelacionTortaHoras'
+  | 'plazoCancelacionMesaDulceDias'
+  | 'plazoCancelacionTortaMesaDulceDias'
+>;
 
 /**
- * Cuánto tiempo, desde que se acredita la seña, se puede cancelar un pedido que todavía no entró
- * en producción: 24 horas (solo torta), 4 días (solo mesa dulce) o 7 días (torta con mesa dulce).
+ * Cuántas horas, desde que se acredita la seña, se puede cancelar un pedido de este tipo según
+ * los parámetros vigentes. Se guarda en el pedido al crearlo, así un cambio posterior del
+ * parámetro no altera el plazo que el cliente ya conoce.
  */
-const HORAS_PARA_CANCELAR: Record<TipoPedido, number> = {
-  [TipoPedido.Torta]: 24,
-  [TipoPedido.MesaDulce]: 4 * 24,
-  [TipoPedido.TortaConMesaDulce]: 7 * 24,
-};
+export function plazoCancelacionHorasDe(
+  tipo: TipoPedido,
+  config: PlazosDeCancelacion,
+): number {
+  switch (tipo) {
+    case TipoPedido.Torta:
+      return config.plazoCancelacionTortaHoras;
+    case TipoPedido.MesaDulce:
+      return config.plazoCancelacionMesaDulceDias * HORAS_POR_DIA;
+    default:
+      return config.plazoCancelacionTortaMesaDulceDias * HORAS_POR_DIA;
+  }
+}
+
+/** El plazo en palabras: en días si son días enteros (más de uno), si no en horas. */
+export function textoDePlazo(horas: number): string {
+  if (horas > HORAS_POR_DIA && horas % HORAS_POR_DIA === 0) {
+    return `${horas / HORAS_POR_DIA} días`;
+  }
+  return horas === 1 ? '1 hora' : `${horas} horas`;
+}
 
 /** Hasta cuándo se puede cancelar el pedido; nulo mientras no se acreditó la seña. */
 export function calcularFechaLimiteCancelacion(
-  tipo: TipoPedido,
+  plazoCancelacionHoras: number,
   fechaAcreditacionSena: Date | null,
 ): Date | null {
   if (!fechaAcreditacionSena) return null;
   return new Date(
-    fechaAcreditacionSena.getTime() + HORAS_PARA_CANCELAR[tipo] * MS_POR_HORA,
+    fechaAcreditacionSena.getTime() + plazoCancelacionHoras * MS_POR_HORA,
   );
 }
 

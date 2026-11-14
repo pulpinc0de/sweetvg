@@ -1,5 +1,4 @@
 import { NombreEstadoPedido } from './entities/estado-pedido.entity';
-import type { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
 import { calcularFechaLimiteCancelacion } from './pedidos.calculos';
 
 /** Los datos de un pedido que el personal puede cambiar (lo que hace al precio, nunca). */
@@ -54,7 +53,7 @@ export function motivoParaNoModificar(
 export function motivoParaNoCancelar(
   pedido: {
     estado: NombreEstadoPedido;
-    tipoPedido: TipoPedido;
+    plazoCancelacionHoras: number;
     fechaAcreditacionSena: Date | null;
   },
   ahora: Date,
@@ -62,7 +61,7 @@ export function motivoParaNoCancelar(
   switch (pedido.estado) {
     case NombreEstadoPedido.Senado: {
       const limite = calcularFechaLimiteCancelacion(
-        pedido.tipoPedido,
+        pedido.plazoCancelacionHoras,
         pedido.fechaAcreditacionSena,
       );
       return limite && ahora < limite

@@ -20,6 +20,7 @@ import { ConfiguracionService } from '../../reportes-automatizaciones/configurac
 import type { ConfiguracionSistema } from '../../reportes-automatizaciones/configuracion/entities/configuracion-sistema.entity';
 import { UsuariosService } from '../../seguridad-acceso/empleados/usuarios.service';
 import { FormaTorta } from '../pedidos/entities/piso-torta.entity';
+import { plazoCancelacionHorasDe } from '../pedidos/pedidos.calculos';
 import { PedidosService } from '../pedidos/pedidos.service';
 import { ConfirmarSolicitudDto } from './dto/confirmar-solicitud.dto';
 import type { EstimarCostoDto } from './dto/estimar-costo.dto';
@@ -277,6 +278,10 @@ export class GestionSolicitudesService {
         montoTotal: presupuesto.total,
         montoSena: presupuesto.sena,
         porcentajeSena: config.porcentajeSenaDefecto,
+        plazoCancelacionHoras: plazoCancelacionHorasDe(
+          solicitud.tipoPedido,
+          config,
+        ),
         fechaLimiteSena: new Date(
           ahora.getTime() + config.plazoPagoSenaHoras * 60 * MS_POR_MINUTO,
         ),

@@ -92,7 +92,7 @@ export class ConfirmacionDeSenaService {
     );
     const persona = pedido.cliente.persona;
     const fechaLimiteCancelacion = calcularFechaLimiteCancelacion(
-      pedido.tipoPedido,
+      pedido.plazoCancelacionHoras,
       ahora,
     ) as Date;
     return {

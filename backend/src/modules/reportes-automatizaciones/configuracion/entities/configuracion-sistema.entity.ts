@@ -56,6 +56,16 @@ export class ConfiguracionSistema {
   @Column({ ...NUMERICO_PORCENTAJE, default: 50 })
   porcentajeSenaDefecto!: number;
 
+  /** Plazos para cancelar un pedido señado, contados desde que se acredita la seña. */
+  @Column({ type: 'integer', default: 24 })
+  plazoCancelacionTortaHoras!: number;
+
+  @Column({ type: 'integer', default: 4 })
+  plazoCancelacionMesaDulceDias!: number;
+
+  @Column({ type: 'integer', default: 7 })
+  plazoCancelacionTortaMesaDulceDias!: number;
+
   @Column({ type: 'integer', default: 15 })
   diasAlertaVencimiento!: number;
 

@@ -9,6 +9,7 @@ import {
   calcularFechaLimiteCancelacion,
   calcularMontoAbonado,
   calcularSaldoPendiente,
+  textoDePlazo,
 } from '../../pedidos-produccion/pedidos/pedidos.calculos';
 import { ETIQUETAS_ESTADO_PEDIDO } from '../../pedidos-produccion/pedidos/pedidos.opciones';
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
@@ -182,7 +183,7 @@ export class MisPedidosService {
       pedido.pagos,
     );
     const fechaLimiteCancelacion = calcularFechaLimiteCancelacion(
-      pedido.tipoPedido,
+      pedido.plazoCancelacionHoras,
       pedido.fechaAcreditacionSena,
     );
 
@@ -259,10 +260,13 @@ export class MisPedidosService {
     ahora: Date,
   ): string | null {
     switch (pedido.estado.nombre) {
-      case NombreEstadoPedido.PendienteDeSena:
+      case NombreEstadoPedido.PendienteDeSena: {
+        // El plazo para cancelar se informa antes de pagar: es el que quedó guardado en el pedido.
+        const plazo = `Una vez acreditada la seña, tenés ${textoDePlazo(pedido.plazoCancelacionHoras)} para cancelar, si el pedido todavía no entró en producción.`;
         return pedido.fechaLimiteSena
-          ? `Confirmamos tu pedido. Pagá la seña de ${formatearMonto(pedido.montoSena)} antes del ${formatearFechaHora(pedido.fechaLimiteSena)} hs; si no, se cancela.`
-          : `Confirmamos tu pedido. Pagá la seña de ${formatearMonto(pedido.montoSena)} para reservarlo.`;
+          ? `Confirmamos tu pedido. Pagá la seña de ${formatearMonto(pedido.montoSena)} antes del ${formatearFechaHora(pedido.fechaLimiteSena)} hs; si no, se cancela. ${plazo}`
+          : `Confirmamos tu pedido. Pagá la seña de ${formatearMonto(pedido.montoSena)} para reservarlo. ${plazo}`;
+      }
       case NombreEstadoPedido.Senado:
         return fechaLimiteCancelacion && fechaLimiteCancelacion > ahora
           ? `Recibimos tu seña. Podés cancelar el pedido hasta el ${formatearFechaHora(fechaLimiteCancelacion)} hs. ${AVISO_SENA_NO_REINTEGRABLE}`

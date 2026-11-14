@@ -15,6 +15,7 @@ describe('PeriodosNoLaborablesService', () => {
     registrarPeriodoNoLaborable: jest.Mock;
     buscarPeriodoNoLaborable: jest.Mock;
     eliminarPeriodoNoLaborable: jest.Mock;
+    periodosNoLaborablesDesde: jest.Mock;
   };
   let pedidos: { listarActivosConRetiroEntre: jest.Mock };
   let servicio: PeriodosNoLaborablesService;
@@ -33,12 +34,28 @@ describe('PeriodosNoLaborablesService', () => {
       ),
       buscarPeriodoNoLaborable: jest.fn(),
       eliminarPeriodoNoLaborable: jest.fn().mockResolvedValue(undefined),
+      periodosNoLaborablesDesde: jest.fn(),
     };
     pedidos = { listarActivosConRetiroEntre: jest.fn().mockResolvedValue([]) };
     servicio = new PeriodosNoLaborablesService(
       configuracion as unknown as ConfiguracionService,
       pedidos as unknown as PedidosService,
     );
+  });
+
+  it('la tienda avisa solo de los períodos que empiezan dentro de los próximos 15 días', async () => {
+    configuracion.periodosNoLaborablesDesde.mockResolvedValue([
+      { fechaDesde: enDias(-2), fechaHasta: enDias(1), motivo: 'En curso' },
+      { fechaDesde: enDias(15), fechaHasta: enDias(16), motivo: 'Justo' },
+      { fechaDesde: enDias(16), fechaHasta: enDias(20), motivo: 'Lejos' },
+      { fechaDesde: enDias(30), fechaHasta: enDias(31), motivo: 'Un mes' },
+    ]);
+
+    expect(await servicio.proximos()).toEqual([
+      { fechaDesde: enDias(-2), fechaHasta: enDias(1) },
+      { fechaDesde: enDias(15), fechaHasta: enDias(16) },
+    ]);
+    expect(configuracion.periodosNoLaborablesDesde).toHaveBeenCalledWith(hoy);
   });
 
   it('registra el período y devuelve los pedidos activos que se retiran dentro de él', async () => {

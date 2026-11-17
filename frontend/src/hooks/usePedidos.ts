@@ -10,6 +10,7 @@ import type {
   EstadoPedido,
   FiltrosDeAgenda,
   FiltrosDeBusqueda,
+  PedidoCanceladoPorCliente,
   PedidoDeAgenda,
   PedidoEncontrado,
 } from "@/types/pedidos";
@@ -24,6 +25,15 @@ function armarConsulta(valores: Record<string, string | number>): string {
     if (texto) parametros.set(clave, texto);
   }
   return parametros.toString();
+}
+
+/** Los pedidos que cancelaron los clientes en los últimos días (el servidor decide cuáles). */
+export function useCanceladosPorClientes() {
+  return useQuery({
+    queryKey: ["pedidos", "cancelados-por-clientes"],
+    queryFn: ({ signal }) => api<PedidoCanceladoPorCliente[]>("pedidos/cancelados-por-clientes", { signal }),
+    refetchInterval: 60_000,
+  });
 }
 
 /** "Buscar Pedido": activos e históricos, paginados por el servidor. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatearDiaYHora,
   formatearFecha,
   formatearFechaLarga,
   formatearMesYAnio,
@@ -67,5 +68,16 @@ describe("formatearMesYAnio", () => {
   it("escribe el mes y el año", () => {
     expect(formatearMesYAnio(2026, 11)).toBe("noviembre de 2026");
     expect(formatearMesYAnio(2027, 1)).toBe("enero de 2027");
+  });
+});
+
+describe("formatearDiaYHora", () => {
+  it("muestra el día de la semana, la fecha corta y la hora de Argentina", () => {
+    // 13:30 UTC son las 10:30 en Argentina.
+    expect(formatearDiaYHora("2026-11-17T13:30:00.000Z")).toBe("martes 17/11 a las 10:30");
+  });
+
+  it("sin momento, muestra el texto de vacío", () => {
+    expect(formatearDiaYHora(null)).toBe("—");
   });
 });

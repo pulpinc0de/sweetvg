@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderConProveedores } from "@/test/utilidades";
@@ -208,6 +208,8 @@ describe("ReenviarSolicitud", () => {
     await userEvent.clear(screen.getByLabelText(/Dedicatoria/));
     await userEvent.type(screen.getByLabelText(/Dedicatoria/), "Feliz cumple Santi");
     await userEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
+    const dialogo = await screen.findByRole("dialog", { name: "¿Confirmar pedido personalizado?" });
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Confirmar y enviar" }));
 
     await waitFor(() => expect(empujar).toHaveBeenCalledWith("/solicitud/s2"));
     const llamada = simulado.mock.calls.find(

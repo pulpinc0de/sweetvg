@@ -98,7 +98,16 @@ describe("PuntoDeVenta", () => {
     await userEvent.type(within(venta).getByLabelText(/^Dinero recibido/), "10000");
     expect(await within(venta).findByText(/^\$\s3\.400$/)).toBeInTheDocument();
 
-    await userEvent.click(within(venta).getByRole("button", { name: "Confirmar y finalizar venta" }));
+    await userEvent.click(within(venta).getByRole("button", { name: "Finalizar venta" }));
+    // Antes de registrar, pide confirmación con el resumen que calculó el servidor.
+    const dialogo = await screen.findByRole("dialog", { name: "¿Confirmar venta?" });
+    expect(within(dialogo).getByText(/2 × Torta Rogel/)).toBeInTheDocument();
+    expect(within(dialogo).getByText("Consumidor final")).toBeInTheDocument();
+    expect(within(dialogo).getByText("Efectivo")).toBeInTheDocument();
+    expect(within(dialogo).getByText(/^\$\s3\.400$/)).toBeInTheDocument();
+    expect(fetchSimulado.mock.calls.some(([url]) => url === "/api/punto-venta/ventas")).toBe(false);
+
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Confirmar venta" }));
     expect(await screen.findByText(/La venta quedó registrada/)).toBeInTheDocument();
     expect(screen.getByText("Venta N° 7")).toBeInTheDocument();
 
@@ -124,6 +133,22 @@ describe("PuntoDeVenta", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Agregar Torta Rogel \(Entera\)/ }));
     expect(await screen.findByText(/No alcanza el stock de Torta Rogel/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "QR" }));
-    expect(screen.getByRole("button", { name: "Confirmar y finalizar venta" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Finalizar venta" })).toBeDisabled();
+  });
+
+  it("si el usuario vuelve atrás desde la confirmación, no registra la venta", async () => {
+    const fetchSimulado = simularApi((cuerpo) => json(200, calculo(cuerpo.items[0].cantidad)));
+    renderConProveedores(<PuntoDeVenta />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /Agregar Torta Rogel \(Porción\)/ }));
+    await userEvent.click(screen.getByRole("radio", { name: "QR" }));
+    const finalizar = screen.getByRole("button", { name: "Finalizar venta" });
+    await vi.waitFor(() => expect(finalizar).toBeEnabled());
+    await userEvent.click(finalizar);
+    const dialogo = await screen.findByRole("dialog", { name: "¿Confirmar venta?" });
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Volver" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(fetchSimulado.mock.calls.some(([url]) => url === "/api/punto-venta/ventas")).toBe(false);
   });
 });

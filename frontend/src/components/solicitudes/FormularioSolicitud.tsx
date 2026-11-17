@@ -24,6 +24,7 @@ import type {
   OpcionesDeSolicitud,
   TipoPedido,
 } from "@/types/solicitudes";
+import { ConfirmarSolicitud } from "./ConfirmarSolicitud";
 import { ImagenesDeReferencia } from "./ImagenesDeReferencia";
 import { type BorradorDePiso, PISO_VACIO, PisoDeTorta } from "./PisoDeTorta";
 import { ResumenDeSolicitud } from "./ResumenDeSolicitud";
@@ -156,8 +157,15 @@ function Formulario({
     );
   }
 
-  function enviarSolicitud(e: FormEvent) {
+  const [confirmando, setConfirmando] = useState(false);
+
+  function pedirConfirmacion(e: FormEvent) {
     e.preventDefault();
+    enviar.reset();
+    setConfirmando(true);
+  }
+
+  function enviarSolicitud() {
     enviar.mutate(
       {
         ...datosParaEstimar,
@@ -168,7 +176,11 @@ function Formulario({
         imagenes: imagenes.map((imagen) => imagen.ruta),
         aceptaTerminos: tipo === "MesaDulce" ? aceptaTerminos : undefined,
       },
-      { onSuccess: (solicitud) => router.push(`/solicitud/${solicitud.id}`) },
+      {
+        onSuccess: (solicitud) => router.push(`/solicitud/${solicitud.id}`),
+        // Si el servidor la rechaza, se cierra el resumen para ver cada error junto a su campo.
+        onError: () => setConfirmando(false),
+      },
     );
   }
 
@@ -178,7 +190,7 @@ function Formulario({
 
   return (
     <form
-      onSubmit={enviarSolicitud}
+      onSubmit={pedirConfirmacion}
       noValidate
       className="grid gap-8 lg:grid-cols-[1fr_22rem] lg:items-start"
     >
@@ -477,6 +489,21 @@ function Formulario({
           {enviar.isSuccess ? "Enviada" : "Enviar solicitud"}
         </Boton>
       </div>
+
+      <ConfirmarSolicitud
+        abierto={confirmando}
+        enviando={enviar.isPending}
+        enviada={enviar.isSuccess}
+        tipo={tipo}
+        opciones={opciones}
+        cubierta={cubierta}
+        pisos={pisos}
+        estimacion={estimacion}
+        fecha={fecha}
+        hora={hora}
+        alConfirmar={enviarSolicitud}
+        alCerrar={() => setConfirmando(false)}
+      />
     </form>
   );
 }

@@ -15,6 +15,21 @@ export interface PedidoEncontrado {
   montoTotal: number;
 }
 
+/** Un pedido que canceló el propio cliente, para el aviso del inicio del panel. */
+export interface PedidoCanceladoPorCliente {
+  id: string;
+  numero: number;
+  cliente: string;
+  telefono: string | null;
+  tipoPedidoEtiqueta: string;
+  /** La fecha de retiro que quedó libre. */
+  fechaRetiro: Date;
+  fechaCancelacion: Date;
+  /** Si estaba señado: la seña queda retenida (no se reintegra). */
+  conSena: boolean;
+  montoRetenido: number;
+}
+
 /** Una fila de la Agenda de Pedidos: lo que hace falta para el seguimiento de cobros y retiros. */
 export interface PedidoDeAgenda {
   id: string;

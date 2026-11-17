@@ -126,6 +126,12 @@ export interface DetalleDeSolicitud extends SolicitudPendiente {
   motivoNoProcesable: string | null;
 }
 
+export interface ResumenDePendientes {
+  cantidad: number;
+  /** Cuándo vence el plazo de respuesta de la más urgente; nulo si no hay pendientes. */
+  proximoVencimiento: Date | null;
+}
+
 export interface SolicitudConfirmada {
   pedidoId: string;
   numeroPedido: number;
@@ -157,6 +163,24 @@ export class GestionSolicitudesService {
     private readonly usuarios: UsuariosService,
   ) {
     this.urlFrontend = config.get('app', { infer: true }).urlFrontend;
+  }
+
+  /**
+   * Cuántas solicitudes esperan respuesta y cuándo vence la más urgente, para marcarlo en el
+   * menú y en el inicio del panel.
+   */
+  async resumenPendientes(): Promise<ResumenDePendientes> {
+    const pendientes = await this.solicitudes.listarPendientesEnPlazo(
+      new Date(),
+    );
+    const vencimientos = pendientes.map((s) =>
+      s.fechaLimiteRespuesta.getTime(),
+    );
+    return {
+      cantidad: pendientes.length,
+      proximoVencimiento:
+        vencimientos.length > 0 ? new Date(Math.min(...vencimientos)) : null,
+    };
   }
 
   /** Las solicitudes que esperan respuesta y siguen en plazo, de la más antigua a la más nueva. */

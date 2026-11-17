@@ -217,6 +217,17 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
     almacenamiento.caido = false;
   });
 
+  /** Los correos de los Administradores activos, que reciben los avisos del negocio. */
+  const administradoresActivos = async (): Promise<string[]> =>
+    (
+      await dataSource.query(
+        `SELECT p."email" FROM "usuario" u
+         JOIN "rol" r ON r."id" = u."rolId" AND r."nombre" = 'Administrador'
+         JOIN "persona" p ON p."id" = u."personaId"
+         WHERE u."activo" = true AND p."email" IS NOT NULL`,
+      )
+    ).map((fila: { email: string }) => fila.email);
+
   describe('opciones y horarios', () => {
     it('hace falta tener sesión', async () => {
       await http().get('/api/solicitudes/opciones').expect(401);
@@ -514,6 +525,25 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       expect(guardadas).toEqual([{ estado: 'Pendiente', pisos: 2 }]);
     });
 
+    it('avisa por correo a cada Administrador activo, con el plazo para responder y el enlace al panel', async () => {
+      const { body } = await crear(tokenA, await tortaValida()).expect(201);
+
+      const administradores = await administradoresActivos();
+      expect(administradores.length).toBeGreaterThan(0);
+      for (const email of administradores) {
+        const aviso = correos.filter((c) => c.para === email);
+        expect(aviso).toHaveLength(1);
+        expect(aviso[0].asunto).toBe(
+          `Nueva solicitud N° ${body.numeroSolicitud}: Torta personalizada para Ana Solicitud`,
+        );
+        expect(aviso[0].texto).toContain('envió una solicitud nueva');
+        expect(aviso[0].texto).toContain('hasta el');
+        expect(aviso[0].texto).toContain(`/panel/solicitudes/${body.id}`);
+      }
+      // Al cliente no le llega nada: ve su solicitud en Mis Pedidos.
+      expect(correos.filter((c) => c.para === CORREO_A)).toEqual([]);
+    });
+
     it('una mesa dulce sola exige aceptar los términos y se retira con 30 días de anticipación', async () => {
       const retiro = await primerRetiro('MesaDulce');
       const producto = opciones.mesaDulce[1];
@@ -679,16 +709,6 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
         )
       )[0].estado;
 
-    const administradoresActivos = async (): Promise<string[]> =>
-      (
-        await dataSource.query(
-          `SELECT p."email" FROM "usuario" u
-           JOIN "rol" r ON r."id" = u."rolId" AND r."nombre" = 'Administrador'
-           JOIN "persona" p ON p."id" = u."personaId"
-           WHERE u."activo" = true AND p."email" IS NOT NULL`,
-        )
-      ).map((fila: { email: string }) => fila.email);
-
     it('una solicitud pendiente con el plazo vencido pasa a "Vencida" y se lo ve en Mis Pedidos', async () => {
       const { body: creada } = await crear(tokenA, await tortaValida()).expect(
         201,
@@ -722,7 +742,10 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       expect(alCliente[0].asunto).toContain(`N° ${creada.numeroSolicitud}`);
       expect(alCliente[0].texto).toContain('/mis-pedidos');
       for (const email of await administradoresActivos()) {
-        const alAdministrador = correos.filter((c) => c.para === email);
+        // Además del aviso de la solicitud nueva, uno solo por las vencidas.
+        const alAdministrador = correos.filter(
+          (c) => c.para === email && c.asunto.includes('venci'),
+        );
         expect(alAdministrador).toHaveLength(1);
         expect(alAdministrador[0].texto).toContain(
           `N° ${creada.numeroSolicitud}`,
@@ -987,6 +1010,26 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
         reenviadaComo: { id: nueva.id, numero: nueva.numeroSolicitud },
       });
       expect(fila.mensaje).toContain(`solicitud N° ${nueva.numeroSolicitud}`);
+    });
+
+    it('al reenviarla también avisa a los Administradores, aclarando que es un reenvío', async () => {
+      const vencida = await crearVencida();
+      const { body: b } = await borrador(vencida.id).expect(200);
+      correos = [];
+
+      const { body: nueva } = await reenviar(
+        vencida.id,
+        datosDelBorrador(b),
+      ).expect(201);
+
+      for (const email of await administradoresActivos()) {
+        const aviso = correos.filter((c) => c.para === email);
+        expect(aviso).toHaveLength(1);
+        expect(aviso[0].asunto).toContain(`N° ${nueva.numeroSolicitud}`);
+        expect(aviso[0].texto).toContain(
+          'reenvió una solicitud que había vencido',
+        );
+      }
     });
 
     it('lo que el cliente corrige en el formulario es lo que se guarda', async () => {

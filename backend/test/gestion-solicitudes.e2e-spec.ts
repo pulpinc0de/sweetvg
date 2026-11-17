@@ -344,6 +344,35 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
       expect(fila.minutosParaResponder).toBeGreaterThan(2 * 24 * 60 - 5);
     });
 
+    it('el resumen cuenta las pendientes en plazo y dice cuándo vence la más urgente', async () => {
+      const antes = (await gestion('/resumen').expect(200)).body.cantidad;
+      const creada = await solicitarTorta();
+      const vencerEn = (intervalo: string) =>
+        dataSource.query(
+          `UPDATE "solicitud_pedido_online" SET "fechaLimiteRespuesta" = now() + interval '${intervalo}' WHERE "id" = $1`,
+          [creada.id],
+        );
+      await vencerEn('10 minutes');
+
+      const { body } = await gestion('/resumen', tokenAdmin).expect(200);
+
+      expect(body.cantidad).toBe(antes + 1);
+      const minutos =
+        (new Date(body.proximoVencimiento).getTime() - Date.now()) / 60_000;
+      expect(minutos).toBeGreaterThan(8);
+      expect(minutos).toBeLessThanOrEqual(10);
+
+      // Una vencida ya no se puede responder: deja de contar.
+      await vencerEn('-1 minute');
+      const despues = await gestion('/resumen', tokenAdmin).expect(200);
+      expect(despues.body.cantidad).toBe(antes);
+    });
+
+    it('el resumen también lo ve el empleado, pero no un cliente', async () => {
+      await gestion('/resumen', tokenEmpleado).expect(200);
+      await gestion('/resumen', tokenA).expect(403);
+    });
+
     it('no muestra las vencidas', async () => {
       const creada = await solicitarTorta();
       await dataSource.query(
@@ -842,7 +871,10 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
 
       expect(body.correoEnviado).toBe(false);
       expect(await estadoDeSolicitud(creada.id)).toBe('Confirmada');
-      const alAdministrador = correos.filter((c) => c.para === CORREO_ADMIN);
+      const alAdministrador = correos.filter(
+        (c) =>
+          c.para === CORREO_ADMIN && !c.asunto.startsWith('Nueva solicitud'),
+      );
       expect(alAdministrador).toHaveLength(1);
       expect(alAdministrador[0].asunto).toContain('Ana Gestion');
       expect(alAdministrador[0].texto).toContain('3751111111');
@@ -999,7 +1031,12 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
 
       expect(body.correoEnviado).toBe(false);
       expect(await estadoDeSolicitud(creada.id)).toBe('Rechazada');
-      expect(correos.filter((c) => c.para === CORREO_ADMIN)).toHaveLength(1);
+      expect(
+        correos.filter(
+          (c) =>
+            c.para === CORREO_ADMIN && !c.asunto.startsWith('Nueva solicitud'),
+        ),
+      ).toHaveLength(1);
     });
   });
 

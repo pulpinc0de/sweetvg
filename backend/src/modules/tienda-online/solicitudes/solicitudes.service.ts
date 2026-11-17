@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
 import {
   ErrorDeCampo,
@@ -12,6 +13,9 @@ import {
   sumarDias,
 } from '../../../common/utils/fechas';
 import { AlmacenamientoService } from '../../../integraciones/almacenamiento/almacenamiento.service';
+import { CorreoService } from '../../../integraciones/correo/correo.service';
+import { plantillaNuevaSolicitud } from '../../../integraciones/correo/plantillas/avisos-pedidos-personalizados.plantilla';
+import type { Configuracion } from '../../../config/configuracion';
 import { ProductosService } from '../../inventario-catalogo/productos/productos.service';
 import { Cliente, EstadoCliente } from '../../clientes/entities/cliente.entity';
 import { ClientesService } from '../../clientes/clientes.service';
@@ -128,7 +132,10 @@ export interface Estimacion {
 export class SolicitudesService {
   private readonly logger = new Logger(SolicitudesService.name);
 
+  private readonly urlFrontend: string;
+
   constructor(
+    config: ConfigService<{ app: Configuracion }, true>,
     private readonly dataSource: DataSource,
     private readonly usuarios: UsuariosService,
     private readonly clientes: ClientesService,
@@ -137,7 +144,10 @@ export class SolicitudesService {
     private readonly negocio: SolicitudesNegocioService,
     private readonly almacenamiento: AlmacenamientoService,
     private readonly opcionesTorta: OpcionesTortaService,
-  ) {}
+    private readonly correo: CorreoService,
+  ) {
+    this.urlFrontend = config.get('app', { infer: true }).urlFrontend;
+  }
 
   /** Las opciones del formulario (cubiertas con su precio, formas, sabores, mesa dulce) y sus reglas. */
   async opciones(): Promise<OpcionesDeSolicitud> {
@@ -334,12 +344,66 @@ export class SolicitudesService {
       }
       return this.negocio.registrar(manager, registro);
     });
+    await this.avisarNuevaSolicitud(
+      guardada,
+      cliente.id,
+      solicitudOriginalId !== null,
+    );
     return this.armarVista(
       guardada,
       estimacion.precioPorKilo,
       config.porcentajeSenaDefecto,
       null,
     );
+  }
+
+  /**
+   * Avisa por correo a los Administradores que llegó una solicitud para responder. Un correo
+   * que falla no deshace la solicitud: igual se ve en la bandeja del panel.
+   */
+  private async avisarNuevaSolicitud(
+    solicitud: SolicitudPedidoOnline,
+    clienteId: string,
+    esReenvio: boolean,
+  ): Promise<void> {
+    try {
+      const administradores =
+        await this.usuarios.listarAdministradoresActivos();
+      if (administradores.length === 0) {
+        this.logger.warn(
+          `Llegó la solicitud N° ${solicitud.numeroSolicitud} y no hay un Administrador con correo para avisarle.`,
+        );
+        return;
+      }
+      const cliente = await this.clientes.buscarConPersona(clienteId);
+      const persona = cliente?.persona;
+      for (const administrador of administradores) {
+        await this.correo
+          .enviar(
+            plantillaNuevaSolicitud({
+              para: administrador.email,
+              nombre: administrador.nombre,
+              numeroSolicitud: solicitud.numeroSolicitud,
+              esReenvio,
+              cliente: persona
+                ? `${persona.nombre} ${persona.apellido}`
+                : 'Un cliente',
+              telefono: persona?.telefono ?? null,
+              tipo: ETIQUETAS_TIPO_PEDIDO[solicitud.tipoPedido],
+              retiro: solicitud.fechaRetiroSolicitada,
+              limiteRespuesta: solicitud.fechaLimiteRespuesta,
+              enlace: `${this.urlFrontend}/panel/solicitudes/${solicitud.id}`,
+            }),
+          )
+          .catch(() => {
+            // CorreoService ya registró el motivo.
+          });
+      }
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo avisar a los Administradores de la solicitud N° ${solicitud.numeroSolicitud}: ${String(error)}`,
+      );
+    }
   }
 
   /** La solicitud tiene que ser del cliente, estar vencida y no haberse reenviado ya. */

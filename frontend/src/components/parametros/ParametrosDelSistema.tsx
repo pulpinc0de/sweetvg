@@ -5,6 +5,7 @@ import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoTexto } from "@/components/ui/Campo";
+import { ConfirmarAccion, ResumenDeCambios } from "@/components/ui/ConfirmarAccion";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import { useGuardarParametros, useParametros } from "@/hooks/useParametros";
 import { comoErrorDeApi } from "@/lib/errores";
@@ -64,6 +65,8 @@ function Formulario({ parametros }: { parametros: Parametro[] }) {
     formState: { errors, isDirty },
   } = formulario;
   const claves = parametros.map((p) => p.clave);
+  /** Solo los parámetros que cambian, esperando la confirmación. */
+  const [porGuardar, setPorGuardar] = useState<Record<string, number> | null>(null);
 
   function alEnviar(valores: Valores) {
     setGenerales([]);
@@ -79,14 +82,25 @@ function Formulario({ parametros }: { parametros: Parametro[] }) {
       return;
     }
     setSinCambios(false);
+    setPorGuardar(cambios);
+  }
+
+  function confirmar(cambios: Record<string, number>) {
     guardar.mutate(cambios, {
       onSuccess: (actualizados) => {
+        setPorGuardar(null);
         reset(valoresDe(actualizados));
         setGuardado(true);
       },
-      onError: (error) => setGenerales(aplicarErroresDelServidor(error, setError, claves)),
+      onError: (error) => {
+        setPorGuardar(null);
+        setGenerales(aplicarErroresDelServidor(error, setError, claves));
+      },
     });
   }
+
+  const conUnidad = (parametro: Parametro, valor: number) =>
+    `${formato(valor)}${parametro.unidad ? ` ${parametro.unidad}` : ""}`;
 
   function descartar() {
     reset(valoresDe(parametros));
@@ -147,6 +161,27 @@ function Formulario({ parametros }: { parametros: Parametro[] }) {
             </Boton>
           </div>
         </div>
+        <ConfirmarAccion
+          abierto={porGuardar !== null}
+          titulo="¿Guardar los parámetros?"
+          textoConfirmar="Sí, guardar cambios"
+          cargando={guardar.isPending}
+          alConfirmar={() => porGuardar && confirmar(porGuardar)}
+          alCancelar={() => setPorGuardar(null)}
+        >
+          {porGuardar && (
+            <>
+              <ResumenDeCambios
+                filas={parametros
+                  .filter((p) => p.clave in porGuardar)
+                  .map((p) => [p.etiqueta, conUnidad(p, p.valor), conUnidad(p, porGuardar[p.clave])])}
+              />
+              <p className="text-sm text-ink-soft">
+                Los cambios valen desde ahora; lo que ya se registró conserva los valores anteriores.
+              </p>
+            </>
+          )}
+        </ConfirmarAccion>
       </form>
     </section>
   );

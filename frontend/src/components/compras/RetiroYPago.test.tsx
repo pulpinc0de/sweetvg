@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
@@ -25,10 +25,36 @@ const compraIniciada = {
   },
 };
 
+const carrito = {
+  items: [
+    {
+      id: "i1",
+      productoId: "p1",
+      nombre: "Chocotorta",
+      imagen: null,
+      presentacion: "Porción",
+      cantidad: 2,
+      precioUnitario: 3500,
+      subtotal: 7000,
+      aviso: null,
+    },
+  ],
+  cantidadTotal: 2,
+  total: 7000,
+};
+
 function dibujar(hayAvisos = false) {
   const alRedirigir = vi.fn();
-  renderConProveedores(<RetiroYPago hayAvisos={hayAvisos} alRedirigir={alRedirigir} />);
+  renderConProveedores(<RetiroYPago carrito={carrito} hayAvisos={hayAvisos} alRedirigir={alRedirigir} />);
   return alRedirigir;
+}
+
+/** "Proceder al pago" pide confirmación; recién al confirmar se inicia la compra. */
+async function confirmarPago() {
+  await userEvent.click(screen.getByRole("button", { name: "Proceder al pago" }));
+  const dialogo = await screen.findByRole("dialog", { name: "¿Confirmar compra?" });
+  await userEvent.click(within(dialogo).getByRole("button", { name: "Confirmar e ir a pagar" }));
+  return dialogo;
 }
 
 /** El casillero de un día de noviembre de 2026 en el calendario. */
@@ -183,7 +209,7 @@ describe("RetiroYPago", () => {
     const alRedirigir = dibujar();
     await elegir(2, "08:30");
 
-    await userEvent.click(screen.getByRole("button", { name: "Proceder al pago" }));
+    const dialogo = await confirmarPago();
 
     await waitFor(() =>
       expect(alRedirigir).toHaveBeenCalledWith("https://mercadopago.example/checkout/abc"),
@@ -196,9 +222,29 @@ describe("RetiroYPago", () => {
       hora: "08:30",
     });
     // Mientras va a MercadoPago no se puede tocar nada más.
-    expect(screen.getByRole("button", { name: "Yendo a MercadoPago…" })).toBeDisabled();
+    expect(within(dialogo).getByRole("button", { name: "Yendo a MercadoPago…" })).toBeDisabled();
+    expect(within(dialogo).getByRole("button", { name: "Volver" })).toBeDisabled();
     expect(casillero(2)).toBeDisabled();
     expect(casillero(3)).toBeDisabled();
+  });
+
+  it("antes de pagar muestra el resumen de la compra y, si el cliente vuelve, no la inicia", async () => {
+    const simulado = simularRespuestas(horarios, compraIniciada);
+    const alRedirigir = dibujar();
+    await elegir(3, "09:00");
+
+    await userEvent.click(screen.getByRole("button", { name: "Proceder al pago" }));
+    const dialogo = await screen.findByRole("dialog", { name: "¿Confirmar compra?" });
+    expect(within(dialogo).getByText(/2 × Chocotorta/)).toBeInTheDocument();
+    expect(within(dialogo).getByText("Total a pagar")).toBeInTheDocument();
+    expect(within(dialogo).getAllByText(/^\$\s7\.000$/)).toHaveLength(2);
+    expect(within(dialogo).getByText("martes, 3 de noviembre de 2026")).toBeInTheDocument();
+    expect(within(dialogo).getByText("09:00 hs")).toBeInTheDocument();
+
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Volver" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(simulado).toHaveBeenCalledTimes(1);
+    expect(alRedirigir).not.toHaveBeenCalled();
   });
 
   it("muestra el error del servidor sobre el día junto al calendario", async () => {
@@ -211,7 +257,7 @@ describe("RetiroYPago", () => {
     dibujar();
     await elegir(2, "08:30");
 
-    await userEvent.click(screen.getByRole("button", { name: "Proceder al pago" }));
+    await confirmarPago();
 
     expect(await screen.findByText("Elegí un día en el que atendamos.")).toBeInTheDocument();
   });
@@ -228,7 +274,7 @@ describe("RetiroYPago", () => {
     const alRedirigir = dibujar();
     await elegir(2, "08:30");
 
-    await userEvent.click(screen.getByRole("button", { name: "Proceder al pago" }));
+    await confirmarPago();
 
     expect(
       await screen.findByText("Elegí una hora dentro de nuestro horario de atención."),
@@ -250,7 +296,7 @@ describe("RetiroYPago", () => {
     const alRedirigir = dibujar();
     await elegir(2, "08:30");
 
-    await userEvent.click(screen.getByRole("button", { name: "Proceder al pago" }));
+    await confirmarPago();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Cambió el precio de: Chocotorta");
     expect(alRedirigir).not.toHaveBeenCalled();

@@ -68,6 +68,7 @@ describe("ParametrosDelSistema", () => {
     await userEvent.clear(campo);
     await userEvent.type(campo, "6");
     await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sí, guardar cambios" }));
 
     expect(await screen.findByText("Guardamos los parámetros.")).toBeInTheDocument();
     expect(simulado.mock.calls[1][0]).toBe("/api/configuracion");
@@ -91,6 +92,7 @@ describe("ParametrosDelSistema", () => {
     await userEvent.clear(campo);
     await userEvent.type(campo, "12,5");
     await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sí, guardar cambios" }));
 
     expect(await screen.findByText("Guardamos los parámetros.")).toBeInTheDocument();
     expect(JSON.parse(simulado.mock.calls[1][1].body)).toEqual({
@@ -139,6 +141,7 @@ describe("ParametrosDelSistema", () => {
     await userEvent.clear(campo);
     await userEvent.type(campo, "30");
     await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sí, guardar cambios" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Ingresá un valor entre 1 y 24.");
     expect(screen.queryByText("Guardamos los parámetros.")).not.toBeInTheDocument();

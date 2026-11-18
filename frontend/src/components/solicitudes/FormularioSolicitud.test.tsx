@@ -135,6 +135,14 @@ afterEach(() => {
   empujar.mockClear();
 });
 
+/** "Enviar solicitud" muestra el resumen; recién al confirmarlo se envía. */
+async function enviarYConfirmar() {
+  await userEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
+  const dialogo = await screen.findByRole("dialog", { name: "¿Confirmar pedido personalizado?" });
+  await userEvent.click(within(dialogo).getByRole("button", { name: "Confirmar y enviar" }));
+  return dialogo;
+}
+
 describe("FormularioSolicitud", () => {
   it("muestra la carga y después las cubiertas con su precio por kilo, tal como las informa el servidor", async () => {
     simularServidor();
@@ -329,7 +337,7 @@ describe("FormularioSolicitud", () => {
       await userEvent.selectOptions(screen.getByLabelText(/^Relleno/), "DulceDeLeche");
       await userEvent.type(screen.getByLabelText(/Dedicatoria/), "Feliz cumple");
       await completarRetiro();
-      await userEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
+      await enviarYConfirmar();
 
       await waitFor(() => expect(empujar).toHaveBeenCalledWith("/solicitud/s1"));
       expect(ultimoPedidoA(simulado, "/api/solicitudes")).toMatchObject({
@@ -348,6 +356,30 @@ describe("FormularioSolicitud", () => {
         dedicatoria: "Feliz cumple",
         imagenes: [],
       });
+    });
+
+    it("antes de enviar muestra el resumen de la solicitud y, si el cliente vuelve, no la envía", async () => {
+      const simulado = simularServidor();
+      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+      await screen.findByRole("group", { name: "Piso 1" });
+
+      await userEvent.click(screen.getByRole("radio", { name: /Crema/ }));
+      await userEvent.selectOptions(screen.getByLabelText(/^Forma/), "Redonda");
+      await userEvent.selectOptions(screen.getByLabelText(/^Peso estimado/), "2.5");
+      await userEvent.selectOptions(screen.getByLabelText(/^Sabor de la masa/), "Chocolate");
+      await userEvent.selectOptions(screen.getByLabelText(/^Relleno/), "DulceDeLeche");
+      await completarRetiro();
+      await userEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
+
+      const dialogo = await screen.findByRole("dialog", { name: "¿Confirmar pedido personalizado?" });
+      expect(within(dialogo).getByText("Torta personalizada")).toBeInTheDocument();
+      expect(within(dialogo).getByText(/Piso 1: Redonda, 2\.5 kg/)).toBeInTheDocument();
+      expect(within(dialogo).getByText(/a las 08:30 hs, en el local/)).toBeInTheDocument();
+      expect(within(dialogo).getByText(/todavía no es un pedido/)).toBeInTheDocument();
+
+      await userEvent.click(within(dialogo).getByRole("button", { name: "Volver" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(simulado.mock.calls.some(([url, init]) => String(url).endsWith("/api/solicitudes") && init?.method === "POST")).toBe(false);
     });
 
     it("los errores del servidor se muestran junto a cada campo, incluso dentro de un piso", async () => {
@@ -370,7 +402,7 @@ describe("FormularioSolicitud", () => {
       await screen.findByRole("group", { name: "Piso 1" });
       await completarRetiro();
 
-      await userEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
+      await enviarYConfirmar();
 
       expect(await screen.findByText("El peso mínimo por piso es de 1 kg.")).toBeInTheDocument();
       expect(screen.getByText("Elegí la forma del piso.")).toBeInTheDocument();
@@ -395,7 +427,7 @@ describe("FormularioSolicitud", () => {
       await screen.findByRole("group", { name: "Piso 1" });
       await completarRetiro();
 
-      await userEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
+      await enviarYConfirmar();
 
       expect(
         await screen.findByText("Ya tenés un pedido personalizado en curso."),

@@ -35,6 +35,7 @@ describe("SaboresYRellenos", () => {
     await userEvent.click(
       within(screen.getByLabelText("Nuevo sabor").closest("form")!).getByRole("button", { name: "Agregar" }),
     );
+    await userEvent.click(await screen.findByRole("button", { name: "Sí, agregar" }));
 
     expect(await screen.findByText("Se agregó Red velvet.")).toBeInTheDocument();
     const [, opcionesDeEnvio] = simulado.mock.calls[1] as [string, RequestInit];
@@ -52,6 +53,7 @@ describe("SaboresYRellenos", () => {
     await userEvent.click(
       within(screen.getByLabelText("Nuevo sabor").closest("form")!).getByRole("button", { name: "Agregar" }),
     );
+    await userEvent.click(await screen.findByRole("button", { name: "Sí, agregar" }));
 
     expect(await screen.findByText('Ya existe "Chocolate".')).toBeInTheDocument();
   });

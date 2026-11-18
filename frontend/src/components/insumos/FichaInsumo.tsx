@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoTexto } from "@/components/ui/Campo";
+import { ConfirmarAccion, ResumenDeCambios } from "@/components/ui/ConfirmarAccion";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
@@ -371,6 +372,27 @@ function FormularioUmbrales({
   const sigla = ficha.unidad.sigla;
   const obligatorio = (texto: string) =>
     texto.trim() === "" ? "Este dato es obligatorio." : validarCantidad(texto);
+  const [porGuardar, setPorGuardar] = useState<ValoresUmbrales | null>(null);
+  const comoTexto = (valor: number | null) => (valor === null ? "Sin definir" : `${valor.toLocaleString("es-AR")} ${sigla}`);
+
+  function guardar(valores: ValoresUmbrales) {
+    configurar.mutate(
+      {
+        stockMinimo: leerCantidad(valores.stockMinimo) ?? 0,
+        stockMaximo: leerCantidad(valores.stockMaximo) ?? 0,
+      },
+      {
+        onSuccess: (resultado) => {
+          setPorGuardar(null);
+          alGuardar(resultado);
+        },
+        onError: (error) => {
+          setPorGuardar(null);
+          setGenerales(aplicarErroresDelServidor(error, formulario.setError, ["stockMinimo", "stockMaximo"]));
+        },
+      },
+    );
+  }
 
   return (
     <form
@@ -378,19 +400,7 @@ function FormularioUmbrales({
       className="flex max-w-xl flex-col gap-4"
       onSubmit={formulario.handleSubmit((valores) => {
         setGenerales([]);
-        configurar.mutate(
-          {
-            stockMinimo: leerCantidad(valores.stockMinimo) ?? 0,
-            stockMaximo: leerCantidad(valores.stockMaximo) ?? 0,
-          },
-          {
-            onSuccess: alGuardar,
-            onError: (error) =>
-              setGenerales(
-                aplicarErroresDelServidor(error, formulario.setError, ["stockMinimo", "stockMaximo"]),
-              ),
-          },
-        );
+        setPorGuardar(valores);
       })}
     >
       <h2 className="font-serif text-2xl">Alertas de stock</h2>
@@ -425,6 +435,23 @@ function FormularioUmbrales({
           Cancelar
         </Boton>
       </div>
+      <ConfirmarAccion
+        abierto={porGuardar !== null}
+        titulo={`¿Guardar las alertas de stock de ${ficha.nombre}?`}
+        textoConfirmar="Sí, guardar umbrales"
+        cargando={configurar.isPending}
+        alConfirmar={() => porGuardar && guardar(porGuardar)}
+        alCancelar={() => setPorGuardar(null)}
+      >
+        {porGuardar && (
+          <ResumenDeCambios
+            filas={[
+              ["Stock mínimo", comoTexto(ficha.stockMinimo), comoTexto(leerCantidad(porGuardar.stockMinimo) ?? null)],
+              ["Stock máximo", comoTexto(ficha.stockMaximo), comoTexto(leerCantidad(porGuardar.stockMaximo) ?? null)],
+            ]}
+          />
+        )}
+      </ConfirmarAccion>
     </form>
   );
 }

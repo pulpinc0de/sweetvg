@@ -5,8 +5,10 @@ import { useForm } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { ConfirmarAccion, ResumenDeDatos } from "@/components/ui/ConfirmarAccion";
 import { useRegistrarEntradaLote } from "@/hooks/useInsumos";
 import { useProveedoresActivos } from "@/hooks/useProveedores";
+import { formatearFecha, formatearPrecio } from "@/lib/formatos";
 import { aplicarErroresDelServidor } from "@/lib/formularios";
 import type { InsumoFicha, InventarioActualizado } from "@/types/inventario";
 import { leerCantidad, validarCantidad } from "./cantidades";
@@ -50,6 +52,28 @@ export function FormularioEntradaLote({
     formState: { errors },
   } = formulario;
   const sigla = ficha.unidad.sigla;
+  const [porGuardar, setPorGuardar] = useState<Valores | null>(null);
+
+  function guardar(valores: Valores) {
+    registrar.mutate(
+      {
+        cantidad: leerCantidad(valores.cantidad) ?? 0,
+        precioUnitario: leerCantidad(valores.precioUnitario) ?? 0,
+        proveedorId: valores.proveedorId || undefined,
+        fechaVencimiento: valores.fechaVencimiento || undefined,
+      },
+      {
+        onSuccess: (resultado) => {
+          setPorGuardar(null);
+          alGuardar(resultado);
+        },
+        onError: (error) => {
+          setPorGuardar(null);
+          setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS));
+        },
+      },
+    );
+  }
 
   return (
     <form
@@ -57,18 +81,7 @@ export function FormularioEntradaLote({
       className="flex max-w-xl flex-col gap-4"
       onSubmit={formulario.handleSubmit((valores) => {
         setGenerales([]);
-        registrar.mutate(
-          {
-            cantidad: leerCantidad(valores.cantidad) ?? 0,
-            precioUnitario: leerCantidad(valores.precioUnitario) ?? 0,
-            proveedorId: valores.proveedorId || undefined,
-            fechaVencimiento: valores.fechaVencimiento || undefined,
-          },
-          {
-            onSuccess: alGuardar,
-            onError: (error) => setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS)),
-          },
-        );
+        setPorGuardar(valores);
       })}
     >
       <h2 className="font-serif text-2xl">Registrar entrada de lote</h2>
@@ -121,12 +134,40 @@ export function FormularioEntradaLote({
       </div>
       <div className="flex flex-wrap gap-3">
         <Boton type="submit" cargando={registrar.isPending}>
-          Confirmar entrada de lote
+          Guardar entrada de lote
         </Boton>
         <Boton variante="secundario" onClick={alCancelar} disabled={registrar.isPending}>
           Cancelar
         </Boton>
       </div>
+      <ConfirmarAccion
+        abierto={porGuardar !== null}
+        titulo={`¿Registrar la entrada de ${ficha.nombre}?`}
+        textoConfirmar="Sí, registrar entrada"
+        cargando={registrar.isPending}
+        alConfirmar={() => porGuardar && guardar(porGuardar)}
+        alCancelar={() => setPorGuardar(null)}
+      >
+        {porGuardar && (
+          <>
+            <ResumenDeDatos
+              filas={[
+                ["Cantidad", `${porGuardar.cantidad.trim()} ${sigla}`],
+                [`Precio por ${sigla}`, formatearPrecio(leerCantidad(porGuardar.precioUnitario) ?? 0)],
+                [
+                  "Proveedor",
+                  proveedores.data?.find((p) => p.id === porGuardar.proveedorId)?.nombre ?? "Sin proveedor",
+                ],
+                ["Vencimiento", formatearFecha(porGuardar.fechaVencimiento || null, "Sin vencimiento")],
+              ]}
+            />
+            <p className="text-sm text-ink-soft">
+              El precio de compra pasa a ser el precio vigente del insumo y se recalculan los costos de los
+              productos que lo usan.
+            </p>
+          </>
+        )}
+      </ConfirmarAccion>
     </form>
   );
 }

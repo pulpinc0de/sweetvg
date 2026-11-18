@@ -12,6 +12,7 @@ import {
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoAreaDeTexto, CampoCasilla, CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { ConfirmarAccion, ResumenDeDatos } from "@/components/ui/ConfirmarAccion";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import {
   useCalcularCostos,
@@ -20,8 +21,10 @@ import {
   useRegistrarProducto,
 } from "@/hooks/useProductos";
 import { comoErrorDeApi } from "@/lib/errores";
+import { formatearPrecio } from "@/lib/formatos";
 import type {
   CostosCalculados,
+  DefinicionProducto,
   OpcionesDeProducto,
   ProductoFicha,
   ProductoGuardado,
@@ -93,12 +96,23 @@ function Formulario({ ficha, alGuardar, alCancelar, opciones }: Props & { opcion
     return () => clearTimeout(espera);
   }, [firma, calcularMutate]);
 
+  /** La definición validada que espera la confirmación. */
+  const [porGuardar, setPorGuardar] = useState<DefinicionProducto | null>(null);
+
   const enviar = handleSubmit((datos) => {
     setGenerales([]);
     setDeSeccion({});
+    setPorGuardar(aDefinicion(datos, true));
+  });
+
+  function guardar(definicion: DefinicionProducto) {
     const opcionesMutacion = {
-      onSuccess: alGuardar,
+      onSuccess: (guardado: ProductoGuardado) => {
+        setPorGuardar(null);
+        alGuardar(guardado);
+      },
       onError: (error: unknown) => {
+        setPorGuardar(null);
         const errorDeApi = comoErrorDeApi(error);
         const sueltos = [...errorDeApi.erroresGenerales];
         const secciones: Record<string, string[]> = {};
@@ -112,10 +126,9 @@ function Formulario({ ficha, alGuardar, alCancelar, opciones }: Props & { opcion
         );
       },
     };
-    const definicion = aDefinicion(datos, true);
     if (ficha) modificar.mutate(definicion, opcionesMutacion);
     else registrar.mutate(definicion, opcionesMutacion);
-  });
+  }
 
   const mensajeDe = (ruta: string): string | undefined => {
     let actual: unknown = errors;
@@ -419,6 +432,49 @@ function Formulario({ ficha, alGuardar, alCancelar, opciones }: Props & { opcion
           }
         />
       </aside>
+      <ConfirmarAccion
+        abierto={porGuardar !== null}
+        titulo={ficha ? `¿Guardar los cambios de ${ficha.nombre}?` : "¿Guardar el producto?"}
+        textoConfirmar={ficha ? "Sí, guardar cambios" : "Sí, guardar producto"}
+        cargando={guardando}
+        alConfirmar={() => porGuardar && guardar(porGuardar)}
+        alCancelar={() => setPorGuardar(null)}
+      >
+        {porGuardar && (
+          <>
+            <ResumenDeDatos
+              filas={[
+                ["Nombre", porGuardar.nombre],
+                ["Categoría", opciones.categorias.find((c) => c.id === porGuardar.categoriaId)?.nombre ?? ""],
+                [
+                  "Se vende en",
+                  [porGuardar.vendeEnVidriera && "Vidriera", porGuardar.vendeEnMesaDulce && "Mesa dulce"]
+                    .filter(Boolean)
+                    .join(" y "),
+                ],
+                [
+                  "Cómo se hace",
+                  porGuardar.tipoProducto === "Elaborado"
+                    ? `Receta con ${porGuardar.escalas?.length ?? 0} escala(s)`
+                    : `Caja o pack con ${porGuardar.componentes?.length ?? 0} producto(s)`,
+                ],
+                [
+                  "Presentaciones",
+                  porGuardar.presentaciones
+                    .map((p) =>
+                      p.precioVenta === undefined ? p.nombre : `${p.nombre}: ${formatearPrecio(p.precioVenta)}`,
+                    )
+                    .join(" · "),
+                ],
+              ]}
+            />
+            <p className="text-sm text-ink-soft">
+              El costo y el precio de venta quedan en el historial de precios. Las ventas y pedidos ya registrados
+              conservan su precio.
+            </p>
+          </>
+        )}
+      </ConfirmarAccion>
     </form>
   );
 }

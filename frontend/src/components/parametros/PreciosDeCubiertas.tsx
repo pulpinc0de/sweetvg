@@ -5,6 +5,7 @@ import { leerCantidad } from "@/components/insumos/cantidades";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoTexto } from "@/components/ui/Campo";
+import { ConfirmarAccion, ResumenDeCambios } from "@/components/ui/ConfirmarAccion";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import {
   type PrecioDeCubierta,
@@ -64,6 +65,7 @@ function FilaDeCubierta({ precio }: { precio: PrecioDeCubierta }) {
   );
   const [error, setError] = useState<string | undefined>();
   const [guardado, setGuardado] = useState(false);
+  const [porGuardar, setPorGuardar] = useState<number | null>(null);
 
   if (precio.precioPorKilo === null) {
     return (
@@ -100,21 +102,47 @@ function FilaDeCubierta({ precio }: { precio: PrecioDeCubierta }) {
             return;
           }
           setError(undefined);
-          cambiar.mutate(
-            { cubierta: precio.cubierta, precioPorKilo: valor },
-            {
-              onSuccess: () => setGuardado(true),
-              onError: (e) => {
-                const errorDeApi = comoErrorDeApi(e);
-                setError(errorDeApi.errores.precioPorKilo?.[0] ?? errorDeApi.mensajes[0]);
-              },
-            },
-          );
+          setPorGuardar(valor);
         }}
       >
         Guardar
       </Boton>
       {guardado && <p className="w-full text-sm font-semibold text-ok">El precio se guardó.</p>}
+      <ConfirmarAccion
+        abierto={porGuardar !== null}
+        titulo={`¿Cambiar el precio de la cubierta de ${precio.etiqueta.toLowerCase()}?`}
+        textoConfirmar="Sí, cambiar precio"
+        cargando={cambiar.isPending}
+        alConfirmar={() =>
+          porGuardar !== null &&
+          cambiar.mutate(
+            { cubierta: precio.cubierta, precioPorKilo: porGuardar },
+            {
+              onSuccess: () => {
+                setPorGuardar(null);
+                setGuardado(true);
+              },
+              onError: (e) => {
+                setPorGuardar(null);
+                const errorDeApi = comoErrorDeApi(e);
+                setError(errorDeApi.errores.precioPorKilo?.[0] ?? errorDeApi.mensajes[0]);
+              },
+            },
+          )
+        }
+        alCancelar={() => setPorGuardar(null)}
+      >
+        {porGuardar !== null && (
+          <>
+            <ResumenDeCambios
+              filas={[["Precio por kilo", formatearPrecio(precio.precioPorKilo), formatearPrecio(porGuardar)]]}
+            />
+            <p className="text-sm text-ink-soft">
+              Vale para las tortas que se pidan desde ahora: las ya pedidas conservan su precio.
+            </p>
+          </>
+        )}
+      </ConfirmarAccion>
     </li>
   );
 }

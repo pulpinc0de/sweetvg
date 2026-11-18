@@ -6,11 +6,13 @@ import { SelectorDeHora } from "@/components/compras/SelectorDeHora";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoAreaDeTexto, CampoTexto } from "@/components/ui/Campo";
+import { ConfirmarAccion, ResumenDeCambios } from "@/components/ui/ConfirmarAccion";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import { useCancelarPedidoNegocio, useModificarPedido } from "@/hooks/usePedidos";
 import { useHorariosPresenciales } from "@/hooks/usePedidosPresenciales";
 import { comoErrorDeApi } from "@/lib/errores";
+import { formatearFecha } from "@/lib/formatos";
 import { BotonAvanzar } from "./BotonAvanzar";
 import type { CambiosDePedido, DetalleDePedidoNegocio as Detalle } from "@/types/pedidos";
 
@@ -160,18 +162,28 @@ function FormularioModificar({
   const errorDe = (campo: string) => error?.errores[campo]?.[0];
   const cambioElRetiro = fecha !== pedido.control.retiro.fecha || hora !== pedido.control.retiro.hora;
 
-  function guardar(e: FormEvent) {
+  const [confirmando, setConfirmando] = useState(false);
+
+  function revisar(e: FormEvent) {
     e.preventDefault();
+    modificar.reset();
+    setConfirmando(true);
+  }
+
+  function guardar() {
     const cambios: CambiosDePedido = { estadoVisto: pedido.estado };
     if (permitidos.has("fechaRetiro") && cambioElRetiro) Object.assign(cambios, { fecha, hora });
     if (permitidos.has("tematica")) cambios.tematica = tematica;
     if (permitidos.has("dedicatoria") && conTorta) cambios.dedicatoria = dedicatoria;
     if (permitidos.has("notasProduccion")) cambios.notasProduccion = notas;
-    modificar.mutate(cambios, { onSuccess: alGuardar });
+    // Si el servidor rechaza algo, se cierra la confirmación y el error queda junto a su campo.
+    modificar.mutate(cambios, { onSuccess: alGuardar, onError: () => setConfirmando(false) });
   }
 
+  const retiroDe = (dia: string, horario: string) => (dia ? `${formatearFecha(dia)} ${horario}`.trim() : "");
+
   return (
-    <form onSubmit={guardar} noValidate className="flex flex-col gap-4 rounded-xl border border-line p-5">
+    <form onSubmit={revisar} noValidate className="flex flex-col gap-4 rounded-xl border border-line p-5">
       <h2 className="font-serif text-2xl">Modificar pedido</h2>
       <Alerta tono="info">
         Lo que hace al precio (cubierta, pisos, sabores, rellenos y mesa dulce) no se puede modificar.
@@ -233,6 +245,35 @@ function FormularioModificar({
           Cancelar
         </Boton>
       </div>
+      <ConfirmarAccion
+        abierto={confirmando}
+        titulo={`¿Guardar los cambios del pedido N° ${pedido.numero}?`}
+        textoConfirmar="Sí, guardar cambios"
+        cargando={modificar.isPending}
+        alConfirmar={guardar}
+        alCancelar={() => setConfirmando(false)}
+      >
+        <ResumenDeCambios
+          filas={[
+            [
+              "Retiro",
+              retiroDe(pedido.control.retiro.fecha, pedido.control.retiro.hora),
+              permitidos.has("fechaRetiro") ? retiroDe(fecha, hora) : retiroDe(pedido.control.retiro.fecha, pedido.control.retiro.hora),
+            ],
+            ["Temática", pedido.diseno.tematica ?? "", permitidos.has("tematica") ? tematica.trim() : pedido.diseno.tematica ?? ""],
+            [
+              "Dedicatoria",
+              pedido.diseno.dedicatoria ?? "",
+              permitidos.has("dedicatoria") && conTorta ? dedicatoria.trim() : pedido.diseno.dedicatoria ?? "",
+            ],
+            [
+              "Notas de producción",
+              pedido.control.notasProduccion ?? "",
+              permitidos.has("notasProduccion") ? notas.trim() : pedido.control.notasProduccion ?? "",
+            ],
+          ]}
+        />
+      </ConfirmarAccion>
     </form>
   );
 }

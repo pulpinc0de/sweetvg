@@ -111,7 +111,7 @@ describe("FormularioPedidoPresencial", () => {
     await completarRetiroYCobro();
     await userEvent.click(screen.getByRole("button", { name: "Cobrar la seña y guardar el pedido" }));
 
-    const dialogo = await screen.findByRole("dialog");
+    const dialogo = await screen.findByRole("dialog", { name: "¿Confirmar pedido?" });
     expect(within(dialogo).getByText(/no se reintegra/)).toBeInTheDocument();
     await userEvent.click(within(dialogo).getByRole("button", { name: "Confirmar cobro" }));
 

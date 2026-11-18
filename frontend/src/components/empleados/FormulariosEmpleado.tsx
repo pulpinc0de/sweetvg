@@ -6,6 +6,7 @@ import { FormProvider, useForm, useFormContext } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoContrasena, CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { ConfirmarAccion, ResumenDeCambios, ResumenDeDatos } from "@/components/ui/ConfirmarAccion";
 import { useCrearEmpleado, useModificarEmpleado } from "@/hooks/useEmpleados";
 import { aplicarErroresDelServidor } from "@/lib/formularios";
 import type { EmpleadoFicha, RolDelPanel } from "@/types/empleados";
@@ -83,6 +84,17 @@ export function FormularioNuevoEmpleado() {
   const [generales, setGenerales] = useState<string[]>([]);
   const formulario = useForm<ValoresDeAlta>({ defaultValues: { rol: "Empleado" } });
   const crear = useCrearEmpleado();
+  const [porGuardar, setPorGuardar] = useState<ValoresDeAlta | null>(null);
+
+  function guardar(valores: ValoresDeAlta) {
+    crear.mutate(valores, {
+      onSuccess: (ficha) => router.push(`/panel/empleados/${ficha.id}?alta=1`),
+      onError: (error) => {
+        setPorGuardar(null);
+        setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS_DE_ALTA));
+      },
+    });
+  }
 
   return (
     <FormProvider {...formulario}>
@@ -91,11 +103,7 @@ export function FormularioNuevoEmpleado() {
         className="flex max-w-xl flex-col gap-4"
         onSubmit={formulario.handleSubmit((valores) => {
           setGenerales([]);
-          crear.mutate(valores, {
-            onSuccess: (ficha) => router.push(`/panel/empleados/${ficha.id}?alta=1`),
-            onError: (error) =>
-              setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS_DE_ALTA)),
-          });
+          setPorGuardar(valores);
         })}
       >
         <Alerta tono="error" mensajes={generales} />
@@ -118,6 +126,29 @@ export function FormularioNuevoEmpleado() {
             Cancelar
           </Boton>
         </div>
+        <ConfirmarAccion
+          abierto={porGuardar !== null}
+          titulo="¿Crear la cuenta?"
+          textoConfirmar="Sí, crear cuenta"
+          cargando={crear.isPending}
+          alConfirmar={() => porGuardar && guardar(porGuardar)}
+          alCancelar={() => setPorGuardar(null)}
+        >
+          {porGuardar && (
+            <>
+              <ResumenDeDatos
+                filas={[
+                  ["Nombre", `${porGuardar.nombre.trim()} ${porGuardar.apellido.trim()}`],
+                  ["Correo", porGuardar.email.trim()],
+                  ["Rol", porGuardar.rol],
+                ]}
+              />
+              <p className="text-sm text-ink-soft">
+                Va a poder ingresar al panel con la contraseña provisoria y se le va a pedir que la cambie.
+              </p>
+            </>
+          )}
+        </ConfirmarAccion>
       </form>
     </FormProvider>
   );
@@ -142,22 +173,29 @@ export function FormularioEditarEmpleado({ ficha, alGuardar, alCancelar }: Props
   });
   const modificar = useModificarEmpleado(ficha.id);
   const rolBloqueado = ficha.restricciones.cambiarRol;
+  const [porGuardar, setPorGuardar] = useState<ValoresBasicos | null>(null);
+
+  function guardar({ nombre, apellido, email, rol }: ValoresBasicos) {
+    modificar.mutate(
+      { nombre, apellido, email, ...(rolBloqueado ? {} : { rol }) },
+      {
+        onSuccess: alGuardar,
+        onError: (error) => {
+          setPorGuardar(null);
+          setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS_BASICOS));
+        },
+      },
+    );
+  }
 
   return (
     <FormProvider {...formulario}>
       <form
         noValidate
         className="flex max-w-xl flex-col gap-4"
-        onSubmit={formulario.handleSubmit(({ nombre, apellido, email, rol }) => {
+        onSubmit={formulario.handleSubmit((valores) => {
           setGenerales([]);
-          modificar.mutate(
-            { nombre, apellido, email, ...(rolBloqueado ? {} : { rol }) },
-            {
-              onSuccess: alGuardar,
-              onError: (error) =>
-                setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS_BASICOS)),
-            },
-          );
+          setPorGuardar(valores);
         })}
       >
         <Alerta tono="error" mensajes={generales} />
@@ -170,6 +208,25 @@ export function FormularioEditarEmpleado({ ficha, alGuardar, alCancelar }: Props
             Cancelar
           </Boton>
         </div>
+        <ConfirmarAccion
+          abierto={porGuardar !== null}
+          titulo={`¿Guardar los cambios de ${ficha.nombre} ${ficha.apellido}?`}
+          textoConfirmar="Sí, guardar cambios"
+          cargando={modificar.isPending}
+          alConfirmar={() => porGuardar && guardar(porGuardar)}
+          alCancelar={() => setPorGuardar(null)}
+        >
+          {porGuardar && (
+            <ResumenDeCambios
+              filas={[
+                ["Nombre", ficha.nombre, porGuardar.nombre.trim()],
+                ["Apellido", ficha.apellido, porGuardar.apellido.trim()],
+                ["Correo", ficha.email ?? "", porGuardar.email.trim()],
+                ["Rol", ficha.rol, rolBloqueado ? ficha.rol : porGuardar.rol],
+              ]}
+            />
+          )}
+        </ConfirmarAccion>
       </form>
     </FormProvider>
   );

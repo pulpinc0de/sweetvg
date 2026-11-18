@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoAreaDeTexto, CampoTexto } from "@/components/ui/Campo";
+import { ConfirmarAccion, ResumenDeCambios, ResumenDeDatos } from "@/components/ui/ConfirmarAccion";
 import { consultarCoincidencias, useModificarCliente, useRegistrarCliente } from "@/hooks/useClientes";
 import { comoErrorDeApi } from "@/lib/errores";
 import { aplicarErroresDelServidor } from "@/lib/formularios";
@@ -50,6 +51,39 @@ export function FormularioCliente({ ficha, alGuardar, alElegirExistente, alCance
     register,
     formState: { errors },
   } = formulario;
+  /** Los datos validados que esperan la confirmación. */
+  const [porGuardar, setPorGuardar] = useState<DatosCliente | null>(null);
+
+  function guardar(valores: DatosCliente) {
+    const opciones = {
+      onSuccess: (guardado: ClienteFicha) => {
+        setPorGuardar(null);
+        alGuardar(guardado);
+      },
+      onError: (error: unknown) => {
+        setPorGuardar(null);
+        setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS));
+      },
+    };
+    if (ficha) {
+      modificar.mutate(valores, opciones);
+      return;
+    }
+    registrar.mutate(valores, {
+      onSuccess: opciones.onSuccess,
+      onError: (error: unknown) => {
+        const deApi = comoErrorDeApi(error);
+        if (deApi.codigo !== "POSIBLE_DUPLICADO") {
+          opciones.onError(error);
+          return;
+        }
+        setPorGuardar(null);
+        consultarCoincidencias(valores.nombre, valores.apellido)
+          .then((coincidencias) => setHomonimos({ mensaje: deApi.mensajes[0], coincidencias, valores }))
+          .catch((otro: unknown) => setGenerales(comoErrorDeApi(otro).mensajes));
+      },
+    });
+  }
 
   return (
     <form
@@ -57,28 +91,7 @@ export function FormularioCliente({ ficha, alGuardar, alElegirExistente, alCance
       className="flex max-w-xl flex-col gap-4"
       onSubmit={formulario.handleSubmit((valores) => {
         setGenerales([]);
-        const opciones = {
-          onSuccess: alGuardar,
-          onError: (error: unknown) =>
-            setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS)),
-        };
-        if (ficha) {
-          modificar.mutate(valores, opciones);
-          return;
-        }
-        registrar.mutate(valores, {
-          onSuccess: alGuardar,
-          onError: (error: unknown) => {
-            const deApi = comoErrorDeApi(error);
-            if (deApi.codigo !== "POSIBLE_DUPLICADO") {
-              opciones.onError(error);
-              return;
-            }
-            consultarCoincidencias(valores.nombre, valores.apellido)
-              .then((coincidencias) => setHomonimos({ mensaje: deApi.mensajes[0], coincidencias, valores }))
-              .catch((otro: unknown) => setGenerales(comoErrorDeApi(otro).mensajes));
-          },
-        });
+        setPorGuardar(valores);
       })}
     >
       <Alerta tono="error" mensajes={generales} />
@@ -159,6 +172,36 @@ export function FormularioCliente({ ficha, alGuardar, alElegirExistente, alCance
           </Boton>
         </div>
       )}
+      <ConfirmarAccion
+        abierto={porGuardar !== null}
+        titulo={ficha ? "¿Guardar los cambios del cliente?" : "¿Registrar el cliente?"}
+        textoConfirmar={ficha ? "Sí, guardar cambios" : "Sí, registrar"}
+        cargando={guardando}
+        alConfirmar={() => porGuardar && guardar(porGuardar)}
+        alCancelar={() => setPorGuardar(null)}
+      >
+        {porGuardar &&
+          (ficha ? (
+            <ResumenDeCambios
+              filas={[
+                ["Nombre", ficha.nombre, porGuardar.nombre.trim()],
+                ["Apellido", ficha.apellido, porGuardar.apellido.trim()],
+                ["Teléfono", ficha.telefono ?? "", porGuardar.telefono.trim()],
+                ["Correo", ficha.email ?? "", porGuardar.email.trim()],
+                ["Nota interna", ficha.notaInterna ?? "", porGuardar.notaInterna.trim()],
+              ]}
+            />
+          ) : (
+            <ResumenDeDatos
+              filas={[
+                ["Nombre", `${porGuardar.nombre.trim()} ${porGuardar.apellido.trim()}`],
+                ["Teléfono", porGuardar.telefono.trim()],
+                ["Correo", porGuardar.email.trim()],
+                ["Nota interna", porGuardar.notaInterna.trim()],
+              ]}
+            />
+          ))}
+      </ConfirmarAccion>
     </form>
   );
 }

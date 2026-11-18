@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoAreaDeTexto, CampoCasilla, CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { ConfirmarAccion, ResumenDeCambios } from "@/components/ui/ConfirmarAccion";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import {
@@ -124,6 +125,7 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
     getValues,
     formState: { errors },
   } = useForm<Valores>({ defaultValues: valoresDe(configuracion) });
+  const [porGuardar, setPorGuardar] = useState<{ valores: Valores; datos: DatosCampana } | null>(null);
 
   function alEnviar(valores: Valores) {
     setGenerales([]);
@@ -137,14 +139,27 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
       plantillaCorreoSinCompras: valores.plantillaCorreoSinCompras,
       activa: valores.activa,
     };
+    setPorGuardar({ valores, datos });
+  }
+
+  function confirmar(datos: DatosCampana) {
     guardar.mutate(datos, {
       onSuccess: (guardada) => {
+        setPorGuardar(null);
         reset(valoresDe(guardada));
         setMensaje(guardada.mensaje);
       },
-      onError: (error) => setGenerales(aplicarErroresDelServidor(error, setError, CAMPOS)),
+      onError: (error) => {
+        setPorGuardar(null);
+        setGenerales(aplicarErroresDelServidor(error, setError, CAMPOS));
+      },
     });
   }
+
+  const anteriores = valoresDe(configuracion);
+  const dias = (texto: string) => `${texto.trim()} días`;
+  const momento = (v: Valores) => `${DIAS[Number(v.diaEjecucion) - 1] ?? ""} ${v.horaEjecucion}`;
+  const plantilla = (antes: string, despues: string) => (antes === despues ? "Sin cambios" : "Modificado");
 
   function previsualizar(tipo: TipoMensajeCampana) {
     const plantilla = getValues(tipo === "SinCompras" ? "plantillaCorreoSinCompras" : "plantillaCorreo");
@@ -248,6 +263,35 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
       </div>
 
       <VistaPrevia abierta={vistaPrevia} vista={vista} alCerrar={() => setVistaPrevia(false)} />
+      <ConfirmarAccion
+        abierto={porGuardar !== null}
+        titulo="¿Guardar la configuración de la campaña?"
+        textoConfirmar="Sí, guardar configuración"
+        cargando={guardar.isPending}
+        alConfirmar={() => porGuardar && confirmar(porGuardar.datos)}
+        alCancelar={() => setPorGuardar(null)}
+      >
+        {porGuardar && (
+          <ResumenDeCambios
+            filas={[
+              ["Estado", anteriores.activa ? "Activa" : "Inactiva", porGuardar.valores.activa ? "Activa" : "Inactiva"],
+              ["Días sin compras", dias(anteriores.umbralInactividadDias), dias(porGuardar.valores.umbralInactividadDias)],
+              ["Seguimiento", dias(anteriores.diasSeguimiento), dias(porGuardar.valores.diasSeguimiento)],
+              ["Ejecución", momento(anteriores), momento(porGuardar.valores)],
+              [
+                "Mensaje a inactivos",
+                "Sin cambios",
+                plantilla(anteriores.plantillaCorreo, porGuardar.valores.plantillaCorreo),
+              ],
+              [
+                "Mensaje a quienes nunca compraron",
+                "Sin cambios",
+                plantilla(anteriores.plantillaCorreoSinCompras, porGuardar.valores.plantillaCorreoSinCompras),
+              ],
+            ]}
+          />
+        )}
+      </ConfirmarAccion>
     </form>
   );
 }

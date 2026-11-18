@@ -5,6 +5,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { ConfirmarAccion, ResumenDeDatos } from "@/components/ui/ConfirmarAccion";
 import { useRegistrarMovimiento } from "@/hooks/useInsumos";
 import { aplicarErroresDelServidor } from "@/lib/formularios";
 import { formatearFecha } from "@/lib/formatos";
@@ -60,6 +61,37 @@ export function FormularioMovimiento({
   const esBaja = tipo === "BajaVencimiento";
   const sigla = ficha.unidad.sigla;
   const vencidos = ficha.lotes.filter((l) => l.situacion === "Vencido");
+  const [porGuardar, setPorGuardar] = useState<Valores | null>(null);
+
+  function guardar(valores: Valores) {
+    const deBaja = valores.tipoMovimiento === "BajaVencimiento";
+    registrar.mutate(
+      {
+        tipoMovimiento: valores.tipoMovimiento,
+        cantidad: deBaja ? undefined : leerCantidad(valores.cantidad),
+        motivo: valores.motivo.trim() || undefined,
+        loteId: deBaja ? valores.loteId : undefined,
+      },
+      {
+        onSuccess: (resultado) => {
+          setPorGuardar(null);
+          alGuardar(resultado);
+        },
+        onError: (error) => {
+          setPorGuardar(null);
+          setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS));
+        },
+      },
+    );
+  }
+
+  function cantidadDe(valores: Valores): string {
+    if (valores.tipoMovimiento !== "BajaVencimiento") return `${valores.cantidad.trim()} ${sigla}`;
+    const lote = vencidos.find((l) => l.id === valores.loteId);
+    return lote
+      ? `${formatearCantidad(lote.cantidadRestante, sigla)} (lote vencido el ${formatearFecha(lote.fechaVencimiento)})`
+      : "";
+  }
 
   return (
     <form
@@ -67,18 +99,7 @@ export function FormularioMovimiento({
       className="flex max-w-xl flex-col gap-4"
       onSubmit={formulario.handleSubmit((valores) => {
         setGenerales([]);
-        registrar.mutate(
-          {
-            tipoMovimiento: valores.tipoMovimiento,
-            cantidad: esBaja ? undefined : leerCantidad(valores.cantidad),
-            motivo: valores.motivo.trim() || undefined,
-            loteId: esBaja ? valores.loteId : undefined,
-          },
-          {
-            onSuccess: alGuardar,
-            onError: (error) => setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS)),
-          },
-        );
+        setPorGuardar(valores);
       })}
     >
       <h2 className="font-serif text-2xl">Registrar movimiento de inventario</h2>
@@ -147,12 +168,33 @@ export function FormularioMovimiento({
 
       <div className="flex flex-wrap gap-3">
         <Boton type="submit" cargando={registrar.isPending} disabled={esBaja && vencidos.length === 0}>
-          Confirmar movimiento
+          Guardar movimiento
         </Boton>
         <Boton variante="secundario" onClick={alCancelar} disabled={registrar.isPending}>
           Cancelar
         </Boton>
       </div>
+      <ConfirmarAccion
+        abierto={porGuardar !== null}
+        titulo={`¿Registrar el movimiento de ${ficha.nombre}?`}
+        textoConfirmar="Sí, registrar movimiento"
+        cargando={registrar.isPending}
+        alConfirmar={() => porGuardar && guardar(porGuardar)}
+        alCancelar={() => setPorGuardar(null)}
+      >
+        {porGuardar && (
+          <>
+            <ResumenDeDatos
+              filas={[
+                ["Tipo", TIPOS.find((t) => t.valor === porGuardar.tipoMovimiento)?.etiqueta ?? ""],
+                ["Cantidad", cantidadDe(porGuardar)],
+                ["Motivo", porGuardar.motivo.trim()],
+              ]}
+            />
+            <p className="text-sm text-ink-soft">Lo que sale del stock no se puede volver a sumar.</p>
+          </>
+        )}
+      </ConfirmarAccion>
     </form>
   );
 }

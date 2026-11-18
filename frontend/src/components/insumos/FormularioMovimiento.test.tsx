@@ -57,7 +57,8 @@ describe("FormularioMovimiento", () => {
     );
 
     await userEvent.type(screen.getByLabelText(/^Cantidad/), "1,5");
-    await userEvent.click(screen.getByRole("button", { name: "Confirmar movimiento" }));
+    await userEvent.click(screen.getByRole("button", { name: "Guardar movimiento" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sí, registrar movimiento" }));
 
     await vi.waitFor(() => expect(alGuardar).toHaveBeenCalled());
     expect(JSON.parse(simulado.mock.calls[0][1]!.body as string)).toEqual({
@@ -74,7 +75,7 @@ describe("FormularioMovimiento", () => {
 
     await userEvent.selectOptions(screen.getByLabelText(/^Tipo de movimiento/), "AjusteDesperdicio");
     await userEvent.type(screen.getByLabelText(/^Cantidad/), "1");
-    await userEvent.click(screen.getByRole("button", { name: "Confirmar movimiento" }));
+    await userEvent.click(screen.getByRole("button", { name: "Guardar movimiento" }));
 
     expect(await screen.findByText("Contá el motivo.")).toBeInTheDocument();
     expect(simulado).not.toHaveBeenCalled();
@@ -99,7 +100,8 @@ describe("FormularioMovimiento", () => {
 
     expect(screen.getByLabelText(/^Lote vencido/)).toHaveValue("v1");
     expect(screen.queryByLabelText(/^Cantidad/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Confirmar movimiento" }));
+    await userEvent.click(screen.getByRole("button", { name: "Guardar movimiento" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sí, registrar movimiento" }));
 
     await vi.waitFor(() => expect(simulado).toHaveBeenCalled());
     expect(JSON.parse(simulado.mock.calls[0][1]!.body as string)).toEqual({
@@ -117,6 +119,6 @@ describe("FormularioMovimiento", () => {
 
     await userEvent.selectOptions(screen.getByLabelText(/^Tipo de movimiento/), "BajaVencimiento");
     expect(screen.getByText("Este insumo no tiene lotes vencidos con saldo.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Confirmar movimiento" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Guardar movimiento" })).toBeDisabled();
   });
 });

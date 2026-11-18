@@ -14,6 +14,7 @@ import {
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoCasilla, CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { useCalculoDeVenta, useCatalogoDelMostrador, useRegistrarVenta } from "@/hooks/usePuntoDeVenta";
 import { comoErrorDeApi, type ErrorDeApi } from "@/lib/errores";
@@ -169,6 +170,8 @@ function VentaEnCurso({
   const puedeConfirmar =
     calculo !== undefined && !calculando && !error && cobro.medioPago !== "" && !faltaPorcentaje;
 
+  const [confirmando, setConfirmando] = useState(false);
+
   function confirmar() {
     if (!base || !calculo) return;
     setErrorAlRegistrar(null);
@@ -176,7 +179,9 @@ function VentaEnCurso({
       { ...base, totalInformado: calculo.total, cobro: aDatosDeCobro(cobro) },
       {
         onSuccess: alRegistrar,
+        // Si el servidor la rechaza, se cierra el diálogo para ver el error junto a su campo.
         onError: (e) => setErrorAlRegistrar(comoErrorDeApi(e)),
+        onSettled: () => setConfirmando(false),
       },
     );
   }
@@ -349,10 +354,90 @@ function VentaEnCurso({
 
         {generales.length > 0 && <Alerta tono="error" mensajes={generales} />}
 
-        <Boton anchoCompleto cargando={registrar.isPending} disabled={!puedeConfirmar} onClick={confirmar}>
-          Confirmar y finalizar venta
+        <Boton anchoCompleto cargando={registrar.isPending} disabled={!puedeConfirmar} onClick={() => setConfirmando(true)}>
+          Finalizar venta
         </Boton>
       </aside>
+
+      {calculo && (
+        <Dialogo
+          abierto={confirmando}
+          titulo="¿Confirmar venta?"
+          alCerrar={() => setConfirmando(false)}
+          bloqueado={registrar.isPending}
+        >
+          <ResumenDeVenta
+            calculo={calculo}
+            cliente={cliente}
+            motivoDescuento={conDescuento ? motivo.trim() : ""}
+            medioPago={cobro.medioPago}
+          />
+          <div className="flex flex-wrap justify-end gap-3">
+            <Boton variante="secundario" onClick={() => setConfirmando(false)} disabled={registrar.isPending}>
+              Volver
+            </Boton>
+            <Boton cargando={registrar.isPending} onClick={confirmar}>
+              Confirmar venta
+            </Boton>
+          </div>
+        </Dialogo>
+      )}
+    </div>
+  );
+}
+
+/** Lo que se va a registrar, con los importes que calculó el servidor. */
+function ResumenDeVenta({
+  calculo,
+  cliente,
+  motivoDescuento,
+  medioPago,
+}: {
+  calculo: NonNullable<ReturnType<typeof useCalculoDeVenta>["calculo"]>;
+  cliente: ClienteResumen | null;
+  motivoDescuento: string;
+  medioPago: string;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-1">
+        {calculo.lineas.map((linea) => (
+          <li key={linea.modalidadId} className="flex justify-between gap-4">
+            <span>
+              {linea.cantidad} × {linea.producto} <span className="text-ink-soft">({linea.presentacion})</span>
+            </span>
+            <span className="whitespace-nowrap">{formatearPrecio(linea.subtotal)}</span>
+          </li>
+        ))}
+      </ul>
+      <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-line pt-3">
+        <dt className="text-ink-soft">Cliente</dt>
+        <dd className="text-right">{cliente ? `${cliente.nombre} ${cliente.apellido}` : "Consumidor final"}</dd>
+        {calculo.porcentajeDescuento !== null && (
+          <>
+            <dt className="text-ink-soft">
+              Descuento {calculo.porcentajeDescuento}%{motivoDescuento ? ` (${motivoDescuento})` : ""}
+            </dt>
+            <dd className="text-right">− {formatearPrecio(calculo.montoDescuento)}</dd>
+          </>
+        )}
+        <dt className="text-xl font-semibold">Total</dt>
+        <dd className="text-right text-xl font-semibold">{formatearPrecio(calculo.total)}</dd>
+        <dt className="text-ink-soft">Medio de pago</dt>
+        <dd className="text-right">{medioPago}</dd>
+        {medioPago === "Efectivo" && calculo.montoRecibido !== null && (
+          <>
+            <dt className="text-ink-soft">Dinero recibido</dt>
+            <dd className="text-right">{formatearPrecio(calculo.montoRecibido)}</dd>
+          </>
+        )}
+        {medioPago === "Efectivo" && calculo.vuelto !== null && (
+          <>
+            <dt className="font-semibold">Vuelto</dt>
+            <dd className="text-right font-semibold">{formatearPrecio(calculo.vuelto)}</dd>
+          </>
+        )}
+      </dl>
     </div>
   );
 }

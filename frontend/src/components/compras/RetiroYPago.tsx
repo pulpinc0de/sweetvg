@@ -4,14 +4,19 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
+import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { CLAVE_CARRITO } from "@/hooks/useCarrito";
 import { useHorariosDeRetiro, useIniciarCompra } from "@/hooks/useCompras";
 import { comoErrorDeApi } from "@/lib/errores";
+import { formatearFechaLarga, formatearPrecio } from "@/lib/formatos";
+import type { Carrito } from "@/types/carrito";
 import { CalendarioDeRetiro } from "./CalendarioDeRetiro";
 import { SelectorDeHora } from "./SelectorDeHora";
 
 interface Props {
+  /** El carrito como lo devolvió el servidor, para el resumen de la confirmación. */
+  carrito: Carrito;
   /** Si algún producto del carrito no se puede comprar, se espera a que el cliente lo ajuste. */
   hayAvisos: boolean;
   /** A dónde ir para pagar. Por defecto, la dirección del checkout de la billetera virtual. */
@@ -21,12 +26,13 @@ interface Props {
 const irA = (url: string) => window.location.assign(url);
 
 /** Elegir cuándo se retira la compra y pasar al pago. El servidor valida el día, la hora y el carrito. */
-export function RetiroYPago({ hayAvisos, alRedirigir = irA }: Props) {
+export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
   const horarios = useHorariosDeRetiro();
   const iniciar = useIniciarCompra();
   const clienteDeConsultas = useQueryClient();
   const [fecha, setFecha] = useState("");
   const [hora, setHora] = useState("");
+  const [confirmando, setConfirmando] = useState(false);
 
   if (horarios.isPending) return <Cargando texto="Cargando los horarios de retiro…" />;
 
@@ -58,11 +64,14 @@ export function RetiroYPago({ hayAvisos, alRedirigir = irA }: Props) {
       { fecha, hora },
       {
         onSuccess: (compra) => alRedirigir(compra.urlPago),
-        // Si el carrito cambió (precio o stock), el servidor ya lo ajustó: se muestra como quedó.
-        onError: () =>
+        // Si el carrito cambió (precio o stock), el servidor ya lo ajustó: se cierra la
+        // confirmación para que el cliente vea el error y el carrito como quedó.
+        onError: () => {
+          setConfirmando(false);
           void clienteDeConsultas.invalidateQueries({
             queryKey: CLAVE_CARRITO,
-          }),
+          });
+        },
       },
     );
   }
@@ -125,11 +134,49 @@ export function RetiroYPago({ hayAvisos, alRedirigir = irA }: Props) {
         <Boton
           cargando={yendoAPagar}
           disabled={fecha === "" || hora === "" || hayAvisos}
-          onClick={pagar}
+          onClick={() => {
+            iniciar.reset();
+            setConfirmando(true);
+          }}
         >
-          {iniciar.isSuccess ? "Yendo a MercadoPago…" : "Proceder al pago"}
+          Proceder al pago
         </Boton>
       </div>
+
+      <Dialogo
+        abierto={confirmando}
+        titulo="¿Confirmar compra?"
+        alCerrar={() => setConfirmando(false)}
+        bloqueado={yendoAPagar}
+      >
+        <ul className="flex flex-col gap-1">
+          {carrito.items.map((item) => (
+            <li key={item.id} className="flex justify-between gap-4">
+              <span>
+                {item.cantidad} × {item.nombre} <span className="text-ink-soft">({item.presentacion})</span>
+              </span>
+              <span className="whitespace-nowrap">{formatearPrecio(item.subtotal)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="flex justify-between border-t border-line pt-3 text-xl font-semibold">
+          <span>Total a pagar</span>
+          <span>{formatearPrecio(carrito.total)}</span>
+        </p>
+        <p>
+          Retirás en el local el <strong>{formatearFechaLarga(fecha)}</strong> a las <strong>{hora} hs</strong>. No
+          hacemos envíos.
+        </p>
+        <p className="text-sm text-ink-soft">El pago se hace en MercadoPago, por el total de la compra.</p>
+        <div className="flex flex-wrap justify-end gap-3">
+          <Boton variante="secundario" onClick={() => setConfirmando(false)} disabled={yendoAPagar}>
+            Volver
+          </Boton>
+          <Boton cargando={yendoAPagar} onClick={pagar}>
+            {iniciar.isSuccess ? "Yendo a MercadoPago…" : "Confirmar e ir a pagar"}
+          </Boton>
+        </div>
+      </Dialogo>
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoTexto } from "@/components/ui/Campo";
+import { ConfirmarAccion } from "@/components/ui/ConfirmarAccion";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
 import {
@@ -82,7 +83,53 @@ function FilaDeOpcion({ opcion }: { opcion: OpcionTorta }) {
   const modificar = useModificarOpcionTorta();
   const [editando, setEditando] = useState(false);
   const [nombre, setNombre] = useState(opcion.nombre);
+  /** El cambio que espera confirmación: renombrar o activar/desactivar. */
+  const [porConfirmar, setPorConfirmar] = useState<"renombrar" | "estado" | null>(null);
   const error = modificar.isError ? comoErrorDeApi(modificar.error) : null;
+  const tipoEnTexto = opcion.tipo === "Sabor" ? "el sabor" : "el relleno";
+
+  function confirmar() {
+    const cerrar = () => setPorConfirmar(null);
+    if (porConfirmar === "renombrar") {
+      modificar.mutate(
+        { id: opcion.id, nombre },
+        {
+          onSuccess: () => {
+            cerrar();
+            setEditando(false);
+          },
+          onError: cerrar,
+        },
+      );
+    } else {
+      modificar.mutate({ id: opcion.id, activo: !opcion.activo }, { onSettled: cerrar });
+    }
+  }
+
+  const confirmacion = (
+    <ConfirmarAccion
+      abierto={porConfirmar !== null}
+      titulo={
+        porConfirmar === "renombrar"
+          ? `¿Renombrar ${tipoEnTexto} «${opcion.nombre}»?`
+          : `¿${opcion.activo ? "Desactivar" : "Reactivar"} ${tipoEnTexto} «${opcion.nombre}»?`
+      }
+      textoConfirmar={
+        porConfirmar === "renombrar" ? "Sí, renombrar" : opcion.activo ? "Sí, desactivar" : "Sí, reactivar"
+      }
+      cargando={modificar.isPending}
+      alConfirmar={confirmar}
+      alCancelar={() => setPorConfirmar(null)}
+    >
+      <p>
+        {porConfirmar === "renombrar"
+          ? `Va a pasar a llamarse «${nombre.trim()}». Los pedidos ya hechos conservan el nombre anterior.`
+          : opcion.activo
+            ? "Deja de ofrecerse al pedir una torta. Los pedidos que ya lo tienen lo conservan."
+            : "Vuelve a ofrecerse al pedir una torta."}
+      </p>
+    </ConfirmarAccion>
+  );
 
   if (editando) {
     return (
@@ -92,7 +139,8 @@ function FilaDeOpcion({ opcion }: { opcion: OpcionTorta }) {
           className="flex flex-wrap items-end gap-2"
           onSubmit={(evento) => {
             evento.preventDefault();
-            modificar.mutate({ id: opcion.id, nombre }, { onSuccess: () => setEditando(false) });
+            modificar.reset();
+            setPorConfirmar("renombrar");
           }}
         >
           <div className="min-w-48 flex-1">
@@ -119,6 +167,7 @@ function FilaDeOpcion({ opcion }: { opcion: OpcionTorta }) {
           </Boton>
         </form>
         {error && !error.errores.nombre && <Alerta tono="error" mensajes={error.mensajes} className="mt-2" />}
+        {confirmacion}
       </li>
     );
   }
@@ -137,12 +186,16 @@ function FilaDeOpcion({ opcion }: { opcion: OpcionTorta }) {
           variante="texto"
           cargando={modificar.isPending}
           aria-label={`${opcion.activo ? "Desactivar" : "Reactivar"} ${opcion.nombre}`}
-          onClick={() => modificar.mutate({ id: opcion.id, activo: !opcion.activo })}
+          onClick={() => {
+            modificar.reset();
+            setPorConfirmar("estado");
+          }}
         >
           {opcion.activo ? "Desactivar" : "Reactivar"}
         </Boton>
       </span>
       {error && <Alerta tono="error" mensajes={error.mensajes} className="w-full" />}
+      {confirmacion}
     </li>
   );
 }
@@ -153,6 +206,21 @@ function AgregarOpcion({ tipo }: { tipo: TipoOpcionTorta }) {
   const [agregada, setAgregada] = useState<string | null>(null);
   const error = crear.isError ? comoErrorDeApi(crear.error) : null;
   const etiqueta = tipo === "Sabor" ? "Nuevo sabor" : "Nuevo relleno";
+  const [confirmando, setConfirmando] = useState(false);
+
+  function agregar() {
+    crear.mutate(
+      { tipo, nombre },
+      {
+        onSuccess: (opcion) => {
+          setConfirmando(false);
+          setAgregada(opcion.nombre);
+          setNombre("");
+        },
+        onError: () => setConfirmando(false),
+      },
+    );
+  }
 
   return (
     <form
@@ -161,15 +229,8 @@ function AgregarOpcion({ tipo }: { tipo: TipoOpcionTorta }) {
       onSubmit={(evento) => {
         evento.preventDefault();
         setAgregada(null);
-        crear.mutate(
-          { tipo, nombre },
-          {
-            onSuccess: (opcion) => {
-              setAgregada(opcion.nombre);
-              setNombre("");
-            },
-          },
-        );
+        crear.reset();
+        setConfirmando(true);
       }}
     >
       <div className="flex flex-wrap items-end gap-2">
@@ -188,6 +249,16 @@ function AgregarOpcion({ tipo }: { tipo: TipoOpcionTorta }) {
       </div>
       {error && !error.errores.nombre && <Alerta tono="error" mensajes={error.mensajes} />}
       {agregada && <Alerta tono="exito">Se agregó {agregada}.</Alerta>}
+      <ConfirmarAccion
+        abierto={confirmando}
+        titulo={`¿Agregar ${tipo === "Sabor" ? "el sabor" : "el relleno"} «${nombre.trim()}»?`}
+        textoConfirmar="Sí, agregar"
+        cargando={crear.isPending}
+        alConfirmar={agregar}
+        alCancelar={() => setConfirmando(false)}
+      >
+        <p>Se va a ofrecer al pedir una torta personalizada, en la tienda y en el local.</p>
+      </ConfirmarAccion>
     </form>
   );
 }

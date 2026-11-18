@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoAreaDeTexto, CampoTexto } from "@/components/ui/Campo";
+import { ConfirmarAccion, ResumenDeCambios, ResumenDeDatos } from "@/components/ui/ConfirmarAccion";
 import { useModificarProveedor, useRegistrarProveedor } from "@/hooks/useProveedores";
 import { aplicarErroresDelServidor } from "@/lib/formularios";
 import type { DatosProveedor, ProveedorFicha } from "@/types/inventario";
@@ -38,6 +39,22 @@ export function FormularioProveedor({ ficha, alGuardar, alCancelar }: Props) {
     register,
     formState: { errors },
   } = formulario;
+  const [porGuardar, setPorGuardar] = useState<DatosProveedor | null>(null);
+
+  function guardar(valores: DatosProveedor) {
+    const opciones = {
+      onSuccess: (guardado: ProveedorFicha) => {
+        setPorGuardar(null);
+        alGuardar(guardado);
+      },
+      onError: (error: unknown) => {
+        setPorGuardar(null);
+        setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS));
+      },
+    };
+    if (ficha) modificar.mutate(valores, opciones);
+    else registrar.mutate(valores, opciones);
+  }
 
   return (
     <form
@@ -45,13 +62,7 @@ export function FormularioProveedor({ ficha, alGuardar, alCancelar }: Props) {
       className="flex max-w-xl flex-col gap-4"
       onSubmit={formulario.handleSubmit((valores) => {
         setGenerales([]);
-        const opciones = {
-          onSuccess: alGuardar,
-          onError: (error: unknown) =>
-            setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS)),
-        };
-        if (ficha) modificar.mutate(valores, opciones);
-        else registrar.mutate(valores, opciones);
+        setPorGuardar(valores);
       })}
     >
       <Alerta tono="error" mensajes={generales} />
@@ -118,6 +129,37 @@ export function FormularioProveedor({ ficha, alGuardar, alCancelar }: Props) {
           Cancelar
         </Boton>
       </div>
+      <ConfirmarAccion
+        abierto={porGuardar !== null}
+        titulo={ficha ? `¿Guardar los cambios de ${ficha.nombre}?` : "¿Guardar el proveedor?"}
+        textoConfirmar={ficha ? "Sí, guardar cambios" : "Sí, guardar proveedor"}
+        cargando={guardando}
+        alConfirmar={() => porGuardar && guardar(porGuardar)}
+        alCancelar={() => setPorGuardar(null)}
+      >
+        {porGuardar &&
+          (ficha ? (
+            <ResumenDeCambios
+              filas={[
+                ["Nombre", ficha.nombre, porGuardar.nombre.trim()],
+                ["Contacto", ficha.contacto ?? "", porGuardar.contacto.trim()],
+                ["Correo", ficha.email, porGuardar.email.trim()],
+                ["Teléfono", ficha.telefono, porGuardar.telefono.trim()],
+                ["Observaciones", ficha.observaciones ?? "", porGuardar.observaciones.trim()],
+              ]}
+            />
+          ) : (
+            <ResumenDeDatos
+              filas={[
+                ["Nombre", porGuardar.nombre.trim()],
+                ["Contacto", porGuardar.contacto.trim()],
+                ["Correo", porGuardar.email.trim()],
+                ["Teléfono", porGuardar.telefono.trim()],
+                ["Observaciones", porGuardar.observaciones.trim()],
+              ]}
+            />
+          ))}
+      </ConfirmarAccion>
     </form>
   );
 }

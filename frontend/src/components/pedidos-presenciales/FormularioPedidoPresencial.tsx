@@ -466,14 +466,14 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
       {presupuesto && (
         <Dialogo
           abierto={confirmando}
-          titulo={`¿Cobrar la seña de ${formatearPrecio(presupuesto.sena)}?`}
+          titulo="¿Confirmar pedido?"
           alCerrar={() => setConfirmando(false)}
           bloqueado={enCurso}
         >
           <p>
-            Se guarda el pedido de {cliente.nombre} {cliente.apellido} por {formatearPrecio(presupuesto.total)}, con la
-            seña cobrada en {cobro.medioPago.toLowerCase()}. Queda un saldo de {formatearPrecio(presupuesto.saldo)} para
-            el retiro.
+            Se guarda el pedido de {cliente.nombre} {cliente.apellido} por {formatearPrecio(presupuesto.total)}, con una
+            seña de <strong>{formatearPrecio(presupuesto.sena)}</strong> cobrada en {cobro.medioPago.toLowerCase()}. Queda
+            un saldo de {formatearPrecio(presupuesto.saldo)} para el retiro.
           </p>
           <p className="font-semibold">La seña no se reintegra si el cliente cancela el pedido.</p>
           <div className="flex flex-wrap justify-end gap-3">

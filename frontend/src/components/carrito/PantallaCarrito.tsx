@@ -98,7 +98,7 @@ export function PantallaCarrito() {
               Revisá los productos marcados: hay que ajustarlos o sacarlos para poder comprar.
             </p>
           )}
-          <RetiroYPago hayAvisos={carrito.items.some((item) => item.aviso)} />
+          <RetiroYPago carrito={carrito} hayAvisos={carrito.items.some((item) => item.aviso)} />
         </>
       )}
 

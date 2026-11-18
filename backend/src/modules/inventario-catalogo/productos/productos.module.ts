@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CategoriasService } from './categorias.service';
 import { CategoriaProducto } from './entities/categoria-producto.entity';
 import { ComponenteProducto } from './entities/componente-producto.entity';
 import { ModalidadProducto } from './entities/modalidad-producto.entity';
@@ -15,7 +16,7 @@ import { ProductosService } from './productos.service';
       ComponenteProducto,
     ]),
   ],
-  providers: [ProductosService],
-  exports: [ProductosService],
+  providers: [ProductosService, CategoriasService],
+  exports: [ProductosService, CategoriasService],
 })
 export class ProductosModule {}

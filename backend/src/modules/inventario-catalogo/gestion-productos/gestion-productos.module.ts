@@ -7,6 +7,7 @@ import { PreciosModule } from '../precios/precios.module';
 import { ProductosModule } from '../productos/productos.module';
 import { RecetasModule } from '../recetas/recetas.module';
 import { ActualizacionPreciosService } from './actualizacion-precios.service';
+import { CategoriasController } from './categorias.controller';
 import { CostosProductoService } from './costos-producto.service';
 import { CubiertasService } from './cubiertas.service';
 import { EstadoProductosService } from './estado-productos.service';
@@ -29,7 +30,8 @@ import { ImagenesProductoService } from './imagenes-producto.service';
     PedidosModule,
     AlmacenamientoModule,
   ],
-  controllers: [GestionProductosController],
+  // Categorías primero: si no, "productos/categorias" se tomaría como el id de un producto.
+  controllers: [CategoriasController, GestionProductosController],
   providers: [
     GestionProductosService,
     CostosProductoService,

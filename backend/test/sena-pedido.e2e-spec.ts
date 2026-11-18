@@ -108,6 +108,8 @@ describe('Seña de un pedido (e2e)', () => {
   let dataSource: DataSource;
   let mercadoPago: MercadoPagoDePrueba;
   let correos: MensajeCorreo[] = [];
+  /** Destinatarios cuyo correo falla al enviarse. */
+  let correosQueFallan: string[] = [];
   let tokenA: string;
   let tokenB: string;
   let tokenAdmin: string;
@@ -302,6 +304,9 @@ describe('Seña de un pedido (e2e)', () => {
       .overrideProvider(CorreoService)
       .useValue({
         enviar: (mensaje: MensajeCorreo) => {
+          if (correosQueFallan.includes(mensaje.para)) {
+            return Promise.reject(new Error('No se pudo enviar el correo.'));
+          }
           correos.push(mensaje);
           return Promise.resolve();
         },
@@ -334,6 +339,7 @@ describe('Seña de un pedido (e2e)', () => {
   beforeEach(async () => {
     await limpiarPedidos();
     correos = [];
+    correosQueFallan = [];
     mercadoPago.cobros = [];
     mercadoPago.ordenes.clear();
     mercadoPago.canceladas = [];
@@ -748,6 +754,39 @@ describe('Seña de un pedido (e2e)', () => {
       expect(actual.ordenDeProduccion).not.toBeNull();
     });
 
+    it('le confirma al cliente que no se le cobró nada y avisa a los Administradores', async () => {
+      const pedido = await crearPedido();
+
+      await desistir(pedido.id).expect(200);
+
+      const alCliente = correosPara(CORREO_A);
+      expect(alCliente).toHaveLength(1);
+      expect(alCliente[0].asunto).toBe(
+        `Cancelaste tu pedido N° ${pedido.numeroPedido}`,
+      );
+      expect(alCliente[0].texto).toContain('no se te cobró nada');
+      expect(alCliente[0].texto).toContain('/mis-pedidos');
+      const alAdministrador = correosPara(CORREO_ADMIN);
+      expect(alAdministrador).toHaveLength(1);
+      expect(alAdministrador[0].asunto).toContain(
+        `canceló el pedido N° ${pedido.numeroPedido}`,
+      );
+      expect(alAdministrador[0].texto).toContain('sin cargo');
+      expect(alAdministrador[0].texto).toContain(`/panel/pedidos/${pedido.id}`);
+    });
+
+    it('si falla un correo, el pedido queda cancelado igual', async () => {
+      const pedido = await crearPedido();
+      correosQueFallan = [CORREO_A];
+
+      await desistir(pedido.id).expect(200);
+
+      expect((await verPedido(pedido.id)).estado.nombre).toBe(
+        NombreEstadoPedido.Cancelado,
+      );
+      expect(correosPara(CORREO_ADMIN)).toHaveLength(1);
+    });
+
     it('un pedido ya cancelado avisa que ya está cancelado', async () => {
       const pedido = await crearPedido();
       await desistir(pedido.id).expect(200);
@@ -806,6 +845,90 @@ describe('Seña de un pedido (e2e)', () => {
       const pagos = await pagosDe(pedido.id);
       expect(pagos).toHaveLength(1);
       expect(pagos[0].estado).toBe(EstadoPago.Completado);
+    });
+
+    it('le confirma al cliente que la seña no se reintegra y avisa a los Administradores', async () => {
+      const pedido = await crearPedidoSenado();
+      correos = [];
+
+      await cancelar(pedido.id).expect(200);
+
+      const alCliente = correosPara(CORREO_A);
+      expect(alCliente).toHaveLength(1);
+      expect(alCliente[0].texto).toContain('no se reintegra');
+      expect(alCliente[0].texto).toContain('25.000');
+      const alAdministrador = correosPara(CORREO_ADMIN);
+      expect(alAdministrador).toHaveLength(1);
+      expect(alAdministrador[0].texto).toContain('queda retenida');
+    });
+
+    it('el panel lista los pedidos que cancelaron los clientes, con la seña retenida', async () => {
+      const senado = await crearPedidoSenado();
+      await cancelar(senado.id).expect(200);
+      const sinSena = await crearPedido();
+      await http()
+        .post(`/api/mis-pedidos/pedidos/${sinSena.id}/cancelar`)
+        .set(como(tokenA))
+        .send({ estadoVisto: NombreEstadoPedido.PendienteDeSena })
+        .expect(200);
+      // Uno que canceló el sistema (seña impaga) no es una cancelación del cliente.
+      const impago = await crearPedido({
+        limiteSena: new Date(Date.now() - HORA),
+      });
+      await app.get(SenaImpagaService).cancelarPedidosConSenaVencida();
+
+      const { body } = await http()
+        .get('/api/pedidos/cancelados-por-clientes')
+        .set(como(tokenAdmin))
+        .expect(200);
+
+      expect(
+        body.find((p: { id: string }) => p.id === senado.id),
+      ).toMatchObject({
+        numero: senado.numeroPedido,
+        cliente: 'Ana Seña',
+        tipoPedidoEtiqueta: 'Torta personalizada',
+        conSena: true,
+        montoRetenido: SENA,
+      });
+      expect(
+        body.find((p: { id: string }) => p.id === sinSena.id),
+      ).toMatchObject({
+        conSena: false,
+        montoRetenido: 0,
+      });
+      expect(body.some((p: { id: string }) => p.id === impago.id)).toBe(false);
+      // Los más nuevos primero.
+      const posicion = (id: string) =>
+        body.findIndex((p: { id: string }) => p.id === id);
+      expect(posicion(sinSena.id)).toBeLessThan(posicion(senado.id));
+    });
+
+    it('un pedido que el cliente canceló hace más de 7 días ya no figura en el aviso', async () => {
+      const pedido = await crearPedido();
+      await http()
+        .post(`/api/mis-pedidos/pedidos/${pedido.id}/cancelar`)
+        .set(como(tokenA))
+        .send({ estadoVisto: NombreEstadoPedido.PendienteDeSena })
+        .expect(200);
+      await dataSource.query(
+        `UPDATE "cambio_estado_pedido" SET "fechaHora" = now() - interval '8 days' WHERE "pedidoId" = $1`,
+        [pedido.id],
+      );
+
+      const { body } = await http()
+        .get('/api/pedidos/cancelados-por-clientes')
+        .set(como(tokenAdmin))
+        .expect(200);
+
+      expect(body.some((p: { id: string }) => p.id === pedido.id)).toBe(false);
+    });
+
+    it('un cliente no puede ver el aviso de cancelaciones del panel', async () => {
+      await http()
+        .get('/api/pedidos/cancelados-por-clientes')
+        .set(como(tokenA))
+        .expect(403);
     });
 
     it('mientras está en plazo, Mis Pedidos ofrece cancelar y avisa que la seña no se reintegra', async () => {

@@ -18,6 +18,7 @@ import {
   GestionSolicitudesService,
   type DetalleDeSolicitud,
   type PresupuestoVista,
+  type ResumenDePendientes,
   type SolicitudConfirmada,
   type SolicitudPendiente,
 } from './gestion-solicitudes.service';
@@ -31,6 +32,12 @@ export class GestionSolicitudesController {
   @Get()
   bandeja(): Promise<SolicitudPendiente[]> {
     return this.gestion.bandeja();
+  }
+
+  /** Cuántas esperan respuesta y cuándo vence la más urgente (menú e inicio del panel). */
+  @Get('resumen')
+  resumen(): Promise<ResumenDePendientes> {
+    return this.gestion.resumenPendientes();
   }
 
   @Get(':id')

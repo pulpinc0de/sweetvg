@@ -9,12 +9,26 @@ import type {
   DatosDeRechazo,
   DetalleDeSolicitudNegocio,
   Presupuesto,
+  ResumenDePendientes,
   SolicitudConfirmada,
   SolicitudPendiente,
 } from "@/types/gestion-solicitudes";
 
 const CLAVE_BANDEJA = ["gestion-solicitudes", "bandeja"] as const;
 const claveDetalle = (id: string) => ["gestion-solicitudes", "detalle", id] as const;
+
+const CLAVE_RESUMEN = ["gestion-solicitudes", "resumen"] as const;
+/** Cada cuánto se vuelve a preguntar, para que una solicitud nueva aparezca con el panel abierto. */
+const UN_MINUTO = 60_000;
+
+/** Cuántas solicitudes esperan respuesta: para el menú y el inicio del panel. */
+export function useResumenDeSolicitudes() {
+  return useQuery({
+    queryKey: CLAVE_RESUMEN,
+    queryFn: ({ signal }) => api<ResumenDePendientes>("gestion-solicitudes/resumen", { signal }),
+    refetchInterval: UN_MINUTO,
+  });
+}
 
 /** Las solicitudes que esperan respuesta del negocio, en el orden que decide el servidor. */
 export function useBandejaDeSolicitudes() {
@@ -66,6 +80,7 @@ function useAlProcesar(id: string) {
   const clienteDeConsultas = useQueryClient();
   return () => {
     void clienteDeConsultas.invalidateQueries({ queryKey: CLAVE_BANDEJA });
+    void clienteDeConsultas.invalidateQueries({ queryKey: CLAVE_RESUMEN });
     void clienteDeConsultas.invalidateQueries({ queryKey: claveDetalle(id) });
     void clienteDeConsultas.invalidateQueries({ queryKey: ["gestion-solicitudes", "presupuesto", id] });
   };

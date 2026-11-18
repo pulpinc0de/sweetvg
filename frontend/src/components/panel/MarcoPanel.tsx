@@ -7,6 +7,7 @@ import { BotonCerrarSesion } from "@/components/auth/BotonCerrarSesion";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import { Logo } from "@/components/ui/Logo";
 import { useSesion } from "@/hooks/useSesion";
+import { useResumenDeSolicitudes } from "@/hooks/useGestionSolicitudes";
 import { comoErrorDeApi } from "@/lib/errores";
 import { RUTAS } from "@/lib/rutas";
 import { esDelPanel, type PerfilUsuario } from "@/types/auth";
@@ -14,16 +15,57 @@ import { esDelPanel, type PerfilUsuario } from "@/types/auth";
 const ENLACE_BASE =
   "rounded-lg px-3 py-2 text-sm font-semibold hover:bg-paper";
 
-function Enlace({ href, actual, children }: { href: string; actual: string; children: string }) {
+function Enlace({
+  href,
+  actual,
+  children,
+  aviso,
+}: {
+  href: string;
+  actual: string;
+  children: string;
+  /** Un número para llamar la atención (por ejemplo, cuántas esperan respuesta). Con 0 no se muestra. */
+  aviso?: { cantidad: number; descripcion: string };
+}) {
   const activo = actual === href || (href !== RUTAS.panel.inicio && actual.startsWith(href));
+  const conAviso = aviso !== undefined && aviso.cantidad > 0;
   return (
     <Link
       href={href}
       aria-current={activo ? "page" : undefined}
-      className={`${ENLACE_BASE} ${activo ? "bg-blush text-terracotta-text" : "text-ink"}`}
+      className={`${ENLACE_BASE} flex items-center justify-between gap-2 ${activo ? "bg-blush text-terracotta-text" : "text-ink"}`}
     >
       {children}
+      {conAviso && (
+        <>
+          <span
+            aria-hidden="true"
+            className="min-w-6 rounded-full bg-terracotta px-1.5 py-0.5 text-center text-xs font-bold text-white"
+          >
+            {aviso.cantidad}
+          </span>
+          <span className="sr-only"> ({aviso.descripcion})</span>
+        </>
+      )}
     </Link>
+  );
+}
+
+/** "Solicitudes" con cuántas esperan respuesta. */
+function EnlaceDeSolicitudes({ actual }: { actual: string }) {
+  const { data } = useResumenDeSolicitudes();
+  const cantidad = data?.cantidad ?? 0;
+  return (
+    <Enlace
+      href="/panel/solicitudes"
+      actual={actual}
+      aviso={{
+        cantidad,
+        descripcion: cantidad === 1 ? "1 sin responder" : `${cantidad} sin responder`,
+      }}
+    >
+      Solicitudes
+    </Enlace>
   );
 }
 
@@ -70,9 +112,7 @@ function Menu({ perfil, ruta }: { perfil: PerfilUsuario; ruta: string }) {
         <Enlace href="/panel/ventas" actual={ruta}>
           Ventas
         </Enlace>
-        <Enlace href="/panel/solicitudes" actual={ruta}>
-          Solicitudes
-        </Enlace>
+        <EnlaceDeSolicitudes actual={ruta} />
         <Enlace href="/panel/pedidos" actual={ruta}>
           Pedidos
         </Enlace>

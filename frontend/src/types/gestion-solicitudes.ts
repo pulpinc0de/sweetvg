@@ -100,3 +100,9 @@ export interface DatosDeRechazo {
   motivo: MotivoDeRechazo;
   mensaje?: string;
 }
+
+/** Cuántas solicitudes esperan respuesta y cuándo vence la más urgente. */
+export interface ResumenDePendientes {
+  cantidad: number;
+  proximoVencimiento: string | null;
+}

@@ -44,6 +44,10 @@ import {
 } from '../solicitudes-negocio/solicitudes.opciones';
 import { interpretarCriterio } from './criterio-busqueda';
 import {
+  MOTIVO_CANCELACION_CON_SENA,
+  MOTIVO_DESISTIMIENTO,
+} from './pedidos.service';
+import {
   camposModificables,
   motivoParaNoCancelar,
   motivoParaNoModificar,
@@ -57,6 +61,7 @@ import type {
   CambioDeEstadoVista,
   OrdenDeLaAgenda,
   DetalleDePedidoNegocio,
+  PedidoCanceladoPorCliente,
   PedidoDeAgenda,
   PedidoEncontrado,
 } from './dto/respuesta-pedido.dto';
@@ -90,6 +95,9 @@ const ETIQUETAS_ESTADO_ORDEN: Record<EstadoOrdenDeProduccion, string> = {
 const aHora = (minutos: number) =>
   `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
 
+/** Cuántos días se muestran en el inicio del panel los pedidos que cancelaron los clientes. */
+export const DIAS_AVISO_CANCELACIONES = 7;
+
 const nombreCompleto = (persona: Persona) =>
   `${persona.nombre} ${persona.apellido}`;
 
@@ -104,6 +112,53 @@ export class ConsultaPedidosService {
     private readonly almacenamiento: AlmacenamientoService,
     private readonly configuracion: ConfiguracionService,
   ) {}
+
+  /**
+   * Los pedidos que cancelaron los propios clientes en los últimos días (los más nuevos primero),
+   * para avisarle al negocio en el inicio del panel. Se reconocen por el motivo que anota la
+   * cancelación del cliente; los que cancela el negocio o el sistema no aparecen.
+   */
+  async canceladosPorClientes(
+    ahora = new Date(),
+  ): Promise<PedidoCanceladoPorCliente[]> {
+    const desde = new Date(
+      ahora.getTime() - DIAS_AVISO_CANCELACIONES * 24 * 60 * 60_000,
+    );
+    const pedidos = await this.pedidos
+      .createQueryBuilder('pedido')
+      .innerJoinAndSelect('pedido.estado', 'estado')
+      .innerJoinAndSelect('pedido.cliente', 'cliente')
+      .innerJoinAndSelect('cliente.persona', 'persona')
+      .leftJoinAndSelect('pedido.pagos', 'pago')
+      .innerJoinAndSelect('pedido.cambios', 'cambio')
+      .innerJoinAndSelect('cambio.estado', 'estadoCambio')
+      .where('estado.nombre = :cancelado')
+      .andWhere('estadoCambio.nombre = :cancelado')
+      .andWhere('pedido.motivoCancelacion IN (:...motivos)')
+      .andWhere('cambio.fechaHora >= :desde')
+      .setParameters({
+        cancelado: NombreEstadoPedido.Cancelado,
+        motivos: [MOTIVO_DESISTIMIENTO, MOTIVO_CANCELACION_CON_SENA],
+        desde,
+      })
+      .orderBy('cambio.fechaHora', 'DESC')
+      .getMany();
+
+    return pedidos.map((pedido) => {
+      const conSena = pedido.motivoCancelacion === MOTIVO_CANCELACION_CON_SENA;
+      return {
+        id: pedido.id,
+        numero: pedido.numeroPedido,
+        cliente: nombreCompleto(pedido.cliente.persona),
+        telefono: pedido.cliente.persona.telefono,
+        tipoPedidoEtiqueta: ETIQUETAS_TIPO_PEDIDO[pedido.tipoPedido],
+        fechaRetiro: pedido.fechaEntregaComprometida,
+        fechaCancelacion: pedido.cambios[0].fechaHora,
+        conSena,
+        montoRetenido: conSena ? calcularMontoAbonado(pedido.pagos) : 0,
+      };
+    });
+  }
 
   /**
    * "Buscar Pedido": activos e históricos, por número, nombre o teléfono del cliente, con filtro

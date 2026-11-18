@@ -24,6 +24,7 @@ import { ModificarPedidoDto } from './dto/modificar-pedido.dto';
 import type {
   AgendaDeProduccion,
   DetalleDePedidoNegocio,
+  PedidoCanceladoPorCliente,
   PedidoDeAgenda,
   PedidoEncontrado,
 } from './dto/respuesta-pedido.dto';
@@ -53,6 +54,12 @@ export class PedidosController {
   @Get('agenda-produccion')
   agendaProduccion(): Promise<AgendaDeProduccion> {
     return this.consulta.agendaProduccion();
+  }
+
+  /** Los pedidos que cancelaron los clientes en los últimos días, para el aviso del inicio. */
+  @Get('cancelados-por-clientes')
+  canceladosPorClientes(): Promise<PedidoCanceladoPorCliente[]> {
+    return this.consulta.canceladosPorClientes();
   }
 
   @Get(':id')

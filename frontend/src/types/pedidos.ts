@@ -223,3 +223,16 @@ export interface AgendaDeProduccion {
   semanas: SemanaDeProduccion[];
   periodosNoLaborables: { fechaDesde: string; fechaHasta: string; motivo: string }[];
 }
+
+/** Un pedido que canceló el propio cliente (últimos días), para el aviso del inicio del panel. */
+export interface PedidoCanceladoPorCliente {
+  id: string;
+  numero: number;
+  cliente: string;
+  telefono: string | null;
+  tipoPedidoEtiqueta: string;
+  fechaRetiro: string;
+  fechaCancelacion: string;
+  conSena: boolean;
+  montoRetenido: number;
+}

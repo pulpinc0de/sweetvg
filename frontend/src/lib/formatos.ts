@@ -11,6 +11,19 @@ export function formatearPrecio(monto: number): string {
   }).format(monto);
 }
 
+/** Momento en hora de Argentina, con el día de la semana: `martes 18/11 a las 10:30`. */
+export function formatearDiaYHora(momento: string | null | undefined, vacio = "—"): string {
+  if (!momento) return vacio;
+  const fecha = new Date(momento);
+  if (Number.isNaN(fecha.getTime())) return vacio;
+  const parte = (opciones: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("es-AR", { timeZone: ZONA_HORARIA, ...opciones }).format(fecha);
+  const dia = parte({ weekday: "long" });
+  const fechaCorta = parte({ day: "2-digit", month: "2-digit" });
+  const hora = parte({ hour: "2-digit", minute: "2-digit", hour12: false });
+  return `${dia} ${fechaCorta} a las ${hora}`;
+}
+
 /** `2026-01-31` -> `31/01/2026`. Se arma con el texto para que la zona horaria no corra el día. */
 export function formatearFecha(fecha: string | null | undefined, vacio = "—"): string {
   const partes = /^(\d{4})-(\d{2})-(\d{2})/.exec(fecha ?? "");

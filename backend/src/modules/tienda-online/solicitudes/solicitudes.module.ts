@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AlmacenamientoModule } from '../../../integraciones/almacenamiento/almacenamiento.module';
+import { CorreoModule } from '../../../integraciones/correo/correo.module';
 import { ClientesModule } from '../../clientes/clientes.module';
 import { ProductosModule } from '../../inventario-catalogo/productos/productos.module';
 import { PedidosModule } from '../../pedidos-produccion/pedidos/pedidos.module';
@@ -17,6 +18,7 @@ import { SolicitudesService } from './solicitudes.service';
 @Module({
   imports: [
     AlmacenamientoModule,
+    CorreoModule,
     ComprasModule,
     ClientesModule,
     EmpleadosModule,

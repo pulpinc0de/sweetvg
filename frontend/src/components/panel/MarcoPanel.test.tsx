@@ -27,6 +27,26 @@ const sinSesion = errorDelServidor(401, {
   erroresGenerales: ["Tu sesión terminó o no es válida. Iniciá sesión de nuevo."],
 });
 
+/** Responde según la ruta: el perfil, el resumen de solicitudes y el cierre de sesión. */
+function simularServidor({ perfil, pendientes }: { perfil: object; pendientes: number }) {
+  const json = (cuerpo: unknown) =>
+    Promise.resolve(
+      new Response(JSON.stringify(cuerpo), { status: 200, headers: { "content-type": "application/json" } }),
+    );
+  const simulado = vi.fn((url: string) => {
+    if (url === "/api/auth/cerrar-sesion") return Promise.resolve(new Response(null, { status: 204 }));
+    if (url === "/api/gestion-solicitudes/resumen") {
+      return json({ cantidad: pendientes, proximoVencimiento: pendientes ? "2026-11-18T13:30:00.000Z" : null });
+    }
+    return json(perfil);
+  });
+  vi.stubGlobal("fetch", simulado);
+  return simulado;
+}
+
+const llamadasA = (simulado: ReturnType<typeof vi.fn>, url: string) =>
+  simulado.mock.calls.filter(([destino]) => destino === url);
+
 function dibujar() {
   return renderConProveedores(
     <MarcoPanel>
@@ -111,21 +131,40 @@ describe("MarcoPanel", () => {
   });
 
   it("cerrar sesión pide confirmación, llama al servidor y vuelve al inicio de la tienda", async () => {
-    const fetchSimulado = simularRespuestas(
-      { status: 200, cuerpo: perfil() },
-      { status: 204 },
-    );
+    const fetchSimulado = simularServidor({ perfil: perfil(), pendientes: 0 });
     dibujar();
     await userEvent.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
     const dialogo = await screen.findByRole("dialog");
-    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+    expect(llamadasA(fetchSimulado, "/api/auth/cerrar-sesion")).toHaveLength(0);
     await userEvent.click(within(dialogo).getByRole("button", { name: "Cerrar sesión" }));
 
     await waitFor(() => expect(reemplazar).toHaveBeenCalledWith("/"));
-    expect(fetchSimulado.mock.calls[1][0]).toBe("/api/auth/cerrar-sesion");
-    expect(fetchSimulado.mock.calls[1][1]).toMatchObject({
+    const [cierre] = llamadasA(fetchSimulado, "/api/auth/cerrar-sesion");
+    expect(cierre[1]).toMatchObject({
       method: "POST",
       headers: { "content-type": "application/json" },
     });
+  });
+
+  it("marca en el menú cuántas solicitudes esperan respuesta", async () => {
+    simularServidor({ perfil: perfil({ rol: "Empleado" }), pendientes: 3 });
+    dibujar();
+
+    // El número llega con una segunda consulta, después del perfil.
+    const enlace = await screen.findByRole(
+      "link",
+      { name: /^Solicitudes\s*\(3 sin responder\)$/ },
+      { timeout: 3000 },
+    );
+    expect(enlace).toHaveAttribute("href", "/panel/solicitudes");
+  });
+
+  it("sin solicitudes pendientes, el menú no muestra ningún número", async () => {
+    const fetchSimulado = simularServidor({ perfil: perfil(), pendientes: 0 });
+    dibujar();
+
+    await screen.findByRole("navigation", { name: "Secciones del panel" });
+    await waitFor(() => expect(llamadasA(fetchSimulado, "/api/gestion-solicitudes/resumen")).toHaveLength(1));
+    expect(screen.getByRole("link", { name: "Solicitudes" })).toBeInTheDocument();
   });
 });

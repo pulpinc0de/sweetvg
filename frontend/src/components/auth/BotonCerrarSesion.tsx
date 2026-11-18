@@ -1,15 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { useCerrarSesion } from "@/hooks/useSesion";
-import { RUTAS } from "@/lib/rutas";
 
 /** Cerrar sesión, con confirmación. Siempre vuelve al inicio de la tienda. */
 export function BotonCerrarSesion({ variante = "secundario" }: { variante?: "secundario" | "texto" }) {
-  const router = useRouter();
   const cerrarSesion = useCerrarSesion();
   const [abierto, setAbierto] = useState(false);
 
@@ -31,12 +28,7 @@ export function BotonCerrarSesion({ variante = "secundario" }: { variante?: "sec
           <Boton variante="secundario" onClick={() => setAbierto(false)} disabled={cerrarSesion.isPending}>
             Cancelar
           </Boton>
-          <Boton
-            cargando={cerrarSesion.isPending}
-            onClick={() =>
-              cerrarSesion.mutate(undefined, { onSettled: () => router.replace(RUTAS.tienda.inicio) })
-            }
-          >
+          <Boton cargando={!cerrarSesion.isIdle} onClick={() => cerrarSesion.mutate()}>
             Cerrar sesión
           </Boton>
         </div>

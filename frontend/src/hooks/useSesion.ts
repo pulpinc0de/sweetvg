@@ -3,6 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { ErrorDeApi } from "@/lib/errores";
+import { recargarEn } from "@/lib/navegacion";
+import { RUTAS } from "@/lib/rutas";
 import type { PerfilUsuario } from "@/types/auth";
 
 export const CLAVE_SESION = ["sesion"] as const;
@@ -38,7 +40,6 @@ export function useGuardarSesion() {
  * mismo para la persona: queda sin sesión y sin datos guardados de la anterior.
  */
 export function useCerrarSesion() {
-  const clienteDeConsultas = useQueryClient();
   return useMutation({
     mutationFn: async () => {
       try {
@@ -48,7 +49,10 @@ export function useCerrarSesion() {
       }
     },
     onSettled: () => {
-      clienteDeConsultas.clear();
+      // Siempre se vuelve al inicio de la tienda con una carga completa de la página: no queda nada
+      // de la persona que salió, ni en memoria ni en las pantallas que Next.js conserva ocultas
+      // (por ejemplo, datos de clientes del panel). Y el encabezado se dibuja ya sin sesión.
+      recargarEn(RUTAS.tienda.inicio);
     },
   });
 }

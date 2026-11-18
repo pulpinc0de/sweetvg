@@ -26,6 +26,16 @@ export function Dialogo({ abierto, titulo, alCerrar, bloqueado = false, children
     if (!abierto && dialogo.open) dialogo.close();
   }, [abierto]);
 
+  // Next.js no desmonta la pantalla anterior al navegar: la deja oculta para conservar su estado.
+  // Si el diálogo siguiera abierto ahí, el modal bloquearía la pantalla nueva. Al ocultarse (o
+  // desmontarse) se cierra; si se vuelve a esa pantalla, el efecto de arriba lo reabre si corresponde.
+  useEffect(() => {
+    const dialogo = referencia.current;
+    return () => {
+      if (dialogo?.open) dialogo.close();
+    };
+  }, []);
+
   return (
     <dialog
       ref={referencia}

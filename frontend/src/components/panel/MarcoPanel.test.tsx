@@ -1,12 +1,14 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { recargarEn } from "@/lib/navegacion";
 import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
 import { MarcoPanel } from "./MarcoPanel";
 
 const reemplazar = vi.fn();
 let ruta = "/panel";
 
+vi.mock("@/lib/navegacion", () => ({ recargarEn: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: reemplazar }),
   usePathname: () => ruta,
@@ -138,7 +140,8 @@ describe("MarcoPanel", () => {
     expect(llamadasA(fetchSimulado, "/api/auth/cerrar-sesion")).toHaveLength(0);
     await userEvent.click(within(dialogo).getByRole("button", { name: "Cerrar sesión" }));
 
-    await waitFor(() => expect(reemplazar).toHaveBeenCalledWith("/"));
+    // Vuelve con una carga completa: no quedan en memoria pantallas del panel con datos de clientes.
+    await waitFor(() => expect(recargarEn).toHaveBeenCalledWith("/"));
     const [cierre] = llamadasA(fetchSimulado, "/api/auth/cerrar-sesion");
     expect(cierre[1]).toMatchObject({
       method: "POST",

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { avisos, campo } from "./ayudas";
+import { avisos, campo, confirmar } from "./ayudas";
 import { borrarDatosDePrueba, CLAVE, crearCuenta, vencerSolicitudesDe } from "./datos";
 
 test.beforeEach(borrarDatosDePrueba);
@@ -53,10 +53,9 @@ test.describe("solicitar torta personalizada y mesa dulce", () => {
 
     await page.getByRole("radio", { name: /Crema/ }).check();
     await campo(page, /^Forma/).selectOption("Redonda");
-    await campo(page, /^Tamaño/).selectOption("Mediano");
     await campo(page, /^Peso estimado/).selectOption("2");
     await campo(page, /^Sabor de la masa/).selectOption("Chocolate");
-    await campo(page, /^Relleno/).selectOption("DulceDeLeche");
+    await campo(page, /^Relleno/).selectOption({ label: "Dulce de leche" });
 
     // El servidor calcula el precio y las porciones: 2 kg son 20 porciones.
     const resumen = page.getByRole("region", { name: "Resumen" });
@@ -74,6 +73,7 @@ test.describe("solicitar torta personalizada y mesa dulce", () => {
 
     await elegirPrimerRetiro(page);
     await page.getByRole("button", { name: "Enviar solicitud" }).click();
+    await confirmar(page, "Confirmar y enviar");
 
     await expect(page).toHaveURL(/\/solicitud\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { name: /^Solicitud N° \d+$/ })).toBeVisible();
@@ -105,12 +105,15 @@ test.describe("solicitar torta personalizada y mesa dulce", () => {
     await elegirPrimerRetiro(page);
 
     await page.getByRole("button", { name: "Enviar solicitud" }).click();
+
+    await confirmar(page, "Confirmar y enviar");
     await expect(
       page.getByText("Tenés que aceptar los términos y condiciones para enviar la solicitud."),
     ).toBeVisible();
 
     await page.getByRole("checkbox", { name: /Leí y acepto los términos/ }).check();
     await page.getByRole("button", { name: "Enviar solicitud" }).click();
+    await confirmar(page, "Confirmar y enviar");
     await expect(page).toHaveURL(/\/solicitud\/[0-9a-f-]{36}$/);
     await expect(page.getByText("Mesa dulce").first()).toBeVisible();
   });
@@ -122,12 +125,13 @@ test.describe("solicitar torta personalizada y mesa dulce", () => {
     await page.goto("/pedir-torta");
     await page.getByRole("radio", { name: /Crema/ }).check();
     await campo(page, /^Forma/).selectOption("Redonda");
-    await campo(page, /^Tamaño/).selectOption("Mediano");
     await campo(page, /^Sabor de la masa/).selectOption("Chocolate");
-    await campo(page, /^Relleno/).selectOption("DulceDeLeche");
+    await campo(page, /^Relleno/).selectOption({ label: "Dulce de leche" });
     await elegirPrimerRetiro(page);
 
     await page.getByRole("button", { name: "Enviar solicitud" }).click();
+
+    await confirmar(page, "Confirmar y enviar");
 
     await expect(page.getByText("El peso mínimo por piso es de 1 kg.")).toBeVisible();
     await expect(avisos(page).filter({ hasText: "Revisá los campos marcados." })).toBeVisible();
@@ -147,6 +151,7 @@ test.describe("solicitar torta personalizada y mesa dulce", () => {
       await elegirPrimerRetiro(page);
       await page.getByRole("checkbox", { name: /Leí y acepto los términos/ }).check();
       await page.getByRole("button", { name: "Enviar solicitud" }).click();
+      await confirmar(page, "Confirmar y enviar");
       if (intento === 1) await expect(page).toHaveURL(/\/solicitud\//);
     }
 
@@ -170,6 +175,7 @@ test.describe("solicitar torta personalizada y mesa dulce", () => {
     await elegirPrimerRetiro(page);
     await page.getByRole("checkbox", { name: /Leí y acepto los términos/ }).check();
     await page.getByRole("button", { name: "Enviar solicitud" }).click();
+    await confirmar(page, "Confirmar y enviar");
     await expect(page).toHaveURL(/\/solicitud\/[0-9a-f-]{36}$/);
     const urlOriginal = page.url();
 
@@ -192,6 +198,7 @@ test.describe("solicitar torta personalizada y mesa dulce", () => {
 
     await page.getByRole("checkbox", { name: /Leí y acepto los términos/ }).check();
     await enviar.click();
+    await confirmar(page, "Confirmar y enviar");
     await expect(page).toHaveURL(/\/solicitud\/[0-9a-f-]{36}$/);
     expect(page.url()).not.toBe(urlOriginal);
     await expect(page.getByText(/Recibimos tu solicitud/)).toBeVisible();

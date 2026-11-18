@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoTexto } from "@/components/ui/Campo";
+import { ConfirmarAccion, ResumenDeDatos } from "@/components/ui/ConfirmarAccion";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
@@ -52,6 +53,24 @@ function FormularioPeriodo({ alRegistrar }: { alRegistrar: (registrado: PeriodoR
     formState: { errors },
   } = formulario;
   const obligatorio = (texto: string) => (texto.trim() === "" ? "Este dato es obligatorio." : true);
+  const [porGuardar, setPorGuardar] = useState<DatosPeriodo | null>(null);
+
+  function guardar(datos: DatosPeriodo) {
+    registrar.mutate(
+      { ...datos, motivo: datos.motivo.trim() },
+      {
+        onSuccess: (registrado) => {
+          setPorGuardar(null);
+          formulario.reset();
+          alRegistrar(registrado);
+        },
+        onError: (error) => {
+          setPorGuardar(null);
+          setGenerales(aplicarErroresDelServidor(error, formulario.setError, ["fechaDesde", "fechaHasta", "motivo"]));
+        },
+      },
+    );
+  }
 
   return (
     <form
@@ -59,19 +78,7 @@ function FormularioPeriodo({ alRegistrar }: { alRegistrar: (registrado: PeriodoR
       className="flex flex-col gap-4 rounded-xl border border-line p-5"
       onSubmit={formulario.handleSubmit((datos) => {
         setGenerales([]);
-        registrar.mutate(
-          { ...datos, motivo: datos.motivo.trim() },
-          {
-            onSuccess: (registrado) => {
-              formulario.reset();
-              alRegistrar(registrado);
-            },
-            onError: (error) =>
-              setGenerales(
-                aplicarErroresDelServidor(error, formulario.setError, ["fechaDesde", "fechaHasta", "motivo"]),
-              ),
-          },
-        );
+        setPorGuardar(datos);
       })}
     >
       <h2 className="font-serif text-2xl">Agregar período</h2>
@@ -106,6 +113,30 @@ function FormularioPeriodo({ alRegistrar }: { alRegistrar: (registrado: PeriodoR
           Guardar período
         </Boton>
       </div>
+      <ConfirmarAccion
+        abierto={porGuardar !== null}
+        titulo="¿Guardar el período no laborable?"
+        textoConfirmar="Sí, guardar período"
+        cargando={registrar.isPending}
+        alConfirmar={() => porGuardar && guardar(porGuardar)}
+        alCancelar={() => setPorGuardar(null)}
+      >
+        {porGuardar && (
+          <>
+            <ResumenDeDatos
+              filas={[
+                ["Desde", formatearFecha(porGuardar.fechaDesde)],
+                ["Hasta (incluido)", formatearFecha(porGuardar.fechaHasta)],
+                ["Motivo", porGuardar.motivo.trim()],
+              ]}
+            />
+            <p className="text-sm text-ink-soft">
+              En esas fechas no se van a poder elegir retiros. Si hay pedidos activos dentro del período, te los
+              mostramos para que hables con cada cliente.
+            </p>
+          </>
+        )}
+      </ConfirmarAccion>
     </form>
   );
 }

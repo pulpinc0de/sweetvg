@@ -62,6 +62,7 @@ describe("FormularioInsumo", () => {
     await userEvent.type(screen.getByLabelText(/^Stock mínimo/), "2,5");
     await userEvent.type(screen.getByLabelText(/^Stock máximo/), "10");
     await userEvent.click(screen.getByRole("button", { name: "Guardar insumo" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sí, guardar insumo" }));
 
     await vi.waitFor(() => expect(alGuardar).toHaveBeenCalled());
     expect(cuerpoEnviado(simulado)).toEqual({
@@ -104,6 +105,7 @@ describe("FormularioInsumo", () => {
     await userEvent.type(screen.getByLabelText(/^Stock mínimo/), "10");
     await userEvent.type(screen.getByLabelText(/^Stock máximo/), "5");
     await userEvent.click(screen.getByRole("button", { name: "Guardar insumo" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sí, guardar insumo" }));
 
     expect(await screen.findByText("El stock mínimo tiene que ser menor que el máximo.")).toBeInTheDocument();
     expect(screen.getByLabelText(/^Stock mínimo/)).toHaveAttribute("aria-invalid", "true");

@@ -32,6 +32,7 @@ describe("FormularioCliente", () => {
 
     await completar();
     await userEvent.click(screen.getByRole("button", { name: "Registrar cliente" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sí, registrar" }));
 
     await vi.waitFor(() => expect(alGuardar).toHaveBeenCalled());
     expect(JSON.parse(fetchSimulado.mock.calls[0][1].body as string)).toEqual({
@@ -39,6 +40,42 @@ describe("FormularioCliente", () => {
       apellido: "Benítez",
       telefono: "3751401234",
     });
+  });
+
+  it("muestra el resumen antes de registrar y, si vuelve atrás, no registra nada", async () => {
+    const fetchSimulado = simularRespuestas();
+    renderConProveedores(<FormularioCliente alGuardar={vi.fn()} alCancelar={vi.fn()} />);
+
+    await completar();
+    await userEvent.click(screen.getByRole("button", { name: "Registrar cliente" }));
+
+    expect(await screen.findByRole("heading", { name: "¿Registrar el cliente?" })).toBeInTheDocument();
+    expect(screen.getByText("Rocío Benítez")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Volver" }));
+    expect(screen.queryByRole("heading", { name: "¿Registrar el cliente?" })).not.toBeInTheDocument();
+    expect(fetchSimulado).not.toHaveBeenCalled();
+  });
+
+  it("al editar, el resumen muestra solo lo que cambia", async () => {
+    simularRespuestas();
+    const ficha = {
+      id: "c1",
+      nombre: "Rocío",
+      apellido: "Benítez",
+      telefono: "3751401234",
+      email: null,
+      notaInterna: null,
+      restricciones: { cambiarEmail: null },
+    } as unknown as Parameters<typeof FormularioCliente>[0]["ficha"];
+    renderConProveedores(<FormularioCliente ficha={ficha} alGuardar={vi.fn()} alCancelar={vi.fn()} />);
+
+    await userEvent.clear(screen.getByLabelText(/^Teléfono/));
+    await userEvent.type(screen.getByLabelText(/^Teléfono/), "3751409999");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(await screen.findByRole("heading", { name: "¿Guardar los cambios del cliente?" })).toBeInTheDocument();
+    expect(screen.getByText("3751409999")).toBeInTheDocument();
+    expect(screen.queryByText("Apellido", { selector: "dt" })).not.toBeInTheDocument();
   });
 
   it("muestra junto al campo el teléfono repetido que rechaza el servidor", async () => {
@@ -52,6 +89,7 @@ describe("FormularioCliente", () => {
 
     await completar();
     await userEvent.click(screen.getByRole("button", { name: "Registrar cliente" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sí, registrar" }));
 
     expect(await screen.findByText("Ese número de teléfono ya pertenece a otro cliente.")).toBeInTheDocument();
     expect(screen.getByLabelText(/^Teléfono/)).toHaveAttribute("aria-invalid", "true");
@@ -86,6 +124,7 @@ describe("FormularioCliente", () => {
 
       await completar();
       await userEvent.click(screen.getByRole("button", { name: "Registrar cliente" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Sí, registrar" }));
 
       expect(await screen.findByText(AVISO)).toBeInTheDocument();
       expect(screen.getByText("Teléfono: 3751409999")).toBeInTheDocument();
@@ -108,6 +147,7 @@ describe("FormularioCliente", () => {
 
       await completar();
       await userEvent.click(screen.getByRole("button", { name: "Registrar cliente" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Sí, registrar" }));
       await userEvent.click(await screen.findByRole("button", { name: "Es otra persona, registrar igual" }));
 
       await vi.waitFor(() => expect(alGuardar).toHaveBeenCalled());
@@ -125,6 +165,7 @@ describe("FormularioCliente", () => {
 
       await completar();
       await userEvent.click(screen.getByRole("button", { name: "Registrar cliente" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Sí, registrar" }));
 
       expect(await screen.findByText("Dado de baja")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /^Es Rocío Benítez/ })).not.toBeInTheDocument();

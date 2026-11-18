@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
+import { ConfirmarAccion } from "@/components/ui/ConfirmarAccion";
 import { useAgregarImagen, useQuitarImagen } from "@/hooks/useProductos";
 import { comoErrorDeApi } from "@/lib/errores";
 import type { ProductoFicha } from "@/types/productos";
@@ -17,6 +18,8 @@ export function ImagenesDeProducto({ ficha }: { ficha: ProductoFicha }) {
   const quitar = useQuitarImagen(ficha.id);
   const [errores, setErrores] = useState<string[]>([]);
   const noSeAgrega = ficha.restricciones.agregarImagen;
+  /** La imagen que se va a quitar, esperando la confirmación. */
+  const [porQuitar, setPorQuitar] = useState<{ ruta: string; url: string; numero: number } | null>(null);
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="titulo-imagenes">
@@ -39,12 +42,7 @@ export function ImagenesDeProducto({ ficha }: { ficha: ProductoFicha }) {
               <Boton
                 variante="secundario"
                 cargando={quitar.isPending && quitar.variables === imagen.ruta}
-                onClick={() =>
-                  quitar.mutate(imagen.ruta, {
-                    onSuccess: () => setErrores([]),
-                    onError: (error) => setErrores(comoErrorDeApi(error).mensajes),
-                  })
-                }
+                onClick={() => setPorQuitar({ ruta: imagen.ruta, url: imagen.url, numero: i + 1 })}
               >
                 Quitar
               </Boton>
@@ -82,6 +80,35 @@ export function ImagenesDeProducto({ ficha }: { ficha: ProductoFicha }) {
         </Boton>
         <span className="text-sm text-ink-soft">{noSeAgrega ?? "JPG, PNG o WebP, de hasta 5 MB."}</span>
       </div>
+      <ConfirmarAccion
+        abierto={porQuitar !== null}
+        titulo={`¿Quitar la imagen ${porQuitar?.numero ?? ""} de ${ficha.nombre}?`}
+        textoConfirmar="Sí, quitar imagen"
+        peligro
+        cargando={quitar.isPending}
+        alConfirmar={() =>
+          porQuitar &&
+          quitar.mutate(porQuitar.ruta, {
+            onSuccess: () => {
+              setPorQuitar(null);
+              setErrores([]);
+            },
+            onError: (error) => {
+              setPorQuitar(null);
+              setErrores(comoErrorDeApi(error).mensajes);
+            },
+          })
+        }
+        alCancelar={() => setPorQuitar(null)}
+      >
+        {porQuitar && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- direcciones firmadas que vencen */}
+            <img src={porQuitar.url} alt="" className="mx-auto h-32 w-32 rounded-lg object-cover" />
+            <p>Deja de mostrarse en el catálogo. Para volver a tenerla hay que subirla de nuevo.</p>
+          </>
+        )}
+      </ConfirmarAccion>
     </section>
   );
 }

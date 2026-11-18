@@ -48,6 +48,7 @@ describe("ConfiguracionCampana", () => {
     await userEvent.clear(umbral);
     await userEvent.type(umbral, "30");
     await userEvent.click(screen.getByRole("button", { name: "Guardar configuración" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sí, guardar configuración" }));
 
     expect(await screen.findByText(/Configuración guardada/)).toBeInTheDocument();
     const [ruta, opciones] = simulado.mock.calls[1] as [string, RequestInit];
@@ -73,6 +74,7 @@ describe("ConfiguracionCampana", () => {
     await userEvent.clear(umbral);
     await userEvent.type(umbral, "5");
     await userEvent.click(screen.getByRole("button", { name: "Guardar configuración" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sí, guardar configuración" }));
 
     expect(await screen.findByText(/El umbral mínimo de inactividad es 7 días/)).toBeInTheDocument();
   });

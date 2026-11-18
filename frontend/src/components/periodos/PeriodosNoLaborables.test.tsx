@@ -21,6 +21,7 @@ async function completar(desde: string, hasta: string, motivo: string) {
   await userEvent.type(screen.getByLabelText(/Hasta/), hasta);
   await userEvent.type(screen.getByLabelText(/Motivo/), motivo);
   await userEvent.click(screen.getByRole("button", { name: "Guardar período" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Sí, guardar período" }));
 }
 
 describe("PeriodosNoLaborables", () => {

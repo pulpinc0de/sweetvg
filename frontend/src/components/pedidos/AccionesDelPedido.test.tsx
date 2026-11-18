@@ -68,6 +68,7 @@ describe("AccionesDelPedido", () => {
     expect(screen.queryByText("Día de retiro")).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/^Notas de producción/), "Sin nueces");
     await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sí, guardar cambios" }));
 
     await vi.waitFor(() => expect(alTerminar).toHaveBeenCalled());
     expect(JSON.parse(fetchSimulado.mock.calls[0][1].body as string)).toEqual({

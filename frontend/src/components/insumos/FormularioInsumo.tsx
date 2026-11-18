@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoAreaDeTexto, CampoCasilla, CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { ConfirmarAccion, ResumenDeCambios, ResumenDeDatos } from "@/components/ui/ConfirmarAccion";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import { useModificarInsumo, useRegistrarInsumo, useUnidadesDeMedida } from "@/hooks/useInsumos";
 import { useProveedoresActivos } from "@/hooks/useProveedores";
@@ -59,6 +60,7 @@ export function FormularioInsumo({ ficha, alGuardar, alCancelar }: Props) {
   const registrar = useRegistrarInsumo();
   const modificar = useModificarInsumo(ficha?.id ?? "");
   const guardando = registrar.isPending || modificar.isPending;
+  const [porGuardar, setPorGuardar] = useState<{ valores: Valores; datos: DatosInsumo } | null>(null);
   const {
     register,
     formState: { errors },
@@ -90,6 +92,28 @@ export function FormularioInsumo({ ficha, alGuardar, alCancelar }: Props) {
     });
   }
 
+  function guardar(datos: DatosInsumo) {
+    const opciones = {
+      onSuccess: (guardado: InsumoFicha) => {
+        setPorGuardar(null);
+        alGuardar(guardado);
+      },
+      onError: (error: unknown) => {
+        setPorGuardar(null);
+        setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS));
+      },
+    };
+    if (ficha) modificar.mutate(datos, opciones);
+    else registrar.mutate(datos, opciones);
+  }
+
+  const unidadDe = (id: string) => {
+    const unidad = unidades.data.find((u) => u.id === id);
+    return unidad ? `${unidad.nombre} (${unidad.sigla})` : "";
+  };
+  const proveedorDe = (id: string) => opcionesProveedor.find((p) => p.id === id)?.nombre ?? "Sin proveedor principal";
+  const siONo = (valor: boolean) => (valor ? "Sí" : "No");
+
   return (
     <form
       noValidate
@@ -107,13 +131,7 @@ export function FormularioInsumo({ ficha, alGuardar, alCancelar }: Props) {
           datos.stockMinimo = leerCantidad(valores.stockMinimo);
           datos.stockMaximo = leerCantidad(valores.stockMaximo);
         }
-        const opciones = {
-          onSuccess: alGuardar,
-          onError: (error: unknown) =>
-            setGenerales(aplicarErroresDelServidor(error, formulario.setError, CAMPOS)),
-        };
-        if (ficha) modificar.mutate(datos, opciones);
-        else registrar.mutate(datos, opciones);
+        setPorGuardar({ valores, datos });
       })}
     >
       <Alerta tono="error" mensajes={generales} />
@@ -203,6 +221,43 @@ export function FormularioInsumo({ ficha, alGuardar, alCancelar }: Props) {
           Cancelar
         </Boton>
       </div>
+      <ConfirmarAccion
+        abierto={porGuardar !== null}
+        titulo={ficha ? `¿Guardar los cambios de ${ficha.nombre}?` : "¿Guardar el insumo?"}
+        textoConfirmar={ficha ? "Sí, guardar cambios" : "Sí, guardar insumo"}
+        cargando={guardando}
+        alConfirmar={() => porGuardar && guardar(porGuardar.datos)}
+        alCancelar={() => setPorGuardar(null)}
+      >
+        {porGuardar &&
+          (ficha ? (
+            <ResumenDeCambios
+              filas={[
+                ["Nombre", ficha.nombre, porGuardar.valores.nombre.trim()],
+                ["Descripción", ficha.descripcion ?? "", porGuardar.valores.descripcion.trim()],
+                ["Unidad", unidadDe(ficha.unidad.id), unidadDe(porGuardar.valores.unidadMedidaId)],
+                [
+                  "Proveedor principal",
+                  proveedorDe(ficha.proveedorPrincipal?.id ?? ""),
+                  proveedorDe(porGuardar.valores.proveedorPrincipalId),
+                ],
+                ["Perecedero", siONo(ficha.esPerecedero), siONo(porGuardar.valores.esPerecedero)],
+              ]}
+            />
+          ) : (
+            <ResumenDeDatos
+              filas={[
+                ["Nombre", porGuardar.valores.nombre.trim()],
+                ["Descripción", porGuardar.valores.descripcion.trim()],
+                ["Unidad", unidadDe(porGuardar.valores.unidadMedidaId)],
+                ["Proveedor principal", proveedorDe(porGuardar.valores.proveedorPrincipalId)],
+                ["Perecedero", siONo(porGuardar.valores.esPerecedero)],
+                ["Stock mínimo", porGuardar.valores.stockMinimo.trim()],
+                ["Stock máximo", porGuardar.valores.stockMaximo.trim()],
+              ]}
+            />
+          ))}
+      </ConfirmarAccion>
     </form>
   );
 }

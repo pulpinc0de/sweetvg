@@ -171,6 +171,7 @@ describe("FichaEmpleado", () => {
     await userEvent.clear(correo);
     await userEvent.type(correo, "otra@correo.com");
     await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sí, guardar cambios" }));
 
     expect(
       await screen.findByText("El correo electrónico ya pertenece a otro usuario del sistema."),

@@ -149,3 +149,16 @@ export interface DatosActualizacionDePrecios {
   categoriaId?: string;
   porcentaje: number;
 }
+
+/** Una categoría del catálogo, con cuántos productos tiene (activos o no). */
+export interface CategoriaProducto {
+  id: string;
+  nombre: string;
+  descripcion: string | null;
+  cantidadProductos: number;
+}
+
+export interface DatosCategoria {
+  nombre: string;
+  descripcion: string;
+}

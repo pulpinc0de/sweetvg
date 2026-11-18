@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   type Control,
   type UseFormRegister,
@@ -33,6 +33,7 @@ import {
   valoresIniciales,
   type ValoresProducto,
 } from "./definicion";
+import { DialogoCategoria } from "./DialogoCategoria";
 import { PanelDeCostos } from "./PanelDeCostos";
 
 const ESPERA_CALCULO_MS = 600;
@@ -82,6 +83,16 @@ function Formulario({ ficha, alGuardar, alCancelar, opciones }: Props & { opcion
   const [generales, setGenerales] = useState<string[]>([]);
   const [deSeccion, setDeSeccion] = useState<Record<string, string[]>>({});
   const guardando = registrar.isPending || modificar.isPending;
+  const [creandoCategoria, setCreandoCategoria] = useState(false);
+  const categoriaNueva = useRef<string | null>(null);
+
+  // La categoría recién creada se elige sola apenas aparece en la lista de opciones.
+  useEffect(() => {
+    const id = categoriaNueva.current;
+    if (!id || !opciones.categorias.some((c) => c.id === id)) return;
+    categoriaNueva.current = null;
+    setValue("categoriaId", id, { shouldDirty: true, shouldValidate: true });
+  }, [opciones.categorias, setValue]);
 
   // Costos en vivo: se piden al servidor cuando se deja de escribir un instante.
   const calcularMutate = calcular.mutate;
@@ -124,6 +135,7 @@ function Formulario({ ficha, alGuardar, alCancelar, opciones }: Props & { opcion
   };
 
   return (
+    <>
     <form noValidate onSubmit={enviar} className="grid gap-6 lg:grid-cols-[1fr_22rem]">
       <div className="flex min-w-0 flex-col gap-6">
         <Alerta tono="error" mensajes={generales} />
@@ -138,19 +150,24 @@ function Formulario({ ficha, alGuardar, alCancelar, opciones }: Props & { opcion
           />
           <CampoAreaDeTexto etiqueta="Descripción (opcional)" maxLength={2000} {...register("descripcion")} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <CampoSeleccion
-              etiqueta="Categoría"
-              required
-              error={mensajeDe("categoriaId")}
-              {...register("categoriaId", { required: "Elegí la categoría." })}
-            >
-              <option value="">Elegí una categoría</option>
-              {opciones.categorias.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
-            </CampoSeleccion>
+            <div className="flex flex-col gap-1">
+              <CampoSeleccion
+                etiqueta="Categoría"
+                required
+                error={mensajeDe("categoriaId")}
+                {...register("categoriaId", { required: "Elegí la categoría." })}
+              >
+                <option value="">Elegí una categoría</option>
+                {opciones.categorias.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                  </option>
+                ))}
+              </CampoSeleccion>
+              <Boton variante="texto" className="self-start text-sm" onClick={() => setCreandoCategoria(true)}>
+                + Nueva categoría
+              </Boton>
+            </div>
             <CampoSeleccion etiqueta="Cómo se hace" {...register("tipoProducto")}>
               <option value="Elaborado">Se elabora con una receta</option>
               <option value="Compuesto">Caja o pack: se arma con otros productos</option>
@@ -420,6 +437,15 @@ function Formulario({ ficha, alGuardar, alCancelar, opciones }: Props & { opcion
         />
       </aside>
     </form>
+    {/* Fuera del formulario del producto: el diálogo tiene su propio formulario. */}
+    <DialogoCategoria
+      abierto={creandoCategoria}
+      alCerrar={() => setCreandoCategoria(false)}
+      alGuardar={(categoria) => {
+        categoriaNueva.current = categoria.id;
+      }}
+    />
+    </>
   );
 }
 

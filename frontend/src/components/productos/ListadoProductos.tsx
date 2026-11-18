@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ENLACE_PRINCIPAL } from "@/components/proveedores/ListadoProveedores";
+import { Alerta } from "@/components/ui/Alerta";
+import { Boton } from "@/components/ui/Boton";
 import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
@@ -12,6 +14,7 @@ import { useSesion } from "@/hooks/useSesion";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearPrecio } from "@/lib/formatos";
 import type { FiltrosProductos } from "@/types/productos";
+import { DialogoCategoria } from "./DialogoCategoria";
 
 const ESPERA_AL_ESCRIBIR_MS = 300;
 
@@ -29,6 +32,8 @@ export function ListadoProductos() {
   const consulta = useProductos(filtros);
   // Las categorías salen de las opciones del formulario, que son solo del Administrador.
   const opciones = useOpcionesDeProducto();
+  const [creandoCategoria, setCreandoCategoria] = useState(false);
+  const [categoriaCreada, setCategoriaCreada] = useState<string | null>(null);
 
   useEffect(() => {
     const espera = setTimeout(() => {
@@ -134,6 +139,21 @@ export function ListadoProductos() {
         {esAdministrador && (
           <div className="flex flex-wrap gap-3">
             <Link
+              href="/panel/productos/categorias"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line-strong px-4 py-2 font-semibold hover:bg-paper"
+            >
+              Categorías
+            </Link>
+            <Boton
+              variante="secundario"
+              onClick={() => {
+                setCategoriaCreada(null);
+                setCreandoCategoria(true);
+              }}
+            >
+              Nueva categoría
+            </Boton>
+            <Link
               href="/panel/productos/actualizar-precios"
               className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line-strong px-4 py-2 font-semibold hover:bg-paper"
             >
@@ -145,6 +165,18 @@ export function ListadoProductos() {
           </div>
         )}
       </header>
+      {categoriaCreada && (
+        <Alerta tono="exito">
+          Se creó la categoría «{categoriaCreada}». Ya podés elegirla al registrar un producto.
+        </Alerta>
+      )}
+      {esAdministrador && (
+        <DialogoCategoria
+          abierto={creandoCategoria}
+          alCerrar={() => setCreandoCategoria(false)}
+          alGuardar={(categoria) => setCategoriaCreada(categoria.nombre)}
+        />
+      )}
       <div className="grid gap-4 md:grid-cols-[1fr_14rem_12rem]">
         <CampoTexto
           etiqueta="Buscar por nombre"

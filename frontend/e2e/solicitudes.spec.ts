@@ -52,10 +52,10 @@ test.describe("solicitar torta personalizada y mesa dulce", () => {
     await expect(page.getByRole("heading", { name: "Pedí tu torta personalizada" })).toBeVisible();
 
     await page.getByRole("radio", { name: /Crema/ }).check();
-    await campo(page, /^Forma/).selectOption("Redonda");
-    await campo(page, /^Peso estimado/).selectOption("2");
-    await campo(page, /^Sabor de la masa/).selectOption("Chocolate");
-    await campo(page, /^Relleno/).selectOption({ label: "Dulce de leche" });
+    await page.locator("label").filter({ hasText: /^Redonda$/ }).click();
+    await campo(page, /^Peso del piso 1/).selectOption("2");
+    await campo(page, /^Sabor del bizcochuelo del piso 1/).selectOption("Chocolate");
+    await campo(page, /^Relleno del piso 1/).selectOption({ label: "Dulce de leche" });
 
     // El servidor calcula el precio y las porciones: 2 kg son 20 porciones.
     const resumen = page.getByRole("region", { name: "Resumen" });
@@ -124,9 +124,9 @@ test.describe("solicitar torta personalizada y mesa dulce", () => {
     await ingresarComoCliente(page);
     await page.goto("/pedir-torta");
     await page.getByRole("radio", { name: /Crema/ }).check();
-    await campo(page, /^Forma/).selectOption("Redonda");
-    await campo(page, /^Sabor de la masa/).selectOption("Chocolate");
-    await campo(page, /^Relleno/).selectOption({ label: "Dulce de leche" });
+    await page.locator("label").filter({ hasText: /^Redonda$/ }).click();
+    await campo(page, /^Sabor del bizcochuelo del piso 1/).selectOption("Chocolate");
+    await campo(page, /^Relleno del piso 1/).selectOption({ label: "Dulce de leche" });
     await elegirPrimerRetiro(page);
 
     await page.getByRole("button", { name: "Enviar solicitud" }).click();

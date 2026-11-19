@@ -178,6 +178,23 @@ describe("FormularioSolicitud", () => {
     expect(screen.getByRole("button", { name: "Intentar de nuevo" })).toBeInTheDocument();
   });
 
+  it("aclara que cada piso lleva su sabor y relleno, cuál es la base y deja elegir la forma por su figura", async () => {
+    simularServidor();
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+    await screen.findByRole("group", { name: "Piso 1" });
+    expect(screen.getByText(/Cada piso lleva su propio sabor de bizcochuelo/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Agregar un piso" }));
+    expect(screen.getByRole("group", { name: "Piso 1 (base)" })).toBeInTheDocument();
+    const arriba = screen.getByRole("group", { name: "Piso 2 (arriba)" });
+    expect(within(arriba).getByLabelText(/^Sabor del bizcochuelo del piso 2/)).toBeInTheDocument();
+
+    const formas = within(arriba).getByRole("group", { name: /^Forma del piso 2/ });
+    await userEvent.click(within(formas).getByRole("radio", { name: "Redonda" }));
+    expect(within(formas).getByRole("radio", { name: "Redonda" })).toBeChecked();
+    expect(within(screen.getByRole("group", { name: "Piso 1 (base)" })).getByRole("radio", { name: "Redonda" })).not.toBeChecked();
+  });
+
   it("se pueden agregar pisos hasta el máximo que indica el servidor, y quitarlos", async () => {
     simularServidor();
     renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
@@ -186,7 +203,7 @@ describe("FormularioSolicitud", () => {
 
     for (let i = 0; i < 4; i++) await userEvent.click(agregar);
 
-    expect(screen.getByRole("group", { name: "Piso 5" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Piso 5 (arriba)" })).toBeInTheDocument();
     expect(agregar).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Quitar piso 5" }));
@@ -200,7 +217,7 @@ describe("FormularioSolicitud", () => {
     await screen.findByRole("group", { name: "Piso 1" });
 
     expect(screen.queryByLabelText(/^Tamaño/)).not.toBeInTheDocument();
-    const peso = screen.getByLabelText(/^Peso estimado/);
+    const peso = screen.getByLabelText(/^Peso del piso 1/);
 
     expect(
       within(peso)
@@ -215,9 +232,9 @@ describe("FormularioSolicitud", () => {
     await screen.findByRole("group", { name: "Piso 1" });
     expect(screen.queryByLabelText(/¿Qué forma querés\?/)).not.toBeInTheDocument();
 
-    await userEvent.selectOptions(screen.getByLabelText(/^Forma/), "Otra");
-    await userEvent.selectOptions(screen.getByLabelText(/^Sabor de la masa/), "Otro");
-    await userEvent.selectOptions(screen.getByLabelText(/^Relleno/), "Otro");
+    await userEvent.click(screen.getByRole("radio", { name: "Otra" }));
+    await userEvent.selectOptions(screen.getByLabelText(/^Sabor del bizcochuelo del piso 1/), "Otro");
+    await userEvent.selectOptions(screen.getByLabelText(/^Relleno del piso 1/), "Otro");
 
     expect(screen.getByLabelText(/¿Qué forma querés\?/)).toBeInTheDocument();
     expect(screen.getByLabelText(/¿Qué sabor querés\?/)).toBeInTheDocument();
@@ -232,7 +249,7 @@ describe("FormularioSolicitud", () => {
     renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
     await screen.findByRole("group", { name: "Piso 1" });
 
-    await userEvent.selectOptions(screen.getByLabelText(/^Peso estimado/), "2");
+    await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 1/), "2");
 
     const resumen = await screen.findByRole("region", { name: "Resumen" }, { timeout: 4000 });
     expect(
@@ -331,10 +348,10 @@ describe("FormularioSolicitud", () => {
       await screen.findByRole("group", { name: "Piso 1" });
 
       await userEvent.click(screen.getByRole("radio", { name: /Crema/ }));
-      await userEvent.selectOptions(screen.getByLabelText(/^Forma/), "Redonda");
-      await userEvent.selectOptions(screen.getByLabelText(/^Peso estimado/), "2.5");
-      await userEvent.selectOptions(screen.getByLabelText(/^Sabor de la masa/), "Chocolate");
-      await userEvent.selectOptions(screen.getByLabelText(/^Relleno/), "DulceDeLeche");
+      await userEvent.click(screen.getByRole("radio", { name: "Redonda" }));
+      await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 1/), "2.5");
+      await userEvent.selectOptions(screen.getByLabelText(/^Sabor del bizcochuelo del piso 1/), "Chocolate");
+      await userEvent.selectOptions(screen.getByLabelText(/^Relleno del piso 1/), "DulceDeLeche");
       await userEvent.type(screen.getByLabelText(/Dedicatoria/), "Feliz cumple");
       await completarRetiro();
       await enviarYConfirmar();
@@ -364,10 +381,10 @@ describe("FormularioSolicitud", () => {
       await screen.findByRole("group", { name: "Piso 1" });
 
       await userEvent.click(screen.getByRole("radio", { name: /Crema/ }));
-      await userEvent.selectOptions(screen.getByLabelText(/^Forma/), "Redonda");
-      await userEvent.selectOptions(screen.getByLabelText(/^Peso estimado/), "2.5");
-      await userEvent.selectOptions(screen.getByLabelText(/^Sabor de la masa/), "Chocolate");
-      await userEvent.selectOptions(screen.getByLabelText(/^Relleno/), "DulceDeLeche");
+      await userEvent.click(screen.getByRole("radio", { name: "Redonda" }));
+      await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 1/), "2.5");
+      await userEvent.selectOptions(screen.getByLabelText(/^Sabor del bizcochuelo del piso 1/), "Chocolate");
+      await userEvent.selectOptions(screen.getByLabelText(/^Relleno del piso 1/), "DulceDeLeche");
       await completarRetiro();
       await userEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
 

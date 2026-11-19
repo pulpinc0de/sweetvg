@@ -264,11 +264,16 @@ function Formulario({
                 Hasta {opciones.reglas.maximoPisos} pisos, de al menos{" "}
                 {opciones.reglas.pesoMinimoPorPisoKg} kg cada uno.
               </p>
+              <p className="text-sm text-ink-soft">
+                Cada piso lleva su propio sabor de bizcochuelo y su propio relleno. El piso 1 es la
+                base y los demás van encima, de abajo hacia arriba.
+              </p>
             </div>
             {pisos.map((piso, indice) => (
               <PisoDeTorta
                 key={indice}
                 numero={indice + 1}
+                totalPisos={pisos.length}
                 piso={piso}
                 formas={opciones.formas}
                 pesos={opciones.pesosPorPiso}

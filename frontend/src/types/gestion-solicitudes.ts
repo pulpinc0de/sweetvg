@@ -41,8 +41,6 @@ export interface DetalleDeSolicitudNegocio extends SolicitudPendiente {
   porcionesTotales: number;
   precioBaseTorta: number | null;
   subtotalMesaDulce: number | null;
-  /** Si hay que completar la estimación de costo (el pedido incluye torta). */
-  requiereEstimacion: boolean;
   valorHora: number;
   porcentajeSena: number;
   /** Si se puede confirmar o rechazar; si no, por qué. */
@@ -50,23 +48,19 @@ export interface DetalleDeSolicitudNegocio extends SolicitudPendiente {
   motivoNoProcesable: string | null;
 }
 
-/** La estimación que carga el negocio para una torta. Todos los campos son opcionales al escribir. */
-export interface DatosDeEstimacionNegocio {
-  costoDiseno?: number;
-  descripcionInsumosEspeciales?: string;
-  montoInsumosEspeciales?: number;
-  horasManoObra?: number;
-}
-
-export interface DatosDeConfirmacion extends DatosDeEstimacionNegocio {
+/** Al confirmar solo se puede dejar un mensaje: el precio lo calcula el servidor. */
+export interface DatosDeConfirmacion {
   notaParaCliente?: string;
 }
 
+/** El precio que calcula el servidor con la tarifa vigente de la cubierta. */
 export interface Presupuesto {
   precioBaseTorta: number | null;
   subtotalMesaDulce: number | null;
-  costoDiseno: number;
-  montoInsumosEspeciales: number;
+  /** Null si el pedido no incluye torta. */
+  precioPorKilo: number | null;
+  montoFijoCubierta: number;
+  horasManoObraPorKilo: number;
   horasManoObra: number;
   valorHora: number;
   porcentajeSena: number;

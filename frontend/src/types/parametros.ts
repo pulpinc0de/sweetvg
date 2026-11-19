@@ -3,6 +3,7 @@
 export type GrupoDeParametros =
   | "Pedidos y plazos"
   | "Precios y producción"
+  | "Precio de la torta personalizada"
   | "Capacidad y alertas"
   | "Descuentos";
 

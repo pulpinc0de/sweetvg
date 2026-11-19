@@ -144,10 +144,17 @@ export interface DetalleDePedidoNegocio {
     pisos: PisoDelPedido[];
     pesoTotalKg: number;
     porcionesTotales: number;
+    /**
+     * El desglose del precio. Los valores por cubierta están desde el precio automático; el diseño y
+     * los insumos especiales, solo en los pedidos anteriores (si no, son null).
+     */
     estimacion: {
-      costoDiseno: number;
+      precioKiloCubierta: number | null;
+      montoFijoCubierta: number | null;
+      horasManoObraPorKilo: number | null;
+      costoDiseno: number | null;
       descripcionInsumosEspeciales: string | null;
-      montoInsumosEspeciales: number;
+      montoInsumosEspeciales: number | null;
       horasManoObra: number;
       valorHoraAplicado: number;
       manoObra: number;

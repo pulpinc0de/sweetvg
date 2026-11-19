@@ -35,7 +35,6 @@ const detalle = (cambios = {}) => ({
   porcionesTotales: 20,
   precioBaseTorta: 30000,
   subtotalMesaDulce: null,
-  requiereEstimacion: true,
   valorHora: 4000,
   porcentajeSena: 50,
   puedeProcesarse: true,
@@ -46,8 +45,9 @@ const detalle = (cambios = {}) => ({
 const presupuesto = (cambios = {}) => ({
   precioBaseTorta: 30000,
   subtotalMesaDulce: null,
-  costoDiseno: 0,
-  montoInsumosEspeciales: 0,
+  precioPorKilo: 15000,
+  montoFijoCubierta: 0,
+  horasManoObraPorKilo: 1,
   horasManoObra: 2,
   valorHora: 4000,
   porcentajeSena: 50,
@@ -72,27 +72,17 @@ const confirmada = (cambios = {}) => ({
 });
 
 const respuesta = (cuerpo: unknown) => ({ status: 200, cuerpo });
-const faltanHoras = () =>
-  errorDelServidor(422, {
-    errores: { horasManoObra: ["Indicá las horas de trabajo: tienen que ser mayores a cero."] },
-  });
 
 afterEach(() => vi.unstubAllGlobals());
 
-async function cargarHoras(horas = "2") {
-  const campo = await screen.findByLabelText(/Horas de trabajo/);
-  await userEvent.type(campo, horas);
-}
-
-/** Deja la pantalla con las horas cargadas y el presupuesto ya calculado. */
+/** Espera a que llegue el precio que calcula el servidor. */
 async function conPresupuesto() {
-  await cargarHoras("2");
   await screen.findByText("Seña (50%)");
 }
 
 describe("DetalleDeSolicitudNegocio", () => {
   it("muestra la carga y después lo que pidió el cliente", async () => {
-    simularRespuestas(respuesta(detalle()), faltanHoras());
+    simularRespuestas(respuesta(detalle()), respuesta(presupuesto()));
     renderConProveedores(<DetalleDeSolicitudNegocio id="s1" />);
 
     expect(screen.getByRole("status")).toHaveTextContent("Buscando la solicitud");
@@ -104,26 +94,22 @@ describe("DetalleDeSolicitudNegocio", () => {
     expect(screen.getByText("10/12/2026 09:30 hs")).toBeInTheDocument();
   });
 
-  it("sin horas todavía no hay precio ni se puede confirmar", async () => {
-    simularRespuestas(respuesta(detalle()), faltanHoras());
-    renderConProveedores(<DetalleDeSolicitudNegocio id="s1" />);
-
-    expect(await screen.findByText("Completá las horas de trabajo para ver el precio.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Confirmar solicitud" })).toBeDisabled();
-  });
-
-  it("al cargar las horas muestra el presupuesto que calcula el servidor", async () => {
-    const simulado = simularRespuestas(respuesta(detalle()), faltanHoras(), respuesta(presupuesto()));
+  it("muestra el precio que calcula el servidor con la tarifa de la cubierta, sin pedir nada", async () => {
+    const simulado = simularRespuestas(respuesta(detalle()), respuesta(presupuesto()));
     renderConProveedores(<DetalleDeSolicitudNegocio id="s1" />);
 
     await conPresupuesto();
 
+    expect(screen.queryByLabelText(/Horas de trabajo/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Costo del diseño/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Torta \(\$\s?15\.000 el kilo\)/)).toBeInTheDocument();
+    expect(screen.getByText("Monto fijo de la cubierta")).toBeInTheDocument();
     expect(screen.getByText(/Mano de obra \(2 h/)).toBeInTheDocument();
     expect(screen.getByText(/38\.000/, { selector: "dd" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirmar solicitud" })).toBeEnabled();
-    const consulta = simulado.mock.calls[2];
-    expect(consulta[0]).toBe("/api/gestion-solicitudes/s1/presupuesto");
-    expect(JSON.parse(consulta[1].body)).toEqual({ horasManoObra: 2 });
+    const [direccion, opciones] = simulado.mock.calls[1];
+    expect(direccion).toBe("/api/gestion-solicitudes/s1/presupuesto");
+    expect(opciones?.method ?? "GET").toBe("GET");
   });
 
   it("si el servidor avisa algo general (por ejemplo, falta el valor de la hora), lo muestra", async () => {
@@ -142,7 +128,6 @@ describe("DetalleDeSolicitudNegocio", () => {
   it("pide confirmación con el total y la seña y recién entonces confirma", async () => {
     const simulado = simularRespuestas(
       respuesta(detalle()),
-      faltanHoras(),
       respuesta(presupuesto()),
       respuesta(confirmada()),
     );
@@ -155,17 +140,16 @@ describe("DetalleDeSolicitudNegocio", () => {
     expect(within(dialogo).getByText(/38\.000/)).toBeInTheDocument();
     expect(within(dialogo).getByText(/La seña no se reintegra/)).toBeInTheDocument();
     // Todavía no se confirmó nada.
-    expect(simulado).toHaveBeenCalledTimes(3);
+    expect(simulado).toHaveBeenCalledTimes(2);
 
     await userEvent.click(within(dialogo).getByRole("button", { name: "Sí, confirmar" }));
 
     expect(await screen.findByRole("heading", { name: "Solicitud confirmada" })).toBeInTheDocument();
     expect(screen.getByText("Se creó el pedido N° 21.")).toBeInTheDocument();
     expect(screen.getByText("13/11/2026 09:00 hs")).toBeInTheDocument();
-    const confirmacion = simulado.mock.calls[3];
+    const confirmacion = simulado.mock.calls[2];
     expect(confirmacion[0]).toBe("/api/gestion-solicitudes/s1/confirmar");
     expect(JSON.parse(confirmacion[1].body)).toEqual({
-      horasManoObra: 2,
       notaParaCliente: "Gracias por elegirnos",
     });
   });
@@ -173,7 +157,6 @@ describe("DetalleDeSolicitudNegocio", () => {
   it("si no se pudo mandar el correo, lo avisa", async () => {
     simularRespuestas(
       respuesta(detalle()),
-      faltanHoras(),
       respuesta(presupuesto()),
       respuesta(confirmada({ correoEnviado: false })),
     );
@@ -189,11 +172,10 @@ describe("DetalleDeSolicitudNegocio", () => {
   it("si el servidor rechaza la confirmación, cierra el diálogo y muestra el error junto al campo", async () => {
     simularRespuestas(
       respuesta(detalle()),
-      faltanHoras(),
       respuesta(presupuesto()),
       errorDelServidor(422, {
         errores: {
-          descripcionInsumosEspeciales: ["Describí los insumos especiales que estás cobrando."],
+          notaParaCliente: ["Usá hasta 500 caracteres."],
         },
       }),
     );
@@ -204,35 +186,16 @@ describe("DetalleDeSolicitudNegocio", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Sí, confirmar" }));
 
     expect(
-      await screen.findByText("Describí los insumos especiales que estás cobrando."),
+      await screen.findByText("Usá hasta 500 caracteres."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Solicitud confirmada" })).not.toBeInTheDocument();
   });
 
-  it("un valor que no es número se señala junto al campo", async () => {
-    simularRespuestas(
-      respuesta(detalle()),
-      faltanHoras(),
-      respuesta(presupuesto()),
-      respuesta(presupuesto()),
-    );
-    renderConProveedores(<DetalleDeSolicitudNegocio id="s1" />);
-    await conPresupuesto();
-    await userEvent.type(screen.getByLabelText(/Costo del diseño/), "mucho");
-    // Mientras se vuelve a calcular el precio no se puede confirmar.
-    await vi.waitFor(() => expect(screen.getByRole("button", { name: "Confirmar solicitud" })).toBeEnabled());
-
-    await userEvent.click(screen.getByRole("button", { name: "Confirmar solicitud" }));
-
-    expect(await screen.findByText("Ingresá un número.")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
   it("rechazar pide el motivo, avisa al servidor y muestra el resultado", async () => {
     const simulado = simularRespuestas(
       respuesta(detalle()),
-      faltanHoras(),
+      respuesta(presupuesto()),
       respuesta({ correoEnviado: true }),
     );
     renderConProveedores(<DetalleDeSolicitudNegocio id="s1" />);
@@ -259,7 +222,7 @@ describe("DetalleDeSolicitudNegocio", () => {
   it("si el servidor exige el mensaje, lo muestra junto al campo", async () => {
     simularRespuestas(
       respuesta(detalle()),
-      faltanHoras(),
+      respuesta(presupuesto()),
       errorDelServidor(422, { errores: { mensaje: ["Escribí el mensaje para el cliente."] } }),
     );
     renderConProveedores(<DetalleDeSolicitudNegocio id="s1" />);

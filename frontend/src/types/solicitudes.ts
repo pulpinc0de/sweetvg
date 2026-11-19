@@ -68,6 +68,10 @@ export interface Estimacion {
   pesoTotalKg: number;
   porcionesTotales: number;
   precioBaseTorta: number | null;
+  /** Lo que se suma a la torta según la cubierta. Null sin torta o sin precio. */
+  agregadosTorta: { montoFijoCubierta: number; horasManoObra: number; manoObra: number } | null;
+  /** Precio base + monto fijo + mano de obra. Null sin torta o sin precio. */
+  totalTorta: number | null;
   items: {
     productoId: string;
     nombre: string;

@@ -29,6 +29,7 @@ export function plantillaCompraConfirmada(
 ): MensajeCorreo {
   const { para, nombre, numeroVenta, lineas, total, retiro, enlace } = datos;
   const cuando = formatearFechaHora(retiro);
+  const queMostrar = `Al retirar, mostrá este correo o decí tu número de compra: N° ${numeroVenta}.`;
 
   const detalleTexto = lineas
     .map(
@@ -52,7 +53,7 @@ export function plantillaCompraConfirmada(
       `Hola ${nombre}!\n\n` +
       `Recibimos tu pago. Esta es tu compra N° ${numeroVenta}:\n\n` +
       `${detalleTexto}\n\nTotal pagado: ${dinero(total)}\n\n` +
-      `Retiro: ${cuando}\n${DIRECCION_DEL_LOCAL}\n\n` +
+      `Retiro: ${cuando}\n${DIRECCION_DEL_LOCAL}\n${queMostrar}\n\n` +
       `Podés ver el detalle de tu compra acá: ${enlace}\n\nGracias por elegirnos!`,
     html:
       `<p>Hola ${escaparHtml(nombre)}!</p>` +
@@ -62,6 +63,7 @@ export function plantillaCompraConfirmada(
       `${detalleHtml}</table>` +
       `<p><strong>Total pagado: ${dinero(total)}</strong></p>` +
       `<p><strong>Retiro:</strong> ${escaparHtml(cuando)}<br>${escaparHtml(DIRECCION_DEL_LOCAL)}</p>` +
+      `<p><strong>${escaparHtml(queMostrar)}</strong></p>` +
       `<p><a href="${escaparHtml(enlace)}">Ver el detalle de mi compra</a></p>` +
       `<p>Gracias por elegirnos!</p>`,
   };

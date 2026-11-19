@@ -54,6 +54,9 @@ describe("ResultadoCompra", () => {
     // La hora de retiro se muestra en hora de Argentina (12:30 UTC = 09:30).
     expect(screen.getByText("03/11/2026 09:30 hs")).toBeInTheDocument();
     expect(screen.getByText(/no hacemos envíos/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Al retirar, mostrá esta página o el correo que te enviamos, o decí tu número de compra: N° 12."),
+    ).toBeInTheDocument();
   });
 
   it("una compra ya retirada muestra su comprobante, sin el aviso de retiro, y ofrece volver al historial", async () => {

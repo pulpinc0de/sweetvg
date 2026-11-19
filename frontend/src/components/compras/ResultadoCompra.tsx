@@ -111,7 +111,15 @@ function Comprobante({ compra }: { compra: Compra }) {
         </div>
       </dl>
 
-      {!retirada && <p className="text-ink-soft">Todo se retira en el local: no hacemos envíos.</p>}
+      {!retirada && (
+        <div className="flex flex-col gap-1">
+          <p className="rounded-lg bg-paper px-3 py-2 font-medium text-ink">
+            Al retirar, mostrá esta página o el correo que te enviamos, o decí tu número de compra: N°{" "}
+            {compra.numeroVenta}.
+          </p>
+          <p className="text-ink-soft">Todo se retira en el local: no hacemos envíos.</p>
+        </div>
+      )}
       <div className="flex flex-wrap gap-3">
         <Link href="/" className={ENLACE_PRIMARIO}>
           Seguir mirando productos

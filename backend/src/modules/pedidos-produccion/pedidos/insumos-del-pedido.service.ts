@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import { fechaLocalISO } from '../../../common/utils/fechas';
 import { AvisosDeLoteNuevo } from '../../inventario-catalogo/insumos/avisos-lote-nuevo';
+import { InsumosService } from '../../inventario-catalogo/insumos/insumos.service';
 import { sumarCantidades } from '../../inventario-catalogo/insumos/cantidades';
 import {
   type Necesidad,
@@ -81,6 +82,7 @@ export class InsumosDelPedidoService implements OnModuleInit {
     private readonly opciones: OpcionesTortaService,
     private readonly reservas: ReservasInsumoService,
     private readonly avisosDeLoteNuevo: AvisosDeLoteNuevo,
+    private readonly insumos: InsumosService,
   ) {}
 
   onModuleInit(): void {
@@ -234,6 +236,28 @@ export class InsumosDelPedidoService implements OnModuleInit {
         linea.consumido = sumarCantidades([linea.consumido, r.cantidad]);
       }
       porInsumo.set(r.insumoId, linea);
+    }
+    // Un insumo que necesita y del que no tiene nada reservado (por ejemplo, porque venció su
+    // lote) también se muestra: es lo que falta.
+    const sinReserva = necesidades.filter((n) => !porInsumo.has(n.insumoId));
+    const nombres = new Map(
+      (await this.insumos.listarPorIds(sinReserva.map((n) => n.insumoId))).map(
+        (i) => [i.id, i],
+      ),
+    );
+    for (const n of sinReserva) {
+      const insumo = nombres.get(n.insumoId);
+      if (!insumo) continue;
+      porInsumo.set(n.insumoId, {
+        insumoId: n.insumoId,
+        insumo: insumo.nombre,
+        unidad: insumo.unidadMedida.sigla,
+        necesario: 0,
+        reservado: 0,
+        consumido: 0,
+        faltante: 0,
+        venceAntesDelRetiro: false,
+      });
     }
     for (const n of necesidades) {
       const linea = porInsumo.get(n.insumoId);

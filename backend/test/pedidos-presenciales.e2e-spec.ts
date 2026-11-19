@@ -608,8 +608,6 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
     const SABOR = `Sabor ${APELLIDO}`;
     const RELLENO = `Relleno ${APELLIDO}`;
     let insumoId: string;
-    let pedidoId: string;
-    const hoy = fechaLocalISO();
     const ayer = fechaLocalISO(new Date(Date.now() - 86_400_000));
     const manana = fechaLocalISO(new Date(Date.now() + 86_400_000));
 
@@ -671,8 +669,6 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
         `INSERT INTO "insumo" ("nombre", "esPerecedero", "activo", "unidadMedidaId") VALUES ($1, true, true, $2) RETURNING "id"`,
         [INSUMO, kg.id],
       );
-      // Un lote de 1 kg que vence mucho después del retiro.
-      await nuevoLote(1, '2099-12-31');
       for (const [tipo, nombre] of [
         ['Sabor', SABOR],
         ['Relleno', RELLENO],
@@ -719,11 +715,27 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
       ]);
     });
 
-    it('al tomar el pedido reserva sus insumos, y el detalle muestra lo necesario y lo reservado', async () => {
-      const { body } = await tomarPedido('3758100001', 201);
-      pedidoId = body.pedidoId;
+    // La suite borra los pedidos antes de cada prueba: cada una arranca con un solo lote de 1 kg
+    // del insumo de prueba, que vence mucho después del retiro.
+    beforeEach(async () => {
+      const lotesDelInsumo = `SELECT "id" FROM "lote_insumo" WHERE "insumoId" = '${insumoId}'`;
+      await dataSource.query(
+        `DELETE FROM "reserva_insumo" WHERE "loteId" IN (${lotesDelInsumo})`,
+      );
+      await dataSource.query(
+        `DELETE FROM "movimiento_insumo" WHERE "loteId" IN (${lotesDelInsumo})`,
+      );
+      await dataSource.query(
+        `DELETE FROM "lote_insumo" WHERE "insumoId" = $1`,
+        [insumoId],
+      );
+      await nuevoLote(1, '2099-12-31');
+    });
 
-      const pedido = await detalle(pedidoId);
+    it('al tomar el pedido reserva sus insumos, y lo reservado no se puede usar en una salida manual', async () => {
+      const { body } = await tomarPedido('3758100001', 201);
+
+      const pedido = await detalle(body.pedidoId);
       expect(delInsumo(pedido)).toMatchObject({
         unidad: 'kg',
         necesario: 0.4,
@@ -732,10 +744,8 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
         venceAntesDelRetiro: false,
       });
       expect(pedido.insumos.avisos).toEqual([]);
-    });
 
-    it('lo reservado no se puede usar en una salida manual', async () => {
-      const { body } = await http()
+      const salida = await http()
         .post(`/api/insumos/${insumoId}/movimientos`)
         .set(como(tokenEmpleado))
         .send({
@@ -744,8 +754,7 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
           motivo: 'Se cayó',
         })
         .expect(422);
-
-      expect(body.errores.cantidad[0]).toMatch(
+      expect(salida.body.errores.cantidad[0]).toMatch(
         /hay 0\.6 kg disponibles \(0\.4 kg están reservados para pedidos\)/,
       );
     });
@@ -753,14 +762,13 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
     it('si no alcanzan los insumos, el pedido no se toma y se dice qué falta', async () => {
       const { body } = await tomarPedido('3758100002', 409, 10);
 
-      expect(body.erroresGenerales[0]).toMatch(
-        new RegExp(
-          `^No hay insumos suficientes para tomar este pedido\\. Faltan: 1\\.4 kg de ${INSUMO}\\.$`,
-        ),
+      expect(body.erroresGenerales[0]).toBe(
+        `No hay insumos suficientes para tomar este pedido. Faltan: 1 kg de ${INSUMO}.`,
       );
     });
 
     it('si el lote reservado vence, queda faltando, se avisa, y se completa cuando entra un lote', async () => {
+      const { body } = await tomarPedido('3758100003', 201);
       const [lote] = await lotes();
       await dataSource.query(
         `UPDATE "lote_insumo" SET "fechaVencimiento" = $2 WHERE "id" = $1`,
@@ -768,7 +776,7 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
       );
       await app.get(VencimientosService).marcarLotesVencidos();
 
-      expect(delInsumo(await detalle(pedidoId))).toMatchObject({
+      expect(delInsumo(await detalle(body.pedidoId))).toMatchObject({
         reservado: 0,
         faltante: 0.4,
       });
@@ -778,7 +786,7 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
         .expect(200);
       expect(avisos.body).toContainEqual(
         expect.objectContaining({
-          pedidoId,
+          pedidoId: body.pedidoId,
           avisos: [
             `Faltan 0.4 kg de ${INSUMO}: se reservan cuando entre un lote.`,
           ],
@@ -795,25 +803,19 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
         })
         .expect(201);
 
-      const pedido = await detalle(pedidoId);
+      const pedido = await detalle(body.pedidoId);
       expect(delInsumo(pedido)).toMatchObject({ reservado: 0.4, faltante: 0 });
       expect(pedido.insumos.avisos).toEqual([]);
     });
 
-    it('si solo queda un lote que vence antes del retiro, lo reserva igual y avisa', async () => {
-      // Lo libre del lote bueno se usa en otra cosa: solo queda un lote que vence mañana.
-      await http()
-        .post(`/api/insumos/${insumoId}/movimientos`)
-        .set(como(tokenEmpleado))
-        .send({
-          tipoMovimiento: 'AjusteDesperdicio',
-          cantidad: 1.6,
-          motivo: 'Se cayó',
-        })
-        .expect(201);
-      await nuevoLote(1, manana);
+    it('si el único lote vence antes del retiro, lo reserva igual y avisa; al cancelar lo libera', async () => {
+      const [lote] = await lotes();
+      await dataSource.query(
+        `UPDATE "lote_insumo" SET "fechaVencimiento" = $2 WHERE "id" = $1`,
+        [lote.id, manana],
+      );
 
-      const { body } = await tomarPedido('3758100003', 201);
+      const { body } = await tomarPedido('3758100004', 201);
 
       const pedido = await detalle(body.pedidoId);
       expect(delInsumo(pedido)).toMatchObject({
@@ -824,7 +826,6 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
         `Parte de ${INSUMO} reservado vence antes del día de retiro.`,
       ]);
 
-      // Al cancelarlo, lo reservado vuelve a estar libre.
       await http()
         .post(`/api/pedidos/${body.pedidoId}/cancelar`)
         .set(como(tokenEmpleado))
@@ -837,31 +838,25 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
       expect(activas).toBe(0);
     });
 
-    it('al entrar en producción descuenta lo reservado de los lotes', async () => {
+    it('al entrar en producción descuenta lo reservado del lote', async () => {
+      const { body } = await tomarPedido('3758100005', 201);
+
       await http()
-        .post(`/api/pedidos/${pedidoId}/avanzar`)
+        .post(`/api/pedidos/${body.pedidoId}/avanzar`)
         .set(como(tokenEmpleado))
         .send({ estadoVisto: 'Senado' })
         .expect(200);
 
-      const pedido = await detalle(pedidoId);
+      const pedido = await detalle(body.pedidoId);
       expect(delInsumo(pedido)).toMatchObject({ reservado: 0, consumido: 0.4 });
-      const buenos = (await lotes()).filter(
-        (l: { fechaVencimiento: string }) =>
-          l.fechaVencimiento === '2099-12-31',
-      );
-      expect(
-        buenos.map((l: { cantidadRestante: string }) =>
-          Number(l.cantidadRestante),
-        ),
-      ).toEqual([0]);
+      const [lote] = await lotes();
+      expect(Number(lote.cantidadRestante)).toBe(0.6);
       const movimientos = await dataSource.query(
         `SELECT m."motivo" FROM "movimiento_insumo" m JOIN "lote_insumo" l ON l."id" = m."loteId"
          WHERE l."insumoId" = $1 AND m."tipoMovimiento" = 'EgresoConsumo'`,
         [insumoId],
       );
       expect(movimientos).toEqual([{ motivo: `Pedido N° ${pedido.numero}` }]);
-      expect(hoy).toBeDefined();
     });
   });
 });

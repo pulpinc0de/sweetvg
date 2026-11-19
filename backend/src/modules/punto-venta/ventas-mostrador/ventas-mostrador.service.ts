@@ -37,7 +37,11 @@ import { UsuariosService } from '../../seguridad-acceso/empleados/usuarios.servi
 import { calcularVuelto } from '../pagos/cobros.calculos';
 import { NombreMedioPago } from '../pagos/entities/medio-pago.entity';
 import { PagosService } from '../pagos/pagos.service';
-import { EstadoVenta, type Venta } from '../ventas/entities/venta.entity';
+import {
+  CanalOrigenVenta,
+  EstadoVenta,
+  type Venta,
+} from '../ventas/entities/venta.entity';
 import {
   calcularDescuento,
   calcularSubtotal,
@@ -61,6 +65,9 @@ const ventaNoEncontrada = () =>
 
 const SIN_DESCUENTO_EMPLEADO =
   'No tenés habilitado aplicar descuentos. Pedile al Administrador que lo configure en Parámetros.';
+const VENTA_ONLINE_NO_ANULABLE =
+  'Las compras de la tienda online no se anulan desde el mostrador: el cliente ya las pagó por billetera virtual.';
+
 const VENTA_EN_CIERRE =
   'Esta venta pertenece a un cierre de caja ya realizado: no se puede anular.';
 
@@ -255,6 +262,7 @@ export class VentasMostradorService {
       desde: filtros.desde,
       hasta: filtros.hasta,
       estado: filtros.estado,
+      canal: filtros.canal,
       pagina,
       limite,
     });
@@ -267,6 +275,7 @@ export class VentasMostradorService {
         total: venta.montoTotal,
         medioPago: venta.pago?.medioPago.nombre ?? null,
         estado: venta.estado,
+        canalOrigen: venta.canalOrigen,
       })),
       total,
       pagina,
@@ -274,8 +283,14 @@ export class VentasMostradorService {
     };
   }
 
-  /** El comprobante de una venta del mostrador. */
+  /** El comprobante de una venta del mostrador o de una compra online ya pagada. */
   detalle(id: string): Promise<ComprobanteDeVenta> {
+    return this.comprobante(id);
+  }
+
+  /** El cliente retiró su compra online en el local: queda como retirada en su historial. */
+  async marcarRetirada(id: string): Promise<ComprobanteDeVenta> {
+    await this.ventas.marcarRetirada(id);
     return this.comprobante(id);
   }
 
@@ -503,11 +518,15 @@ function armarComprobante(venta: Venta): ComprobanteDeVenta {
   const pago = venta.pago;
   const anulada = venta.estado === EstadoVenta.Anulada;
   const enCierre = Boolean(pago?.cierreCaja);
+  const online = venta.canalOrigen === CanalOrigenVenta.Online;
   return {
     id: venta.id,
     numeroVenta: venta.numeroVenta,
     fechaHora: venta.fechaHora,
     estado: venta.estado,
+    canalOrigen: venta.canalOrigen,
+    fechaHoraRetiro: online ? venta.fechaHoraRetiro : null,
+    retirable: online && venta.estado === EstadoVenta.PagadoPendienteDeRetiro,
     cliente: venta.cliente
       ? { id: venta.cliente.id, nombre: nombreDe(venta.cliente.persona) }
       : null,
@@ -539,11 +558,13 @@ function armarComprobante(venta: Venta): ComprobanteDeVenta {
           comprobante: pago.comprobante,
         }
       : null,
-    anulable: !anulada && !enCierre,
-    motivoNoAnulable: anulada
-      ? 'Esta venta ya está anulada.'
-      : enCierre
-        ? VENTA_EN_CIERRE
-        : null,
+    anulable: !online && !anulada && !enCierre,
+    motivoNoAnulable: online
+      ? VENTA_ONLINE_NO_ANULABLE
+      : anulada
+        ? 'Esta venta ya está anulada.'
+        : enCierre
+          ? VENTA_EN_CIERRE
+          : null,
   };
 }

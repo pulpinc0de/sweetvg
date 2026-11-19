@@ -49,7 +49,10 @@ export interface CompraVista {
 export interface CompraDelHistorial {
   id: string;
   numeroVenta: number;
+  /** Cuándo se compró. */
   fechaHora: Date;
+  /** El día y la hora de retiro que eligió el cliente. */
+  fechaHoraRetiro: Date | null;
   tipo: string;
   /** Qué se compró, en una línea (por ejemplo `2 × Torta de chocolate (Entera)`). */
   resumen: string;
@@ -60,6 +63,8 @@ export interface CompraDelHistorial {
 export interface CompraPendienteDeRetiro {
   id: string;
   numeroVenta: number;
+  /** Cuándo se compró. */
+  fechaHora: Date;
   fechaHoraRetiro: Date | null;
   montoTotal: number;
 }

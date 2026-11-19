@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorator';
@@ -19,6 +20,7 @@ import type {
   CompraVista,
   HorariosDeRetiro,
 } from './dto/respuesta-compra.dto';
+import { OrdenPorFechaDto } from '../../../common/utils/orden-por-fecha';
 
 /** Compra de productos estándar: solo el cliente, y siempre las suyas. */
 @Controller('compras')
@@ -41,11 +43,13 @@ export class ComprasController {
   }
 
   // Va antes que `:id`: si no, "historial" se tomaría por el identificador de una compra.
+  /** `?orden=compra` (por defecto) o `?orden=retiro`: lo más reciente primero. */
   @Get('historial')
   historial(
     @UsuarioActual() usuario: UsuarioAutenticado,
+    @Query() consulta: OrdenPorFechaDto,
   ): Promise<CompraDelHistorial[]> {
-    return this.compras.historial(usuario.id);
+    return this.compras.historial(usuario.id, consulta.orden);
   }
 
   @Get(':id')

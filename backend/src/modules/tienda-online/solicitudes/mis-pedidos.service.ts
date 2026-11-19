@@ -23,6 +23,10 @@ import { CarritoService } from '../carrito/carrito.service';
 import { ComprasService } from '../compras/compras.service';
 import type { SolicitudVista } from './dto/respuesta-solicitud.dto';
 import { DesistirPedidoService } from '../pagos-online/desistir-pedido.service';
+import {
+  masRecientePrimero,
+  OrdenPorFecha,
+} from '../../../common/utils/orden-por-fecha';
 import { SolicitudesService } from './solicitudes.service';
 
 /** La seña de un pedido que el negocio confirmó, con lo que hace falta para pagarla. */
@@ -50,6 +54,8 @@ export interface PedidoPropio {
   numero: number;
   /** Por ejemplo "Torta personalizada" o "Compra estándar". */
   tipoEtiqueta: string;
+  /** Cuándo se hizo: la solicitud, el pedido o la compra. */
+  fechaCompra: Date;
   fechaRetiro: Date | null;
   /** Null mientras el monto no está definido (una solicitud sin confirmar). */
   montoTotal: number | null;
@@ -84,7 +90,8 @@ const ETIQUETAS_ESTADO_SOLICITUD: Record<string, string> = {
 };
 
 /**
- * Los pedidos y compras del cliente en un solo listado, ordenado por fecha de retiro. Cada
+ * Los pedidos y compras del cliente en un solo listado, ordenado por fecha de compra o de retiro
+ * (lo más reciente primero). Cada
  * estado trae el mensaje que corresponde: lo que hay que decirle al cliente lo decide el servidor.
  */
 @Injectable()
@@ -98,7 +105,10 @@ export class MisPedidosService {
     private readonly desistir: DesistirPedidoService,
   ) {}
 
-  async listar(usuarioId: string): Promise<PedidoPropio[]> {
+  async listar(
+    usuarioId: string,
+    orden: OrdenPorFecha = OrdenPorFecha.Compra,
+  ): Promise<PedidoPropio[]> {
     const cliente = await this.carrito.clienteActivo(usuarioId);
     const [solicitudes, compras, pedidos, config] = await Promise.all([
       this.solicitudes.listarPropias(usuarioId),
@@ -123,6 +133,7 @@ export class MisPedidosService {
         id: c.id,
         numero: c.numeroVenta,
         tipoEtiqueta: 'Compra estándar',
+        fechaCompra: c.fechaHora,
         fechaRetiro: c.fechaHoraRetiro,
         montoTotal: c.montoTotal,
         montoAbonado: c.montoTotal,
@@ -139,12 +150,10 @@ export class MisPedidosService {
         cancelacion: null,
       })),
     ];
-    // Primero lo que se retira antes; lo que no tiene fecha, al final.
-    return filas.sort(
-      (a, b) =>
-        (a.fechaRetiro?.getTime() ?? Infinity) -
-        (b.fechaRetiro?.getTime() ?? Infinity),
-    );
+    // Lo más reciente primero; lo que no tiene fecha, al final.
+    const fechaDe = (fila: PedidoPropio) =>
+      orden === OrdenPorFecha.Retiro ? fila.fechaRetiro : fila.fechaCompra;
+    return filas.sort((a, b) => masRecientePrimero(fechaDe(a), fechaDe(b)));
   }
 
   /** Un pedido propio con todo lo que hace falta para pagar su seña o ver su estado. */
@@ -204,6 +213,7 @@ export class MisPedidosService {
       id: pedido.id,
       numero: pedido.numeroPedido,
       tipoEtiqueta: ETIQUETAS_TIPO_PEDIDO[pedido.tipoPedido],
+      fechaCompra: pedido.fechaPedido,
       fechaRetiro: pedido.fechaEntregaComprometida,
       montoTotal: pedido.montoTotal,
       montoAbonado: calcularMontoAbonado(pedido.pagos),
@@ -288,6 +298,7 @@ export class MisPedidosService {
       id: solicitud.id,
       numero: solicitud.numeroSolicitud,
       tipoEtiqueta: solicitud.tipoPedidoEtiqueta,
+      fechaCompra: solicitud.fechaSolicitud,
       fechaRetiro: solicitud.fechaRetiroSolicitada,
       // El monto se define cuando el negocio la confirma.
       montoTotal:

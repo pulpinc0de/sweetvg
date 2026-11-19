@@ -309,6 +309,50 @@ describe('Pedidos para el personal del negocio (e2e)', () => {
       }
     });
 
+    it('se ordena por fecha de retiro (por defecto) o por fecha de compra, lo más reciente primero', async () => {
+      const compradoAntes = await crearPedido({
+        clienteId: clienteA.id,
+        estado: NombreEstadoPedido.Senado,
+        retiro: '2031-05-10T15:00:00.000Z',
+      });
+      const compradoDespues = await crearPedido({
+        clienteId: clienteA.id,
+        estado: NombreEstadoPedido.Senado,
+        retiro: '2031-04-10T15:00:00.000Z',
+      });
+      await dataSource.query(
+        `UPDATE "pedido" SET "fechaPedido" = $2 WHERE "id" = $1`,
+        [compradoAntes.id, '2026-01-05T12:00:00Z'],
+      );
+      await dataSource.query(
+        `UPDATE "pedido" SET "fechaPedido" = $2 WHERE "id" = $1`,
+        [compradoDespues.id, '2026-02-05T12:00:00Z'],
+      );
+      const ids = (body: { items: { id: string }[] }) =>
+        body.items.map((p) => p.id);
+
+      const porRetiro = await buscar({ busqueda: 'agendaprueba' }).expect(200);
+      expect(ids(porRetiro.body)).toEqual([
+        compradoAntes.id,
+        compradoDespues.id,
+      ]);
+
+      const porCompra = await buscar({
+        busqueda: 'agendaprueba',
+        orden: 'compra',
+      }).expect(200);
+      expect(ids(porCompra.body)).toEqual([
+        compradoDespues.id,
+        compradoAntes.id,
+      ]);
+      expect(porCompra.body.items[0].fechaPedido).toBe(
+        '2026-02-05T12:00:00.000Z',
+      );
+
+      const invalido = await buscar({ orden: 'precio' }).expect(400);
+      expect(invalido.body.errores.orden).toHaveLength(1);
+    });
+
     it('por nombre o apellido del cliente, sin importar mayúsculas, con activos e históricos', async () => {
       const activo = await crearPedido({
         clienteId: clienteA.id,

@@ -9,6 +9,8 @@ export interface PedidoEncontrado {
   tipoPedidoEtiqueta: string;
   canal: string;
   canalEtiqueta: string;
+  /** Cuándo se tomó el pedido. */
+  fechaPedido: Date;
   fechaRetiro: Date;
   estado: string;
   estadoEtiqueta: string;

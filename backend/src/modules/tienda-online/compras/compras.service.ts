@@ -22,6 +22,10 @@ import type {
   HorariosDeRetiro,
 } from './dto/respuesta-compra.dto';
 import { calcularDiasDeRetiro } from './retiro.calculos';
+import {
+  masRecientePrimero,
+  OrdenPorFecha,
+} from '../../../common/utils/orden-por-fecha';
 
 const compraNoEncontrada = () =>
   new ErrorDeNegocio('No encontramos esa compra.', 404, 'NO_ENCONTRADO');
@@ -105,19 +109,32 @@ export class ComprasService {
     return compras.map((venta) => ({
       id: venta.id,
       numeroVenta: venta.numeroVenta,
+      fechaHora: venta.fechaHora,
       fechaHoraRetiro: venta.fechaHoraRetiro,
       montoTotal: venta.montoTotal,
     }));
   }
 
-  /** Las compras que el cliente ya retiró, de la más reciente a la más antigua. */
-  async historial(usuarioId: string): Promise<CompraDelHistorial[]> {
+  /**
+   * Las compras que el cliente ya retiró, de la más reciente a la más antigua: por fecha de
+   * compra (por defecto) o por fecha de retiro.
+   */
+  async historial(
+    usuarioId: string,
+    orden: OrdenPorFecha = OrdenPorFecha.Compra,
+  ): Promise<CompraDelHistorial[]> {
     const cliente = await this.carrito.clienteActivo(usuarioId);
     const compras = await this.ventas.historialDelCliente(cliente.id);
+    if (orden === OrdenPorFecha.Retiro) {
+      compras.sort((a, b) =>
+        masRecientePrimero(a.fechaHoraRetiro, b.fechaHoraRetiro),
+      );
+    }
     return compras.map((venta) => ({
       id: venta.id,
       numeroVenta: venta.numeroVenta,
       fechaHora: venta.fechaHora,
+      fechaHoraRetiro: venta.fechaHoraRetiro,
       tipo: 'Compra estándar',
       resumen: venta.detalles
         .map(

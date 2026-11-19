@@ -6,11 +6,13 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../../../common/guards/usuario-autenticado';
 import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
+import { OrdenPorFechaDto } from '../../../common/utils/orden-por-fecha';
 import { CancelarPedidoDto } from './dto/cancelar-pedido.dto';
 import { MisPedidosService, type PedidoPropio } from './mis-pedidos.service';
 
@@ -20,11 +22,13 @@ import { MisPedidosService, type PedidoPropio } from './mis-pedidos.service';
 export class MisPedidosController {
   constructor(private readonly misPedidos: MisPedidosService) {}
 
+  /** `?orden=compra` (por defecto) o `?orden=retiro`: lo más reciente primero. */
   @Get()
   listar(
     @UsuarioActual() usuario: UsuarioAutenticado,
+    @Query() consulta: OrdenPorFechaDto,
   ): Promise<PedidoPropio[]> {
-    return this.misPedidos.listar(usuario.id);
+    return this.misPedidos.listar(usuario.id, consulta.orden);
   }
 
   /** Un pedido confirmado, para pagar su seña o ver cómo va. */

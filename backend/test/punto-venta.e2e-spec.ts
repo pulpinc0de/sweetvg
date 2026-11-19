@@ -54,13 +54,14 @@ describe('Punto de venta (e2e)', () => {
   const personas = `SELECT "id" FROM "persona" WHERE "apellido" = '${APELLIDO}'`;
 
   async function limpiarVentas() {
-    const ventas = `SELECT "id" FROM "venta" WHERE "empleadoId" IN (${personas})`;
+    // Las del mostrador (las registra el empleado de prueba) y las compras online del cliente de prueba.
+    const ventas = `SELECT "id" FROM "venta" WHERE "empleadoId" IN (${personas}) OR "clienteId" IN (${personas})`;
     await dataSource.query(`DELETE FROM "pago" WHERE "ventaId" IN (${ventas})`);
     await dataSource.query(
       `DELETE FROM "detalle_venta" WHERE "ventaId" IN (${ventas})`,
     );
     await dataSource.query(
-      `DELETE FROM "venta" WHERE "empleadoId" IN (${personas})`,
+      `DELETE FROM "venta" WHERE "empleadoId" IN (${personas}) OR "clienteId" IN (${personas})`,
     );
   }
 
@@ -480,5 +481,65 @@ describe('Punto de venta (e2e)', () => {
       .set(como(tokenAdmin))
       .expect(200);
     expect(pdf.headers['content-type']).toContain('application/pdf');
+  });
+
+  it('muestra las compras online ya pagadas y deja marcarlas como retiradas, pero no anularlas', async () => {
+    const compraOnline = async (estado: string) =>
+      (
+        await dataSource.query(
+          `INSERT INTO "venta" ("fechaHora", "montoTotal", "canalOrigen", "estado", "fechaHoraRetiro", "clienteId")
+           VALUES (now(), 6000, 'Online', $1, '2030-03-04T15:00:00Z', $2) RETURNING "id"`,
+          [estado, clienteId],
+        )
+      )[0].id as string;
+    const pagada = await compraOnline('PagadoPendienteDeRetiro');
+    // La que nunca se pagó no se muestra en el panel.
+    await compraOnline('PendienteDePago');
+    const buscar = (canal: string) =>
+      http()
+        .get('/api/punto-venta/ventas')
+        .query({ canal, cliente: 'carla mostradorprueba' })
+        .set(como(tokenEmpleado))
+        .expect(200);
+
+    const online = await buscar('Online');
+    expect(online.body.items).toEqual([
+      expect.objectContaining({
+        id: pagada,
+        canalOrigen: 'Online',
+        estado: 'PagadoPendienteDeRetiro',
+      }),
+    ]);
+    const mostrador = await buscar('Presencial');
+    expect(
+      mostrador.body.items.every(
+        (v: { canalOrigen: string }) => v.canalOrigen === 'Presencial',
+      ),
+    ).toBe(true);
+
+    const detalle = await http()
+      .get(`/api/punto-venta/ventas/${pagada}`)
+      .set(como(tokenEmpleado))
+      .expect(200);
+    expect(detalle.body).toMatchObject({
+      canalOrigen: 'Online',
+      fechaHoraRetiro: '2030-03-04T15:00:00.000Z',
+      retirable: true,
+      anulable: false,
+    });
+    expect(detalle.body.motivoNoAnulable).toMatch(/tienda online/);
+
+    const retiro = await http()
+      .post(`/api/punto-venta/ventas/${pagada}/retirar`)
+      .set(como(tokenEmpleado))
+      .expect(200);
+    expect(retiro.body).toMatchObject({ estado: 'Retirada', retirable: false });
+    const otraVez = await http()
+      .post(`/api/punto-venta/ventas/${pagada}/retirar`)
+      .set(como(tokenAdmin))
+      .expect(409);
+    expect(otraVez.body.erroresGenerales).toEqual([
+      'Esta compra ya figura como retirada.',
+    ]);
   });
 });

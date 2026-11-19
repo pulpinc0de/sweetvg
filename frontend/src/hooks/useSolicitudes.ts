@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { OrdenPorFecha } from "@/components/ui/SelectorDeOrden";
+import { consultaDeOrden, type OrdenDeLista } from "@/components/ui/SelectorDeOrden";
 import { useConEspera } from "@/hooks/useConEspera";
 import { api, subirArchivo } from "@/lib/api";
 import type {
@@ -117,10 +117,10 @@ export function useSolicitud(id: string) {
 }
 
 /** Los pedidos y compras del cliente, juntos y ordenados por el servidor (lo más reciente primero). */
-export function useMisPedidos(orden: OrdenPorFecha) {
+export function useMisPedidos(orden: OrdenDeLista) {
   return useQuery({
     queryKey: ["mis-pedidos", orden] as const,
-    queryFn: ({ signal }) => api<PedidoPropio[]>(`mis-pedidos?orden=${orden}`, { signal }),
+    queryFn: ({ signal }) => api<PedidoPropio[]>(`mis-pedidos?${consultaDeOrden(orden)}`, { signal }),
     placeholderData: keepPreviousData,
   });
 }

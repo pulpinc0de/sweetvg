@@ -30,6 +30,7 @@ export function BuscarPedidos() {
     desde: "",
     hasta: "",
     orden: "retiro",
+    sentido: "reciente",
     pagina: 1,
   });
 
@@ -94,8 +95,17 @@ export function BuscarPedidos() {
           error={error?.errores.orden?.[0]}
           onChange={(evento) => cambiar({ orden: evento.target.value as FiltrosDeBusqueda["orden"] })}
         >
-          <option value="retiro">Fecha de retiro (lo más reciente primero)</option>
-          <option value="compra">Fecha de compra (lo más reciente primero)</option>
+          <option value="retiro">Fecha de retiro</option>
+          <option value="compra">Fecha de compra</option>
+        </CampoSeleccion>
+        <CampoSeleccion
+          etiqueta="Mostrar primero"
+          value={filtros.sentido}
+          error={error?.errores.sentido?.[0]}
+          onChange={(evento) => cambiar({ sentido: evento.target.value as FiltrosDeBusqueda["sentido"] })}
+        >
+          <option value="reciente">Lo más reciente</option>
+          <option value="antiguo">Lo más antiguo</option>
         </CampoSeleccion>
       </div>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { ErrorDeApi } from "@/lib/errores";
 import { recargarEn } from "@/lib/navegacion";
@@ -28,11 +29,18 @@ export function useSesion() {
   });
 }
 
-/** Guarda en memoria el perfil de quien acaba de iniciar sesión. */
+/**
+ * Guarda en memoria el perfil de quien acaba de iniciar sesión y descarta las pantallas que
+ * Next.js tenía precargadas sin sesión: si no, un enlace precargado antes de ingresar (por
+ * ejemplo "Solicitar torta personalizada") seguiría llevando a la pantalla de ingreso.
+ */
 export function useGuardarSesion() {
   const clienteDeConsultas = useQueryClient();
-  return (perfil: PerfilUsuario) =>
+  const router = useRouter();
+  return (perfil: PerfilUsuario) => {
     clienteDeConsultas.setQueryData<PerfilUsuario | null>(CLAVE_SESION, perfil);
+    router.refresh();
+  };
 }
 
 /**

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
-import { type OrdenPorFecha, SelectorDeOrden } from "@/components/ui/SelectorDeOrden";
+import { ORDEN_POR_DEFECTO, type OrdenDeLista, SelectorDeOrden } from "@/components/ui/SelectorDeOrden";
 import { useMisPedidos } from "@/hooks/useSolicitudes";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearMomento, formatearPrecio } from "@/lib/formatos";
@@ -40,7 +40,7 @@ function tonoDe(estado: string): Tono {
  * compra o de retiro (lo más reciente primero). El orden lo aplica el servidor.
  */
 export function MisPedidos() {
-  const [orden, setOrden] = useState<OrdenPorFecha>("compra");
+  const [orden, setOrden] = useState<OrdenDeLista>(ORDEN_POR_DEFECTO);
   return (
     <div className="flex flex-col gap-4">
       <SelectorDeOrden valor={orden} alCambiar={setOrden} />
@@ -49,7 +49,7 @@ export function MisPedidos() {
   );
 }
 
-function ListaDeMisPedidos({ orden }: { orden: OrdenPorFecha }) {
+function ListaDeMisPedidos({ orden }: { orden: OrdenDeLista }) {
   const consulta = useMisPedidos(orden);
 
   if (consulta.isPending) return <Cargando texto="Buscando tus pedidos…" />;

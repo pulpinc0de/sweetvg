@@ -43,15 +43,17 @@ describe("HistorialDeCompras", () => {
     const simulado = simularRespuestas(
       { status: 200, cuerpo: [compra()] },
       { status: 200, cuerpo: [compra()] },
+      { status: 200, cuerpo: [compra()] },
     );
     renderConProveedores(<HistorialDeCompras />);
     await screen.findByText("2 × Chocotorta (Porción)");
-    expect(String(simulado.mock.calls[0][0])).toMatch(/compras\/historial\?orden=compra$/);
+    expect(String(simulado.mock.calls[0][0])).toMatch(/compras\/historial\?orden=compra&sentido=reciente$/);
 
     await userEvent.selectOptions(screen.getByLabelText("Ordenar por"), "retiro");
+    await userEvent.selectOptions(screen.getByLabelText("Mostrar primero"), "antiguo");
 
-    await vi.waitFor(() => expect(simulado).toHaveBeenCalledTimes(2));
-    expect(String(simulado.mock.calls[1][0])).toMatch(/compras\/historial\?orden=retiro$/);
+    await vi.waitFor(() => expect(simulado).toHaveBeenCalledTimes(3));
+    expect(String(simulado.mock.calls[2][0])).toMatch(/compras\/historial\?orden=retiro&sentido=antiguo$/);
   });
 
   it("sin compras retiradas, lo explica", async () => {

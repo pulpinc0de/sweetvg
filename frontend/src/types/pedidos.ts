@@ -57,8 +57,10 @@ export interface FiltrosDeFecha {
 export interface FiltrosDeBusqueda extends FiltrosDeFecha {
   busqueda: string;
   estado: "" | EstadoPedido;
-  /** Lo más reciente primero, por fecha de retiro o de compra. */
+  /** Por fecha de retiro o de compra. */
   orden: "retiro" | "compra";
+  /** Lo más reciente primero o lo más antiguo primero. */
+  sentido: "reciente" | "antiguo";
   pagina: number;
 }
 

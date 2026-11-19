@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
-import { type OrdenPorFecha, SelectorDeOrden } from "@/components/ui/SelectorDeOrden";
+import { ORDEN_POR_DEFECTO, type OrdenDeLista, SelectorDeOrden } from "@/components/ui/SelectorDeOrden";
 import { useHistorialDeCompras } from "@/hooks/useCompras";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearMomento, formatearPrecio } from "@/lib/formatos";
@@ -13,7 +13,7 @@ import { formatearMomento, formatearPrecio } from "@/lib/formatos";
  * El orden, el resumen y los montos los arma el servidor.
  */
 export function HistorialDeCompras() {
-  const [orden, setOrden] = useState<OrdenPorFecha>("compra");
+  const [orden, setOrden] = useState<OrdenDeLista>(ORDEN_POR_DEFECTO);
   return (
     <div className="flex flex-col gap-4">
       <SelectorDeOrden valor={orden} alCambiar={setOrden} />
@@ -22,7 +22,7 @@ export function HistorialDeCompras() {
   );
 }
 
-function ListaDeCompras({ orden }: { orden: OrdenPorFecha }) {
+function ListaDeCompras({ orden }: { orden: OrdenDeLista }) {
   const consulta = useHistorialDeCompras(orden);
 
   if (consulta.isPending) return <Cargando texto="Buscando tus compras…" />;

@@ -63,10 +63,6 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
   const [cubierta, setCubierta] = useState("");
   const [pisos, setPisos] = useState<BorradorDePiso[]>([PISO_VACIO]);
   const [cantidades, setCantidades] = useState<Record<string, number>>({});
-  const [costoDiseno, setCostoDiseno] = useState("");
-  const [descripcionInsumos, setDescripcionInsumos] = useState("");
-  const [montoInsumos, setMontoInsumos] = useState("");
-  const [horas, setHoras] = useState("");
   const [tematica, setTematica] = useState("");
   const [dedicatoria, setDedicatoria] = useState("");
   const [fecha, setFecha] = useState("");
@@ -91,15 +87,11 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
         ? {
             cubierta: cubierta || undefined,
             pisos: pisos.map(aDatosDePiso),
-            costoDiseno: aNumero(costoDiseno),
-            descripcionInsumosEspeciales: descripcionInsumos.trim() || undefined,
-            montoInsumosEspeciales: aNumero(montoInsumos),
-            horasManoObra: aNumero(horas),
           }
         : {}),
       ...(conMesa ? { items } : {}),
     }),
-    [tipo, conTorta, conMesa, cubierta, pisos, costoDiseno, descripcionInsumos, montoInsumos, horas, items],
+    [tipo, conTorta, conMesa, cubierta, pisos, items],
   );
   const { presupuesto, calculando, error: errorDelPresupuesto } =
     usePresupuestoPresencial(datosParaPresupuesto);
@@ -333,56 +325,6 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
           </section>
         )}
 
-        {conTorta && (
-          <section aria-labelledby="titulo-estimacion" className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <h2 id="titulo-estimacion" className={TITULO_DE_SECCION}>
-                Estimación del costo de la torta
-              </h2>
-              <p className="text-sm text-ink-soft">
-                Se suma al precio por kilo de la cubierta. La hora de trabajo vale{" "}
-                {formatearPrecio(opciones.valorHora)}.
-              </p>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <CampoTexto
-                etiqueta="Costo del diseño (opcional)"
-                inputMode="decimal"
-                value={costoDiseno}
-                disabled={enCurso}
-                error={errorDe("costoDiseno")}
-                onChange={(e) => cambiar(setCostoDiseno)(e.target.value)}
-              />
-              <CampoTexto
-                etiqueta="Horas de trabajo que lleva esta torta"
-                inputMode="decimal"
-                required
-                value={horas}
-                disabled={enCurso}
-                error={errorDe("horasManoObra")}
-                onChange={(e) => cambiar(setHoras)(e.target.value)}
-              />
-              <CampoTexto
-                etiqueta="Insumos especiales: monto (opcional)"
-                inputMode="decimal"
-                value={montoInsumos}
-                disabled={enCurso}
-                error={errorDe("montoInsumosEspeciales")}
-                onChange={(e) => cambiar(setMontoInsumos)(e.target.value)}
-              />
-              <CampoTexto
-                etiqueta="Insumos especiales: cuáles"
-                maxLength={300}
-                ayuda="Obligatorio si cobrás insumos especiales."
-                value={descripcionInsumos}
-                disabled={enCurso}
-                error={errorDe("descripcionInsumosEspeciales")}
-                onChange={(e) => cambiar(setDescripcionInsumos)(e.target.value)}
-              />
-            </div>
-          </section>
-        )}
-
         <section aria-labelledby="titulo-detalles" className="flex flex-col gap-4">
           <h2 id="titulo-detalles" className={TITULO_DE_SECCION}>
             Detalles
@@ -543,7 +485,15 @@ function ResumenPresencial({
                 Torta de {presupuesto.pesoTotalKg} kg · {presupuesto.porcionesTotales} porciones
               </p>
               <Linea etiqueta="Precio por peso" monto={presupuesto.precioBaseTorta} />
-              <Linea etiqueta="Estimación del negocio" monto={presupuesto.subtotalEstimacion} />
+              {presupuesto.agregadosTorta && (
+                <>
+                  <Linea etiqueta="Monto fijo de la cubierta" monto={presupuesto.agregadosTorta.montoFijoCubierta} />
+                  <Linea
+                    etiqueta={`Mano de obra (${presupuesto.agregadosTorta.horasManoObra.toLocaleString("es-AR")} h)`}
+                    monto={presupuesto.agregadosTorta.manoObra}
+                  />
+                </>
+              )}
             </>
           )}
           {presupuesto.subtotalMesaDulce !== null && <Linea etiqueta="Mesa dulce" monto={presupuesto.subtotalMesaDulce} />}

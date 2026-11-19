@@ -14,7 +14,9 @@ import {
   useModificarOpcionTorta,
   useOpcionesTorta,
 } from "@/hooks/useOpcionesTorta";
+import { useResumenDeRecetasTorta } from "@/hooks/useRecetasTorta";
 import { comoErrorDeApi } from "@/lib/errores";
+import { RecetaPorKilo } from "./RecetaPorKilo";
 
 /**
  * Los sabores del bizcochuelo y los rellenos que se ofrecen en la torta personalizada. No cambian
@@ -22,6 +24,8 @@ import { comoErrorDeApi } from "@/lib/errores";
  */
 export function SaboresYRellenos() {
   const consulta = useOpcionesTorta();
+  const recetas = useResumenDeRecetasTorta();
+  const insumosPorOpcion = new Map((recetas.data ?? []).map((o) => [o.id, o.cantidadDeInsumos]));
 
   return (
     <section aria-labelledby="titulo-sabores" className="flex flex-col gap-4">
@@ -32,7 +36,8 @@ export function SaboresYRellenos() {
         <p className="text-ink-soft">
           Lo que se ofrece al pedir una torta personalizada, en la tienda y en el local. No cambian el precio.
           Una opción desactivada deja de ofrecerse, pero los pedidos que ya la tienen la conservan. Además de
-          estas, siempre se puede elegir &quot;Otro&quot; y escribirlo.
+          estas, siempre se puede elegir &quot;Otro&quot; y escribirlo. Cada una lleva su receta por kilo: qué
+          insumos lleva 1 kg de torta.
         </p>
       </header>
       {consulta.isPending ? (
@@ -44,8 +49,13 @@ export function SaboresYRellenos() {
         />
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
-          <Lista tipo="Sabor" titulo="Sabores del bizcochuelo" opciones={consulta.data} />
-          <Lista tipo="Relleno" titulo="Rellenos" opciones={consulta.data} />
+          <Lista
+            tipo="Sabor"
+            titulo="Sabores del bizcochuelo"
+            opciones={consulta.data}
+            insumosPorOpcion={insumosPorOpcion}
+          />
+          <Lista tipo="Relleno" titulo="Rellenos" opciones={consulta.data} insumosPorOpcion={insumosPorOpcion} />
         </div>
       )}
     </section>
@@ -56,10 +66,13 @@ function Lista({
   tipo,
   titulo,
   opciones,
+  insumosPorOpcion,
 }: {
   tipo: TipoOpcionTorta;
   titulo: string;
   opciones: OpcionTorta[];
+  /** Cuántos insumos lleva la receta por kilo de cada opción (si ya se cargó el resumen). */
+  insumosPorOpcion: Map<string, number>;
 }) {
   const delTipo = opciones.filter((o) => o.tipo === tipo);
   return (
@@ -70,7 +83,7 @@ function Lista({
       ) : (
         <ul className="flex flex-col divide-y divide-line">
           {delTipo.map((opcion) => (
-            <FilaDeOpcion key={opcion.id} opcion={opcion} />
+            <FilaDeOpcion key={opcion.id} opcion={opcion} cantidadDeInsumos={insumosPorOpcion.get(opcion.id)} />
           ))}
         </ul>
       )}
@@ -79,7 +92,7 @@ function Lista({
   );
 }
 
-function FilaDeOpcion({ opcion }: { opcion: OpcionTorta }) {
+function FilaDeOpcion({ opcion, cantidadDeInsumos }: { opcion: OpcionTorta; cantidadDeInsumos?: number }) {
   const modificar = useModificarOpcionTorta();
   const [editando, setEditando] = useState(false);
   const [nombre, setNombre] = useState(opcion.nombre);
@@ -177,8 +190,10 @@ function FilaDeOpcion({ opcion }: { opcion: OpcionTorta }) {
       <span className="flex items-center gap-2">
         <span className={opcion.activo ? undefined : "text-ink-soft line-through"}>{opcion.nombre}</span>
         {!opcion.activo && <Insignia tono="apagado">Desactivada</Insignia>}
+        {cantidadDeInsumos === 0 && <Insignia tono="aviso">Sin receta</Insignia>}
       </span>
-      <span className="flex gap-1">
+      <span className="flex flex-wrap gap-1">
+        <RecetaPorKilo opcionId={opcion.id} nombre={opcion.nombre} cantidadDeInsumos={cantidadDeInsumos} />
         <Boton variante="texto" aria-label={`Renombrar ${opcion.nombre}`} onClick={() => setEditando(true)}>
           Renombrar
         </Boton>

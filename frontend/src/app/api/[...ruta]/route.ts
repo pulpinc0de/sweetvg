@@ -173,4 +173,4 @@ function debeBorrarLaCookie(ruta: readonly string[], status: number, datos: unkn
   );
 }
 
-export { reenviar as GET, reenviar as POST, reenviar as PATCH, reenviar as DELETE };
+export { reenviar as GET, reenviar as POST, reenviar as PATCH, reenviar as PUT, reenviar as DELETE };

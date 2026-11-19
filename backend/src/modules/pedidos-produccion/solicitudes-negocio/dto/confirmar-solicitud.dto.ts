@@ -1,8 +1,8 @@
 import { IsOptional, IsString, MaxLength } from 'class-validator';
 import { Recortar } from '../../../../common/decorators/recortar.decorator';
-import { EstimarCostoDto } from './estimar-costo.dto';
 
-export class ConfirmarSolicitudDto extends EstimarCostoDto {
+/** Confirmar una solicitud: el precio lo calcula el sistema; el negocio puede dejarle un mensaje al cliente. */
+export class ConfirmarSolicitudDto {
   /** Mensaje del negocio para el cliente (opcional). */
   @IsOptional()
   @Recortar()

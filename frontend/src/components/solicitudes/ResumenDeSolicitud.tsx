@@ -56,8 +56,18 @@ export function ResumenDeSolicitud({
               </div>
               {estimacion.precioBaseTorta !== null && (
                 <div className="flex justify-between gap-4">
-                  <dt className="text-ink-soft">Precio base de la torta</dt>
+                  <dt className="text-ink-soft">Precio por peso</dt>
                   <dd className="font-semibold">{formatearPrecio(estimacion.precioBaseTorta)}</dd>
+                </div>
+              )}
+              {estimacion.agregadosTorta && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-ink-soft">Decoración y mano de obra</dt>
+                  <dd className="font-semibold">
+                    {formatearPrecio(
+                      estimacion.agregadosTorta.montoFijoCubierta + estimacion.agregadosTorta.manoObra,
+                    )}
+                  </dd>
                 </div>
               )}
             </dl>

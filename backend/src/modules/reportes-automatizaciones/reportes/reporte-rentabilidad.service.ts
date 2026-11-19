@@ -457,8 +457,9 @@ export function separar(
         ingresos: torta,
         costo: e
           ? sumarMontos([
-              e.costoDiseno,
-              e.montoInsumosEspeciales,
+              e.costoDiseno ?? 0,
+              e.montoInsumosEspeciales ?? 0,
+              e.montoFijoCubiertaAplicado ?? 0,
               Math.round(e.horasManoObra * e.valorHoraAplicado * 100) / 100,
             ])
           : null,

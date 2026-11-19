@@ -1,11 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useConEspera } from "@/hooks/useConEspera";
 import { api } from "@/lib/api";
 import type {
   DatosDeConfirmacion,
-  DatosDeEstimacionNegocio,
   DatosDeRechazo,
   DetalleDeSolicitudNegocio,
   Presupuesto,
@@ -47,31 +45,20 @@ export function useDetalleDeSolicitud(id: string) {
   });
 }
 
-/**
- * El precio con la estimación que se está cargando. Lo calcula el servidor: mientras la
- * estimación está incompleta responde con un error y simplemente todavía no hay presupuesto.
- */
-export function usePresupuesto(id: string, datos: DatosDeEstimacionNegocio, habilitado: boolean) {
-  const consultado = useConEspera(datos);
+/** El precio de la solicitud con la tarifa vigente de la cubierta. Lo calcula el servidor. */
+export function usePresupuesto(id: string, habilitado: boolean) {
   const consulta = useQuery({
-    queryKey: ["gestion-solicitudes", "presupuesto", id, consultado] as const,
-    queryFn: ({ signal }) =>
-      api<Presupuesto>(`gestion-solicitudes/${id}/presupuesto`, {
-        metodo: "POST",
-        cuerpo: consultado,
-        signal,
-      }),
+    queryKey: ["gestion-solicitudes", "presupuesto", id] as const,
+    queryFn: ({ signal }) => api<Presupuesto>(`gestion-solicitudes/${id}/presupuesto`, { signal }),
     enabled: habilitado,
     retry: false,
     staleTime: 30_000,
   });
-  // Mientras se siguen cambiando datos, lo último calculado ya no corresponde.
-  const vigente = consultado === datos;
   return {
-    presupuesto: vigente && consulta.isSuccess ? consulta.data : undefined,
-    /** Un aviso del servidor que no es de un campo (por ejemplo, falta cargar el valor de la hora). */
-    avisos: vigente && consulta.isError ? consulta.error : null,
-    calculando: !vigente || consulta.isFetching,
+    presupuesto: consulta.isSuccess ? consulta.data : undefined,
+    /** Un aviso del servidor (por ejemplo, falta el precio del kilo de la cubierta). */
+    avisos: consulta.isError ? consulta.error : null,
+    calculando: consulta.isFetching,
   };
 }
 

@@ -40,7 +40,82 @@ export class RecetasService {
       },
       order: { escalas: { unidadesRinde: 'ASC' } },
     });
-    return new Map(recetas.map((r) => [r.producto.id, r]));
+    return new Map(recetas.map((r) => [(r.producto as Producto).id, r]));
+  }
+
+  /** La receta por kilo de cada sabor o relleno dado que tenga una, con sus insumos. */
+  async deOpcionesTorta(opcionIds: string[]): Promise<Map<string, Receta>> {
+    if (opcionIds.length === 0) return new Map();
+    const recetas = await this.recetas.find({
+      where: { opcionTorta: { id: In(opcionIds) } },
+      relations: {
+        opcionTorta: true,
+        escalas: {
+          detalles: { insumo: { unidadMedida: true }, unidadMedida: true },
+        },
+      },
+    });
+    return new Map(
+      recetas.map((r) => [(r.opcionTorta as { id: string }).id, r]),
+    );
+  }
+
+  /**
+   * Guarda la receta por kilo de un sabor o un relleno: una sola escala de 1 kg con sus insumos.
+   * Sin insumos, la receta se borra.
+   */
+  async guardarDeOpcionTorta(
+    manager: EntityManager,
+    opcion: { id: string; nombre: string },
+    insumos: EscalaAGuardar['insumos'],
+  ): Promise<void> {
+    const repoRecetas = manager.getRepository(Receta);
+    const repoEscalas = manager.getRepository(EscalaReceta);
+    const repoDetalles = manager.getRepository(DetalleReceta);
+    const existente = await repoRecetas.findOne({
+      where: { opcionTorta: { id: opcion.id } },
+      relations: { escalas: true },
+    });
+    if (insumos.length === 0) {
+      if (existente) await repoRecetas.delete(existente.id);
+      return;
+    }
+    const nombre = `${opcion.nombre} (por kilo)`;
+    const receta =
+      existente ??
+      (await repoRecetas.save(
+        repoRecetas.create({
+          nombre,
+          descripcionElaboracion: null,
+          opcionTorta: { id: opcion.id },
+          producto: null,
+          escalas: [],
+        }),
+      ));
+    if (existente) await repoRecetas.update(receta.id, { nombre });
+    let escala = receta.escalas[0];
+    if (escala) {
+      await repoDetalles.delete({ escala: { id: escala.id } });
+    } else {
+      escala = await repoEscalas.save(
+        repoEscalas.create({
+          receta: { id: receta.id },
+          unidadesRinde: 1,
+          tiempoElaboracionHoras: 0,
+          esReferencia: true,
+        }),
+      );
+    }
+    await repoDetalles.save(
+      insumos.map((i) =>
+        repoDetalles.create({
+          escala: { id: escala.id },
+          insumo: { id: i.insumoId } as Insumo,
+          unidadMedida: { id: i.unidadMedidaId } as UnidadMedida,
+          cantidadRequerida: i.cantidad,
+        }),
+      ),
+    );
   }
 
   /**
@@ -145,15 +220,32 @@ export class RecetasService {
       where: { insumo: { id: insumoId }, escala: { esReferencia: true } },
       relations: { escala: { receta: { producto: true } } },
     });
-    return [...new Set(filas.map((f) => f.escala.receta.producto.id))];
+    return [
+      ...new Set(
+        filas.flatMap((f) =>
+          f.escala.receta.producto ? [f.escala.receta.producto.id] : [],
+        ),
+      ),
+    ];
   }
 
-  /** Cada uso del insumo en las recetas: producto, escala y cantidad. */
-  usosDelInsumo(insumoId: string): Promise<DetalleReceta[]> {
-    return this.detalles.find({
+  /** Cada uso del insumo en las recetas de productos: producto, escala y cantidad. */
+  async usosDelInsumo(
+    insumoId: string,
+  ): Promise<
+    (DetalleReceta & { escala: { receta: { producto: Producto } } })[]
+  > {
+    const usos = await this.detalles.find({
       where: { insumo: { id: insumoId } },
       relations: { unidadMedida: true, escala: { receta: { producto: true } } },
     });
+    // Las recetas por kilo de sabores y rellenos no son de un producto.
+    return usos.filter(
+      (
+        u,
+      ): u is DetalleReceta & { escala: { receta: { producto: Producto } } } =>
+        u.escala.receta.producto !== null,
+    );
   }
 
   /** Los productos que usan el insumo en alguna escala de su receta. */
@@ -162,6 +254,12 @@ export class RecetasService {
       where: { insumo: { id: insumoId } },
       relations: { escala: { receta: { producto: true } } },
     });
-    return [...new Set(filas.map((f) => f.escala.receta.producto.id))];
+    return [
+      ...new Set(
+        filas.flatMap((f) =>
+          f.escala.receta.producto ? [f.escala.receta.producto.id] : [],
+        ),
+      ),
+    ];
   }
 }

@@ -37,6 +37,18 @@ export class ActualizarParametrosDto {
   @Parametro('anticipacionMaximaDias')
   anticipacionMaximaDias?: number;
 
+  @Parametro('montoFijoCubiertaCrema')
+  montoFijoCubiertaCrema?: number;
+
+  @Parametro('montoFijoCubiertaPastaAzucar')
+  montoFijoCubiertaPastaAzucar?: number;
+
+  @Parametro('horasManoObraPorKiloCrema')
+  horasManoObraPorKiloCrema?: number;
+
+  @Parametro('horasManoObraPorKiloPastaAzucar')
+  horasManoObraPorKiloPastaAzucar?: number;
+
   @Parametro('plazoRespuestaDias')
   plazoRespuestaDias?: number;
 

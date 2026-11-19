@@ -155,7 +155,7 @@ describe("FormularioPedidoPresencial", () => {
         codigo: "DATOS_INVALIDOS",
         errores: {
           "cobro.montoRecibido": ["El dinero recibido no alcanza para cubrir el monto a cobrar."],
-          horasManoObra: ["Indicá las horas de trabajo: tienen que ser mayores a cero."],
+          tematica: ["Usá hasta 120 caracteres."],
         },
         erroresGenerales: [],
       }),
@@ -168,7 +168,7 @@ describe("FormularioPedidoPresencial", () => {
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirmar cobro" }));
 
     expect(await screen.findByText("El dinero recibido no alcanza para cubrir el monto a cobrar.")).toBeInTheDocument();
-    expect(screen.getByText("Indicá las horas de trabajo: tienen que ser mayores a cero.")).toBeInTheDocument();
+    expect(screen.getByText("Usá hasta 120 caracteres.")).toBeInTheDocument();
     expect(screen.getByText("Revisá los campos marcados.")).toBeInTheDocument();
   });
 

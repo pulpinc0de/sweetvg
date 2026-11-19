@@ -31,15 +31,10 @@ import {
   calcularFechaLimiteCancelacion,
   calcularSaldoPendiente,
 } from './pedidos.calculos';
+import type { DesgloseDeTorta } from '../solicitudes-negocio/solicitudes.calculos';
 
-/** Lo que el negocio suma al precio base de una torta al confirmar la solicitud. */
-export interface DatosDeEstimacion {
-  costoDiseno: number;
-  descripcionInsumosEspeciales: string | null;
-  montoInsumosEspeciales: number;
-  horasManoObra: number;
-  valorHoraAplicado: number;
-}
+/** El desglose del precio de la torta que calculó el sistema, con los valores vigentes. */
+export type DatosDeEstimacion = DesgloseDeTorta;
 
 /** Lo que hace falta para crear el pedido de una solicitud que el negocio confirmó. */
 export interface DatosNuevoPedido {
@@ -203,7 +198,8 @@ export class PedidosService {
           ...datos.estimacion,
           fechaHora: ahora,
           pedido: { id: guardado.id } as Pedido,
-          usuario: { id: datos.usuarioId } as Usuario,
+          // La calcula el sistema: no la carga nadie.
+          usuario: null,
         }),
       );
     }
@@ -273,7 +269,8 @@ export class PedidosService {
           ...datos.estimacion,
           fechaHora: ahora,
           pedido: { id: guardado.id } as Pedido,
-          usuario: { id: datos.usuarioId } as Usuario,
+          // La calcula el sistema: no la carga nadie.
+          usuario: null,
         }),
       );
     }

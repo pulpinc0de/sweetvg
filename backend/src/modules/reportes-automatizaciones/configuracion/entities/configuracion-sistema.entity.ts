@@ -86,6 +86,46 @@ export class ConfiguracionSistema {
   })
   costoManoObraHora!: number;
 
+  /** Lo que se suma fijo a cada torta con cubierta de crema, además del precio por kilo. */
+  @Column({
+    type: 'numeric',
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: transformadorNumerico,
+  })
+  montoFijoCubiertaCrema!: number;
+
+  /** Lo que se suma fijo a cada torta con cubierta de pasta de azúcar. */
+  @Column({
+    type: 'numeric',
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: transformadorNumerico,
+  })
+  montoFijoCubiertaPastaAzucar!: number;
+
+  /** Horas de trabajo por kilo de torta con cubierta de crema (se cobran al valor de la hora). */
+  @Column({
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    default: 0,
+    transformer: transformadorNumerico,
+  })
+  horasManoObraPorKiloCrema!: number;
+
+  /** Horas de trabajo por kilo de torta con cubierta de pasta de azúcar. */
+  @Column({
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    default: 0,
+    transformer: transformadorNumerico,
+  })
+  horasManoObraPorKiloPastaAzucar!: number;
+
   /** Los precios se redondean a múltiplos de este valor (por ejemplo, 100). Con 0 no se redondea. */
   @Column({ type: 'integer', default: 0 })
   redondeoPrecios!: number;

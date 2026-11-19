@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useMemo, useState } from "react";
-import { useForm, type UseFormRegisterReturn, useWatch } from "react-hook-form";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
-import { CampoAreaDeTexto, CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { CampoAreaDeTexto, CampoSeleccion } from "@/components/ui/Campo";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import {
@@ -19,7 +19,6 @@ import { comoErrorDeApi } from "@/lib/errores";
 import { formatearMomento, formatearPrecio } from "@/lib/formatos";
 import { aplicarErroresDelServidor } from "@/lib/formularios";
 import type {
-  DatosDeEstimacionNegocio,
   DetalleDeSolicitudNegocio,
   MotivoDeRechazo,
   SolicitudConfirmada,
@@ -28,8 +27,6 @@ import type {
 const ENLACE =
   "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold";
 const ENLACE_PRIMARIO = `${ENLACE} bg-terracotta text-white hover:bg-terracotta-dark`;
-
-const FORMATO_DE_NUMERO = /^\d+([.,]\d+)?$/;
 
 /** Los motivos de rechazo que acepta el servidor: acá solo se muestran sus nombres. */
 const MOTIVOS: { valor: MotivoDeRechazo; etiqueta: string }[] = [
@@ -240,38 +237,12 @@ function Datos({ solicitud }: { solicitud: DetalleDeSolicitudNegocio }) {
 }
 
 interface ValoresDeRespuesta {
-  costoDiseno: string;
-  descripcionInsumosEspeciales: string;
-  montoInsumosEspeciales: string;
-  horasManoObra: string;
   notaParaCliente: string;
 }
 
-const CAMPOS = [
-  "costoDiseno",
-  "descripcionInsumosEspeciales",
-  "montoInsumosEspeciales",
-  "horasManoObra",
-  "notaParaCliente",
-] as const;
+const CAMPOS = ["notaParaCliente"] as const;
 
-const comoNumero = (texto: string): number | undefined => {
-  const limpio = texto.trim().replace(",", ".");
-  return FORMATO_DE_NUMERO.test(texto.trim()) ? Number(limpio) : undefined;
-};
-
-/** Lo que se manda al servidor: solo lo que se completó, con los números ya convertidos. */
-function aDatos(valores: ValoresDeRespuesta): DatosDeEstimacionNegocio {
-  const descripcion = valores.descripcionInsumosEspeciales.trim();
-  return {
-    costoDiseno: comoNumero(valores.costoDiseno),
-    montoInsumosEspeciales: comoNumero(valores.montoInsumosEspeciales),
-    horasManoObra: comoNumero(valores.horasManoObra),
-    ...(descripcion ? { descripcionInsumosEspeciales: descripcion } : {}),
-  };
-}
-
-/** La estimación del costo (solo tortas), el presupuesto que calcula el servidor y confirmar o rechazar. */
+/** El precio que calcula el servidor (con la tarifa de la cubierta) y confirmar o rechazar. */
 function Respuesta({
   solicitud,
   alResponder,
@@ -283,50 +254,21 @@ function Respuesta({
   const [rechazando, setRechazando] = useState(false);
   const [generales, setGenerales] = useState<string[]>([]);
   const confirmar = useConfirmarSolicitud(solicitud.id);
-  const formulario = useForm<ValoresDeRespuesta>({
-    defaultValues: {
-      costoDiseno: "",
-      descripcionInsumosEspeciales: "",
-      montoInsumosEspeciales: "",
-      horasManoObra: "",
-      notaParaCliente: "",
-    },
-  });
+  const formulario = useForm<ValoresDeRespuesta>({ defaultValues: { notaParaCliente: "" } });
   const {
     register,
     handleSubmit,
     setError,
-    control,
     formState: { errors },
   } = formulario;
-  const [costoDiseno = "", descripcion = "", montoInsumos = "", horas = ""] = useWatch({
-    control,
-    name: ["costoDiseno", "descripcionInsumosEspeciales", "montoInsumosEspeciales", "horasManoObra"],
-  });
-  // El mismo objeto mientras no cambie nada: así la consulta del presupuesto no se repite sola.
-  const datos = useMemo(
-    () =>
-      aDatos({
-        costoDiseno,
-        descripcionInsumosEspeciales: descripcion,
-        montoInsumosEspeciales: montoInsumos,
-        horasManoObra: horas,
-        notaParaCliente: "",
-      }),
-    [costoDiseno, descripcion, montoInsumos, horas],
-  );
-  const { presupuesto, avisos, calculando } = usePresupuesto(
-    solicitud.id,
-    datos,
-    solicitud.puedeProcesarse,
-  );
-  const avisosDelServidor = avisos ? comoErrorDeApi(avisos).erroresGenerales : [];
+  const { presupuesto, avisos, calculando } = usePresupuesto(solicitud.id, solicitud.puedeProcesarse);
+  const avisosDelServidor = avisos ? comoErrorDeApi(avisos).mensajes : [];
 
   function confirmarSolicitud() {
     const { notaParaCliente } = formulario.getValues();
     setGenerales([]);
     confirmar.mutate(
-      { ...datos, ...(notaParaCliente.trim() ? { notaParaCliente: notaParaCliente.trim() } : {}) },
+      notaParaCliente.trim() ? { notaParaCliente: notaParaCliente.trim() } : {},
       {
         onSuccess: (confirmada) => alResponder({ tipo: "confirmada", datos: confirmada }),
         onError: (error) => {
@@ -345,47 +287,7 @@ function Respuesta({
         className="flex flex-col gap-6"
         onSubmit={handleSubmit(() => setConfirmando(true))}
       >
-        {solicitud.requiereEstimacion && (
-          <fieldset className="flex flex-col gap-4 rounded-xl border border-line p-5">
-            <legend className="px-2 font-serif text-xl">Estimación de costo</legend>
-            <p className="text-sm text-ink-soft">
-              Lo que sumás al precio base de la torta. La mano de obra se calcula con el valor de la
-              hora vigente ({formatearPrecio(solicitud.valorHora)}).
-            </p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <CampoNumerico
-                etiqueta="Costo del diseño ($)"
-                error={errors.costoDiseno?.message}
-                registro={register("costoDiseno", { validate: soloNumero })}
-              />
-              <CampoNumerico
-                etiqueta="Horas de trabajo que lleva esta torta"
-                ayuda="Cuántas horas te lleva prepararla. Se multiplican por el valor de la hora."
-                requerido
-                error={errors.horasManoObra?.message}
-                registro={register("horasManoObra", {
-                  required: "Indicá las horas de trabajo.",
-                  validate: soloNumero,
-                })}
-              />
-              <CampoNumerico
-                etiqueta="Insumos especiales ($)"
-                error={errors.montoInsumosEspeciales?.message}
-                registro={register("montoInsumosEspeciales", { validate: soloNumero })}
-              />
-              <CampoTexto
-                etiqueta="Qué insumos especiales son"
-                autoComplete="off"
-                maxLength={300}
-                error={errors.descripcionInsumosEspeciales?.message}
-                {...register("descripcionInsumosEspeciales")}
-              />
-            </div>
-          </fieldset>
-        )}
-
         <Presupuesto
-          solicitud={solicitud}
           presupuesto={presupuesto}
           calculando={calculando}
           avisos={avisosDelServidor}
@@ -449,43 +351,12 @@ function Respuesta({
   );
 }
 
-const soloNumero = (texto: string) =>
-  texto.trim() === "" || FORMATO_DE_NUMERO.test(texto.trim()) || "Ingresá un número.";
-
-function CampoNumerico({
-  etiqueta,
-  error,
-  requerido,
-  ayuda,
-  registro,
-}: {
-  etiqueta: string;
-  error?: string;
-  requerido?: boolean;
-  ayuda?: string;
-  registro: UseFormRegisterReturn;
-}) {
-  return (
-    <CampoTexto
-      etiqueta={etiqueta}
-      ayuda={ayuda}
-      inputMode="decimal"
-      autoComplete="off"
-      required={requerido}
-      error={error}
-      {...registro}
-    />
-  );
-}
-
-/** El precio completo, calculado por el servidor con la estimación que se está cargando. */
+/** El precio completo, calculado por el servidor con la tarifa vigente de la cubierta. */
 function Presupuesto({
-  solicitud,
   presupuesto,
   calculando,
   avisos,
 }: {
-  solicitud: DetalleDeSolicitudNegocio;
   presupuesto: ReturnType<typeof usePresupuesto>["presupuesto"];
   calculando: boolean;
   avisos: string[];
@@ -498,15 +369,15 @@ function Presupuesto({
       <Alerta tono="error" mensajes={avisos} />
       {presupuesto ? (
         <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-sm">
-          {presupuesto.precioBaseTorta !== null && (
-            <Fila etiqueta="Precio base de la torta" valor={presupuesto.precioBaseTorta} />
-          )}
-          {solicitud.requiereEstimacion && (
+          {presupuesto.precioBaseTorta !== null && presupuesto.precioPorKilo !== null && (
             <>
-              <Fila etiqueta="Diseño" valor={presupuesto.costoDiseno} />
-              <Fila etiqueta="Insumos especiales" valor={presupuesto.montoInsumosEspeciales} />
               <Fila
-                etiqueta={`Mano de obra (${presupuesto.horasManoObra} h × ${formatearPrecio(presupuesto.valorHora)})`}
+                etiqueta={`Torta (${formatearPrecio(presupuesto.precioPorKilo)} el kilo)`}
+                valor={presupuesto.precioBaseTorta}
+              />
+              <Fila etiqueta="Monto fijo de la cubierta" valor={presupuesto.montoFijoCubierta} />
+              <Fila
+                etiqueta={`Mano de obra (${formatearHoras(presupuesto.horasManoObra)} × ${formatearPrecio(presupuesto.valorHora)})`}
                 valor={presupuesto.manoObra}
               />
             </>
@@ -520,16 +391,18 @@ function Presupuesto({
         </dl>
       ) : (
         avisos.length === 0 && (
-          <p className="text-sm text-ink-soft">
-            {calculando
-              ? "Calculando el precio…"
-              : "Completá las horas de trabajo para ver el precio."}
-          </p>
+          <p className="text-sm text-ink-soft">{calculando ? "Calculando el precio…" : "Sin precio para mostrar."}</p>
         )
       )}
+      <p className="text-xs text-ink-soft">
+        El monto fijo y las horas de trabajo por kilo de cada cubierta se configuran en Parámetros.
+      </p>
     </section>
   );
 }
+
+/** Las horas con hasta dos decimales y coma decimal (por ejemplo, "1,75 h"). */
+const formatearHoras = (horas: number) => `${horas.toLocaleString("es-AR", { maximumFractionDigits: 2 })} h`;
 
 function Fila({ etiqueta, valor, destacado }: { etiqueta: string; valor: number; destacado?: boolean }) {
   return (

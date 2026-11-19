@@ -31,6 +31,7 @@ import { EstadoOrdenDeProduccion } from '../produccion/entities/orden-de-producc
 import {
   calcularLineaDeMesaDulce,
   calcularPresupuesto,
+  costosDeEstimacion,
   calcularTorta,
   incluyeMesaDulce,
   incluyeTorta,
@@ -552,7 +553,7 @@ export class ConsultaPedidosService {
     const presupuesto = estimacion
       ? calcularPresupuesto({
           precioBaseTorta: 0,
-          costos: estimacion,
+          costos: costosDeEstimacion(estimacion),
           valorHora: estimacion.valorHoraAplicado,
           subtotalMesaDulce: null,
           porcentajeSena: pedido.porcentajeSena,
@@ -566,6 +567,9 @@ export class ConsultaPedidosService {
       estimacion:
         estimacion && presupuesto
           ? {
+              precioKiloCubierta: estimacion.precioKiloCubiertaAplicado,
+              montoFijoCubierta: estimacion.montoFijoCubiertaAplicado,
+              horasManoObraPorKilo: estimacion.horasManoObraPorKiloAplicadas,
               costoDiseno: estimacion.costoDiseno,
               descripcionInsumosEspeciales:
                 estimacion.descripcionInsumosEspeciales,

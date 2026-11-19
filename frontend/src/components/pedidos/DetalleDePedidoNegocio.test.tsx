@@ -32,7 +32,11 @@ const detalle = (cambios = {}) => ({
       { numeroPiso: 1, forma: "Redonda", pesoKg: 2.5, porciones: 25, sabor: "Chocolate", relleno: "Dulce de leche" },
       { numeroPiso: 2, forma: "Castillo", pesoKg: 1, porciones: 10, sabor: "Vainilla", relleno: "Mousse de maracuyá" },
     ],
+    // Un pedido anterior al precio automático: diseño e insumos cargados a mano.
     estimacion: {
+      precioKiloCubierta: null,
+      montoFijoCubierta: null,
+      horasManoObraPorKilo: null,
       costoDiseno: 3000,
       descripcionInsumosEspeciales: "Flores de azúcar",
       montoInsumosEspeciales: 2000,
@@ -123,8 +127,40 @@ describe("DetalleDePedidoNegocio", () => {
     expect(within(torta).getByText("Vainilla · Mousse de maracuyá")).toBeInTheDocument();
     expect(within(torta).getByText("3.5 kg")).toBeInTheDocument();
     expect(within(torta).getByText("Flores de azúcar")).toBeInTheDocument();
-    expect(within(torta).getByText(/2\.5 h ×/)).toBeInTheDocument();
+    expect(within(torta).getByText(/2,5 h ×/)).toBeInTheDocument();
     expect(within(torta).getByText(/15\.000/)).toBeInTheDocument();
+  });
+
+  it("con el precio automático muestra el kilo y el monto fijo de la cubierta y las horas por kilo", async () => {
+    const base = detalle();
+    simularRespuestas(
+      respuesta({
+        ...base,
+        torta: {
+          ...base.torta,
+          estimacion: {
+            precioKiloCubierta: 38000,
+            montoFijoCubierta: 5000,
+            horasManoObraPorKilo: 0.5,
+            costoDiseno: null,
+            descripcionInsumosEspeciales: null,
+            montoInsumosEspeciales: null,
+            horasManoObra: 1.75,
+            valorHoraAplicado: 4000,
+            manoObra: 7000,
+            subtotal: 12000,
+          },
+        },
+      }),
+    );
+    renderConProveedores(<DetalleDePedidoNegocio id="p1" />);
+    await screen.findByRole("heading", { name: "Pedido N° 21", level: 1 });
+
+    const torta = bloque("Torta");
+    expect(within(torta).getByText("Precio del kilo de la cubierta")).toBeInTheDocument();
+    expect(within(torta).getByText("Monto fijo de la cubierta")).toBeInTheDocument();
+    expect(within(torta).getByText(/1,75 h \(0,5 h por kilo\)/)).toBeInTheDocument();
+    expect(within(torta).queryByText("Diseño")).not.toBeInTheDocument();
   });
 
   it("los bloques de mesa dulce y de diseño muestran los productos, la temática y las imágenes", async () => {

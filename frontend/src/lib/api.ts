@@ -5,7 +5,7 @@ import {
   MENSAJE_ERROR_INESPERADO,
 } from "./errores";
 
-type Metodo = "GET" | "POST" | "PATCH" | "DELETE";
+type Metodo = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 interface Opciones {
   metodo?: Metodo;

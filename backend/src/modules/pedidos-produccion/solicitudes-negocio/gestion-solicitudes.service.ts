@@ -23,7 +23,6 @@ import { FormaTorta } from '../pedidos/entities/piso-torta.entity';
 import { plazoCancelacionHorasDe } from '../pedidos/pedidos.calculos';
 import { PedidosService } from '../pedidos/pedidos.service';
 import { ConfirmarSolicitudDto } from './dto/confirmar-solicitud.dto';
-import type { EstimarCostoDto } from './dto/estimar-costo.dto';
 import {
   MOTIVOS_DE_RECHAZO,
   type RechazarSolicitudDto,
@@ -39,7 +38,9 @@ import {
   calcularTorta,
   incluyeMesaDulce,
   incluyeTorta,
-  leerCostosDeTorta,
+  desgloseDeTorta,
+  type DesgloseDeTorta,
+  tarifaDeCubierta,
   porcionesDePeso,
   sumarSubtotales,
   type Presupuesto,
@@ -77,12 +78,18 @@ export interface SolicitudPendiente {
   minutosParaResponder: number;
 }
 
-/** El cálculo del precio que se le muestra al operador. Todo lo calcula el servidor. */
+/**
+ * El precio que se le muestra al operador: lo calcula el servidor con la tarifa vigente de la
+ * cubierta (precio del kilo, monto fijo y horas de trabajo por kilo).
+ */
 export interface PresupuestoVista extends Presupuesto {
   precioBaseTorta: number | null;
   subtotalMesaDulce: number | null;
-  costoDiseno: number;
-  montoInsumosEspeciales: number;
+  /** Null si el pedido no incluye torta. */
+  precioPorKilo: number | null;
+  montoFijoCubierta: number;
+  horasManoObraPorKilo: number;
+  /** Peso total por las horas de trabajo por kilo. */
   horasManoObra: number;
   /** El valor de la hora de trabajo vigente. */
   valorHora: number;
@@ -117,8 +124,6 @@ export interface DetalleDeSolicitud extends SolicitudPendiente {
   /** El precio base de la torta (peso por precio del kilo), nulo si no incluye torta. */
   precioBaseTorta: number | null;
   subtotalMesaDulce: number | null;
-  /** Si hay que completar la estimación de costo (el pedido incluye torta). */
-  requiereEstimacion: boolean;
   valorHora: number;
   porcentajeSena: number;
   /** Si se puede confirmar o rechazar; si no, por qué. */
@@ -248,7 +253,6 @@ export class GestionSolicitudesService {
           ? torta.precioBase
           : null,
       subtotalMesaDulce: lineas.length > 0 ? sumarSubtotales(lineas) : null,
-      requiereEstimacion: incluyeTorta(solicitud.tipoPedido),
       valorHora: config.costoManoObraHora,
       porcentajeSena: config.porcentajeSenaDefecto,
       puedeProcesarse: motivoNoProcesable === null,
@@ -256,15 +260,12 @@ export class GestionSolicitudesService {
     };
   }
 
-  /** El precio completo con la estimación que está cargando el operador, sin guardar nada. */
-  async presupuesto(
-    id: string,
-    datos: EstimarCostoDto,
-  ): Promise<PresupuestoVista> {
+  /** El precio de la solicitud con la tarifa vigente, sin guardar nada. */
+  async presupuesto(id: string): Promise<PresupuestoVista> {
     const solicitud = await this.solicitudes.buscarCompleta(id);
     if (!solicitud) throw solicitudNoEncontrada();
     const config = await this.configuracion.obtener();
-    return this.calcularPresupuesto(solicitud, datos, config);
+    return (await this.calcularPresupuesto(solicitud, config)).vista;
   }
 
   /** Confirma la solicitud: crea el pedido pendiente de seña, fija el plazo para pagarla y avisa al cliente. */
@@ -285,12 +286,10 @@ export class GestionSolicitudesService {
     }
     const config = await this.configuracion.obtener();
     await this.verificarQueSigueSiendoPosible(solicitud, config);
-    const presupuesto = await this.calcularPresupuesto(
+    const { vista: presupuesto, desglose } = await this.calcularPresupuesto(
       solicitud,
-      datos,
       config,
     );
-    const costos = leerCostosDeTorta(solicitud.tipoPedido, datos);
 
     const pedido = await this.dataSource.transaction(async (manager) => {
       // Con la fila tomada, si otro operador la procesó mientras tanto, acá se entera.
@@ -310,16 +309,7 @@ export class GestionSolicitudesService {
           ahora.getTime() + config.plazoPagoSenaHoras * 60 * MS_POR_MINUTO,
         ),
         notaParaCliente: datos.notaParaCliente || null,
-        estimacion: costos
-          ? {
-              costoDiseno: costos.costoDiseno,
-              descripcionInsumosEspeciales:
-                datos.descripcionInsumosEspeciales || null,
-              montoInsumosEspeciales: costos.montoInsumosEspeciales,
-              horasManoObra: costos.horasManoObra,
-              valorHoraAplicado: config.costoManoObraHora,
-            }
-          : null,
+        estimacion: desglose,
         usuarioId,
         ahora,
       });
@@ -494,32 +484,31 @@ export class GestionSolicitudesService {
     return config.anticipacionMinimaTortaMesaDulceDias;
   }
 
+  /** El precio de la solicitud y el desglose de la torta que se guarda al confirmarla. */
   private async calcularPresupuesto(
     solicitud: SolicitudPedidoOnline,
-    datos: EstimarCostoDto,
     config: ConfiguracionSistema,
-  ): Promise<PresupuestoVista> {
-    const costos = leerCostosDeTorta(solicitud.tipoPedido, datos);
-    if (costos && config.costoManoObraHora <= 0) {
-      throw new ErrorDeNegocio(
-        'Todavía no está cargado el valor de la hora de trabajo. El Administrador tiene que cargarlo en "Parámetros".',
-        409,
-      );
-    }
+  ): Promise<{ vista: PresupuestoVista; desglose: DesgloseDeTorta | null }> {
     const conTorta = incluyeTorta(solicitud.tipoPedido);
     let precioBaseTorta: number | null = null;
+    let desglose: DesgloseDeTorta | null = null;
     if (conTorta) {
       const precioPorKilo = await this.precioPorKilo(solicitud);
-      if (precioPorKilo === null) {
+      if (precioPorKilo === null || !solicitud.cubierta) {
         throw new ErrorDeNegocio(
           'No está cargado el precio del kilo de la cubierta elegida.',
           409,
         );
       }
-      precioBaseTorta = calcularTorta(
+      const torta = calcularTorta(
         solicitud.pisos.map((p) => p.pesoKg),
         precioPorKilo,
-      ).precioBase;
+      );
+      precioBaseTorta = torta.precioBase;
+      desglose = desgloseDeTorta(
+        torta.pesoTotalKg,
+        tarifaDeCubierta(solicitud.cubierta, precioPorKilo, config),
+      );
     }
     const lineas = solicitud.items.map((item) =>
       calcularLineaDeMesaDulce(item.cantidad, item.precioUnitarioVigente),
@@ -528,20 +517,29 @@ export class GestionSolicitudesService {
       lineas.length > 0 ? sumarSubtotales(lineas) : null;
     const presupuesto = calcularPresupuesto({
       precioBaseTorta,
-      costos,
+      costos: desglose
+        ? {
+            montoFijo: desglose.montoFijoCubiertaAplicado,
+            horasManoObra: desglose.horasManoObra,
+          }
+        : null,
       valorHora: config.costoManoObraHora,
       subtotalMesaDulce,
       porcentajeSena: config.porcentajeSenaDefecto,
     });
     return {
-      ...presupuesto,
-      precioBaseTorta,
-      subtotalMesaDulce,
-      costoDiseno: costos?.costoDiseno ?? 0,
-      montoInsumosEspeciales: costos?.montoInsumosEspeciales ?? 0,
-      horasManoObra: costos?.horasManoObra ?? 0,
-      valorHora: config.costoManoObraHora,
-      porcentajeSena: config.porcentajeSenaDefecto,
+      vista: {
+        ...presupuesto,
+        precioBaseTorta,
+        subtotalMesaDulce,
+        precioPorKilo: desglose?.precioKiloCubiertaAplicado ?? null,
+        montoFijoCubierta: desglose?.montoFijoCubiertaAplicado ?? 0,
+        horasManoObraPorKilo: desglose?.horasManoObraPorKiloAplicadas ?? 0,
+        horasManoObra: desglose?.horasManoObra ?? 0,
+        valorHora: config.costoManoObraHora,
+        porcentajeSena: config.porcentajeSenaDefecto,
+      },
+      desglose,
     };
   }
 

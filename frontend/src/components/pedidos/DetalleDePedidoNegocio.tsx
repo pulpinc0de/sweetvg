@@ -196,28 +196,41 @@ function BloqueTorta({ torta }: { torta: NonNullable<Detalle["torta"]> }) {
       </div>
       {estimacion ? (
         <div className="flex flex-col gap-2">
-          <h3 className="font-semibold">Estimación de costo</h3>
+          <h3 className="font-semibold">Desglose del precio</h3>
           <dl className="grid gap-3 sm:grid-cols-3">
-            <Dato etiqueta="Diseño">{formatearPrecio(estimacion.costoDiseno)}</Dato>
-            <Dato etiqueta="Insumos especiales">
-              {formatearPrecio(estimacion.montoInsumosEspeciales)}
-              {estimacion.descripcionInsumosEspeciales && (
-                <span className="block font-normal text-ink-soft">
-                  {estimacion.descripcionInsumosEspeciales}
-                </span>
-              )}
-            </Dato>
+            {estimacion.precioKiloCubierta !== null && (
+              <Dato etiqueta="Precio del kilo de la cubierta">{formatearPrecio(estimacion.precioKiloCubierta)}</Dato>
+            )}
+            {estimacion.montoFijoCubierta !== null && (
+              <Dato etiqueta="Monto fijo de la cubierta">{formatearPrecio(estimacion.montoFijoCubierta)}</Dato>
+            )}
+            {estimacion.costoDiseno !== null && (
+              <Dato etiqueta="Diseño">{formatearPrecio(estimacion.costoDiseno)}</Dato>
+            )}
+            {estimacion.montoInsumosEspeciales !== null && (
+              <Dato etiqueta="Insumos especiales">
+                {formatearPrecio(estimacion.montoInsumosEspeciales)}
+                {estimacion.descripcionInsumosEspeciales && (
+                  <span className="block font-normal text-ink-soft">
+                    {estimacion.descripcionInsumosEspeciales}
+                  </span>
+                )}
+              </Dato>
+            )}
             <Dato etiqueta="Mano de obra">
               {formatearPrecio(estimacion.manoObra)}
               <span className="block font-normal text-ink-soft">
-                {estimacion.horasManoObra} h × {formatearPrecio(estimacion.valorHoraAplicado)}
+                {estimacion.horasManoObra.toLocaleString("es-AR")} h
+                {estimacion.horasManoObraPorKilo !== null &&
+                  ` (${estimacion.horasManoObraPorKilo.toLocaleString("es-AR")} h por kilo)`}{" "}
+                × {formatearPrecio(estimacion.valorHoraAplicado)}
               </span>
             </Dato>
-            <Dato etiqueta="Subtotal de la estimación">{formatearPrecio(estimacion.subtotal)}</Dato>
+            <Dato etiqueta="Agregados al precio por peso">{formatearPrecio(estimacion.subtotal)}</Dato>
           </dl>
         </div>
       ) : (
-        <p className="text-sm text-ink-soft">Este pedido no tiene estimación de costo.</p>
+        <p className="text-sm text-ink-soft">Este pedido no tiene desglose del precio.</p>
       )}
     </Bloque>
   );

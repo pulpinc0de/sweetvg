@@ -7,15 +7,8 @@ export interface OpcionesPedidoPresencial extends OpcionesDeSolicitud {
   mediosDePago: { valor: MedioPresencial; etiqueta: string }[];
 }
 
-/** Lo que carga el operador para estimar la torta (todo opcional: el servidor exige lo que corresponde). */
-export interface CostosDeLaTorta {
-  costoDiseno?: number;
-  descripcionInsumosEspeciales?: string;
-  montoInsumosEspeciales?: number;
-  horasManoObra?: number;
-}
-
-export type DatosDePresupuesto = DatosDeEstimacion & CostosDeLaTorta;
+/** Lo mismo que en la tienda: el precio de la torta lo calcula el servidor con la tarifa de la cubierta. */
+export type DatosDePresupuesto = DatosDeEstimacion;
 
 /** El precio completo, calculado por el servidor. */
 export interface PresupuestoPresencial extends Estimacion {

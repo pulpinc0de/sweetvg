@@ -20,24 +20,48 @@ const NUMERICO_DINERO = {
 } as const;
 
 /**
- * Lo que el negocio suma al precio base de una torta al confirmar la solicitud: el diseño, los
- * insumos especiales y las horas de trabajo (con el valor de la hora vigente en ese momento).
+ * El desglose del precio de una torta, con los valores vigentes al tomar el pedido: precio del
+ * kilo de la cubierta, monto fijo de la cubierta y horas de trabajo (por kilo y en total) con el
+ * valor de la hora. Desde el 19/11/2026 lo calcula el sistema; los pedidos anteriores tienen el
+ * diseño y los insumos especiales que cargó una persona (y no tienen los valores por cubierta).
  */
 @Entity('estimacion_costo_torta')
-@Check('"costoDiseno" >= 0 AND "montoInsumosEspeciales" >= 0')
-@Check('"horasManoObra" > 0')
+@Check(
+  '("costoDiseno" IS NULL OR "costoDiseno" >= 0) AND ("montoInsumosEspeciales" IS NULL OR "montoInsumosEspeciales" >= 0)',
+)
+@Check('"horasManoObra" >= 0')
 export class EstimacionCostoTorta {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ ...NUMERICO_DINERO, default: 0 })
-  costoDiseno!: number;
+  /** Solo en los pedidos anteriores al precio automático. */
+  @Column({ ...NUMERICO_DINERO, nullable: true })
+  costoDiseno!: number | null;
 
   @Column({ type: 'varchar', length: 300, nullable: true })
   descripcionInsumosEspeciales!: string | null;
 
-  @Column({ ...NUMERICO_DINERO, default: 0 })
-  montoInsumosEspeciales!: number;
+  /** Solo en los pedidos anteriores al precio automático. */
+  @Column({ ...NUMERICO_DINERO, nullable: true })
+  montoInsumosEspeciales!: number | null;
+
+  /** El precio del kilo de la cubierta que se aplicó. */
+  @Column({ ...NUMERICO_DINERO, nullable: true })
+  precioKiloCubiertaAplicado!: number | null;
+
+  /** El monto fijo de la cubierta que se aplicó. */
+  @Column({ ...NUMERICO_DINERO, nullable: true })
+  montoFijoCubiertaAplicado!: number | null;
+
+  /** Las horas de trabajo por kilo que se aplicaron. */
+  @Column({
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    transformer: transformadorNumerico,
+  })
+  horasManoObraPorKiloAplicadas!: number | null;
 
   @Column({
     type: 'numeric',
@@ -61,6 +85,7 @@ export class EstimacionCostoTorta {
   @JoinColumn()
   pedido!: Relation<Pedido>;
 
-  @ManyToOne(() => Usuario, { nullable: false, onDelete: 'RESTRICT' })
-  usuario!: Usuario;
+  /** Quién la cargó, en los pedidos anteriores; las automáticas no tienen usuario. */
+  @ManyToOne(() => Usuario, { nullable: true, onDelete: 'RESTRICT' })
+  usuario!: Usuario | null;
 }

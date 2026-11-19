@@ -102,16 +102,30 @@ function Comprobante({ compra }: { compra: Compra }) {
 
       <dl className="grid gap-4 rounded-xl border border-line bg-paper p-5 sm:grid-cols-2">
         <div>
-          <dt className="text-sm text-ink-soft">Retiro en el local</dt>
+          <dt className="text-sm text-ink-soft">{retirada ? "Retiro elegido" : "Retiro en el local"}</dt>
           <dd className="text-lg font-semibold">{formatearMomento(compra.fechaHoraRetiro)} hs</dd>
         </div>
+        {compra.fechaHoraRetiroEfectivo && (
+          <div>
+            <dt className="text-sm text-ink-soft">Retirada el</dt>
+            <dd className="text-lg font-semibold">{formatearMomento(compra.fechaHoraRetiroEfectivo)} hs</dd>
+          </div>
+        )}
         <div>
           <dt className="text-sm text-ink-soft">Medio de pago</dt>
           <dd className="text-lg font-semibold">{compra.pago?.medio ?? "—"}</dd>
         </div>
       </dl>
 
-      {!retirada && <p className="text-ink-soft">Todo se retira en el local: no hacemos envíos.</p>}
+      {!retirada && (
+        <div className="flex flex-col gap-1">
+          <p className="rounded-lg bg-paper px-3 py-2 font-medium text-ink">
+            Al retirar, mostrá esta página o el correo que te enviamos, o decí tu número de compra: N°{" "}
+            {compra.numeroVenta}.
+          </p>
+          <p className="text-ink-soft">Todo se retira en el local: no hacemos envíos.</p>
+        </div>
+      )}
       <div className="flex flex-wrap gap-3">
         <Link href="/" className={ENLACE_PRIMARIO}>
           Seguir mirando productos

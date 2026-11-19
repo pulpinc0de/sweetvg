@@ -54,9 +54,17 @@ export interface CriterioVentasMostrador {
   desde?: string;
   hasta?: string;
   estado?: EstadoVenta;
+  /** Sin canal, trae las del mostrador y las compras online ya pagadas. */
+  canal?: CanalOrigenVenta;
   pagina: number;
   limite: number;
 }
+
+/** Las compras online que el panel ve: las ya pagadas (por retirar o retiradas). */
+const ONLINE_PAGADAS = [
+  EstadoVenta.PagadoPendienteDeRetiro,
+  EstadoVenta.Retirada,
+];
 
 /** Una compra de un cliente, para medir la campaña de reactivación. */
 export interface CompraDeCliente {
@@ -232,6 +240,7 @@ export class VentasService {
       );
     }
     venta.estado = EstadoVenta.Retirada;
+    venta.fechaHoraRetiroEfectivo = new Date();
     return this.ventas.save(venta);
   }
 
@@ -271,8 +280,8 @@ export class VentasService {
   }
 
   /**
-   * Busca ventas del mostrador por número, cliente, fechas y estado, de la más reciente a la más
-   * antigua.
+   * Busca ventas por número, cliente, fechas, estado y canal, de la más reciente a la más antigua:
+   * las del mostrador y las compras online ya pagadas (las que nunca se pagaron no se muestran).
    */
   async buscarMostrador(
     criterio: CriterioVentasMostrador,
@@ -283,9 +292,23 @@ export class VentasService {
       .leftJoinAndSelect('cliente.persona', 'persona')
       .leftJoinAndSelect('venta.pago', 'pago')
       .leftJoinAndSelect('pago.medioPago', 'medio')
-      .where('venta.canalOrigen = :canal', {
-        canal: CanalOrigenVenta.Presencial,
-      });
+      .where(
+        new Brackets((canales) => {
+          if (criterio.canal !== CanalOrigenVenta.Online) {
+            canales.orWhere('venta.canalOrigen = :presencial');
+          }
+          if (criterio.canal !== CanalOrigenVenta.Presencial) {
+            canales.orWhere(
+              'venta.canalOrigen = :online AND venta.estado IN (:...pagadas)',
+            );
+          }
+        }),
+        {
+          presencial: CanalOrigenVenta.Presencial,
+          online: CanalOrigenVenta.Online,
+          pagadas: ONLINE_PAGADAS,
+        },
+      );
     if (criterio.numero !== undefined) {
       consulta.andWhere('venta.numeroVenta = :numero', {
         numero: criterio.numero,
@@ -320,13 +343,23 @@ export class VentasService {
     return { filas, total };
   }
 
-  /** Una venta del mostrador con todo lo que muestra su comprobante, o null si no existe. */
+  /**
+   * Una venta del mostrador o una compra online ya pagada, con todo lo que muestra su
+   * comprobante, o null si no existe.
+   */
   detalleMostrador(
     id: string,
     manager: EntityManager = this.ventas.manager,
   ): Promise<Venta | null> {
     return manager.getRepository(Venta).findOne({
-      where: { id, canalOrigen: CanalOrigenVenta.Presencial },
+      where: [
+        { id, canalOrigen: CanalOrigenVenta.Presencial },
+        {
+          id,
+          canalOrigen: CanalOrigenVenta.Online,
+          estado: In(ONLINE_PAGADAS),
+        },
+      ],
       relations: {
         detalles: { producto: true, modalidad: true },
         cliente: { persona: true },

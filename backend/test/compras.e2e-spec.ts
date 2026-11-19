@@ -879,10 +879,15 @@ describe('Compra online (e2e)', () => {
     }
 
     const retirar = (ventaId: string, token = tokenEmpleado) =>
-      http().post(`/api/ventas/${ventaId}/retirar`).set(como(token));
+      http()
+        .post(`/api/punto-venta/ventas/${ventaId}/retirar`)
+        .set(como(token));
 
-    const historial = (token = tokenA) =>
-      http().get('/api/compras/historial').set(como(token));
+    const historial = (token = tokenA, orden?: string, sentido?: string) =>
+      http()
+        .get('/api/compras/historial')
+        .query({ ...(orden ? { orden } : {}), ...(sentido ? { sentido } : {}) })
+        .set(como(token));
 
     it('hace falta tener sesión', async () => {
       await http().get('/api/compras/historial').expect(401);
@@ -904,7 +909,18 @@ describe('Compra online (e2e)', () => {
       const ventaId = await compraPagada();
 
       const retiro = await retirar(ventaId).expect(200);
-      expect(retiro.body).toEqual({ id: ventaId, estado: 'Retirada' });
+      expect(retiro.body).toMatchObject({
+        id: ventaId,
+        estado: 'Retirada',
+        canalOrigen: 'Online',
+        retirable: false,
+        anulable: false,
+      });
+      // Queda cuándo la retiró de verdad, distinto de la hora que había elegido.
+      const retiradaEl = new Date(
+        retiro.body.fechaHoraRetiroEfectivo,
+      ).getTime();
+      expect(Math.abs(Date.now() - retiradaEl)).toBeLessThan(60_000);
 
       const { body } = await historial().expect(200);
       expect(body).toHaveLength(1);
@@ -915,11 +931,48 @@ describe('Compra online (e2e)', () => {
         montoTotal: 6000,
       });
       // El detalle es el mismo comprobante de siempre.
+      expect(body[0].fechaHoraRetiroEfectivo).toBe(
+        retiro.body.fechaHoraRetiroEfectivo,
+      );
       const detalle = await verCompra(ventaId).expect(200);
       expect(detalle.body).toMatchObject({
         estado: 'Retirada',
         pago: { estado: 'Completado' },
+        fechaHoraRetiroEfectivo: retiro.body.fechaHoraRetiroEfectivo,
       });
+    });
+
+    it('el historial se ordena por fecha de compra o por fecha de retiro, lo más reciente primero', async () => {
+      const primera = await compraPagada();
+      const segunda = await compraPagada();
+      await retirar(primera).expect(200);
+      await retirar(segunda).expect(200);
+      // La primera se compró antes pero se retiró después.
+      await dataSource.query(
+        `UPDATE "venta" SET "fechaHora" = $2, "fechaHoraRetiro" = $3, "fechaHoraRetiroEfectivo" = $3 WHERE "id" = $1`,
+        [primera, '2026-01-05T12:00:00Z', '2026-02-20T15:00:00Z'],
+      );
+      await dataSource.query(
+        `UPDATE "venta" SET "fechaHora" = $2, "fechaHoraRetiro" = $3, "fechaHoraRetiroEfectivo" = $3 WHERE "id" = $1`,
+        [segunda, '2026-01-10T12:00:00Z', '2026-01-12T15:00:00Z'],
+      );
+      const ids = (filas: { id: string }[]) => filas.map((f) => f.id);
+
+      const porCompra = await historial().expect(200);
+      expect(ids(porCompra.body)).toEqual([segunda, primera]);
+      expect(porCompra.body[0].fechaHoraRetiro).toBe(
+        '2026-01-12T15:00:00.000Z',
+      );
+
+      const porRetiro = await historial(tokenA, 'retiro').expect(200);
+      expect(ids(porRetiro.body)).toEqual([primera, segunda]);
+
+      const compraMasAntigua = await historial(
+        tokenA,
+        'compra',
+        'antiguo',
+      ).expect(200);
+      expect(ids(compraMasAntigua.body)).toEqual([primera, segunda]);
     });
 
     it('cada cliente ve solo sus compras', async () => {

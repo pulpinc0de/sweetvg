@@ -22,6 +22,11 @@ import type {
   HorariosDeRetiro,
 } from './dto/respuesta-compra.dto';
 import { calcularDiasDeRetiro } from './retiro.calculos';
+import {
+  compararFechas,
+  OrdenPorFecha,
+  SentidoDeOrden,
+} from '../../../common/utils/orden-por-fecha';
 
 const compraNoEncontrada = () =>
   new ErrorDeNegocio('No encontramos esa compra.', 404, 'NO_ENCONTRADO');
@@ -105,19 +110,35 @@ export class ComprasService {
     return compras.map((venta) => ({
       id: venta.id,
       numeroVenta: venta.numeroVenta,
+      fechaHora: venta.fechaHora,
       fechaHoraRetiro: venta.fechaHoraRetiro,
       montoTotal: venta.montoTotal,
     }));
   }
 
-  /** Las compras que el cliente ya retiró, de la más reciente a la más antigua. */
-  async historial(usuarioId: string): Promise<CompraDelHistorial[]> {
+  /**
+   * Las compras que el cliente ya retiró, por fecha de compra (por defecto) o de retiro, de la
+   * más reciente a la más antigua (por defecto) o al revés.
+   */
+  async historial(
+    usuarioId: string,
+    orden: OrdenPorFecha = OrdenPorFecha.Compra,
+    sentido: SentidoDeOrden = SentidoDeOrden.Reciente,
+  ): Promise<CompraDelHistorial[]> {
     const cliente = await this.carrito.clienteActivo(usuarioId);
     const compras = await this.ventas.historialDelCliente(cliente.id);
+    // Por retiro cuenta cuándo la retiró de verdad; si ese dato no está, la hora que había elegido.
+    const fechaDe = (venta: (typeof compras)[number]) =>
+      orden === OrdenPorFecha.Retiro
+        ? (venta.fechaHoraRetiroEfectivo ?? venta.fechaHoraRetiro)
+        : venta.fechaHora;
+    compras.sort((a, b) => compararFechas(fechaDe(a), fechaDe(b), sentido));
     return compras.map((venta) => ({
       id: venta.id,
       numeroVenta: venta.numeroVenta,
       fechaHora: venta.fechaHora,
+      fechaHoraRetiro: venta.fechaHoraRetiro,
+      fechaHoraRetiroEfectivo: venta.fechaHoraRetiroEfectivo,
       tipo: 'Compra estándar',
       resumen: venta.detalles
         .map(
@@ -218,6 +239,7 @@ export class ComprasService {
       montoTotal: venta.montoTotal,
       fechaHora: venta.fechaHora,
       fechaHoraRetiro: venta.fechaHoraRetiro,
+      fechaHoraRetiroEfectivo: venta.fechaHoraRetiroEfectivo,
       items: venta.detalles.map((d) => ({
         nombre: d.producto.nombre,
         presentacion: d.modalidad.nombre,

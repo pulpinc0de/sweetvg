@@ -1,14 +1,29 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
+import { ORDEN_POR_DEFECTO, type OrdenDeLista, SelectorDeOrden } from "@/components/ui/SelectorDeOrden";
 import { useHistorialDeCompras } from "@/hooks/useCompras";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearMomento, formatearPrecio } from "@/lib/formatos";
 
-/** El listado de compras ya retiradas. El orden, el resumen y los montos los arma el servidor. */
+/**
+ * El listado de compras ya retiradas, por fecha de compra o de retiro (lo más reciente primero).
+ * El orden, el resumen y los montos los arma el servidor.
+ */
 export function HistorialDeCompras() {
-  const consulta = useHistorialDeCompras();
+  const [orden, setOrden] = useState<OrdenDeLista>(ORDEN_POR_DEFECTO);
+  return (
+    <div className="flex flex-col gap-4">
+      <SelectorDeOrden valor={orden} alCambiar={setOrden} />
+      <ListaDeCompras orden={orden} />
+    </div>
+  );
+}
+
+function ListaDeCompras({ orden }: { orden: OrdenDeLista }) {
+  const consulta = useHistorialDeCompras(orden);
 
   if (consulta.isPending) return <Cargando texto="Buscando tus compras…" />;
   if (consulta.isError) {
@@ -31,7 +46,7 @@ export function HistorialDeCompras() {
   }
 
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className="flex flex-col gap-3" aria-busy={consulta.isFetching}>
       {compras.map((compra) => (
         <li key={compra.id}>
           <Link
@@ -40,7 +55,12 @@ export function HistorialDeCompras() {
           >
             <span className="flex flex-col gap-0.5">
               <span className="text-sm text-ink-soft">
-                {compra.tipo} · N° {compra.numeroVenta} · {formatearMomento(compra.fechaHora)}
+                {compra.tipo} · N° {compra.numeroVenta} · Comprada el {formatearMomento(compra.fechaHora)} hs
+                {compra.fechaHoraRetiroEfectivo ? (
+                  <> · Retirada el {formatearMomento(compra.fechaHoraRetiroEfectivo)} hs</>
+                ) : (
+                  compra.fechaHoraRetiro && <> · Retiro: {formatearMomento(compra.fechaHoraRetiro)} hs</>
+                )}
               </span>
               <span className="font-semibold">{compra.resumen}</span>
             </span>

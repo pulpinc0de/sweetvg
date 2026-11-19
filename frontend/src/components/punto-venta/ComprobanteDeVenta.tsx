@@ -1,8 +1,9 @@
 import { Insignia } from "@/components/ui/Insignia";
 import { formatearMomento, formatearPrecio } from "@/lib/formatos";
 import type { ComprobanteDeVenta as Comprobante } from "@/types/punto-venta";
+import { CANALES_DE_VENTA, ESTADOS_DE_VENTA } from "./estadoDeVenta";
 
-/** El comprobante digital de una venta del mostrador. Todos los montos los calculó el servidor. */
+/** El comprobante digital de una venta del mostrador o de una compra online. Todos los montos los calculó el servidor. */
 export function ComprobanteDeVenta({ venta }: { venta: Comprobante }) {
   const { pago } = venta;
   return (
@@ -15,14 +16,26 @@ export function ComprobanteDeVenta({ venta }: { venta: Comprobante }) {
           <p className="font-serif text-2xl">Venta N° {venta.numeroVenta}</p>
           <p className="text-sm text-ink-soft">{formatearMomento(venta.fechaHora)} hs</p>
         </div>
-        <Insignia tono={venta.estado === "Anulada" ? "apagado" : "ok"}>
-          {venta.estado === "Anulada" ? "Anulada" : "Activa"}
-        </Insignia>
+        <Insignia tono={ESTADOS_DE_VENTA[venta.estado].tono}>{ESTADOS_DE_VENTA[venta.estado].etiqueta}</Insignia>
       </header>
 
       <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[10rem_1fr]">
+        <dt className="text-ink-soft">Canal</dt>
+        <dd>{CANALES_DE_VENTA[venta.canalOrigen]}</dd>
         <dt className="text-ink-soft">Cliente</dt>
         <dd>{venta.cliente?.nombre ?? "Consumidor final"}</dd>
+        {venta.fechaHoraRetiro && (
+          <>
+            <dt className="text-ink-soft">Retiro elegido</dt>
+            <dd>{formatearMomento(venta.fechaHoraRetiro)} hs</dd>
+          </>
+        )}
+        {venta.fechaHoraRetiroEfectivo && (
+          <>
+            <dt className="text-ink-soft">Retirada el</dt>
+            <dd>{formatearMomento(venta.fechaHoraRetiroEfectivo)} hs</dd>
+          </>
+        )}
         {venta.atendidoPor && (
           <>
             <dt className="text-ink-soft">Atendió</dt>

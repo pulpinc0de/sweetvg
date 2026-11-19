@@ -47,6 +47,8 @@ export interface Compra {
   /** Momento `ISO`. */
   fechaHora: string;
   fechaHoraRetiro: string | null;
+  /** Cuándo la retiró de verdad (momento `ISO`); null si todavía no o si se retiró antes de guardarse este dato. */
+  fechaHoraRetiroEfectivo: string | null;
   items: ItemCompra[];
   pago: { estado: EstadoPago; medio: string } | null;
   confirmacionPendienteHasta: string | null;
@@ -58,8 +60,12 @@ export interface Compra {
 export interface CompraDelHistorial {
   id: string;
   numeroVenta: number;
-  /** Momento `ISO`. */
+  /** Cuándo se compró (momento `ISO`). */
   fechaHora: string;
+  /** El día y la hora de retiro que eligió el cliente (momento `ISO`). */
+  fechaHoraRetiro: string | null;
+  /** Cuándo la retiró de verdad (momento `ISO`); null si todavía no o si se retiró antes de guardarse este dato. */
+  fechaHoraRetiroEfectivo: string | null;
   tipo: string;
   /** Qué se compró, en una línea. */
   resumen: string;

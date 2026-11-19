@@ -63,6 +63,13 @@ export class VentasMostradorController {
     return this.servicio.detalle(id);
   }
 
+  /** Marca una compra online pagada como retirada por el cliente. */
+  @Post('ventas/:id/retirar')
+  @HttpCode(200)
+  retirar(@Param('id', ParseUUIDPipe) id: string): Promise<ComprobanteDeVenta> {
+    return this.servicio.marcarRetirada(id);
+  }
+
   @Post('ventas/:id/anular')
   @HttpCode(200)
   anular(@Param('id', ParseUUIDPipe) id: string): Promise<ComprobanteDeVenta> {

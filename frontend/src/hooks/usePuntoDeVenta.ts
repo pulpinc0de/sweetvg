@@ -96,6 +96,20 @@ export function useDetalleDeVenta(id: string) {
   });
 }
 
+/** El cliente retiró su compra online: queda como retirada y pasa a su historial. */
+export function useMarcarRetirada(id: string) {
+  const clienteDeConsultas = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api<ComprobanteDeVenta>(`punto-venta/ventas/${id}/retirar`, { metodo: "POST" }),
+    onSuccess: (venta) => {
+      clienteDeConsultas.setQueryData(["punto-venta", "venta", id], venta);
+      void clienteDeConsultas.invalidateQueries({ queryKey: ["punto-venta"] });
+      void clienteDeConsultas.invalidateQueries({ queryKey: ["clientes"] });
+    },
+  });
+}
+
 export function useAnularVenta(id: string) {
   const clienteDeConsultas = useQueryClient();
   return useMutation({

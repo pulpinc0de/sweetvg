@@ -11,11 +11,22 @@ import {
 } from 'class-validator';
 import { Recortar } from '../../../../common/decorators/recortar.decorator';
 import { LIMITE_MAXIMO } from '../../../../common/utils/paginacion';
-import { EstadoVenta } from '../../ventas/entities/venta.entity';
+import {
+  CanalOrigenVenta,
+  EstadoVenta,
+} from '../../ventas/entities/venta.entity';
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Buscar Venta Histórica: por número, cliente, fechas o estado. */
+/** Los estados que se pueden buscar: los del mostrador y los de una compra online ya pagada. */
+const ESTADOS_BUSCABLES = [
+  EstadoVenta.Activa,
+  EstadoVenta.Anulada,
+  EstadoVenta.PagadoPendienteDeRetiro,
+  EstadoVenta.Retirada,
+] as const;
+
+/** Buscar Venta Histórica: por número, cliente, fechas, estado o canal (mostrador u online). */
 export class BuscarVentasDto {
   @IsOptional()
   @Type(() => Number)
@@ -39,10 +50,14 @@ export class BuscarVentasDto {
   hasta?: string;
 
   @IsOptional()
-  @IsIn([EstadoVenta.Activa, EstadoVenta.Anulada], {
-    message: 'Elegí un estado de la lista.',
+  @IsIn(ESTADOS_BUSCABLES, { message: 'Elegí un estado de la lista.' })
+  estado?: (typeof ESTADOS_BUSCABLES)[number];
+
+  @IsOptional()
+  @IsIn(Object.values(CanalOrigenVenta), {
+    message: 'Elegí un canal de la lista.',
   })
-  estado?: typeof EstadoVenta.Activa | typeof EstadoVenta.Anulada;
+  canal?: CanalOrigenVenta;
 
   @IsOptional()
   @Type(() => Number)

@@ -46,12 +46,20 @@ export interface VentaCalculada {
   montoFaltante: number | null;
 }
 
-/** El comprobante de una venta del mostrador. */
+/** El comprobante de una venta del mostrador o de una compra online ya pagada. */
 export interface ComprobanteDeVenta {
   id: string;
   numeroVenta: number;
   fechaHora: Date;
   estado: string;
+  /** `Presencial` (mostrador) u `Online` (tienda). */
+  canalOrigen: string;
+  /** El día y la hora que eligió el cliente para retirar una compra online; null en el mostrador. */
+  fechaHoraRetiro: Date | null;
+  /** Cuándo la retiró de verdad el cliente; null si todavía no (o si se retiró antes de guardarse este dato). */
+  fechaHoraRetiroEfectivo: Date | null;
+  /** Una compra online pagada que todavía no se retiró: se puede marcar como retirada. */
+  retirable: boolean;
   /** Null es "Consumidor final". */
   cliente: { id: string; nombre: string } | null;
   atendidoPor: string | null;
@@ -82,4 +90,6 @@ export interface VentaResumen {
   total: number;
   medioPago: string | null;
   estado: string;
+  /** `Presencial` (mostrador) u `Online` (tienda). */
+  canalOrigen: string;
 }

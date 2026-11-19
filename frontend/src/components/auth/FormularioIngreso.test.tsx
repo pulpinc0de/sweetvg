@@ -5,10 +5,11 @@ import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/tes
 import { FormularioIngreso } from "./FormularioIngreso";
 
 const reemplazar = vi.fn();
+const refrescar = vi.fn();
 let parametros = new URLSearchParams();
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: reemplazar }),
+  useRouter: () => ({ replace: reemplazar, refresh: refrescar }),
   useSearchParams: () => parametros,
 }));
 
@@ -95,6 +96,8 @@ describe("FormularioIngreso", () => {
     await completarYEnviar();
 
     await waitFor(() => expect(reemplazar).toHaveBeenCalledWith("/cuenta/cambiar-contrasena"));
+    // Descarta las pantallas precargadas sin sesión (si no, un enlace seguiría llevando al ingreso).
+    expect(refrescar).toHaveBeenCalled();
     const [url, opciones] = fetchSimulado.mock.calls[0];
     expect(url).toBe("/api/auth/tienda/login");
     expect(JSON.parse(opciones.body)).toEqual({ email: "ana@correo.com", contrasena: "Clave2026" });

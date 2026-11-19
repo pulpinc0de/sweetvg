@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
+import { ORDEN_POR_DEFECTO, type OrdenDeLista, SelectorDeOrden } from "@/components/ui/SelectorDeOrden";
 import { useMisPedidos } from "@/hooks/useSolicitudes";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearMomento, formatearPrecio } from "@/lib/formatos";
@@ -33,9 +35,22 @@ function tonoDe(estado: string): Tono {
   return "ok";
 }
 
-/** "Mis Pedidos": las solicitudes y las compras del cliente que siguen en curso, por fecha de retiro. */
+/**
+ * "Mis Pedidos": las solicitudes y las compras del cliente que siguen en curso, por fecha de
+ * compra o de retiro (lo más reciente primero). El orden lo aplica el servidor.
+ */
 export function MisPedidos() {
-  const consulta = useMisPedidos();
+  const [orden, setOrden] = useState<OrdenDeLista>(ORDEN_POR_DEFECTO);
+  return (
+    <div className="flex flex-col gap-4">
+      <SelectorDeOrden valor={orden} alCambiar={setOrden} />
+      <ListaDeMisPedidos orden={orden} />
+    </div>
+  );
+}
+
+function ListaDeMisPedidos({ orden }: { orden: OrdenDeLista }) {
+  const consulta = useMisPedidos(orden);
 
   if (consulta.isPending) return <Cargando texto="Buscando tus pedidos…" />;
   if (consulta.isError) {
@@ -63,7 +78,7 @@ export function MisPedidos() {
   }
 
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className="flex flex-col gap-3" aria-busy={consulta.isFetching}>
       {pedidos.map((pedido) => (
         <li key={`${pedido.tipo}-${pedido.id}`} className="rounded-xl border border-line bg-white">
           <Link
@@ -78,6 +93,10 @@ export function MisPedidos() {
             </div>
 
             <dl className="grid gap-3 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-ink-soft">{pedido.tipo === "Solicitud" ? "Pedido el" : "Comprado el"}</dt>
+                <dd className="font-semibold">{formatearMomento(pedido.fechaCompra)} hs</dd>
+              </div>
               <div>
                 <dt className="text-ink-soft">Retiro</dt>
                 <dd className="font-semibold">

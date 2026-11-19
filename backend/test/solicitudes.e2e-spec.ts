@@ -1225,20 +1225,24 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
   });
 
   describe('Mis Pedidos', () => {
-    const misPedidos = (token = tokenA) =>
-      http().get('/api/mis-pedidos').set(como(token));
+    const misPedidos = (token = tokenA, orden?: string, sentido?: string) =>
+      http()
+        .get('/api/mis-pedidos')
+        .query({ ...(orden ? { orden } : {}), ...(sentido ? { sentido } : {}) })
+        .set(como(token));
 
-    /** Una compra online ya registrada, con el estado y el retiro que se indiquen. */
+    /** Una compra online ya registrada, con el estado, el retiro y la fecha de compra que se indiquen. */
     const crearCompra = (
       estado: string,
       retiro: string,
       clienteId = idA,
       monto = 6000,
+      compradaEl: string | null = null,
     ) =>
       dataSource.query(
         `INSERT INTO "venta" ("fechaHora", "montoTotal", "canalOrigen", "estado", "fechaHoraRetiro", "clienteId")
-         VALUES (now(), $1, 'Online', $2, $3, $4)`,
-        [monto, estado, retiro, clienteId],
+         VALUES (COALESCE($5::timestamptz, now()), $1, 'Online', $2, $3, $4)`,
+        [monto, estado, retiro, clienteId, compradaEl],
       );
 
     it('hace falta tener sesión', async () => {
@@ -1292,18 +1296,65 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       expect(body[0].mensaje).toMatch(/^Retirala en el local el/);
     });
 
-    it('ordena todo por fecha de retiro, lo que se retira antes primero', async () => {
-      await crearCompra('PagadoPendienteDeRetiro', '2030-06-10T15:00:00Z');
-      await crear(tokenA, await tortaValida()).expect(201);
-      await crearCompra('PagadoPendienteDeRetiro', '2030-01-10T15:00:00Z');
-
-      const { body } = await misPedidos().expect(200);
-
-      const retiros = body.map((p: { fechaRetiro: string }) =>
-        new Date(p.fechaRetiro).getTime(),
+    it('ordena por fecha de compra o por fecha de retiro, lo más reciente primero', async () => {
+      // Comprada antes pero se retira después, y al revés: los dos órdenes no coinciden.
+      await crearCompra(
+        'PagadoPendienteDeRetiro',
+        '2030-06-10T15:00:00Z',
+        idA,
+        6000,
+        '2026-01-05T12:00:00Z',
       );
-      expect(retiros).toEqual([...retiros].sort((a, b) => a - b));
-      expect(body).toHaveLength(3);
+      await crearCompra(
+        'PagadoPendienteDeRetiro',
+        '2030-01-10T15:00:00Z',
+        idA,
+        6000,
+        '2026-03-01T12:00:00Z',
+      );
+      const { body: solicitud } = await crear(
+        tokenA,
+        await tortaValida(),
+      ).expect(201);
+      const numeros = (filas: { tipo: string; fechaRetiro: string }[]) =>
+        filas.map((f) =>
+          f.tipo === 'Solicitud' ? 'solicitud' : f.fechaRetiro.slice(0, 7),
+        );
+
+      const porCompra = await misPedidos().expect(200);
+      expect(numeros(porCompra.body)).toEqual([
+        'solicitud',
+        '2030-01',
+        '2030-06',
+      ]);
+      expect(porCompra.body[0].fechaCompra).toBe(solicitud.fechaSolicitud);
+
+      const porRetiro = await misPedidos(tokenA, 'retiro').expect(200);
+      expect(numeros(porRetiro.body)).toEqual([
+        '2030-06',
+        '2030-01',
+        'solicitud',
+      ]);
+
+      const primeroLoMasAntiguo = await misPedidos(
+        tokenA,
+        'compra',
+        'antiguo',
+      ).expect(200);
+      expect(numeros(primeroLoMasAntiguo.body)).toEqual([
+        '2030-06',
+        '2030-01',
+        'solicitud',
+      ]);
+      await misPedidos(tokenA, 'compra', 'cualquiera').expect(400);
+    });
+
+    it('un orden que no existe se señala junto al campo', async () => {
+      const { body } = await misPedidos(tokenA, 'precio').expect(400);
+
+      expect(body.errores.orden).toEqual([
+        'Elegí cómo ordenar: por fecha de compra o por fecha de retiro.',
+      ]);
     });
 
     it('una solicitud vencida y una rechazada explican su estado', async () => {

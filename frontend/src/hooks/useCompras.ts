@@ -1,6 +1,7 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { consultaDeOrden, type OrdenDeLista } from "@/components/ui/SelectorDeOrden";
 import { CLAVE_CARRITO } from "@/hooks/useCarrito";
 import { api } from "@/lib/api";
 import type {
@@ -27,11 +28,13 @@ export function useHorariosDeRetiro(habilitado = true) {
   });
 }
 
-/** Las compras que el cliente ya retiró, de la más reciente a la más antigua. */
-export function useHistorialDeCompras() {
+/** Las compras que el cliente ya retiró, de la más reciente a la más antigua, por fecha de compra o de retiro. */
+export function useHistorialDeCompras(orden: OrdenDeLista) {
   return useQuery({
-    queryKey: ["compras", "historial"] as const,
-    queryFn: ({ signal }) => api<CompraDelHistorial[]>("compras/historial", { signal }),
+    queryKey: ["compras", "historial", orden] as const,
+    queryFn: ({ signal }) =>
+      api<CompraDelHistorial[]>(`compras/historial?${consultaDeOrden(orden)}`, { signal }),
+    placeholderData: keepPreviousData,
   });
 }
 

@@ -31,6 +31,8 @@ export interface CompraVista {
   montoTotal: number;
   fechaHora: Date;
   fechaHoraRetiro: Date | null;
+  /** Cuándo la retiró de verdad; null si todavía no (o si se retiró antes de guardarse este dato). */
+  fechaHoraRetiroEfectivo: Date | null;
   items: ItemCompra[];
   pago: { estado: string; medio: string } | null;
   /**
@@ -49,7 +51,12 @@ export interface CompraVista {
 export interface CompraDelHistorial {
   id: string;
   numeroVenta: number;
+  /** Cuándo se compró. */
   fechaHora: Date;
+  /** El día y la hora de retiro que eligió el cliente. */
+  fechaHoraRetiro: Date | null;
+  /** Cuándo la retiró de verdad; null en las retiradas antes de guardarse este dato. */
+  fechaHoraRetiroEfectivo: Date | null;
   tipo: string;
   /** Qué se compró, en una línea (por ejemplo `2 × Torta de chocolate (Entera)`). */
   resumen: string;
@@ -60,6 +67,8 @@ export interface CompraDelHistorial {
 export interface CompraPendienteDeRetiro {
   id: string;
   numeroVenta: number;
+  /** Cuándo se compró. */
+  fechaHora: Date;
   fechaHoraRetiro: Date | null;
   montoTotal: number;
 }

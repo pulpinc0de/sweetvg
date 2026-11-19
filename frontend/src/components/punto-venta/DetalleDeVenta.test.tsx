@@ -19,15 +19,79 @@ const VENTA = {
   montoDescuento: 990,
   motivoDescuento: "Cliente frecuente",
   autorizoDescuento: "Vanesa Gamón",
+  canalOrigen: "Presencial",
+  fechaHoraRetiro: null,
+  fechaHoraRetiroEfectivo: null,
+  retirable: false,
   total: 8910,
   pago: { medio: "Transferencia", montoRecibido: null, vuelto: 0, comprobante: "OP-1" },
   anulable: true,
   motivoNoAnulable: null,
 };
 
+/** Una compra de la tienda online, ya pagada, que el cliente todavía no retiró. */
+const COMPRA_ONLINE = {
+  ...VENTA,
+  id: "v2",
+  numeroVenta: 15,
+  estado: "PagadoPendienteDeRetiro",
+  canalOrigen: "Online",
+  fechaHoraRetiro: "2026-11-20T13:30:00.000Z",
+  retirable: true,
+  atendidoPor: null,
+  porcentajeDescuento: null,
+  montoDescuento: 0,
+  motivoDescuento: null,
+  autorizoDescuento: null,
+  anulable: false,
+  motivoNoAnulable: "Las compras de la tienda online no se anulan desde el mostrador.",
+};
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("DetalleDeVenta", () => {
+  it("una compra online por retirar se marca como retirada después de confirmar, y no se puede anular", async () => {
+    const simulado = simularRespuestas(
+      { status: 200, cuerpo: COMPRA_ONLINE },
+      {
+        status: 200,
+        cuerpo: { ...COMPRA_ONLINE, estado: "Retirada", retirable: false, fechaHoraRetiroEfectivo: "2026-11-20T13:45:00.000Z" },
+      },
+    );
+    renderConProveedores(<DetalleDeVenta id="v2" />);
+
+    expect(await screen.findByText("Pagada, por retirar")).toBeInTheDocument();
+    expect(screen.getByText("Tienda online")).toBeInTheDocument();
+    expect(screen.getByText("20/11/2026 10:30 hs")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Anular venta" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Marcar como retirada" }));
+    const dialogo = await screen.findByRole("dialog", { name: "¿El cliente retiró la compra?" });
+    expect(within(dialogo).getByText(/No se puede deshacer/)).toBeInTheDocument();
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Sí, la retiró" }));
+
+    expect(await screen.findByText(/La compra quedó como retirada/)).toBeInTheDocument();
+    expect(screen.getByText("Retirada")).toBeInTheDocument();
+    expect(screen.getByText("Retirada el")).toBeInTheDocument();
+    expect(screen.getByText("20/11/2026 10:45 hs")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Marcar como retirada" })).not.toBeInTheDocument();
+    expect(String(simulado.mock.calls[1][0])).toMatch(/punto-venta\/ventas\/v2\/retirar$/);
+  });
+
+  it("si el servidor rechaza el retiro, lo muestra en la confirmación", async () => {
+    simularRespuestas(
+      { status: 200, cuerpo: COMPRA_ONLINE },
+      errorDelServidor(409, { erroresGenerales: ["Esta compra ya figura como retirada."], codigo: "REGLA_DE_NEGOCIO" }),
+    );
+    renderConProveedores(<DetalleDeVenta id="v2" />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Marcar como retirada" }));
+    const dialogo = await screen.findByRole("dialog");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Sí, la retiró" }));
+
+    expect(await within(dialogo).findByText("Esta compra ya figura como retirada.")).toBeInTheDocument();
+  });
+
   it("muestra el comprobante con el descuento y anula la venta después de confirmar", async () => {
     simularRespuestas(
       { status: 200, cuerpo: VENTA },

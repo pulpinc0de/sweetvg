@@ -5,8 +5,9 @@ import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/tes
 import { FormularioRegistro } from "./FormularioRegistro";
 
 const reemplazar = vi.fn();
+const refrescar = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: reemplazar }),
+  useRouter: () => ({ replace: reemplazar, refresh: refrescar }),
 }));
 
 const perfil = {

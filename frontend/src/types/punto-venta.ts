@@ -62,13 +62,24 @@ export interface DatosDeRegistroDeVenta extends DatosDeVenta {
   cobro: { medioPago: MedioPresencial; montoRecibido?: number; comprobante?: string };
 }
 
-export type EstadoVenta = "Activa" | "Anulada";
+/** Las del mostrador (Activa, Anulada) y las de una compra online ya pagada. */
+export type EstadoVenta = "Activa" | "Anulada" | "PagadoPendienteDeRetiro" | "Retirada";
+
+/** `Presencial` es el mostrador; `Online`, la tienda. */
+export type CanalVenta = "Presencial" | "Online";
 
 export interface ComprobanteDeVenta {
   id: string;
   numeroVenta: number;
   fechaHora: string;
   estado: EstadoVenta;
+  canalOrigen: CanalVenta;
+  /** El día y la hora que eligió el cliente para retirar una compra online; null en el mostrador. */
+  fechaHoraRetiro: string | null;
+  /** Cuándo la retiró de verdad (momento `ISO`); null si todavía no o si se retiró antes de guardarse este dato. */
+  fechaHoraRetiroEfectivo: string | null;
+  /** Una compra online pagada que todavía no se retiró. */
+  retirable: boolean;
   /** Null es "Consumidor final". */
   cliente: { id: string; nombre: string } | null;
   atendidoPor: string | null;
@@ -97,6 +108,7 @@ export interface VentaResumen {
   total: number;
   medioPago: string | null;
   estado: EstadoVenta;
+  canalOrigen: CanalVenta;
 }
 
 export interface FiltrosDeVentas {
@@ -105,6 +117,7 @@ export interface FiltrosDeVentas {
   desde: string;
   hasta: string;
   estado: "" | EstadoVenta;
+  canal: "" | CanalVenta;
   pagina: number;
 }
 

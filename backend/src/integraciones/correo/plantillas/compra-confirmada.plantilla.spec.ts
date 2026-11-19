@@ -35,6 +35,14 @@ describe('plantillaCompraConfirmada', () => {
     expect(m.texto).toContain('http://localhost:3001/compra/abc');
   });
 
+  it('le dice al cliente qué mostrar al retirar', () => {
+    const m = plantillaCompraConfirmada(datos);
+    const aviso =
+      'Al retirar, mostrá este correo o decí tu número de compra: N° 57.';
+    expect(m.texto).toContain(aviso);
+    expect(m.html).toContain(aviso);
+  });
+
   it('escapa el HTML de los datos que escribió una persona', () => {
     const m = plantillaCompraConfirmada({
       ...datos,

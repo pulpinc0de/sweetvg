@@ -9,6 +9,7 @@ const solicitud = (cambios = {}) => ({
   id: "s1",
   numero: 9,
   tipoEtiqueta: "Torta personalizada",
+  fechaCompra: "2026-11-02T13:00:00.000Z",
   fechaRetiro: "2026-12-10T12:30:00.000Z",
   montoTotal: null,
   montoAbonado: 0,
@@ -28,6 +29,7 @@ const pedido = (cambios = {}) => ({
   id: "p1",
   numero: 21,
   tipoEtiqueta: "Torta personalizada",
+  fechaCompra: "2026-11-02T13:00:00.000Z",
   fechaRetiro: "2026-12-05T12:00:00.000Z",
   montoTotal: 40000,
   montoAbonado: 0,
@@ -52,6 +54,7 @@ const compra = (cambios = {}) => ({
   id: "v1",
   numero: 132,
   tipoEtiqueta: "Compra estándar",
+  fechaCompra: "2026-11-02T13:00:00.000Z",
   fechaRetiro: "2026-11-12T15:00:00.000Z",
   montoTotal: 6000,
   montoAbonado: 6000,
@@ -93,6 +96,25 @@ describe("MisPedidos", () => {
 
     expect(filas[0]).toHaveTextContent("Compra estándar");
     expect(filas[1]).toHaveTextContent("Torta personalizada");
+  });
+
+  it("muestra la fecha de compra y pide al servidor el orden elegido", async () => {
+    const simulado = simularRespuestas(
+      { status: 200, cuerpo: [compra()] },
+      { status: 200, cuerpo: [compra()] },
+      { status: 200, cuerpo: [compra()] },
+    );
+    renderConProveedores(<MisPedidos />);
+
+    expect(await screen.findByText("Comprado el")).toBeInTheDocument();
+    expect(screen.getByText("02/11/2026 10:00 hs")).toBeInTheDocument();
+    expect(String(simulado.mock.calls[0][0])).toMatch(/mis-pedidos\?orden=compra&sentido=reciente$/);
+
+    await userEvent.selectOptions(screen.getByLabelText("Ordenar por"), "retiro");
+    await userEvent.selectOptions(screen.getByLabelText("Mostrar primero"), "antiguo");
+
+    await vi.waitFor(() => expect(simulado).toHaveBeenCalledTimes(3));
+    expect(String(simulado.mock.calls[2][0])).toMatch(/mis-pedidos\?orden=retiro&sentido=antiguo$/);
   });
 
   it("cada fila lleva al detalle de su solicitud o de su compra", async () => {

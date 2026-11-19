@@ -84,6 +84,10 @@ import {
   ETIQUETAS_TIPO_PAGO,
 } from './pedidos.opciones';
 import { OPCION_OTRA } from '../../reportes-automatizaciones/configuracion/entities/opcion-torta.entity';
+import {
+  OrdenPorFecha,
+  SentidoDeOrden,
+} from '../../../common/utils/orden-por-fecha';
 
 const ETIQUETAS_ESTADO_ORDEN: Record<EstadoOrdenDeProduccion, string> = {
   [EstadoOrdenDeProduccion.Pendiente]: 'Pendiente',
@@ -162,8 +166,8 @@ export class ConsultaPedidosService {
 
   /**
    * "Buscar Pedido": activos e históricos, por número, nombre o teléfono del cliente, con filtro
-   * de estado y de fechas de retiro. Primero el que coincide con el número; después, del retiro
-   * más reciente al más viejo.
+   * de estado y de fechas de retiro. Primero el que coincide con el número; después, por fecha de
+   * retiro (por defecto) o de compra, lo más reciente primero (por defecto) o lo más antiguo.
    */
   async buscar(filtros: BuscarPedidosDto): Promise<Pagina<PedidoEncontrado>> {
     const pagina = filtros.pagina ?? 1;
@@ -203,16 +207,22 @@ export class ConsultaPedidosService {
         },
       );
     }
+    const columna =
+      filtros.orden === OrdenPorFecha.Compra
+        ? 'pedido.fechaPedido'
+        : 'pedido.fechaEntregaComprometida';
+    const direccion =
+      filtros.sentido === SentidoDeOrden.Antiguo ? 'ASC' : 'DESC';
     if (criterio?.numero != null) {
       consulta.orderBy(
         'CASE WHEN pedido.numeroPedido = :numero THEN 0 ELSE 1 END',
         'ASC',
       );
-      consulta.addOrderBy('pedido.fechaEntregaComprometida', 'DESC');
+      consulta.addOrderBy(columna, direccion);
     } else {
-      consulta.orderBy('pedido.fechaEntregaComprometida', 'DESC');
+      consulta.orderBy(columna, direccion);
     }
-    consulta.addOrderBy('pedido.numeroPedido', 'DESC');
+    consulta.addOrderBy('pedido.numeroPedido', direccion);
 
     // Las uniones son todas "a uno": no multiplican filas, así que se pagina directo en SQL.
     const [filas, total] = await consulta
@@ -229,6 +239,7 @@ export class ConsultaPedidosService {
         tipoPedidoEtiqueta: ETIQUETAS_TIPO_PEDIDO[pedido.tipoPedido],
         canal: pedido.canalOrigen,
         canalEtiqueta: ETIQUETAS_CANAL[pedido.canalOrigen],
+        fechaPedido: pedido.fechaPedido,
         fechaRetiro: pedido.fechaEntregaComprometida,
         estado: pedido.estado.nombre,
         estadoEtiqueta: ETIQUETAS_ESTADO_PEDIDO[pedido.estado.nombre],

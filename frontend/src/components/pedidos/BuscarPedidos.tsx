@@ -29,6 +29,8 @@ export function BuscarPedidos() {
     estado: "",
     desde: "",
     hasta: "",
+    orden: "retiro",
+    sentido: "reciente",
     pagina: 1,
   });
 
@@ -87,6 +89,24 @@ export function BuscarPedidos() {
           <option value="Cancelado">Cancelado</option>
         </CampoSeleccion>
         <CamposDeFecha filtros={filtros} error={error} alCambiar={cambiar} />
+        <CampoSeleccion
+          etiqueta="Ordenar por"
+          value={filtros.orden}
+          error={error?.errores.orden?.[0]}
+          onChange={(evento) => cambiar({ orden: evento.target.value as FiltrosDeBusqueda["orden"] })}
+        >
+          <option value="retiro">Fecha de retiro</option>
+          <option value="compra">Fecha de compra</option>
+        </CampoSeleccion>
+        <CampoSeleccion
+          etiqueta="Mostrar primero"
+          value={filtros.sentido}
+          error={error?.errores.sentido?.[0]}
+          onChange={(evento) => cambiar({ sentido: evento.target.value as FiltrosDeBusqueda["sentido"] })}
+        >
+          <option value="reciente">Lo más reciente</option>
+          <option value="antiguo">Lo más antiguo</option>
+        </CampoSeleccion>
       </div>
 
       <Resultados
@@ -145,6 +165,7 @@ function Resultados({
             <tr>
               <th scope="col" className="px-4 py-3 font-semibold">Pedido</th>
               <th scope="col" className="px-4 py-3 font-semibold">Cliente</th>
+              <th scope="col" className="px-4 py-3 font-semibold">Compra</th>
               <th scope="col" className="px-4 py-3 font-semibold">Retiro</th>
               <th scope="col" className="px-4 py-3 font-semibold">Estado</th>
               <th scope="col" className="px-4 py-3 text-right font-semibold">Total</th>
@@ -168,6 +189,7 @@ function Resultados({
                   <span className="block">{pedido.cliente}</span>
                   <Telefono numero={pedido.telefono} />
                 </td>
+                <td className="px-4 py-3 whitespace-nowrap">{formatearMomento(pedido.fechaPedido)} hs</td>
                 <td className="px-4 py-3 whitespace-nowrap">{formatearMomento(pedido.fechaRetiro)} hs</td>
                 <td className="px-4 py-3">
                   <Insignia tono={tonoDeEstado(pedido.estado)}>{pedido.estadoEtiqueta}</Insignia>

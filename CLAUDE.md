@@ -185,8 +185,9 @@ El panel interno (empleados y administrador) y la tienda online tienen accesos s
 | Concepto | Valor por defecto |
 |---|---|
 | Anticipación mínima, solo torta | 4 días corridos |
-| Anticipación mínima, solo mesa dulce | 30 días corridos |
-| Anticipación mínima, torta con mesa dulce | 60 días corridos |
+| Anticipación mínima, solo mesa dulce | 15 días corridos |
+| Anticipación mínima, torta con mesa dulce | 20 días corridos |
+| Anticipación máxima (los tres tipos de pedido personalizado) | 30 días corridos (de 1 a 365; ninguna mínima puede superarla) |
 | Plazo de respuesta del negocio a una solicitud | 2 días corridos |
 | Plazo para pagar la seña tras la confirmación | 48 horas |
 | Espera de confirmación de un pago online | 15 minutos |
@@ -211,7 +212,7 @@ Fijos (no configurables): el aviso de días no laborables aparece en la tienda 1
 
 **Mesa dulce:** cantidades siempre en **múltiplos de 6** (mínimo 6). Las recetas tienen escalas de 6 en 6 hasta un máximo por producto (60 por defecto); para cantidades mayores se combinan escalas.
 
-**Torta personalizada:** se arma por pisos (1 a 5; forma, peso de 1 a 10 kg por piso de medio en medio, sabor y relleno), con cubierta de crema o pasta de azúcar. No se pide tamaño: el precio y las porciones (10 por kilo) salen del peso. Precio = peso total × precio por kg de la cubierta + estimación del negocio (diseño + insumos especiales + horas de mano de obra × valor por hora) + mesa dulce si la hay. Los sabores del bizcochuelo y los rellenos los administra el Administrador en Parámetros (`OpcionTorta`); **no cambian el precio**. Cada piso guarda el nombre elegido, así renombrar o desactivar una opción no altera los pedidos ya hechos. "Otro" en sabor o relleno es texto libre.
+**Torta personalizada:** se arma por pisos (1 a 5; forma, peso de 1 a 10 kg por piso de medio en medio, sabor y relleno), con cubierta de crema o pasta de azúcar. La forma es **una sola para toda la torta** (cada piso la guarda igual) y cada piso pesa **igual o menos** que el de abajo (el piso 1 es la base); el servidor lo avisa mientras se eligen los pesos y lo rechaza al guardar. No se pide tamaño: el precio y las porciones (10 por kilo) salen del peso. Precio = peso total × precio por kg de la cubierta + estimación del negocio (diseño + insumos especiales + horas de mano de obra × valor por hora) + mesa dulce si la hay. Los sabores del bizcochuelo y los rellenos los administra el Administrador en Parámetros (`OpcionTorta`); **no cambian el precio**. Cada piso guarda el nombre elegido, así renombrar o desactivar una opción no altera los pedidos ya hechos. "Otro" en sabor o relleno es texto libre.
 
 **Cliente opcional:** nadie está obligado a registrarse para comprar en el mostrador. Una venta sin cliente es "Consumidor final". El registro presencial pide nombre, apellido y **teléfono (obligatorio y único)**; correo y nota, opcionales (el correo, único si se carga). Si ya hay un cliente con el mismo nombre y apellido (sin distinguir mayúsculas, tildes ni espacios), el sistema avisa y muestra las coincidencias: el operador elige ese cliente o confirma que es otra persona. El registro online pide todos los datos. Si alguien se registra online con un correo que ya existe en un perfil presencial, se vincula previa verificación del correo.
 
@@ -305,7 +306,7 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - **DetalleSdc:** cantidadSolicitada
 
 **Configuración, campañas y auditoría**
-- **ConfiguracionSistema:** capacidadMaxSemanal, porcentajeAlertaCapacidad, anticipacionMinimaTortaDias, anticipacionMinimaMesaDulceDias, anticipacionMinimaTortaMesaDulceDias, limitePedidosPorCliente, plazoRespuestaDias, plazoPagoSenaHoras, minutosEsperaPago, porcentajeSenaDefecto, plazoCancelacionTortaHoras, plazoCancelacionMesaDulceDias, plazoCancelacionTortaMesaDulceDias, diasAlertaVencimiento, costoManoObraHora, redondeoPrecios, porcentajeDescuentoMaximoEmpleado, horasTrabajoPorDia, cotizacionAutomaticaActiva
+- **ConfiguracionSistema:** capacidadMaxSemanal, porcentajeAlertaCapacidad, anticipacionMinimaTortaDias, anticipacionMinimaMesaDulceDias, anticipacionMinimaTortaMesaDulceDias, anticipacionMaximaDias, limitePedidosPorCliente, plazoRespuestaDias, plazoPagoSenaHoras, minutosEsperaPago, porcentajeSenaDefecto, plazoCancelacionTortaHoras, plazoCancelacionMesaDulceDias, plazoCancelacionTortaMesaDulceDias, diasAlertaVencimiento, costoManoObraHora, redondeoPrecios, porcentajeDescuentoMaximoEmpleado, horasTrabajoPorDia, cotizacionAutomaticaActiva
 - **PeriodoNoLaborable:** fechaDesde, fechaHasta, motivo
 - **HorarioAtencion:** diaSemana, horaDesde, horaHasta (un registro por tramo; un día con horario cortado tiene dos)
 - **OpcionTorta:** nombre, tipo (Sabor o Relleno), activo

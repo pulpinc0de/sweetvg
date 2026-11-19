@@ -54,7 +54,12 @@ export interface OpcionesDeSolicitud {
 export interface HorariosDeSolicitud {
   hoy: string;
   fechaMinima: string | null;
+  /** Hasta qué día se puede elegir, según la anticipación máxima. */
+  fechaMaxima: string | null;
   anticipacionDias: number;
+  anticipacionMaximaDias: number;
+  /** Por qué hay días tachados (anticipación mínima y máxima), escrito por el servidor. */
+  aclaracion: string;
   dias: DiaDeRetiro[];
 }
 

@@ -8,6 +8,7 @@ import {
 } from '../../../common/errores/excepciones';
 import {
   fechaLocalISO,
+  formatearFecha,
   instanteLocal,
   minutosDelDia,
   sumarDias,
@@ -40,6 +41,10 @@ import {
   type DiaDeRetiro,
 } from '../compras/retiro.calculos';
 import type { CrearSolicitudDto } from './dto/crear-solicitud.dto';
+import type {
+  RevisarArmadoDto,
+  RevisionDeArmado,
+} from '../../pedidos-produccion/solicitudes-negocio/dto/revisar-armado.dto';
 import type {
   EstimarSolicitudDto,
   ItemMesaDulceDto,
@@ -77,7 +82,10 @@ import {
   porcionesDePeso,
   PORCIONES_POR_KILO,
   precioPorUnidad,
+  erroresDeArmado,
   sumarSubtotales,
+  validarAnticipacionMaxima,
+  validarArmadoDeTorta,
 } from '../../pedidos-produccion/solicitudes-negocio/solicitudes.calculos';
 
 import {
@@ -97,10 +105,29 @@ const conOtra = (nombres: string[]) => [
 ];
 
 const MAXIMO_PISOS = 5;
+
+const enDias = (dias: number) => `${dias} ${dias === 1 ? 'día' : 'días'}`;
+
+/**
+ * Por qué hay días tachados en el calendario: la anticipación mínima del tipo de pedido y la
+ * máxima, con las fechas que quedan para elegir.
+ */
+export function aclaracionDeFechas(
+  tipo: TipoPedido,
+  minimaDias: number,
+  maximaDias: number,
+  desde: string | null,
+  hasta: string | null,
+): string {
+  const pedido = `Un pedido de ${ETIQUETAS_TIPO_PEDIDO[tipo].toLocaleLowerCase('es')}`;
+  const plazos = `se encarga con al menos ${enDias(minimaDias)} y hasta ${enDias(maximaDias)} de anticipación`;
+  if (!desde || !hasta) {
+    return `Los días tachados no se pueden elegir. ${pedido} ${plazos}, y en ese período no hay días en que atendamos.`;
+  }
+  return `Los días tachados no se pueden elegir. ${pedido} ${plazos}: podés elegir desde el ${formatearFecha(desde)} hasta el ${formatearFecha(hasta)}, en los días en que atendemos.`;
+}
 const MAXIMO_IMAGENES = 5;
 const TAMANO_MAXIMO_IMAGEN_BYTES = 5 * 1024 * 1024;
-/** Cuántos días se ofrecen en el calendario a partir del primero posible. */
-const DIAS_A_OFRECER_EN_SOLICITUDES = 120;
 
 const solicitudNoEncontrada = () =>
   new ErrorDeNegocio('No encontramos esa solicitud.', 404, 'NO_ENCONTRADO');
@@ -219,13 +246,30 @@ export class SolicitudesService {
   async horariosDeRetiro(tipo: TipoPedido): Promise<HorariosDeSolicitud> {
     const config = await this.configuracion.obtener();
     const anticipacionDias = this.anticipacionDias(tipo, config);
-    const dias = await this.diasDeRetiro(anticipacionDias);
+    const dias = await this.diasDeRetiro(anticipacionDias, config);
+    const conHorario = dias.filter((d) => d.horas.length > 0);
+    const fechaMinima = conHorario[0]?.fecha ?? null;
+    const fechaMaxima = conHorario.at(-1)?.fecha ?? null;
     return {
       hoy: fechaLocalISO(),
-      fechaMinima: dias.find((d) => d.horas.length > 0)?.fecha ?? null,
+      fechaMinima,
+      fechaMaxima,
       anticipacionDias,
+      anticipacionMaximaDias: config.anticipacionMaximaDias,
+      aclaracion: aclaracionDeFechas(
+        tipo,
+        anticipacionDias,
+        config.anticipacionMaximaDias,
+        fechaMinima,
+        fechaMaxima,
+      ),
       dias,
     };
+  }
+
+  /** Lo que no se puede armar así, para avisarlo mientras el cliente elige los pisos. */
+  revisarArmado(datos: RevisarArmadoDto): RevisionDeArmado {
+    return { errores: erroresDeArmado(datos.pisos) };
   }
 
   /** El precio estimado, sin guardar nada: es lo que va viendo el cliente mientras arma la solicitud. */
@@ -260,6 +304,7 @@ export class SolicitudesService {
     }
     this.validarCoherencia(datos);
     if (datos.pisos?.length) {
+      validarArmadoDeTorta(datos.pisos);
       datos.pisos = await this.opcionesTorta.normalizarPisos(datos.pisos);
     }
     if (datos.tipoPedido === TipoPedido.MesaDulce && !datos.aceptaTerminos) {
@@ -646,7 +691,11 @@ export class SolicitudesService {
     return config.anticipacionMinimaTortaMesaDulceDias;
   }
 
-  private async diasDeRetiro(anticipacionDias: number): Promise<DiaDeRetiro[]> {
+  /** Los días que se ofrecen: desde la anticipación mínima del tipo hasta la máxima. */
+  private async diasDeRetiro(
+    anticipacionDias: number,
+    config: ConfiguracionSistema,
+  ): Promise<DiaDeRetiro[]> {
     const ahora = new Date();
     const [tramos, periodos] = await Promise.all([
       this.configuracion.horariosDeAtencion(),
@@ -654,7 +703,10 @@ export class SolicitudesService {
     ]);
     return calcularDiasDeRetiro(tramos, periodos, ahora, {
       anticipacionDias,
-      cantidadDeDias: DIAS_A_OFRECER_EN_SOLICITUDES,
+      cantidadDeDias: Math.max(
+        0,
+        config.anticipacionMaximaDias - anticipacionDias + 1,
+      ),
     });
   }
 
@@ -675,7 +727,12 @@ export class SolicitudesService {
           : 'La fecha seleccionada no cumple con el tiempo mínimo de anticipación requerido.',
       );
     }
-    const dias = await this.diasDeRetiro(anticipacionDias);
+    validarAnticipacionMaxima(
+      datos.fecha,
+      fechaLocalISO(),
+      config.anticipacionMaximaDias,
+    );
+    const dias = await this.diasDeRetiro(anticipacionDias, config);
     const dia = dias.find((d) => d.fecha === datos.fecha && d.horas.length > 0);
     if (!dia) {
       throw new ErrorDeCampo(

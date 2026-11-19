@@ -1,4 +1,8 @@
-import { ErrorDeCampo } from '../../../common/errores/excepciones';
+import {
+  ErrorDeCampo,
+  ErrorDeCampos,
+} from '../../../common/errores/excepciones';
+import { formatearFecha, sumarDias } from '../../../common/utils/fechas';
 import { multiplicarMonto, sumarMontos } from '../../../common/utils/dinero';
 import {
   TipoPedido,
@@ -28,6 +32,81 @@ export function anticipacionMinimaDias(
     return config.anticipacionMinimaMesaDulceDias;
   }
   return config.anticipacionMinimaTortaMesaDulceDias;
+}
+
+/** El último día que se puede elegir para retirar un pedido personalizado (`AAAA-MM-DD`). */
+export const fechaMaximaDeRetiro = (hoy: string, maximaDias: number): string =>
+  sumarDias(hoy, maximaDias);
+
+/**
+ * Un pedido personalizado no se puede encargar con más anticipación que la máxima configurada:
+ * su precio queda fijo y los de los insumos cambian.
+ */
+export function validarAnticipacionMaxima(
+  fecha: string,
+  hoy: string,
+  maximaDias: number,
+): void {
+  const limite = fechaMaximaDeRetiro(hoy, maximaDias);
+  if (fecha > limite) {
+    throw new ErrorDeCampo(
+      'fecha',
+      `Se puede encargar con hasta ${maximaDias} días de anticipación: elegí una fecha hasta el ${formatearFecha(limite)}.`,
+    );
+  }
+}
+
+/** Lo que hace falta de un piso para revisar cómo se arma la torta. */
+export interface PisoParaArmar {
+  forma?: string | null;
+  formaPersonalizada?: string | null;
+  /** Mientras el cliente arma la torta, un piso puede no tener peso todavía. */
+  pesoKg?: number | null;
+}
+
+const formaEscrita = (texto?: string | null): string =>
+  (texto ?? '').trim().toLocaleLowerCase('es');
+
+/**
+ * Revisa que la torta se pueda armar: lleva una sola forma en todos los pisos y ningún piso pesa
+ * más que el que tiene abajo (puede pesar lo mismo). El piso 1 es la base.
+ */
+export function erroresDeArmado(
+  pisos: PisoParaArmar[],
+): Record<string, string[]> {
+  const errores: Record<string, string[]> = {};
+  const [base] = pisos;
+  pisos.forEach((piso, i) => {
+    if (i === 0) return;
+    const mismaForma =
+      !piso.forma ||
+      !base.forma ||
+      (piso.forma === base.forma &&
+        formaEscrita(piso.formaPersonalizada) ===
+          formaEscrita(base.formaPersonalizada));
+    if (!mismaForma) {
+      errores[`pisos.${i}.forma`] = [
+        'Todos los pisos de la torta tienen que tener la misma forma.',
+      ];
+    }
+    const deAbajo = pisos[i - 1];
+    if (
+      typeof piso.pesoKg === 'number' &&
+      typeof deAbajo.pesoKg === 'number' &&
+      piso.pesoKg > deAbajo.pesoKg
+    ) {
+      const kilos = String(deAbajo.pesoKg).replace('.', ',');
+      errores[`pisos.${i}.pesoKg`] = [
+        `El piso ${i + 1} no puede pesar más que el piso ${i}, que va abajo (${kilos} kg).`,
+      ];
+    }
+  });
+  return errores;
+}
+
+export function validarArmadoDeTorta(pisos: PisoParaArmar[]): void {
+  const errores = erroresDeArmado(pisos);
+  if (Object.keys(errores).length > 0) throw new ErrorDeCampos(errores);
 }
 
 export const incluyeTorta = (tipo: TipoPedidoTipo): boolean =>

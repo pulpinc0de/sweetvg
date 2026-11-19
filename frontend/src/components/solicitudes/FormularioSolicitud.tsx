@@ -14,8 +14,9 @@ import {
   useHorariosDeSolicitud,
   useOpcionesDeSolicitud,
 } from "@/hooks/useSolicitudes";
+import { useRevisionDeArmado } from "@/hooks/useRevisionDeArmado";
 import { comoErrorDeApi } from "@/lib/errores";
-import { formatearFechaLarga, formatearPrecio } from "@/lib/formatos";
+import { formatearPrecio } from "@/lib/formatos";
 import type {
   BorradorDeReenvio,
   DatosDeEstimacion,
@@ -26,7 +27,8 @@ import type {
 } from "@/types/solicitudes";
 import { ConfirmarSolicitud } from "./ConfirmarSolicitud";
 import { ImagenesDeReferencia } from "./ImagenesDeReferencia";
-import { type BorradorDePiso, PISO_VACIO, PisoDeTorta } from "./PisoDeTorta";
+import { type BorradorDePiso, nuevoPiso, PISO_VACIO, PisoDeTorta } from "./PisoDeTorta";
+import { erroresDeLaForma, FormaDeLaTorta } from "./FormaDeLaTorta";
 import { ResumenDeSolicitud } from "./ResumenDeSolicitud";
 import { SeccionMesaDulce } from "./SeccionMesaDulce";
 
@@ -125,13 +127,22 @@ function Formulario({
     [tipo, conTorta, cubierta, pisos, items],
   );
   const { estimacion, calculando } = useEstimacion(datosParaEstimar);
+  const pisosParaRevisar = useMemo(
+    () =>
+      conTorta
+        ? pisos.map(aDatosDePiso).map(({ forma, formaPersonalizada, pesoKg }) => ({ forma, formaPersonalizada, pesoKg }))
+        : [],
+    [conTorta, pisos],
+  );
+  // Lo que el servidor ya avisa mientras se arma la torta (antes de enviar).
+  const erroresDeArmado = useRevisionDeArmado("solicitudes", pisosParaRevisar);
 
   const error = enviar.error ? comoErrorDeApi(enviar.error) : null;
   const errorDe = (campo: string) => error?.errores[campo]?.[0];
   const errorDePiso = (indice: number) => {
     const prefijo = `pisos.${indice}.`;
     return Object.fromEntries(
-      Object.entries(error?.errores ?? {})
+      Object.entries({ ...erroresDeArmado, ...error?.errores })
         .filter(([campo]) => campo.startsWith(prefijo))
         .map(([campo, mensajes]) => [campo.slice(prefijo.length), mensajes[0]]),
     );
@@ -264,13 +275,27 @@ function Formulario({
                 Hasta {opciones.reglas.maximoPisos} pisos, de al menos{" "}
                 {opciones.reglas.pesoMinimoPorPisoKg} kg cada uno.
               </p>
+              <p className="text-sm text-ink-soft">
+                Cada piso lleva su propio sabor de bizcochuelo y su propio relleno. El piso 1 es la
+                base y los demás van encima, de abajo hacia arriba.
+              </p>
             </div>
+            <FormaDeLaTorta
+              formas={opciones.formas}
+              valor={pisos[0]}
+              errores={erroresDeLaForma(error?.errores)}
+              deshabilitado={enCurso}
+              alCambiar={(cambios) => {
+                enviar.reset();
+                setPisos((actuales) => actuales.map((piso) => ({ ...piso, ...cambios })));
+              }}
+            />
             {pisos.map((piso, indice) => (
               <PisoDeTorta
                 key={indice}
                 numero={indice + 1}
+                totalPisos={pisos.length}
                 piso={piso}
-                formas={opciones.formas}
                 pesos={opciones.pesosPorPiso}
                 sabores={opciones.sabores}
                 rellenos={opciones.rellenos}
@@ -293,7 +318,7 @@ function Formulario({
                 disabled={enCurso || pisos.length >= opciones.reglas.maximoPisos}
                 onClick={() => {
                   enviar.reset();
-                  setPisos((actuales) => [...actuales, PISO_VACIO]);
+                  setPisos((actuales) => [...actuales, nuevoPiso(actuales)]);
                 }}
               >
                 Agregar un piso
@@ -392,14 +417,6 @@ function Formulario({
             </h2>
             <p className="text-sm text-ink-soft">
               Todo se retira en el local: no hacemos envíos.
-              {horarios.data && horarios.data.fechaMinima && (
-                <>
-                  {" "}
-                  Por el tipo de pedido, se necesita una anticipación mínima de{" "}
-                  {horarios.data.anticipacionDias} días: podés elegir desde el{" "}
-                  {formatearFechaLarga(horarios.data.fechaMinima)}.
-                </>
-              )}
             </p>
           </div>
           {horarios.isPending ? (
@@ -415,6 +432,7 @@ function Formulario({
                 etiqueta="Día de retiro"
                 dias={dias}
                 hoy={horarios.data.hoy}
+                aclaracion={horarios.data.aclaracion}
                 valor={fecha}
                 deshabilitado={enCurso}
                 error={errorDe("fecha")}

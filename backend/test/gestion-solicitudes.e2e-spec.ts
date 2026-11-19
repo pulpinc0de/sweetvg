@@ -6,6 +6,10 @@ import { AppModule } from '../src/app.module';
 import { hashearContrasena } from '../src/common/utils/contrasena';
 import { catalogoSeed } from '../src/database/seeds/catalogo.seed';
 import { configuracionSeed } from '../src/database/seeds/configuracion.seed';
+import {
+  ANTICIPACIONES_MINIMAS,
+  rangoDeAnticipacion,
+} from '../src/modules/reportes-automatizaciones/configuracion/parametros.definicion';
 import { estadosPedidoSeed } from '../src/database/seeds/estados-pedido.seed';
 import { AlmacenamientoService } from '../src/integraciones/almacenamiento/almacenamiento.service';
 import {
@@ -1090,7 +1094,7 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
         .set(como(tokenAdmin))
         .expect(200);
 
-      expect(body).toHaveLength(18);
+      expect(body).toHaveLength(19);
       expect(
         body.find((p: { clave: string }) => p.clave === 'horasTrabajoPorDia'),
       ).toMatchObject({
@@ -1114,6 +1118,56 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
       for (const parametro of body) {
         expect(parametro.descripcion.length).toBeGreaterThan(10);
       }
+    });
+
+    it('la anticipación máxima muestra el rango de cada tipo y ninguna mínima puede superarla', async () => {
+      // Los valores son los que tenga configurados el negocio en esta base.
+      const { body } = await http()
+        .get('/api/configuracion')
+        .set(como(tokenAdmin))
+        .expect(200);
+      const valores = valoresDe(body);
+      const maxima = valores.anticipacionMaximaDias;
+      const nota = (clave: string) =>
+        body.find((p: { clave: string }) => p.clave === clave).nota;
+      for (const { clave } of ANTICIPACIONES_MINIMAS) {
+        expect(nota(clave)).toBe(rangoDeAnticipacion(valores[clave], maxima));
+      }
+      expect(nota('anticipacionMaximaDias')).toMatch(
+        /^Rango para pedir: solo torta, .+; solo mesa dulce, .+; torta con mesa dulce, .+\.$/,
+      );
+
+      const minimaDeMas = await http()
+        .patch('/api/configuracion')
+        .set(como(tokenAdmin))
+        .send({ anticipacionMinimaMesaDulceDias: maxima + 1 })
+        .expect(422);
+      expect(minimaDeMas.body.errores).toEqual({
+        anticipacionMinimaMesaDulceDias: [
+          `No puede superar la anticipación máxima (${maxima} días).`,
+        ],
+      });
+      // Con una máxima de 1 día, la primera mínima que la supera es la que se nombra.
+      const primeraQueSupera = ANTICIPACIONES_MINIMAS.find(
+        (m) => valores[m.clave] > 1,
+      )!;
+      const maximaDeMenos = await http()
+        .patch('/api/configuracion')
+        .set(como(tokenAdmin))
+        .send({ anticipacionMaximaDias: 1 })
+        .expect(422);
+      expect(maximaDeMenos.body.errores).toEqual({
+        anticipacionMaximaDias: [
+          `No puede ser menor que la anticipación mínima de ${primeraQueSupera.tipo} (${valores[primeraQueSupera.clave]} días).`,
+        ],
+      });
+      const [sinCambios] = await dataSource.query(
+        `SELECT "anticipacionMinimaMesaDulceDias" AS minima, "anticipacionMaximaDias" AS maxima FROM "configuracion_sistema"`,
+      );
+      expect(sinCambios).toEqual({
+        minima: valores.anticipacionMinimaMesaDulceDias,
+        maxima,
+      });
     });
 
     it('los plazos de cancelación: la torta en horas (1 a 168) y las mesas dulces en días (1 a 60)', async () => {

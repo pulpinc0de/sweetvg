@@ -31,6 +31,7 @@ import {
   incluyeTorta,
   leerCostosDeTorta,
   type CostosDeTorta,
+  validarArmadoDeTorta,
 } from '../solicitudes-negocio/solicitudes.calculos';
 import { SolicitudesNegocioService } from '../solicitudes-negocio/solicitudes-negocio.service';
 import type { PresupuestoPresencialDto } from './dto/presupuesto-presencial.dto';
@@ -43,6 +44,10 @@ import type {
 } from './dto/respuesta-pedido-presencial.dto';
 import { OPCION_OTRA } from '../../reportes-automatizaciones/configuracion/entities/opcion-torta.entity';
 import { OpcionesTortaService } from '../../reportes-automatizaciones/configuracion/opciones-torta.service';
+import type {
+  RevisarArmadoDto,
+  RevisionDeArmado,
+} from '../solicitudes-negocio/dto/revisar-armado.dto';
 
 const ETIQUETAS_MEDIO: Record<(typeof MEDIOS_PRESENCIALES)[number], string> = {
   [NombreMedioPago.Efectivo]: 'Efectivo',
@@ -124,6 +129,10 @@ export class PedidosPresencialesService {
   }
 
   /** El precio completo, sin guardar nada: es lo que el empleado le informa al cliente. */
+  revisarArmado(datos: RevisarArmadoDto): RevisionDeArmado {
+    return this.solicitudes.revisarArmado(datos);
+  }
+
   async presupuesto(
     datos: PresupuestoPresencialDto,
   ): Promise<PresupuestoPresencial> {
@@ -137,6 +146,7 @@ export class PedidosPresencialesService {
   ): Promise<PedidoPresencialRegistrado> {
     await this.verificarCliente(datos.clienteId);
     if (datos.pisos?.length) {
+      validarArmadoDeTorta(datos.pisos);
       datos.pisos = await this.opcionesTorta.normalizarPisos(datos.pisos);
     }
     const config = await this.configuracion.obtener();

@@ -18,6 +18,10 @@ import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity'
 import { ConsultaHorariosDto } from './dto/consulta-horarios.dto';
 import { CrearSolicitudDto } from './dto/crear-solicitud.dto';
 import { EstimarSolicitudDto } from './dto/estimar-solicitud.dto';
+import {
+  RevisarArmadoDto,
+  type RevisionDeArmado,
+} from '../../pedidos-produccion/solicitudes-negocio/dto/revisar-armado.dto';
 import type {
   BorradorDeReenvio,
   EstimacionVista,
@@ -52,6 +56,13 @@ export class SolicitudesController {
   @HttpCode(200)
   estimar(@Body() datos: EstimarSolicitudDto): Promise<EstimacionVista> {
     return this.solicitudes.estimar(datos);
+  }
+
+  /** Avisa mientras se arma la torta si los pisos no se pueden apilar así (sin guardar nada). */
+  @Post('revisar-armado')
+  @HttpCode(200)
+  revisarArmado(@Body() datos: RevisarArmadoDto): RevisionDeArmado {
+    return this.solicitudes.revisarArmado(datos);
   }
 
   /**

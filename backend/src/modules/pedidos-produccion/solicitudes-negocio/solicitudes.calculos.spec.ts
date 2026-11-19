@@ -9,7 +9,11 @@ import {
   porcionesDePeso,
   precioPorUnidad,
   sumarSubtotales,
+  erroresDeArmado,
+  validarAnticipacionMaxima,
+  validarArmadoDeTorta,
 } from './solicitudes.calculos';
+import { ErrorDeCampos } from '../../../common/errores/excepciones';
 
 describe('solicitudes.calculos', () => {
   describe('qué incluye cada tipo de pedido', () => {
@@ -205,6 +209,87 @@ describe('solicitudes.calculos', () => {
         presupuesto.total,
         2,
       );
+    });
+  });
+
+  describe('anticipación máxima', () => {
+    it('acepta hasta el último día permitido y rechaza el siguiente, junto a la fecha', () => {
+      expect(() =>
+        validarAnticipacionMaxima('2026-12-19', '2026-11-19', 30),
+      ).not.toThrow();
+      expect(() =>
+        validarAnticipacionMaxima('2026-12-20', '2026-11-19', 30),
+      ).toThrow(
+        'Se puede encargar con hasta 30 días de anticipación: elegí una fecha hasta el sábado, 19 de diciembre de 2026.',
+      );
+    });
+  });
+
+  describe('armado de la torta', () => {
+    const piso = (
+      pesoKg: number,
+      forma = 'Redonda',
+      formaPersonalizada?: string,
+    ) => ({
+      forma,
+      formaPersonalizada,
+      pesoKg,
+    });
+    const erroresDe = (pisos: ReturnType<typeof piso>[]) => {
+      try {
+        validarArmadoDeTorta(pisos);
+        return null;
+      } catch (error) {
+        expect(error).toBeInstanceOf(ErrorDeCampos);
+        return (error as ErrorDeCampos).errores;
+      }
+    };
+
+    it('mientras se arma, avisa lo que ya se puede saber y saltea los pisos sin peso ni forma', () => {
+      expect(
+        erroresDeArmado([
+          { forma: 'Redonda', pesoKg: 2 },
+          { forma: '', pesoKg: null },
+          { forma: 'Redonda', pesoKg: 3 },
+        ]),
+      ).toEqual({});
+      expect(
+        erroresDeArmado([
+          { forma: 'Redonda', pesoKg: 1 },
+          { forma: 'Redonda', pesoKg: 1.5 },
+        ]),
+      ).toEqual({
+        'pisos.1.pesoKg': [
+          'El piso 2 no puede pesar más que el piso 1, que va abajo (1 kg).',
+        ],
+      });
+    });
+
+    it('acepta pisos que pesan menos o lo mismo que el de abajo, con la misma forma', () => {
+      expect(erroresDe([piso(3), piso(2), piso(2), piso(1)])).toBeNull();
+      expect(erroresDe([piso(2)])).toBeNull();
+    });
+
+    it('rechaza un piso más pesado que el de abajo, marcando ese piso', () => {
+      expect(erroresDe([piso(2), piso(1), piso(1.5)])).toEqual({
+        'pisos.2.pesoKg': [
+          'El piso 3 no puede pesar más que el piso 2, que va abajo (1 kg).',
+        ],
+      });
+    });
+
+    it('rechaza pisos con formas distintas, también si la forma es "Otra" con distinto texto', () => {
+      expect(erroresDe([piso(2), piso(1, 'Cuadrada')])).toEqual({
+        'pisos.1.forma': [
+          'Todos los pisos de la torta tienen que tener la misma forma.',
+        ],
+      });
+      expect(
+        erroresDe([piso(2, 'Otra', 'Castillo'), piso(1, 'Otra', ' castillo ')]),
+      ).toBeNull();
+      expect(
+        erroresDe([piso(2, 'Otra', 'Castillo'), piso(1, 'Otra', 'Nube')]),
+      ).not.toBeNull();
     });
   });
 });

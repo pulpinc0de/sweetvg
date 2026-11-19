@@ -5,6 +5,7 @@ import { ConfiguracionSistema } from './entities/configuracion-sistema.entity';
 import {
   aVistaDeParametros,
   DEFINICIONES_PARAMETROS,
+  rangoDeAnticipacion,
 } from './parametros.definicion';
 
 describe('Definición de los parámetros del sistema', () => {
@@ -61,6 +62,35 @@ describe('Definición de los parámetros del sistema', () => {
     expect(await validate(entero)).toHaveLength(1);
     expect(await validate(decimales)).toHaveLength(0);
     expect(await validate(demasiados)).toHaveLength(1);
+  });
+
+  it('informa el rango de días entre la anticipación mínima y la máxima', () => {
+    expect(rangoDeAnticipacion(4, 30)).toBe(
+      'Se puede pedir con entre 4 y 30 días de anticipación: un rango de 26 días.',
+    );
+    expect(rangoDeAnticipacion(29, 30)).toMatch(/un rango de 1 día\.$/);
+    expect(rangoDeAnticipacion(30, 30)).toBe(
+      'Solo se puede pedir con exactamente 30 días de anticipación.',
+    );
+    expect(rangoDeAnticipacion(40, 30)).toMatch(/no se puede pedir/);
+  });
+
+  it('la vista anota el rango en cada anticipación y el resumen en la máxima', () => {
+    const config = Object.assign(new ConfiguracionSistema(), {
+      anticipacionMinimaTortaDias: 4,
+      anticipacionMinimaMesaDulceDias: 15,
+      anticipacionMinimaTortaMesaDulceDias: 20,
+      anticipacionMaximaDias: 30,
+    });
+    const nota = (clave: string) =>
+      aVistaDeParametros(config).find((p) => p.clave === clave)?.nota;
+
+    expect(nota('anticipacionMinimaTortaDias')).toMatch(/rango de 26 días/);
+    expect(nota('anticipacionMinimaMesaDulceDias')).toMatch(/rango de 15 días/);
+    expect(nota('anticipacionMaximaDias')).toBe(
+      'Rango para pedir: solo torta, 26 días; solo mesa dulce, 15 días; torta con mesa dulce, 10 días.',
+    );
+    expect(nota('horasTrabajoPorDia')).toBeNull();
   });
 
   it('la vista trae el valor actual junto a cada definición', () => {

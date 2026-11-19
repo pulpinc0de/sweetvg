@@ -138,9 +138,9 @@ describe("ReenviarSolicitud", () => {
       screen.getByText(/Cargamos los mismos datos de tu solicitud anterior/),
     ).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Pasta de azúcar/ })).toBeChecked();
-    expect(screen.getByLabelText(/^Forma/)).toHaveValue("Otra");
+    expect(screen.getByRole("radio", { name: "Otra" })).toBeChecked();
     expect(screen.getByLabelText(/¿Qué forma querés\?/)).toHaveValue("Dinosaurio");
-    expect(screen.getByLabelText(/^Peso estimado/)).toHaveValue("2.5");
+    expect(screen.getByLabelText(/^Peso del piso 1/)).toHaveValue("2.5");
     expect(screen.getByLabelText(/¿Qué relleno querés\?/)).toHaveValue("Coco rallado");
     expect(screen.getByLabelText(/Dedicatoria/)).toHaveValue("Feliz cumple Leo");
     expect(screen.getByLabelText(/Temática y decoración/)).toHaveValue("Dinosaurios");

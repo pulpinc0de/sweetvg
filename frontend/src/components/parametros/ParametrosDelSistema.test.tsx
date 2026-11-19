@@ -14,6 +14,7 @@ const parametro = (cambios = {}) => ({
   minimo: 1,
   maximo: 24,
   valor: 8,
+  nota: null,
   ...cambios,
 });
 
@@ -57,6 +58,28 @@ describe("ParametrosDelSistema", () => {
     expect(screen.getByLabelText("Horas de trabajo por día (horas)")).toHaveValue("8");
     expect(screen.getByText(/Horas que rinde un día de producción\. Entre 1 y 24\./)).toBeInTheDocument();
     expect(screen.getByLabelText("Descuento máximo del Empleado (%)")).toHaveValue("0");
+  });
+
+  it("muestra junto a la anticipación el rango de días que calcula el servidor", async () => {
+    simularRespuestas(
+      respuesta([
+        parametro({
+          clave: "anticipacionMinimaTortaDias",
+          grupo: "Pedidos y plazos",
+          etiqueta: "Anticipación mínima: solo torta",
+          unidad: "días",
+          minimo: 0,
+          maximo: 365,
+          valor: 4,
+          nota: "Se puede pedir con entre 4 y 30 días de anticipación: un rango de 26 días.",
+        }),
+      ]),
+    );
+    renderConProveedores(<ParametrosDelSistema />);
+
+    expect(
+      await screen.findByText("Se puede pedir con entre 4 y 30 días de anticipación: un rango de 26 días."),
+    ).toBeInTheDocument();
   });
 
   it("guarda solo lo que cambió y muestra los valores que devolvió el servidor", async () => {

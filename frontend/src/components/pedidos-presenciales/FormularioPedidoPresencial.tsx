@@ -3,7 +3,8 @@
 import { type FormEvent, useMemo, useState } from "react";
 import { CalendarioDeRetiro } from "@/components/compras/CalendarioDeRetiro";
 import { SelectorDeHora } from "@/components/compras/SelectorDeHora";
-import { type BorradorDePiso, PISO_VACIO, PisoDeTorta } from "@/components/solicitudes/PisoDeTorta";
+import { type BorradorDePiso, nuevoPiso, PISO_VACIO, PisoDeTorta } from "@/components/solicitudes/PisoDeTorta";
+import { erroresDeLaForma, FormaDeLaTorta } from "@/components/solicitudes/FormaDeLaTorta";
 import { SeccionMesaDulce } from "@/components/solicitudes/SeccionMesaDulce";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
@@ -16,8 +17,9 @@ import {
   usePresupuestoPresencial,
   useRegistrarPedidoPresencial,
 } from "@/hooks/usePedidosPresenciales";
+import { useRevisionDeArmado } from "@/hooks/useRevisionDeArmado";
 import { comoErrorDeApi } from "@/lib/errores";
-import { formatearFechaLarga, formatearPrecio } from "@/lib/formatos";
+import { formatearPrecio } from "@/lib/formatos";
 import type { ClienteResumen } from "@/types/clientes";
 import type {
   DatosDePresupuesto,
@@ -101,13 +103,22 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
   );
   const { presupuesto, calculando, error: errorDelPresupuesto } =
     usePresupuestoPresencial(datosParaPresupuesto);
+  const pisosParaRevisar = useMemo(
+    () =>
+      conTorta
+        ? pisos.map(aDatosDePiso).map(({ forma, formaPersonalizada, pesoKg }) => ({ forma, formaPersonalizada, pesoKg }))
+        : [],
+    [conTorta, pisos],
+  );
+  // Lo que el servidor ya avisa mientras se arma la torta (antes de registrar).
+  const erroresDeArmado = useRevisionDeArmado("pedidos-presenciales", pisosParaRevisar);
 
   const error = registrar.error ? comoErrorDeApi(registrar.error) : null;
   const errorDe = (campo: string) => error?.errores[campo]?.[0];
   const errorDePiso = (indice: number) => {
     const prefijo = `pisos.${indice}.`;
     return Object.fromEntries(
-      Object.entries(error?.errores ?? {})
+      Object.entries({ ...erroresDeArmado, ...error?.errores })
         .filter(([campo]) => campo.startsWith(prefijo))
         .map(([campo, mensajes]) => [campo.slice(prefijo.length), mensajes[0]]),
     );
@@ -252,13 +263,24 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
               <p className="text-sm text-ink-soft">
                 Hasta {opciones.reglas.maximoPisos} pisos, de al menos {opciones.reglas.pesoMinimoPorPisoKg} kg cada uno.
               </p>
+              <p className="text-sm text-ink-soft">
+                Cada piso lleva su propio sabor de bizcochuelo y su propio relleno. El piso 1 es la
+                base y los demás van encima, de abajo hacia arriba.
+              </p>
             </div>
+            <FormaDeLaTorta
+              formas={opciones.formas}
+              valor={pisos[0]}
+              errores={erroresDeLaForma(error?.errores)}
+              deshabilitado={enCurso}
+              alCambiar={(cambios) => cambiar(setPisos)(pisos.map((piso) => ({ ...piso, ...cambios })))}
+            />
             {pisos.map((piso, indice) => (
               <PisoDeTorta
                 key={indice}
                 numero={indice + 1}
+                totalPisos={pisos.length}
                 piso={piso}
-                formas={opciones.formas}
                 pesos={opciones.pesosPorPiso}
                 sabores={opciones.sabores}
                 rellenos={opciones.rellenos}
@@ -281,7 +303,7 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
               <Boton
                 variante="secundario"
                 disabled={enCurso || pisos.length >= opciones.reglas.maximoPisos}
-                onClick={() => cambiar(setPisos)([...pisos, PISO_VACIO])}
+                onClick={() => cambiar(setPisos)([...pisos, nuevoPiso(pisos)])}
               >
                 Agregar un piso
               </Boton>
@@ -390,12 +412,6 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
             <h2 id="titulo-retiro" className={TITULO_DE_SECCION}>
               Fecha y hora de retiro
             </h2>
-            {horarios.data?.fechaMinima && (
-              <p className="text-sm text-ink-soft">
-                Con {horarios.data.anticipacionDias} días de anticipación: desde el{" "}
-                {formatearFechaLarga(horarios.data.fechaMinima)}.
-              </p>
-            )}
           </div>
           {horarios.isPending ? (
             <Cargando texto="Cargando las fechas disponibles…" />
@@ -407,6 +423,7 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
                 etiqueta="Día de retiro"
                 dias={dias}
                 hoy={horarios.data.hoy}
+                aclaracion={horarios.data.aclaracion}
                 valor={fecha}
                 deshabilitado={enCurso}
                 error={errorDe("fecha")}

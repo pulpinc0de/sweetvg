@@ -25,10 +25,17 @@ export const PISO_VACIO: BorradorDePiso = {
   rellenoPersonalizado: "",
 };
 
+/** Un piso nuevo, con la misma forma que el resto de la torta. */
+export function nuevoPiso(pisos: BorradorDePiso[]): BorradorDePiso {
+  const [base] = pisos;
+  return { ...PISO_VACIO, forma: base?.forma ?? "", formaPersonalizada: base?.formaPersonalizada ?? "" };
+}
+
 interface Props {
   numero: number;
+  /** Cuántos pisos tiene la torta, para indicar cuál es la base y cuál el de arriba. */
+  totalPisos: number;
   piso: BorradorDePiso;
-  formas: OpcionDeLista[];
   /** Los pesos que se pueden elegir, en kilos (los define el servidor). */
   pesos: number[];
   sabores: OpcionDeLista[];
@@ -43,11 +50,19 @@ interface Props {
   alQuitar: () => void;
 }
 
-/** Un piso de la torta: forma, peso, sabor y relleno. "Otro" pide describirlo con palabras. */
+/** Dónde va el piso en la torta: el 1 es la base y el último, el de arriba. */
+function posicionDelPiso(numero: number, totalPisos: number): string {
+  if (totalPisos === 1) return "";
+  if (numero === 1) return " (base)";
+  if (numero === totalPisos) return " (arriba)";
+  return "";
+}
+
+/** Un piso de la torta: peso, sabor y relleno (la forma es de toda la torta). "Otro" pide describirlo. */
 export function PisoDeTorta({
   numero,
+  totalPisos,
   piso,
-  formas,
   pesos,
   sabores,
   rellenos,
@@ -65,35 +80,15 @@ export function PisoDeTorta({
       className="flex flex-col gap-4 rounded-xl border border-line bg-white p-4"
       disabled={deshabilitado}
     >
-      <legend className="px-1 font-serif text-xl">Piso {numero}</legend>
+      <legend className="px-1 font-serif text-xl">
+        Piso {numero}
+        {posicionDelPiso(numero, totalPisos)}
+      </legend>
+
 
       <div className="grid gap-4 sm:grid-cols-2">
         <CampoSeleccion
-          etiqueta="Forma"
-          required
-          value={piso.forma}
-          error={errores.forma}
-          onChange={(e) => alCambiar({ forma: e.target.value })}
-        >
-          <option value="">Elegí una forma</option>
-          {formas.map((forma) => (
-            <option key={forma.valor} value={forma.valor}>
-              {forma.etiqueta}
-            </option>
-          ))}
-        </CampoSeleccion>
-        {esOtra(piso.forma) && (
-          <CampoTexto
-            etiqueta="¿Qué forma querés?"
-            required
-            value={piso.formaPersonalizada}
-            error={errores.formaPersonalizada}
-            maxLength={60}
-            onChange={(e) => alCambiar({ formaPersonalizada: e.target.value })}
-          />
-        )}
-        <CampoSeleccion
-          etiqueta="Peso estimado"
+          etiqueta={`Peso del piso ${numero}`}
           required
           value={piso.pesoKg}
           error={errores.pesoKg}
@@ -107,7 +102,7 @@ export function PisoDeTorta({
           ))}
         </CampoSeleccion>
         <CampoSeleccion
-          etiqueta="Sabor de la masa"
+          etiqueta={`Sabor del bizcochuelo del piso ${numero}`}
           required
           value={piso.sabor}
           error={errores.sabor}
@@ -131,7 +126,7 @@ export function PisoDeTorta({
           />
         )}
         <CampoSeleccion
-          etiqueta="Relleno"
+          etiqueta={`Relleno del piso ${numero}`}
           required
           value={piso.relleno}
           error={errores.relleno}

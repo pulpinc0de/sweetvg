@@ -65,7 +65,11 @@ const opciones = {
 const horarios = {
   hoy: "2026-11-02",
   fechaMinima: "2026-11-06",
+  fechaMaxima: "2026-11-07",
   anticipacionDias: 4,
+  anticipacionMaximaDias: 30,
+  aclaracion:
+    "Los días tachados no se pueden elegir. Un pedido de torta personalizada se encarga con al menos 4 días y hasta 30 días de anticipación: podés elegir desde el viernes, 6 de noviembre de 2026 hasta el sábado, 7 de noviembre de 2026, en los días en que atendemos.",
   dias: [
     { fecha: "2026-11-06", horas: ["08:00", "08:30"], horasPasadas: [] },
     { fecha: "2026-11-07", horas: ["09:00"], horasPasadas: [] },
@@ -90,6 +94,8 @@ interface Servidor {
   estimar: { status: number; cuerpo: unknown };
   /** Lo que responde `POST /solicitudes`. */
   crear: { status: number; cuerpo: unknown };
+  /** Lo que responde `POST /solicitudes/revisar-armado`. */
+  revisarArmado: { status: number; cuerpo: unknown };
 }
 
 /** Un servidor simulado que responde según la dirección: las pantallas piden varias cosas a la vez. */
@@ -97,6 +103,7 @@ function simularServidor(cambios: Partial<Servidor> = {}) {
   const servidor: Servidor = {
     estimar: { status: 200, cuerpo: estimacion },
     crear: { status: 201, cuerpo: solicitudCreada },
+    revisarArmado: { status: 200, cuerpo: { errores: {} } },
     ...cambios,
   };
   const simulado = vi.fn((direccion: string, opciones?: RequestInit) => {
@@ -107,6 +114,7 @@ function simularServidor(cambios: Partial<Servidor> = {}) {
     else if (direccion.includes("/solicitudes/horarios-retiro"))
       respuesta = { status: 200, cuerpo: horarios };
     else if (direccion.endsWith("/solicitudes/estimar")) respuesta = servidor.estimar;
+    else if (direccion.endsWith("/solicitudes/revisar-armado")) respuesta = servidor.revisarArmado;
     else if (direccion.endsWith("/api/solicitudes") && metodo === "POST")
       respuesta = servidor.crear;
     else respuesta = { status: 404, cuerpo: {} };
@@ -178,6 +186,54 @@ describe("FormularioSolicitud", () => {
     expect(screen.getByRole("button", { name: "Intentar de nuevo" })).toBeInTheDocument();
   });
 
+  it("aclara que cada piso lleva su sabor y relleno, cuál es la base, y la forma se elige una vez por su figura", async () => {
+    simularServidor();
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+    await screen.findByRole("group", { name: "Piso 1" });
+    expect(screen.getByText(/Cada piso lleva su propio sabor de bizcochuelo/)).toBeInTheDocument();
+
+    const formas = screen.getByRole("group", { name: /^Forma de la torta/ });
+    await userEvent.click(within(formas).getByRole("radio", { name: "Redonda" }));
+    expect(within(formas).getByRole("radio", { name: "Redonda" })).toBeChecked();
+
+    await userEvent.click(screen.getByRole("button", { name: "Agregar un piso" }));
+    expect(screen.getByRole("group", { name: "Piso 1 (base)" })).toBeInTheDocument();
+    const arriba = screen.getByRole("group", { name: "Piso 2 (arriba)" });
+    expect(within(arriba).getByLabelText(/^Sabor del bizcochuelo del piso 2/)).toBeInTheDocument();
+    expect(within(arriba).queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("radio", { name: "Redonda" })).toHaveLength(1);
+  });
+
+  it("junto al calendario explica por qué hay días tachados, con el texto del servidor", async () => {
+    simularServidor();
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+
+    expect(await screen.findByRole("group", { name: "Día de retiro" })).toHaveAccessibleDescription(
+      horarios.aclaracion,
+    );
+  });
+
+  it("avisa enseguida, sin enviar, si un piso pesa más que el de abajo", async () => {
+    const simulado = simularServidor({
+      revisarArmado: {
+        status: 200,
+        cuerpo: { errores: { "pisos.1.pesoKg": ["El piso 2 no puede pesar más que el piso 1, que va abajo (1 kg)."] } },
+      },
+    });
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+    await screen.findByRole("group", { name: "Piso 1" });
+    await userEvent.click(screen.getByRole("button", { name: "Agregar un piso" }));
+    await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 1/), "1");
+    await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 2/), "2");
+
+    expect(await screen.findByText("El piso 2 no puede pesar más que el piso 1, que va abajo (1 kg).")).toBeInTheDocument();
+    expect(ultimoPedidoA(simulado, "/solicitudes/revisar-armado").pisos).toEqual([
+      expect.objectContaining({ pesoKg: 1 }),
+      expect.objectContaining({ pesoKg: 2 }),
+    ]);
+    expect(simulado.mock.calls.some(([url, init]) => String(url).endsWith("/api/solicitudes") && init?.method === "POST")).toBe(false);
+  });
+
   it("se pueden agregar pisos hasta el máximo que indica el servidor, y quitarlos", async () => {
     simularServidor();
     renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
@@ -186,7 +242,7 @@ describe("FormularioSolicitud", () => {
 
     for (let i = 0; i < 4; i++) await userEvent.click(agregar);
 
-    expect(screen.getByRole("group", { name: "Piso 5" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Piso 5 (arriba)" })).toBeInTheDocument();
     expect(agregar).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Quitar piso 5" }));
@@ -200,7 +256,7 @@ describe("FormularioSolicitud", () => {
     await screen.findByRole("group", { name: "Piso 1" });
 
     expect(screen.queryByLabelText(/^Tamaño/)).not.toBeInTheDocument();
-    const peso = screen.getByLabelText(/^Peso estimado/);
+    const peso = screen.getByLabelText(/^Peso del piso 1/);
 
     expect(
       within(peso)
@@ -215,9 +271,9 @@ describe("FormularioSolicitud", () => {
     await screen.findByRole("group", { name: "Piso 1" });
     expect(screen.queryByLabelText(/¿Qué forma querés\?/)).not.toBeInTheDocument();
 
-    await userEvent.selectOptions(screen.getByLabelText(/^Forma/), "Otra");
-    await userEvent.selectOptions(screen.getByLabelText(/^Sabor de la masa/), "Otro");
-    await userEvent.selectOptions(screen.getByLabelText(/^Relleno/), "Otro");
+    await userEvent.click(screen.getByRole("radio", { name: "Otra" }));
+    await userEvent.selectOptions(screen.getByLabelText(/^Sabor del bizcochuelo del piso 1/), "Otro");
+    await userEvent.selectOptions(screen.getByLabelText(/^Relleno del piso 1/), "Otro");
 
     expect(screen.getByLabelText(/¿Qué forma querés\?/)).toBeInTheDocument();
     expect(screen.getByLabelText(/¿Qué sabor querés\?/)).toBeInTheDocument();
@@ -232,7 +288,7 @@ describe("FormularioSolicitud", () => {
     renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
     await screen.findByRole("group", { name: "Piso 1" });
 
-    await userEvent.selectOptions(screen.getByLabelText(/^Peso estimado/), "2");
+    await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 1/), "2");
 
     const resumen = await screen.findByRole("region", { name: "Resumen" }, { timeout: 4000 });
     expect(
@@ -331,10 +387,10 @@ describe("FormularioSolicitud", () => {
       await screen.findByRole("group", { name: "Piso 1" });
 
       await userEvent.click(screen.getByRole("radio", { name: /Crema/ }));
-      await userEvent.selectOptions(screen.getByLabelText(/^Forma/), "Redonda");
-      await userEvent.selectOptions(screen.getByLabelText(/^Peso estimado/), "2.5");
-      await userEvent.selectOptions(screen.getByLabelText(/^Sabor de la masa/), "Chocolate");
-      await userEvent.selectOptions(screen.getByLabelText(/^Relleno/), "DulceDeLeche");
+      await userEvent.click(screen.getByRole("radio", { name: "Redonda" }));
+      await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 1/), "2.5");
+      await userEvent.selectOptions(screen.getByLabelText(/^Sabor del bizcochuelo del piso 1/), "Chocolate");
+      await userEvent.selectOptions(screen.getByLabelText(/^Relleno del piso 1/), "DulceDeLeche");
       await userEvent.type(screen.getByLabelText(/Dedicatoria/), "Feliz cumple");
       await completarRetiro();
       await enviarYConfirmar();
@@ -364,10 +420,10 @@ describe("FormularioSolicitud", () => {
       await screen.findByRole("group", { name: "Piso 1" });
 
       await userEvent.click(screen.getByRole("radio", { name: /Crema/ }));
-      await userEvent.selectOptions(screen.getByLabelText(/^Forma/), "Redonda");
-      await userEvent.selectOptions(screen.getByLabelText(/^Peso estimado/), "2.5");
-      await userEvent.selectOptions(screen.getByLabelText(/^Sabor de la masa/), "Chocolate");
-      await userEvent.selectOptions(screen.getByLabelText(/^Relleno/), "DulceDeLeche");
+      await userEvent.click(screen.getByRole("radio", { name: "Redonda" }));
+      await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 1/), "2.5");
+      await userEvent.selectOptions(screen.getByLabelText(/^Sabor del bizcochuelo del piso 1/), "Chocolate");
+      await userEvent.selectOptions(screen.getByLabelText(/^Relleno del piso 1/), "DulceDeLeche");
       await completarRetiro();
       await userEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
 
@@ -380,6 +436,37 @@ describe("FormularioSolicitud", () => {
       await userEvent.click(within(dialogo).getByRole("button", { name: "Volver" }));
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(simulado.mock.calls.some(([url, init]) => String(url).endsWith("/api/solicitudes") && init?.method === "POST")).toBe(false);
+    });
+
+    it("si un piso pesa más que el de abajo, el error del servidor aparece en ese piso y el de forma, en la forma de la torta", async () => {
+      simularServidor({
+        crear: {
+          status: 422,
+          cuerpo: {
+            statusCode: 422,
+            codigo: "REGLA_DE_NEGOCIO",
+            errores: {
+              "pisos.1.pesoKg": ["El piso 2 no puede pesar más que el piso 1, que va abajo (1 kg)."],
+              "pisos.1.forma": ["Todos los pisos de la torta tienen que tener la misma forma."],
+            },
+            erroresGenerales: [],
+          },
+        },
+      });
+      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+      await screen.findByRole("group", { name: "Piso 1" });
+      await userEvent.click(screen.getByRole("button", { name: "Agregar un piso" }));
+      await completarRetiro();
+
+      await enviarYConfirmar();
+
+      const arriba = screen.getByRole("group", { name: "Piso 2 (arriba)" });
+      expect(await within(arriba).findByText(/no puede pesar más que el piso 1/)).toBeInTheDocument();
+      expect(
+        within(screen.getByRole("group", { name: /^Forma de la torta/ })).getByText(
+          "Todos los pisos de la torta tienen que tener la misma forma.",
+        ),
+      ).toBeInTheDocument();
     });
 
     it("los errores del servidor se muestran junto a cada campo, incluso dentro de un piso", async () => {

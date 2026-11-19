@@ -24,6 +24,8 @@ interface Props {
   alElegir: (fecha: string) => void;
   deshabilitado?: boolean;
   error?: string;
+  /** Por qué hay días tachados (por ejemplo, la anticipación que pide el pedido). La escribe el servidor. */
+  aclaracion?: string;
 }
 
 function mesDe(fecha: string): string {
@@ -59,6 +61,7 @@ export function CalendarioDeRetiro({
   alElegir,
   deshabilitado = false,
   error,
+  aclaracion,
 }: Props) {
   const id = useId();
   const conLugar = new Set(dias.filter((dia) => dia.horas.length > 0).map((dia) => dia.fecha));
@@ -77,10 +80,20 @@ export function CalendarioDeRetiro({
   const casilleros = casillerosDelMes(anio, mes);
 
   return (
-    <div role="group" aria-labelledby={`${id}-etiqueta`} className="flex flex-col gap-1.5">
+    <div
+      role="group"
+      aria-labelledby={`${id}-etiqueta`}
+      aria-describedby={aclaracion ? `${id}-aclaracion` : undefined}
+      className="flex flex-col gap-1.5"
+    >
       <span id={`${id}-etiqueta`} className="text-sm font-semibold">
         {etiqueta}
       </span>
+      {aclaracion && (
+        <p id={`${id}-aclaracion`} className="rounded-lg bg-paper px-3 py-2 text-sm font-medium text-ink">
+          {aclaracion}
+        </p>
+      )}
 
       <div
         className={`flex flex-col gap-2 rounded-lg border bg-white p-3 ${error ? "border-error" : "border-line-strong"}`}
@@ -156,7 +169,7 @@ export function CalendarioDeRetiro({
         </p>
       ) : (
         <p className="text-sm text-ink-soft">
-          Los días tachados no están disponibles. El día de hoy está marcado.
+          {aclaracion ? "El día de hoy está marcado." : "Los días tachados no están disponibles. El día de hoy está marcado."}
         </p>
       )}
       {error && (

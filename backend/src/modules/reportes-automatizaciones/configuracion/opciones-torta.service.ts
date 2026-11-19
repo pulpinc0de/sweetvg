@@ -58,6 +58,12 @@ export class OpcionesTortaService {
     return todas.map(aVista);
   }
 
+  /** Una opción por su identificador, o null si no existe. */
+  async buscar(id: string): Promise<OpcionTortaVista | null> {
+    const opcion = await this.opciones.findOneBy({ id });
+    return opcion ? aVista(opcion) : null;
+  }
+
   /** Los nombres activos de un tipo, para los formularios (sin "Otro"). */
   async activas(tipo: TipoOpcionTorta): Promise<string[]> {
     const filas = await this.opciones.find({

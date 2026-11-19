@@ -498,6 +498,8 @@ function agruparUsos(usos: DetalleReceta[]): RecetaQueLoUsa[] {
   const porProducto = new Map<string, RecetaQueLoUsa>();
   for (const uso of usos) {
     const producto = uso.escala.receta.producto;
+    // Las recetas por kilo de sabores y rellenos no son de un producto.
+    if (!producto) continue;
     const receta = porProducto.get(producto.id) ?? {
       producto: {
         id: producto.id,

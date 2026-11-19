@@ -10,6 +10,7 @@ import { DatabaseModule } from './database/database.module';
 import { GestionProductosModule } from './modules/inventario-catalogo/gestion-productos/gestion-productos.module';
 import { HistoricoPreciosModule } from './modules/inventario-catalogo/historico-precios/historico-precios.module';
 import { InsumosModule } from './modules/inventario-catalogo/insumos/insumos.module';
+import { RecetasTortaModule } from './modules/inventario-catalogo/recetas-torta/recetas-torta.module';
 import { ProveedoresModule } from './modules/inventario-catalogo/proveedores/proveedores.module';
 import { CierreCajaModule } from './modules/punto-venta/cierre-caja/cierre-caja.module';
 import { VentasMostradorModule } from './modules/punto-venta/ventas-mostrador/ventas-mostrador.module';
@@ -49,6 +50,7 @@ import { SaludModule } from './salud/salud.module';
     CierreCajaModule,
     ProveedoresModule,
     InsumosModule,
+    RecetasTortaModule,
     HistoricoPreciosModule,
     GestionProductosModule,
     SaludModule,

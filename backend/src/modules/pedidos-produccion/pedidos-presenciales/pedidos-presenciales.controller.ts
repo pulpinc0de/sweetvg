@@ -7,6 +7,10 @@ import { ConsultaHorariosDto } from '../../tienda-online/solicitudes/dto/consult
 import type { HorariosDeSolicitud } from '../../tienda-online/solicitudes/dto/respuesta-solicitud.dto';
 import { ConsultarCapacidadDto } from './dto/consultar-capacidad.dto';
 import { PresupuestoPresencialDto } from './dto/presupuesto-presencial.dto';
+import {
+  RevisarArmadoDto,
+  type RevisionDeArmado,
+} from '../solicitudes-negocio/dto/revisar-armado.dto';
 import { RegistrarPedidoPresencialDto } from './dto/registrar-pedido-presencial.dto';
 import type {
   CapacidadDeLaSemana,
@@ -48,6 +52,13 @@ export class PedidosPresencialesController {
     @Body() datos: PresupuestoPresencialDto,
   ): Promise<PresupuestoPresencial> {
     return this.servicio.presupuesto(datos);
+  }
+
+  /** Avisa mientras se arma la torta si los pisos no se pueden apilar así (sin guardar nada). */
+  @Post('revisar-armado')
+  @HttpCode(200)
+  revisarArmado(@Body() datos: RevisarArmadoDto): RevisionDeArmado {
+    return this.servicio.revisarArmado(datos);
   }
 
   /** Guarda el pedido y el cobro de la seña, juntos. */

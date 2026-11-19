@@ -9,6 +9,7 @@ import {
   porcionesDePeso,
   precioPorUnidad,
   sumarSubtotales,
+  erroresDeArmado,
   validarAnticipacionMaxima,
   validarArmadoDeTorta,
 } from './solicitudes.calculos';
@@ -243,6 +244,26 @@ describe('solicitudes.calculos', () => {
         return (error as ErrorDeCampos).errores;
       }
     };
+
+    it('mientras se arma, avisa lo que ya se puede saber y saltea los pisos sin peso ni forma', () => {
+      expect(
+        erroresDeArmado([
+          { forma: 'Redonda', pesoKg: 2 },
+          { forma: '', pesoKg: null },
+          { forma: 'Redonda', pesoKg: 3 },
+        ]),
+      ).toEqual({});
+      expect(
+        erroresDeArmado([
+          { forma: 'Redonda', pesoKg: 1 },
+          { forma: 'Redonda', pesoKg: 1.5 },
+        ]),
+      ).toEqual({
+        'pisos.1.pesoKg': [
+          'El piso 2 no puede pesar más que el piso 1, que va abajo (1 kg).',
+        ],
+      });
+    });
 
     it('acepta pisos que pesan menos o lo mismo que el de abajo, con la misma forma', () => {
       expect(erroresDe([piso(3), piso(2), piso(2), piso(1)])).toBeNull();

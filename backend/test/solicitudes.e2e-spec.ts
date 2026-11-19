@@ -217,6 +217,21 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
     almacenamiento.caido = false;
   });
 
+  /** Las anticipaciones que tenga configuradas el negocio (la base es la de desarrollo). */
+  const anticipaciones = async (): Promise<{
+    anticipacionMinimaTortaDias: number;
+    anticipacionMinimaMesaDulceDias: number;
+    anticipacionMinimaTortaMesaDulceDias: number;
+    anticipacionMaximaDias: number;
+  }> =>
+    (
+      await dataSource.query(
+        `SELECT "anticipacionMinimaTortaDias", "anticipacionMinimaMesaDulceDias",
+                "anticipacionMinimaTortaMesaDulceDias", "anticipacionMaximaDias"
+         FROM "configuracion_sistema"`,
+      )
+    )[0];
+
   /** Los correos de los Administradores activos, que reciben los avisos del negocio. */
   const administradoresActivos = async (): Promise<string[]> =>
     (
@@ -275,22 +290,31 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
     });
 
     it.each([
-      ['Torta', 4],
-      ['MesaDulce', 15],
-      ['TortaConMesaDulce', 20],
-    ])(
-      'para %s ofrece fechas desde %i días de anticipación y hasta la máxima (30 días)',
-      async (tipo, dias) => {
+      ['Torta', 'anticipacionMinimaTortaDias'],
+      ['MesaDulce', 'anticipacionMinimaMesaDulceDias'],
+      ['TortaConMesaDulce', 'anticipacionMinimaTortaMesaDulceDias'],
+    ] as const)(
+      'para %s ofrece fechas desde su anticipación mínima y hasta la máxima, y explica por qué',
+      async (tipo, columna) => {
+        // Los valores son los que tenga configurados el negocio en esta base.
+        const config = await anticipaciones();
+        const minima = config[columna];
+        const maxima = config.anticipacionMaximaDias;
         const { body } = await primerRetiro(tipo);
         const ultimo = body.dias.at(-1).fecha;
 
-        expect(body.anticipacionDias).toBe(dias);
-        expect(body.anticipacionMaximaDias).toBe(30);
-        expect(body.dias[0].fecha >= sumarDias(fechaLocalISO(), dias)).toBe(
+        expect(body.anticipacionDias).toBe(minima);
+        expect(body.anticipacionMaximaDias).toBe(maxima);
+        expect(body.dias[0].fecha >= sumarDias(fechaLocalISO(), minima)).toBe(
           true,
         );
-        expect(ultimo <= sumarDias(fechaLocalISO(), 30)).toBe(true);
+        expect(ultimo <= sumarDias(fechaLocalISO(), maxima)).toBe(true);
         expect(body.fechaMinima).toBe(body.dias[0].fecha);
+        expect(body.aclaracion).toMatch(
+          new RegExp(
+            `^Los días tachados no se pueden elegir\\. Un pedido de .+ se encarga con al menos ${minima} días? y hasta ${maxima} días de anticipación: podés elegir desde el `,
+          ),
+        );
         expect(body.fechaMaxima).toBe(
           body.dias
             .filter((d: { horas: string[] }) => d.horas.length > 0)
@@ -488,15 +512,18 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
 
   describe('enviar la solicitud', () => {
     it('no acepta una fecha de retiro más allá de la anticipación máxima', async () => {
+      const maxima = (await anticipaciones()).anticipacionMaximaDias;
       const datos = await tortaValida({
-        fecha: sumarDias(fechaLocalISO(), 31),
+        fecha: sumarDias(fechaLocalISO(), maxima + 1),
       });
 
       const { body } = await crear(tokenA, datos).expect(422);
 
       expect(body.errores.fecha).toEqual([
         expect.stringMatching(
-          /^Se puede encargar con hasta 30 días de anticipación: elegí una fecha hasta el /,
+          new RegExp(
+            `^Se puede encargar con hasta ${maxima} días de anticipación: elegí una fecha hasta el `,
+          ),
         ),
       ]);
     });
@@ -516,6 +543,34 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
           'Todos los pisos de la torta tienen que tener la misma forma.',
         ],
       });
+    });
+
+    it('mientras se arma la torta, avisa sin guardar nada si un piso pesa más que el de abajo', async () => {
+      const revisar = (pisos: object[]) =>
+        http()
+          .post('/api/solicitudes/revisar-armado')
+          .set(como(tokenA))
+          .send({ pisos })
+          .expect(200);
+
+      const conProblema = await revisar([
+        { forma: 'Redonda', pesoKg: 1 },
+        { forma: 'Redonda', pesoKg: 2 },
+        { forma: '', pesoKg: null },
+      ]);
+      expect(conProblema.body).toEqual({
+        errores: {
+          'pisos.1.pesoKg': [
+            'El piso 2 no puede pesar más que el piso 1, que va abajo (1 kg).',
+          ],
+        },
+      });
+
+      const bien = await revisar([
+        { forma: 'Redonda', pesoKg: 2 },
+        { forma: 'Redonda', pesoKg: 2 },
+      ]);
+      expect(bien.body).toEqual({ errores: {} });
     });
 
     it('registra una solicitud pendiente, con su número, su plazo de respuesta y el precio estimado', async () => {

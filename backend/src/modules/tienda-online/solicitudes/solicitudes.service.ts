@@ -8,6 +8,7 @@ import {
 } from '../../../common/errores/excepciones';
 import {
   fechaLocalISO,
+  formatearFecha,
   instanteLocal,
   minutosDelDia,
   sumarDias,
@@ -40,6 +41,10 @@ import {
   type DiaDeRetiro,
 } from '../compras/retiro.calculos';
 import type { CrearSolicitudDto } from './dto/crear-solicitud.dto';
+import type {
+  RevisarArmadoDto,
+  RevisionDeArmado,
+} from '../../pedidos-produccion/solicitudes-negocio/dto/revisar-armado.dto';
 import type {
   EstimarSolicitudDto,
   ItemMesaDulceDto,
@@ -77,6 +82,7 @@ import {
   porcionesDePeso,
   PORCIONES_POR_KILO,
   precioPorUnidad,
+  erroresDeArmado,
   sumarSubtotales,
   validarAnticipacionMaxima,
   validarArmadoDeTorta,
@@ -99,6 +105,27 @@ const conOtra = (nombres: string[]) => [
 ];
 
 const MAXIMO_PISOS = 5;
+
+const enDias = (dias: number) => `${dias} ${dias === 1 ? 'día' : 'días'}`;
+
+/**
+ * Por qué hay días tachados en el calendario: la anticipación mínima del tipo de pedido y la
+ * máxima, con las fechas que quedan para elegir.
+ */
+export function aclaracionDeFechas(
+  tipo: TipoPedido,
+  minimaDias: number,
+  maximaDias: number,
+  desde: string | null,
+  hasta: string | null,
+): string {
+  const pedido = `Un pedido de ${ETIQUETAS_TIPO_PEDIDO[tipo].toLocaleLowerCase('es')}`;
+  const plazos = `se encarga con al menos ${enDias(minimaDias)} y hasta ${enDias(maximaDias)} de anticipación`;
+  if (!desde || !hasta) {
+    return `Los días tachados no se pueden elegir. ${pedido} ${plazos}, y en ese período no hay días en que atendamos.`;
+  }
+  return `Los días tachados no se pueden elegir. ${pedido} ${plazos}: podés elegir desde el ${formatearFecha(desde)} hasta el ${formatearFecha(hasta)}, en los días en que atendemos.`;
+}
 const MAXIMO_IMAGENES = 5;
 const TAMANO_MAXIMO_IMAGEN_BYTES = 5 * 1024 * 1024;
 
@@ -221,14 +248,28 @@ export class SolicitudesService {
     const anticipacionDias = this.anticipacionDias(tipo, config);
     const dias = await this.diasDeRetiro(anticipacionDias, config);
     const conHorario = dias.filter((d) => d.horas.length > 0);
+    const fechaMinima = conHorario[0]?.fecha ?? null;
+    const fechaMaxima = conHorario.at(-1)?.fecha ?? null;
     return {
       hoy: fechaLocalISO(),
-      fechaMinima: conHorario[0]?.fecha ?? null,
-      fechaMaxima: conHorario.at(-1)?.fecha ?? null,
+      fechaMinima,
+      fechaMaxima,
       anticipacionDias,
       anticipacionMaximaDias: config.anticipacionMaximaDias,
+      aclaracion: aclaracionDeFechas(
+        tipo,
+        anticipacionDias,
+        config.anticipacionMaximaDias,
+        fechaMinima,
+        fechaMaxima,
+      ),
       dias,
     };
+  }
+
+  /** Lo que no se puede armar así, para avisarlo mientras el cliente elige los pisos. */
+  revisarArmado(datos: RevisarArmadoDto): RevisionDeArmado {
+    return { errores: erroresDeArmado(datos.pisos) };
   }
 
   /** El precio estimado, sin guardar nada: es lo que va viendo el cliente mientras arma la solicitud. */

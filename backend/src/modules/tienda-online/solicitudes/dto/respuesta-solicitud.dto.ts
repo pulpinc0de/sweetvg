@@ -52,6 +52,8 @@ export interface HorariosDeSolicitud {
   fechaMaxima: string | null;
   anticipacionDias: number;
   anticipacionMaximaDias: number;
+  /** Por qué hay días que no se pueden elegir (anticipación mínima y máxima), para mostrar junto al calendario. */
+  aclaracion: string;
   dias: DiaDeRetiro[];
 }
 

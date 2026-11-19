@@ -1,5 +1,5 @@
 import { type Browser, type Page, expect, test } from "@playwright/test";
-import { avisos, campo } from "./ayudas";
+import { avisos, campo, confirmar } from "./ayudas";
 import { borrarDatosDePrueba, CLAVE, correo, crearCuenta } from "./datos";
 
 test.beforeEach(borrarDatosDePrueba);
@@ -88,7 +88,9 @@ test.describe("acceso al panel", () => {
     await expect(page).toHaveURL(/\/panel$/);
 
     await page.getByRole("button", { name: "Cerrar sesión" }).click();
-    await expect(page).toHaveURL(/\/panel\/ingresar$/);
+    await confirmar(page, "Cerrar sesión");
+    // Al cerrar sesión siempre se vuelve al inicio de la tienda.
+    await expect(page).toHaveURL("/");
     await page.goto("/panel");
     await expect(page).toHaveURL(/\/panel\/ingresar$/);
   });
@@ -108,6 +110,8 @@ test.describe("gestión de usuarios", () => {
     await campo(page, /^Correo electrónico/).fill(correo("nueva"));
     await campo(page, /^Contraseña provisoria/).fill("Provisoria2026");
     await page.getByRole("button", { name: "Guardar cuenta" }).click();
+    await expect(page.getByRole("dialog")).toContainText(correo("nueva"));
+    await confirmar(page, "Sí, crear cuenta");
 
     await expect(page.getByRole("heading", { name: "Nueva Persona" })).toBeVisible();
     await expect(page.getByText(/La cuenta se creó/)).toBeVisible();
@@ -128,6 +132,7 @@ test.describe("gestión de usuarios", () => {
     await page.getByRole("button", { name: "Editar datos" }).click();
     await campo(page, /^Apellido/).fill("Modificada");
     await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await confirmar(page, "Sí, guardar cambios");
     await expect(page.getByText("Los cambios se guardaron.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Nueva Modificada" })).toBeVisible();
 
@@ -180,6 +185,7 @@ test.describe("gestión de usuarios", () => {
     await campo(page, /^Correo electrónico/).fill(email);
     await campo(page, /^Contraseña provisoria/).fill("Provisoria2026");
     await page.getByRole("button", { name: "Guardar cuenta" }).click();
+    await confirmar(page, "Sí, crear cuenta");
 
     await expect(page.getByText("El correo electrónico ya pertenece a otro usuario del sistema.")).toBeVisible();
     await expect(campo(page, /^Correo electrónico/)).toHaveAttribute("aria-invalid", "true");
@@ -196,6 +202,7 @@ test.describe("gestión de usuarios", () => {
     await campo(page, /^Correo electrónico/).fill(correo("otra"));
     await campo(page, /^Contraseña provisoria/).fill("corta");
     await page.getByRole("button", { name: "Guardar cuenta" }).click();
+    await confirmar(page, "Sí, crear cuenta");
 
     await expect(campo(page, /^Contraseña provisoria/)).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByText(/La contraseña debe tener al menos 8 caracteres/)).toBeVisible();

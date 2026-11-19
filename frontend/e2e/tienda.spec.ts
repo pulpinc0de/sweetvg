@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { avisos, campo } from "./ayudas";
+import { avisos, campo, confirmar } from "./ayudas";
 import { borrarDatosDePrueba, CLAVE, correo, crearCuenta } from "./datos";
 
 test.beforeEach(borrarDatosDePrueba);
@@ -33,8 +33,13 @@ test.describe("tienda online", () => {
     expect(sesion?.httpOnly).toBe(true);
     expect(await page.evaluate(() => document.cookie)).not.toContain("sweetvg_sesion");
 
+    // El cierre de sesión está en "Mi perfil", y pide confirmación.
+    await page.getByRole("link", { name: "Mi perfil" }).click();
     await page.getByRole("button", { name: "Cerrar sesión" }).click();
-    await expect(page).toHaveURL(/\/ingresar$/);
+    await confirmar(page, "Cerrar sesión");
+    await expect(page).toHaveURL("/");
+    await expect(page.getByText("Hola, Laura").filter({ visible: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Ingresar" }).first()).toBeVisible();
     await page.goto("/cuenta/cambiar-contrasena");
     await expect(page).toHaveURL(/\/ingresar\?siguiente=/);
   });
@@ -89,7 +94,8 @@ test.describe("tienda online", () => {
     await campo(page, /^Correo electrónico/).fill(email);
     await campo(page, /^Contraseña/).fill(CLAVE);
     await page.getByRole("button", { name: "Ingresar", exact: true }).click();
-    await page.getByRole("link", { name: "Cambiar contraseña" }).click();
+    await page.getByRole("link", { name: "Mi perfil" }).click();
+    await page.getByRole("link", { name: /^Cambiar contraseña/ }).click();
 
     await campo(page, /^Contraseña actual/).fill("Incorrecta1");
     await campo(page, /^Contraseña nueva/).fill("Nueva2026");

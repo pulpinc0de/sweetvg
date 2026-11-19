@@ -525,6 +525,7 @@ describe('Punto de venta (e2e)', () => {
       canalOrigen: 'Online',
       fechaHoraRetiro: '2030-03-04T15:00:00.000Z',
       retirable: true,
+      fechaHoraRetiroEfectivo: null,
       anulable: false,
     });
     expect(detalle.body.motivoNoAnulable).toMatch(/tienda online/);
@@ -534,6 +535,7 @@ describe('Punto de venta (e2e)', () => {
       .set(como(tokenEmpleado))
       .expect(200);
     expect(retiro.body).toMatchObject({ estado: 'Retirada', retirable: false });
+    expect(retiro.body.fechaHoraRetiroEfectivo).not.toBeNull();
     const otraVez = await http()
       .post(`/api/punto-venta/ventas/${pagada}/retirar`)
       .set(como(tokenAdmin))

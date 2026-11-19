@@ -70,9 +70,16 @@ export class Venta {
   @Column({ type: 'varchar', length: 30 })
   estado!: EstadoVenta;
 
-  /** Cuándo pasa el cliente a retirar la compra online. */
+  /** Cuándo pasa el cliente a retirar la compra online (lo que eligió al comprar). */
   @Column({ type: 'timestamptz', nullable: true })
   fechaHoraRetiro!: Date | null;
+
+  /**
+   * Cuándo la retiró de verdad: lo completa el sistema al marcarla como retirada. Null mientras no
+   * se retiró, en las ventas del mostrador y en las retiradas antes de que existiera este dato.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  fechaHoraRetiroEfectivo!: Date | null;
 
   /** Descuento sobre el total de una venta del mostrador. `montoTotal` ya lo tiene descontado. */
   @Column({

@@ -916,6 +916,11 @@ describe('Compra online (e2e)', () => {
         retirable: false,
         anulable: false,
       });
+      // Queda cuándo la retiró de verdad, distinto de la hora que había elegido.
+      const retiradaEl = new Date(
+        retiro.body.fechaHoraRetiroEfectivo,
+      ).getTime();
+      expect(Math.abs(Date.now() - retiradaEl)).toBeLessThan(60_000);
 
       const { body } = await historial().expect(200);
       expect(body).toHaveLength(1);
@@ -926,10 +931,14 @@ describe('Compra online (e2e)', () => {
         montoTotal: 6000,
       });
       // El detalle es el mismo comprobante de siempre.
+      expect(body[0].fechaHoraRetiroEfectivo).toBe(
+        retiro.body.fechaHoraRetiroEfectivo,
+      );
       const detalle = await verCompra(ventaId).expect(200);
       expect(detalle.body).toMatchObject({
         estado: 'Retirada',
         pago: { estado: 'Completado' },
+        fechaHoraRetiroEfectivo: retiro.body.fechaHoraRetiroEfectivo,
       });
     });
 
@@ -940,11 +949,11 @@ describe('Compra online (e2e)', () => {
       await retirar(segunda).expect(200);
       // La primera se compró antes pero se retiró después.
       await dataSource.query(
-        `UPDATE "venta" SET "fechaHora" = $2, "fechaHoraRetiro" = $3 WHERE "id" = $1`,
+        `UPDATE "venta" SET "fechaHora" = $2, "fechaHoraRetiro" = $3, "fechaHoraRetiroEfectivo" = $3 WHERE "id" = $1`,
         [primera, '2026-01-05T12:00:00Z', '2026-02-20T15:00:00Z'],
       );
       await dataSource.query(
-        `UPDATE "venta" SET "fechaHora" = $2, "fechaHoraRetiro" = $3 WHERE "id" = $1`,
+        `UPDATE "venta" SET "fechaHora" = $2, "fechaHoraRetiro" = $3, "fechaHoraRetiroEfectivo" = $3 WHERE "id" = $1`,
         [segunda, '2026-01-10T12:00:00Z', '2026-01-12T15:00:00Z'],
       );
       const ids = (filas: { id: string }[]) => filas.map((f) => f.id);

@@ -102,9 +102,15 @@ function Comprobante({ compra }: { compra: Compra }) {
 
       <dl className="grid gap-4 rounded-xl border border-line bg-paper p-5 sm:grid-cols-2">
         <div>
-          <dt className="text-sm text-ink-soft">Retiro en el local</dt>
+          <dt className="text-sm text-ink-soft">{retirada ? "Retiro elegido" : "Retiro en el local"}</dt>
           <dd className="text-lg font-semibold">{formatearMomento(compra.fechaHoraRetiro)} hs</dd>
         </div>
+        {compra.fechaHoraRetiroEfectivo && (
+          <div>
+            <dt className="text-sm text-ink-soft">Retirada el</dt>
+            <dd className="text-lg font-semibold">{formatearMomento(compra.fechaHoraRetiroEfectivo)} hs</dd>
+          </div>
+        )}
         <div>
           <dt className="text-sm text-ink-soft">Medio de pago</dt>
           <dd className="text-lg font-semibold">{compra.pago?.medio ?? "—"}</dd>

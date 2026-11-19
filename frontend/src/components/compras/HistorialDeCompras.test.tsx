@@ -9,6 +9,7 @@ const compra = (cambios = {}) => ({
   numeroVenta: 12,
   fechaHora: "2026-11-02T13:00:00.000Z",
   fechaHoraRetiro: "2026-11-04T15:00:00.000Z",
+  fechaHoraRetiroEfectivo: null,
   tipo: "Compra estándar",
   resumen: "2 × Chocotorta (Porción)",
   montoTotal: 6000,
@@ -54,6 +55,14 @@ describe("HistorialDeCompras", () => {
 
     await vi.waitFor(() => expect(simulado).toHaveBeenCalledTimes(3));
     expect(String(simulado.mock.calls[2][0])).toMatch(/compras\/historial\?orden=retiro&sentido=antiguo$/);
+  });
+
+  it("si se sabe cuándo la retiró, lo muestra en lugar del retiro elegido", async () => {
+    simularRespuestas({ status: 200, cuerpo: [compra({ fechaHoraRetiroEfectivo: "2026-11-04T16:32:00.000Z" })] });
+    renderConProveedores(<HistorialDeCompras />);
+
+    expect(await screen.findByText(/Retirada el 04\/11\/2026 13:32 hs/)).toBeInTheDocument();
+    expect(screen.queryByText(/Retiro: /)).not.toBeInTheDocument();
   });
 
   it("sin compras retiradas, lo explica", async () => {

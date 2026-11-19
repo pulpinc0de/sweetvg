@@ -76,6 +76,8 @@ export interface ComprobanteDeVenta {
   canalOrigen: CanalVenta;
   /** El día y la hora que eligió el cliente para retirar una compra online; null en el mostrador. */
   fechaHoraRetiro: string | null;
+  /** Cuándo la retiró de verdad (momento `ISO`); null si todavía no o si se retiró antes de guardarse este dato. */
+  fechaHoraRetiroEfectivo: string | null;
   /** Una compra online pagada que todavía no se retiró. */
   retirable: boolean;
   /** Null es "Consumidor final". */

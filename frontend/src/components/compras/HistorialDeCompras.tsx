@@ -56,7 +56,11 @@ function ListaDeCompras({ orden }: { orden: OrdenDeLista }) {
             <span className="flex flex-col gap-0.5">
               <span className="text-sm text-ink-soft">
                 {compra.tipo} · N° {compra.numeroVenta} · Comprada el {formatearMomento(compra.fechaHora)} hs
-                {compra.fechaHoraRetiro && <> · Retiro: {formatearMomento(compra.fechaHoraRetiro)} hs</>}
+                {compra.fechaHoraRetiroEfectivo ? (
+                  <> · Retirada el {formatearMomento(compra.fechaHoraRetiroEfectivo)} hs</>
+                ) : (
+                  compra.fechaHoraRetiro && <> · Retiro: {formatearMomento(compra.fechaHoraRetiro)} hs</>
+                )}
               </span>
               <span className="font-semibold">{compra.resumen}</span>
             </span>

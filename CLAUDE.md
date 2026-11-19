@@ -267,7 +267,7 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - **ItemSolicitud:** cantidad, precioUnitarioVigente
 
 **Ventas y pagos**
-- **Venta:** numeroVenta, fechaHora, montoTotal, canalOrigen, estado, fechaHoraRetiro, porcentajeDescuento, operadorDescuento, motivoDescuento
+- **Venta:** numeroVenta, fechaHora, montoTotal, canalOrigen, estado, fechaHoraRetiro, fechaHoraRetiroEfectivo, porcentajeDescuento, operadorDescuento, motivoDescuento
 - **DetalleVenta:** cantidad, precioUnitario
 - **Pago:** monto, fechaHora, tipo, estado, comprobante, idOperacionExterno, montoRecibido
 - **MedioPago:** nombre, descripcion
@@ -517,7 +517,7 @@ No implementes nada de esto sin preguntarme primero:
 - **Anular una solicitud pendiente:** el cliente todavía no puede retirar una solicitud que el negocio no respondió. (Un pedido "Pendiente de Seña" sí lo puede cancelar sin cargo.)
 - **Baja de los correos de la campaña:** falta definir cómo un cliente deja de recibir los correos de reactivación.
 
-Resuelta el 19/11/2026: **retiro de compras online**, que el Empleado o el Administrador marcan como retirada desde el detalle de la venta, en el panel (Ventas muestra también las compras online pagadas). Los pedidos y compras del cliente y Buscar Pedido se ordenan por fecha de compra o de retiro, lo más reciente primero.
+Resuelta el 19/11/2026: **retiro de compras online**, que el Empleado o el Administrador marcan como retirada desde el detalle de la venta, en el panel (Ventas muestra también las compras online pagadas); el sistema guarda cuándo se retiró (`fechaHoraRetiroEfectivo`). Al retirar, el cliente muestra el correo de la compra o dice su número. Los pedidos y compras del cliente y Buscar Pedido se ordenan por fecha de compra o de retiro, lo más reciente primero.
 
 Resueltas el 12, 13 y 14/11/2026 (detalle en `documentacion-sistema/cambios-documentacion.md`): alta, modificación y baja de insumos; opciones de torta (sabores y rellenos administrables, sin precio); respuesta de cotización (no se registra); estimación de costo en pedidos presenciales (igual que la online); descuento por código de la campaña (no hay código); duplicados de clientes (teléfono obligatorio y único, aviso de homónimos); plazos de cancelación configurables.
 

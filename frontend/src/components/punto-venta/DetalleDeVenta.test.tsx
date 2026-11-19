@@ -21,6 +21,7 @@ const VENTA = {
   autorizoDescuento: "Vanesa Gamón",
   canalOrigen: "Presencial",
   fechaHoraRetiro: null,
+  fechaHoraRetiroEfectivo: null,
   retirable: false,
   total: 8910,
   pago: { medio: "Transferencia", montoRecibido: null, vuelto: 0, comprobante: "OP-1" },
@@ -52,7 +53,10 @@ describe("DetalleDeVenta", () => {
   it("una compra online por retirar se marca como retirada después de confirmar, y no se puede anular", async () => {
     const simulado = simularRespuestas(
       { status: 200, cuerpo: COMPRA_ONLINE },
-      { status: 200, cuerpo: { ...COMPRA_ONLINE, estado: "Retirada", retirable: false } },
+      {
+        status: 200,
+        cuerpo: { ...COMPRA_ONLINE, estado: "Retirada", retirable: false, fechaHoraRetiroEfectivo: "2026-11-20T13:45:00.000Z" },
+      },
     );
     renderConProveedores(<DetalleDeVenta id="v2" />);
 
@@ -68,6 +72,8 @@ describe("DetalleDeVenta", () => {
 
     expect(await screen.findByText(/La compra quedó como retirada/)).toBeInTheDocument();
     expect(screen.getByText("Retirada")).toBeInTheDocument();
+    expect(screen.getByText("Retirada el")).toBeInTheDocument();
+    expect(screen.getByText("20/11/2026 10:45 hs")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Marcar como retirada" })).not.toBeInTheDocument();
     expect(String(simulado.mock.calls[1][0])).toMatch(/punto-venta\/ventas\/v2\/retirar$/);
   });

@@ -526,6 +526,7 @@ function armarComprobante(venta: Venta): ComprobanteDeVenta {
     estado: venta.estado,
     canalOrigen: venta.canalOrigen,
     fechaHoraRetiro: online ? venta.fechaHoraRetiro : null,
+    fechaHoraRetiroEfectivo: venta.fechaHoraRetiroEfectivo,
     retirable: online && venta.estado === EstadoVenta.PagadoPendienteDeRetiro,
     cliente: venta.cliente
       ? { id: venta.cliente.id, nombre: nombreDe(venta.cliente.persona) }

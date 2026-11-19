@@ -240,6 +240,7 @@ export class VentasService {
       );
     }
     venta.estado = EstadoVenta.Retirada;
+    venta.fechaHoraRetiroEfectivo = new Date();
     return this.ventas.save(venta);
   }
 

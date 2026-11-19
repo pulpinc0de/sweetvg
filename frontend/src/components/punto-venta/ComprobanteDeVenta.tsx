@@ -30,6 +30,12 @@ export function ComprobanteDeVenta({ venta }: { venta: Comprobante }) {
             <dd>{formatearMomento(venta.fechaHoraRetiro)} hs</dd>
           </>
         )}
+        {venta.fechaHoraRetiroEfectivo && (
+          <>
+            <dt className="text-ink-soft">Retirada el</dt>
+            <dd>{formatearMomento(venta.fechaHoraRetiroEfectivo)} hs</dd>
+          </>
+        )}
         {venta.atendidoPor && (
           <>
             <dt className="text-ink-soft">Atendió</dt>

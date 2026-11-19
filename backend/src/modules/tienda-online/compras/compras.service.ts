@@ -127,14 +127,18 @@ export class ComprasService {
   ): Promise<CompraDelHistorial[]> {
     const cliente = await this.carrito.clienteActivo(usuarioId);
     const compras = await this.ventas.historialDelCliente(cliente.id);
+    // Por retiro cuenta cuándo la retiró de verdad; si ese dato no está, la hora que había elegido.
     const fechaDe = (venta: (typeof compras)[number]) =>
-      orden === OrdenPorFecha.Retiro ? venta.fechaHoraRetiro : venta.fechaHora;
+      orden === OrdenPorFecha.Retiro
+        ? (venta.fechaHoraRetiroEfectivo ?? venta.fechaHoraRetiro)
+        : venta.fechaHora;
     compras.sort((a, b) => compararFechas(fechaDe(a), fechaDe(b), sentido));
     return compras.map((venta) => ({
       id: venta.id,
       numeroVenta: venta.numeroVenta,
       fechaHora: venta.fechaHora,
       fechaHoraRetiro: venta.fechaHoraRetiro,
+      fechaHoraRetiroEfectivo: venta.fechaHoraRetiroEfectivo,
       tipo: 'Compra estándar',
       resumen: venta.detalles
         .map(
@@ -235,6 +239,7 @@ export class ComprasService {
       montoTotal: venta.montoTotal,
       fechaHora: venta.fechaHora,
       fechaHoraRetiro: venta.fechaHoraRetiro,
+      fechaHoraRetiroEfectivo: venta.fechaHoraRetiroEfectivo,
       items: venta.detalles.map((d) => ({
         nombre: d.producto.nombre,
         presentacion: d.modalidad.nombre,

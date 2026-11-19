@@ -23,6 +23,8 @@ export interface PedidoEncontrado {
   tipoPedidoEtiqueta: string;
   canal: string;
   canalEtiqueta: string;
+  /** Cuándo se tomó el pedido (momento `ISO`). */
+  fechaPedido: string;
   /** Momento `ISO`. */
   fechaRetiro: string;
   estado: EstadoPedido;
@@ -55,6 +57,8 @@ export interface FiltrosDeFecha {
 export interface FiltrosDeBusqueda extends FiltrosDeFecha {
   busqueda: string;
   estado: "" | EstadoPedido;
+  /** Lo más reciente primero, por fecha de retiro o de compra. */
+  orden: "retiro" | "compra";
   pagina: number;
 }
 

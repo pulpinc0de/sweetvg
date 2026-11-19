@@ -58,8 +58,10 @@ export interface Compra {
 export interface CompraDelHistorial {
   id: string;
   numeroVenta: number;
-  /** Momento `ISO`. */
+  /** Cuándo se compró (momento `ISO`). */
   fechaHora: string;
+  /** El día y la hora de retiro que eligió el cliente (momento `ISO`). */
+  fechaHoraRetiro: string | null;
   tipo: string;
   /** Qué se compró, en una línea. */
   resumen: string;

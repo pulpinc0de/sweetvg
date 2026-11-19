@@ -203,6 +203,8 @@ export interface PedidoPropio {
   id: string;
   numero: number;
   tipoEtiqueta: string;
+  /** Cuándo se hizo la solicitud, el pedido o la compra (momento `ISO`). */
+  fechaCompra: string;
   /** Momento `ISO`. */
   fechaRetiro: string | null;
   /** Null mientras el monto no está definido. */

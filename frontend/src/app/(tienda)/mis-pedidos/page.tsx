@@ -12,7 +12,7 @@ export default function PaginaMisPedidos() {
           Mis pedidos
         </h1>
         <p className="text-ink-soft">
-          Tus solicitudes y compras en curso, ordenadas por fecha de retiro. Lo que ya retiraste
+          Tus solicitudes y compras en curso. Podés ordenarlas por fecha de compra o de retiro. Lo que ya retiraste
           está en tu{" "}
           <Link href="/cuenta/historial" className="font-semibold text-terracotta-text underline">
             historial de compras

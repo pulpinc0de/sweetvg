@@ -8,6 +8,7 @@ const compra = (cambios = {}) => ({
   id: "v1",
   numeroVenta: 12,
   fechaHora: "2026-11-02T13:00:00.000Z",
+  fechaHoraRetiro: "2026-11-04T15:00:00.000Z",
   tipo: "Compra estándar",
   resumen: "2 × Chocotorta (Porción)",
   montoTotal: 6000,
@@ -29,11 +30,28 @@ describe("HistorialDeCompras", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("Buscando tus compras");
     expect(await screen.findByText("2 × Chocotorta (Porción)")).toBeInTheDocument();
-    expect(screen.getByText(/N° 12 · 02\/11\/2026 10:00/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/N° 12 · Comprada el 02\/11\/2026 10:00 hs · Retiro: 04\/11\/2026 12:00 hs/),
+    ).toBeInTheDocument();
     expect(screen.getByText(/6\.000/)).toBeInTheDocument();
     expect(screen.getByText(/24\.000/)).toBeInTheDocument();
     // Cada compra lleva a su comprobante.
     expect(screen.getAllByRole("link")[0]).toHaveAttribute("href", "/compra/v1");
+  });
+
+  it("pide al servidor el orden elegido: por fecha de compra o por fecha de retiro", async () => {
+    const simulado = simularRespuestas(
+      { status: 200, cuerpo: [compra()] },
+      { status: 200, cuerpo: [compra()] },
+    );
+    renderConProveedores(<HistorialDeCompras />);
+    await screen.findByText("2 × Chocotorta (Porción)");
+    expect(String(simulado.mock.calls[0][0])).toMatch(/compras\/historial\?orden=compra$/);
+
+    await userEvent.selectOptions(screen.getByLabelText("Ordenar por"), "retiro");
+
+    await vi.waitFor(() => expect(simulado).toHaveBeenCalledTimes(2));
+    expect(String(simulado.mock.calls[1][0])).toMatch(/compras\/historial\?orden=retiro$/);
   });
 
   it("sin compras retiradas, lo explica", async () => {

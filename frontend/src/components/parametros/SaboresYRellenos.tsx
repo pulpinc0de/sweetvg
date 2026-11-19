@@ -35,9 +35,9 @@ export function SaboresYRellenos() {
         </h2>
         <p className="text-ink-soft">
           Lo que se ofrece al pedir una torta personalizada, en la tienda y en el local. No cambian el precio.
-          Una opción desactivada deja de ofrecerse, pero los pedidos que ya la tienen la conservan. Además de
-          estas, siempre se puede elegir &quot;Otro&quot; y escribirlo. Cada una lleva su receta por kilo: qué
-          insumos lleva 1 kg de torta.
+          Una opción desactivada deja de ofrecerse, pero los pedidos que ya la tienen la conservan. Cada una
+          lleva su receta por kilo (qué insumos lleva 1 kg de torta): <strong>sin receta no se ofrece</strong>,
+          porque el sistema no sabría qué insumos reservar.
         </p>
       </header>
       {consulta.isPending ? (

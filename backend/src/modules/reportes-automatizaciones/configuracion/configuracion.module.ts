@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { RecetasModule } from '../../inventario-catalogo/recetas/recetas.module';
 import { ConfiguracionController } from './configuracion.controller';
 import { ConfiguracionService } from './configuracion.service';
 import { OpcionesTortaController } from './opciones-torta.controller';
@@ -17,6 +18,8 @@ import { PeriodoNoLaborable } from './entities/periodo-no-laborable.entity';
       PeriodoNoLaborable,
       OpcionTorta,
     ]),
+    // Para ofrecer solo los sabores y rellenos con receta. Recetas no depende de ningún módulo.
+    RecetasModule,
   ],
   controllers: [ConfiguracionController, OpcionesTortaController],
   providers: [ConfiguracionService, OpcionesTortaService],

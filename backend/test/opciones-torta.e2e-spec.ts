@@ -126,13 +126,34 @@ describe('Sabores y rellenos de la torta (e2e)', () => {
     );
   });
 
-  it('agrega un sabor nuevo y se ofrece en los formularios, con "Otro" al final', async () => {
+  it('un sabor nuevo se ofrece en los formularios recién cuando tiene receta por kilo, y sin "Otro"', async () => {
     const { body } = await crear({ tipo: 'Sabor', nombre: NOMBRE }).expect(201);
     id = body.id;
     expect(body).toMatchObject({ tipo: 'Sabor', nombre: NOMBRE, activo: true });
+    expect(await ofrecidos()).not.toContain(NOMBRE);
+
+    const receta = await http()
+      .get(`/api/recetas-torta/${id}`)
+      .set(como(tokenAdmin))
+      .expect(200);
+    const insumo = receta.body.insumosDisponibles[0];
+    await http()
+      .put(`/api/recetas-torta/${id}`)
+      .set(como(tokenAdmin))
+      .send({
+        insumos: [
+          {
+            insumoId: insumo.id,
+            cantidad: 1,
+            unidadMedidaId: insumo.unidad.id,
+          },
+        ],
+      })
+      .expect(200);
+
     const sabores = await ofrecidos();
     expect(sabores).toContain(NOMBRE);
-    expect(sabores[sabores.length - 1]).toBe('Otro');
+    expect(sabores).not.toContain('Otro');
   });
 
   it('no repite nombres (sin importar mayúsculas, tildes ni espacios) ni acepta "Otro"', async () => {

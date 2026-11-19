@@ -150,6 +150,27 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
   const estimar = (datos: Record<string, unknown>) =>
     http().post('/api/solicitudes/estimar').set(como(tokenA)).send(datos);
 
+  type Tarifa = Record<
+    | 'montoFijoCubiertaCrema'
+    | 'montoFijoCubiertaPastaAzucar'
+    | 'horasManoObraPorKiloCrema'
+    | 'horasManoObraPorKiloPastaAzucar'
+    | 'costoManoObraHora',
+    number | string
+  >;
+  let tarifaAnterior: Tarifa;
+  const fijarTarifa = (t: Tarifa) =>
+    dataSource.query(
+      `UPDATE "configuracion_sistema" SET "montoFijoCubiertaCrema" = $1, "montoFijoCubiertaPastaAzucar" = $2, "horasManoObraPorKiloCrema" = $3, "horasManoObraPorKiloPastaAzucar" = $4, "costoManoObraHora" = $5`,
+      [
+        t.montoFijoCubiertaCrema,
+        t.montoFijoCubiertaPastaAzucar,
+        t.horasManoObraPorKiloCrema,
+        t.horasManoObraPorKiloPastaAzucar,
+        t.costoManoObraHora,
+      ],
+    );
+
   const precioKilo = (cubierta: string) =>
     opciones.cubiertas.find((c) => c.valor === cubierta)!.precioPorKilo;
 
@@ -191,6 +212,18 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
     // Datos iniciales y de ejemplo que la solicitud necesita (no pisan lo existente).
     await configuracionSeed.ejecutar(dataSource);
     await catalogoSeed.ejecutar(dataSource);
+    // La tarifa de las cubiertas la carga el Administrador: se ponen en 0 los agregados (el precio
+    // es peso × kilo) y se devuelven sus valores al terminar.
+    [tarifaAnterior] = await dataSource.query(
+      `SELECT "montoFijoCubiertaCrema", "montoFijoCubiertaPastaAzucar", "horasManoObraPorKiloCrema", "horasManoObraPorKiloPastaAzucar", "costoManoObraHora" FROM "configuracion_sistema"`,
+    );
+    await fijarTarifa({
+      montoFijoCubiertaCrema: 0,
+      montoFijoCubiertaPastaAzucar: 0,
+      horasManoObraPorKiloCrema: 0,
+      horasManoObraPorKiloPastaAzucar: 0,
+      costoManoObraHora: tarifaAnterior.costoManoObraHora,
+    });
 
     await limpiarTodo();
     const a = await crearCliente(CORREO_A, 'Ana');
@@ -207,6 +240,7 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
 
   afterAll(async () => {
     await limpiarTodo();
+    await fijarTarifa(tarifaAnterior);
     await app.close();
   });
 
@@ -352,6 +386,39 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       expect(body.subtotalMesaDulce).toBeNull();
       expect(body.totalEstimado).toBe(body.precioBaseTorta);
       expect(body.senaEstimada).toBe(body.totalEstimado / 2);
+    });
+
+    it('suma el monto fijo y la mano de obra de la cubierta que configuró el negocio', async () => {
+      await fijarTarifa({
+        ...tarifaAnterior,
+        montoFijoCubiertaPastaAzucar: 10000,
+        horasManoObraPorKiloPastaAzucar: 1,
+        costoManoObraHora: 4000,
+      });
+      try {
+        const { body } = await estimar({
+          tipoPedido: 'Torta',
+          cubierta: 'PastaDeAzucar',
+          pisos: [piso({ pesoKg: 2 }), piso({ pesoKg: 1.5 })],
+        }).expect(200);
+
+        const base = 3.5 * precioKilo('PastaDeAzucar');
+        expect(body.agregadosTorta).toEqual({
+          montoFijoCubierta: 10000,
+          horasManoObra: 3.5,
+          manoObra: 14000,
+        });
+        expect(body.totalTorta).toBe(base + 10000 + 14000);
+        expect(body.totalEstimado).toBe(body.totalTorta);
+      } finally {
+        await fijarTarifa({
+          montoFijoCubiertaCrema: 0,
+          montoFijoCubiertaPastaAzucar: 0,
+          horasManoObraPorKiloCrema: 0,
+          horasManoObraPorKiloPastaAzucar: 0,
+          costoManoObraHora: tarifaAnterior.costoManoObraHora,
+        });
+      }
     });
 
     it('en una mesa dulce, media docena sale la mitad que la docena', async () => {

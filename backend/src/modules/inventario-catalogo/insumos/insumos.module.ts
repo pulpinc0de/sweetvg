@@ -18,6 +18,9 @@ import { InsumosService } from './insumos.service';
 import { LotesService } from './lotes.service';
 import { MovimientosInsumoService } from './movimientos-insumo.service';
 import { VencimientosService } from './vencimientos.service';
+import { ReservaInsumo } from './entities/reserva-insumo.entity';
+import { ReservasInsumoService } from './reservas-insumo.service';
+import { AvisosDeLoteNuevo } from './avisos-lote-nuevo';
 
 /** Ver en `ProveedoresModule` por qué los dos módulos se importan con `forwardRef`. */
 @Module({
@@ -27,6 +30,7 @@ import { VencimientosService } from './vencimientos.service';
       UnidadMedida,
       LoteInsumo,
       MovimientoInsumo,
+      ReservaInsumo,
     ]),
     ConfiguracionModule,
     PreciosModule,
@@ -44,8 +48,12 @@ import { VencimientosService } from './vencimientos.service';
     AvisosDePrecioInsumo,
     AvisosDeStockBajo,
     ConsumoInsumosService,
+    ReservasInsumoService,
+    AvisosDeLoteNuevo,
   ],
   exports: [
+    ReservasInsumoService,
+    AvisosDeLoteNuevo,
     ConsumoInsumosService,
     InsumosService,
     LotesService,

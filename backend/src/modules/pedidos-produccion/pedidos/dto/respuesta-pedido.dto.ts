@@ -1,3 +1,5 @@
+import type { EstadoDeInsumos } from '../insumos-del-pedido.service';
+
 import type { CampoModificable, SiguienteEstado } from '../pedidos.reglas';
 /** Una fila de "Buscar Pedido". */
 export interface PedidoEncontrado {
@@ -80,6 +82,11 @@ export interface PagoVista {
 /** El detalle completo de un pedido, por bloques, tal como lo pide "Consultar Detalle de Pedido". */
 export interface DetalleDePedidoNegocio {
   id: string;
+  /**
+   * Los insumos del pedido: lo necesario, lo reservado y lo que falta, con los avisos (faltantes,
+   * lotes que vencen antes del retiro). Null en los pedidos anteriores a las reservas.
+   */
+  insumos: EstadoDeInsumos | null;
   numero: number;
   estado: string;
   estadoEtiqueta: string;

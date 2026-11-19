@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
+import { agregarStockDePrueba } from './stock-de-prueba';
 import { hashearContrasena } from '../src/common/utils/contrasena';
 import { catalogoSeed } from '../src/database/seeds/catalogo.seed';
 import { configuracionSeed } from '../src/database/seeds/configuracion.seed';
@@ -83,6 +84,7 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
     precioUnidad: number;
   };
 
+  let quitarStockDePrueba: () => Promise<void> = () => Promise.resolve();
   const http = () => request(app.getHttpServer());
   const como = (token: string) => ({ Authorization: `Bearer ${token}` });
   const correosDe =
@@ -252,6 +254,8 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
 
     await configuracionSeed.ejecutar(dataSource);
     await catalogoSeed.ejecutar(dataSource);
+    // Los pedidos reservan insumos: stock propio de la prueba, sin depender del de la base.
+    quitarStockDePrueba = await agregarStockDePrueba(dataSource);
     await estadosPedidoSeed.ejecutar(dataSource);
     // El valor de la hora lo carga el Administrador: se fija uno para las pruebas y se devuelve al terminar.
     valorHoraAnterior = (
@@ -295,6 +299,7 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
 
   afterAll(async () => {
     await limpiarTodo();
+    await quitarStockDePrueba();
     await dataSource.query(
       `UPDATE "configuracion_sistema" SET "costoManoObraHora" = $1, "montoFijoCubiertaCrema" = $2, "horasManoObraPorKiloCrema" = $3`,
       [valorHoraAnterior, tarifaAnterior.monto, tarifaAnterior.horas],

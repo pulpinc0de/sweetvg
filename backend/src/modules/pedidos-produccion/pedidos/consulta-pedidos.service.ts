@@ -89,6 +89,7 @@ import {
   OrdenPorFecha,
   SentidoDeOrden,
 } from '../../../common/utils/orden-por-fecha';
+import { InsumosDelPedidoService } from './insumos-del-pedido.service';
 
 const ETIQUETAS_ESTADO_ORDEN: Record<EstadoOrdenDeProduccion, string> = {
   [EstadoOrdenDeProduccion.Pendiente]: 'Pendiente',
@@ -116,6 +117,7 @@ export class ConsultaPedidosService {
     @InjectRepository(Pedido) private readonly pedidos: Repository<Pedido>,
     private readonly almacenamiento: AlmacenamientoService,
     private readonly configuracion: ConfiguracionService,
+    private readonly insumosDelPedido: InsumosDelPedidoService,
   ) {}
 
   /**
@@ -324,7 +326,9 @@ export class ConsultaPedidosService {
     );
     const orden = pedido.ordenDeProduccion;
 
+    const insumos = await this.insumosDelPedido.estado(pedido);
     return {
+      insumos,
       id: pedido.id,
       numero: pedido.numeroPedido,
       estado: pedido.estado.nombre,

@@ -36,6 +36,28 @@ export interface Descuento {
  * Reparte la cantidad entre los lotes en el orden dado (el que vence primero, primero: FEFO),
  * hasta cubrirla. Devuelve `null` si entre todos no alcanzan.
  */
+/**
+ * Igual que `repartirFEFO`, pero cada lote solo da lo que tiene libre (su saldo menos lo
+ * reservado para pedidos). El restante de cada descuento es el saldo real del lote.
+ */
+export function repartirLibreFEFO(
+  lotes: { lote: LoteDisponible; libre: number }[],
+  cantidad: number,
+): Descuento[] | null {
+  const descuentos = repartirFEFO(
+    lotes.map(({ lote, libre }) => ({ ...lote, cantidadRestante: libre })),
+    cantidad,
+  );
+  if (!descuentos) return null;
+  const saldos = new Map(
+    lotes.map(({ lote }) => [lote.id, lote.cantidadRestante]),
+  );
+  return descuentos.map((d) => ({
+    ...d,
+    restante: restarCantidades(saldos.get(d.loteId)!, d.cantidad),
+  }));
+}
+
 export function repartirFEFO(
   lotes: LoteDisponible[],
   cantidad: number,

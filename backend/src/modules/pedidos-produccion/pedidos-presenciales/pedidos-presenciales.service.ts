@@ -31,6 +31,7 @@ import {
   incluyeTorta,
   leerCostosDeTorta,
   type CostosDeTorta,
+  validarArmadoDeTorta,
 } from '../solicitudes-negocio/solicitudes.calculos';
 import { SolicitudesNegocioService } from '../solicitudes-negocio/solicitudes-negocio.service';
 import type { PresupuestoPresencialDto } from './dto/presupuesto-presencial.dto';
@@ -137,6 +138,7 @@ export class PedidosPresencialesService {
   ): Promise<PedidoPresencialRegistrado> {
     await this.verificarCliente(datos.clienteId);
     if (datos.pisos?.length) {
+      validarArmadoDeTorta(datos.pisos);
       datos.pisos = await this.opcionesTorta.normalizarPisos(datos.pisos);
     }
     const config = await this.configuracion.obtener();

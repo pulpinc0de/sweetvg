@@ -9,7 +9,9 @@ import {
   porcionesDePeso,
   precioPorUnidad,
   sumarSubtotales,
+  validarArmadoDeTorta,
 } from './solicitudes.calculos';
+import { ErrorDeCampos } from '../../../common/errores/excepciones';
 
 describe('solicitudes.calculos', () => {
   describe('qué incluye cada tipo de pedido', () => {
@@ -205,6 +207,54 @@ describe('solicitudes.calculos', () => {
         presupuesto.total,
         2,
       );
+    });
+  });
+
+  describe('armado de la torta', () => {
+    const piso = (
+      pesoKg: number,
+      forma = 'Redonda',
+      formaPersonalizada?: string,
+    ) => ({
+      forma,
+      formaPersonalizada,
+      pesoKg,
+    });
+    const erroresDe = (pisos: ReturnType<typeof piso>[]) => {
+      try {
+        validarArmadoDeTorta(pisos);
+        return null;
+      } catch (error) {
+        expect(error).toBeInstanceOf(ErrorDeCampos);
+        return (error as ErrorDeCampos).errores;
+      }
+    };
+
+    it('acepta pisos que pesan menos o lo mismo que el de abajo, con la misma forma', () => {
+      expect(erroresDe([piso(3), piso(2), piso(2), piso(1)])).toBeNull();
+      expect(erroresDe([piso(2)])).toBeNull();
+    });
+
+    it('rechaza un piso más pesado que el de abajo, marcando ese piso', () => {
+      expect(erroresDe([piso(2), piso(1), piso(1.5)])).toEqual({
+        'pisos.2.pesoKg': [
+          'El piso 3 no puede pesar más que el piso 2, que va abajo (1 kg).',
+        ],
+      });
+    });
+
+    it('rechaza pisos con formas distintas, también si la forma es "Otra" con distinto texto', () => {
+      expect(erroresDe([piso(2), piso(1, 'Cuadrada')])).toEqual({
+        'pisos.1.forma': [
+          'Todos los pisos de la torta tienen que tener la misma forma.',
+        ],
+      });
+      expect(
+        erroresDe([piso(2, 'Otra', 'Castillo'), piso(1, 'Otra', ' castillo ')]),
+      ).toBeNull();
+      expect(
+        erroresDe([piso(2, 'Otra', 'Castillo'), piso(1, 'Otra', 'Nube')]),
+      ).not.toBeNull();
     });
   });
 });

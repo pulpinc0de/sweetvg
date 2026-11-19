@@ -479,6 +479,23 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
   });
 
   describe('enviar la solicitud', () => {
+    it('rechaza un piso más pesado que el de abajo o con otra forma, junto al campo de ese piso', async () => {
+      const datos = await tortaValida({
+        pisos: [piso({ pesoKg: 1 }), piso({ pesoKg: 2, forma: 'Cuadrada' })],
+      });
+
+      const { body } = await crear(tokenA, datos).expect(422);
+
+      expect(body.errores).toMatchObject({
+        'pisos.1.pesoKg': [
+          'El piso 2 no puede pesar más que el piso 1, que va abajo (1 kg).',
+        ],
+        'pisos.1.forma': [
+          'Todos los pisos de la torta tienen que tener la misma forma.',
+        ],
+      });
+    });
+
     it('registra una solicitud pendiente, con su número, su plazo de respuesta y el precio estimado', async () => {
       const datos = await tortaValida({
         pisos: [

@@ -78,6 +78,7 @@ import {
   PORCIONES_POR_KILO,
   precioPorUnidad,
   sumarSubtotales,
+  validarArmadoDeTorta,
 } from '../../pedidos-produccion/solicitudes-negocio/solicitudes.calculos';
 
 import {
@@ -260,6 +261,7 @@ export class SolicitudesService {
     }
     this.validarCoherencia(datos);
     if (datos.pisos?.length) {
+      validarArmadoDeTorta(datos.pisos);
       datos.pisos = await this.opcionesTorta.normalizarPisos(datos.pisos);
     }
     if (datos.tipoPedido === TipoPedido.MesaDulce && !datos.aceptaTerminos) {

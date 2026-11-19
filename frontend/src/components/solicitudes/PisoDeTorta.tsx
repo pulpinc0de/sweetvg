@@ -3,7 +3,6 @@
 import { Boton } from "@/components/ui/Boton";
 import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
 import type { OpcionDeLista } from "@/types/solicitudes";
-import { SelectorDeForma } from "./SelectorDeForma";
 
 /** Lo que el cliente va completando de cada piso. El peso se guarda como texto mientras escribe. */
 export interface BorradorDePiso {
@@ -26,12 +25,17 @@ export const PISO_VACIO: BorradorDePiso = {
   rellenoPersonalizado: "",
 };
 
+/** Un piso nuevo, con la misma forma que el resto de la torta. */
+export function nuevoPiso(pisos: BorradorDePiso[]): BorradorDePiso {
+  const [base] = pisos;
+  return { ...PISO_VACIO, forma: base?.forma ?? "", formaPersonalizada: base?.formaPersonalizada ?? "" };
+}
+
 interface Props {
   numero: number;
   /** Cuántos pisos tiene la torta, para indicar cuál es la base y cuál el de arriba. */
   totalPisos: number;
   piso: BorradorDePiso;
-  formas: OpcionDeLista[];
   /** Los pesos que se pueden elegir, en kilos (los define el servidor). */
   pesos: number[];
   sabores: OpcionDeLista[];
@@ -54,12 +58,11 @@ function posicionDelPiso(numero: number, totalPisos: number): string {
   return "";
 }
 
-/** Un piso de la torta: forma, peso, sabor y relleno. "Otro" pide describirlo con palabras. */
+/** Un piso de la torta: peso, sabor y relleno (la forma es de toda la torta). "Otro" pide describirlo. */
 export function PisoDeTorta({
   numero,
   totalPisos,
   piso,
-  formas,
   pesos,
   sabores,
   rellenos,
@@ -82,25 +85,8 @@ export function PisoDeTorta({
         {posicionDelPiso(numero, totalPisos)}
       </legend>
 
-      <SelectorDeForma
-        etiqueta={`Forma del piso ${numero}`}
-        formas={formas}
-        valor={piso.forma}
-        error={errores.forma}
-        alElegir={(forma) => alCambiar({ forma })}
-      />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {esOtra(piso.forma) && (
-          <CampoTexto
-            etiqueta="¿Qué forma querés?"
-            required
-            value={piso.formaPersonalizada}
-            error={errores.formaPersonalizada}
-            maxLength={60}
-            onChange={(e) => alCambiar({ formaPersonalizada: e.target.value })}
-          />
-        )}
         <CampoSeleccion
           etiqueta={`Peso del piso ${numero}`}
           required

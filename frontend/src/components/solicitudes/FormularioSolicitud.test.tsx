@@ -178,21 +178,22 @@ describe("FormularioSolicitud", () => {
     expect(screen.getByRole("button", { name: "Intentar de nuevo" })).toBeInTheDocument();
   });
 
-  it("aclara que cada piso lleva su sabor y relleno, cuál es la base y deja elegir la forma por su figura", async () => {
+  it("aclara que cada piso lleva su sabor y relleno, cuál es la base, y la forma se elige una vez por su figura", async () => {
     simularServidor();
     renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
     await screen.findByRole("group", { name: "Piso 1" });
     expect(screen.getByText(/Cada piso lleva su propio sabor de bizcochuelo/)).toBeInTheDocument();
 
+    const formas = screen.getByRole("group", { name: /^Forma de la torta/ });
+    await userEvent.click(within(formas).getByRole("radio", { name: "Redonda" }));
+    expect(within(formas).getByRole("radio", { name: "Redonda" })).toBeChecked();
+
     await userEvent.click(screen.getByRole("button", { name: "Agregar un piso" }));
     expect(screen.getByRole("group", { name: "Piso 1 (base)" })).toBeInTheDocument();
     const arriba = screen.getByRole("group", { name: "Piso 2 (arriba)" });
     expect(within(arriba).getByLabelText(/^Sabor del bizcochuelo del piso 2/)).toBeInTheDocument();
-
-    const formas = within(arriba).getByRole("group", { name: /^Forma del piso 2/ });
-    await userEvent.click(within(formas).getByRole("radio", { name: "Redonda" }));
-    expect(within(formas).getByRole("radio", { name: "Redonda" })).toBeChecked();
-    expect(within(screen.getByRole("group", { name: "Piso 1 (base)" })).getByRole("radio", { name: "Redonda" })).not.toBeChecked();
+    expect(within(arriba).queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("radio", { name: "Redonda" })).toHaveLength(1);
   });
 
   it("se pueden agregar pisos hasta el máximo que indica el servidor, y quitarlos", async () => {
@@ -397,6 +398,37 @@ describe("FormularioSolicitud", () => {
       await userEvent.click(within(dialogo).getByRole("button", { name: "Volver" }));
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(simulado.mock.calls.some(([url, init]) => String(url).endsWith("/api/solicitudes") && init?.method === "POST")).toBe(false);
+    });
+
+    it("si un piso pesa más que el de abajo, el error del servidor aparece en ese piso y el de forma, en la forma de la torta", async () => {
+      simularServidor({
+        crear: {
+          status: 422,
+          cuerpo: {
+            statusCode: 422,
+            codigo: "REGLA_DE_NEGOCIO",
+            errores: {
+              "pisos.1.pesoKg": ["El piso 2 no puede pesar más que el piso 1, que va abajo (1 kg)."],
+              "pisos.1.forma": ["Todos los pisos de la torta tienen que tener la misma forma."],
+            },
+            erroresGenerales: [],
+          },
+        },
+      });
+      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+      await screen.findByRole("group", { name: "Piso 1" });
+      await userEvent.click(screen.getByRole("button", { name: "Agregar un piso" }));
+      await completarRetiro();
+
+      await enviarYConfirmar();
+
+      const arriba = screen.getByRole("group", { name: "Piso 2 (arriba)" });
+      expect(await within(arriba).findByText(/no puede pesar más que el piso 1/)).toBeInTheDocument();
+      expect(
+        within(screen.getByRole("group", { name: /^Forma de la torta/ })).getByText(
+          "Todos los pisos de la torta tienen que tener la misma forma.",
+        ),
+      ).toBeInTheDocument();
     });
 
     it("los errores del servidor se muestran junto a cada campo, incluso dentro de un piso", async () => {

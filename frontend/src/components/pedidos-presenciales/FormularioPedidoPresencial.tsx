@@ -3,7 +3,8 @@
 import { type FormEvent, useMemo, useState } from "react";
 import { CalendarioDeRetiro } from "@/components/compras/CalendarioDeRetiro";
 import { SelectorDeHora } from "@/components/compras/SelectorDeHora";
-import { type BorradorDePiso, PISO_VACIO, PisoDeTorta } from "@/components/solicitudes/PisoDeTorta";
+import { type BorradorDePiso, nuevoPiso, PISO_VACIO, PisoDeTorta } from "@/components/solicitudes/PisoDeTorta";
+import { erroresDeLaForma, FormaDeLaTorta } from "@/components/solicitudes/FormaDeLaTorta";
 import { SeccionMesaDulce } from "@/components/solicitudes/SeccionMesaDulce";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
@@ -257,13 +258,19 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
                 base y los demás van encima, de abajo hacia arriba.
               </p>
             </div>
+            <FormaDeLaTorta
+              formas={opciones.formas}
+              valor={pisos[0]}
+              errores={erroresDeLaForma(error?.errores)}
+              deshabilitado={enCurso}
+              alCambiar={(cambios) => cambiar(setPisos)(pisos.map((piso) => ({ ...piso, ...cambios })))}
+            />
             {pisos.map((piso, indice) => (
               <PisoDeTorta
                 key={indice}
                 numero={indice + 1}
                 totalPisos={pisos.length}
                 piso={piso}
-                formas={opciones.formas}
                 pesos={opciones.pesosPorPiso}
                 sabores={opciones.sabores}
                 rellenos={opciones.rellenos}
@@ -286,7 +293,7 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
               <Boton
                 variante="secundario"
                 disabled={enCurso || pisos.length >= opciones.reglas.maximoPisos}
-                onClick={() => cambiar(setPisos)([...pisos, PISO_VACIO])}
+                onClick={() => cambiar(setPisos)([...pisos, nuevoPiso(pisos)])}
               >
                 Agregar un piso
               </Boton>

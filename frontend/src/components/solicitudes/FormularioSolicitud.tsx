@@ -26,7 +26,8 @@ import type {
 } from "@/types/solicitudes";
 import { ConfirmarSolicitud } from "./ConfirmarSolicitud";
 import { ImagenesDeReferencia } from "./ImagenesDeReferencia";
-import { type BorradorDePiso, PISO_VACIO, PisoDeTorta } from "./PisoDeTorta";
+import { type BorradorDePiso, nuevoPiso, PISO_VACIO, PisoDeTorta } from "./PisoDeTorta";
+import { erroresDeLaForma, FormaDeLaTorta } from "./FormaDeLaTorta";
 import { ResumenDeSolicitud } from "./ResumenDeSolicitud";
 import { SeccionMesaDulce } from "./SeccionMesaDulce";
 
@@ -269,13 +270,22 @@ function Formulario({
                 base y los demás van encima, de abajo hacia arriba.
               </p>
             </div>
+            <FormaDeLaTorta
+              formas={opciones.formas}
+              valor={pisos[0]}
+              errores={erroresDeLaForma(error?.errores)}
+              deshabilitado={enCurso}
+              alCambiar={(cambios) => {
+                enviar.reset();
+                setPisos((actuales) => actuales.map((piso) => ({ ...piso, ...cambios })));
+              }}
+            />
             {pisos.map((piso, indice) => (
               <PisoDeTorta
                 key={indice}
                 numero={indice + 1}
                 totalPisos={pisos.length}
                 piso={piso}
-                formas={opciones.formas}
                 pesos={opciones.pesosPorPiso}
                 sabores={opciones.sabores}
                 rellenos={opciones.rellenos}
@@ -298,7 +308,7 @@ function Formulario({
                 disabled={enCurso || pisos.length >= opciones.reglas.maximoPisos}
                 onClick={() => {
                   enviar.reset();
-                  setPisos((actuales) => [...actuales, PISO_VACIO]);
+                  setPisos((actuales) => [...actuales, nuevoPiso(actuales)]);
                 }}
               >
                 Agregar un piso

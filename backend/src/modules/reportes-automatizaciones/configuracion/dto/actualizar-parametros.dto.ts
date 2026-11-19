@@ -34,6 +34,9 @@ export class ActualizarParametrosDto {
   @Parametro('anticipacionMinimaTortaMesaDulceDias')
   anticipacionMinimaTortaMesaDulceDias?: number;
 
+  @Parametro('anticipacionMaximaDias')
+  anticipacionMaximaDias?: number;
+
   @Parametro('plazoRespuestaDias')
   plazoRespuestaDias?: number;
 

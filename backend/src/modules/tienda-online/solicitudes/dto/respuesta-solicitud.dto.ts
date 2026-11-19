@@ -48,7 +48,10 @@ export interface HorariosDeSolicitud {
   hoy: string;
   /** Desde qué día (`AAAA-MM-DD`) se puede elegir, según la anticipación mínima del tipo de pedido. */
   fechaMinima: string | null;
+  /** Hasta qué día se puede elegir, según la anticipación máxima. */
+  fechaMaxima: string | null;
   anticipacionDias: number;
+  anticipacionMaximaDias: number;
   dias: DiaDeRetiro[];
 }
 

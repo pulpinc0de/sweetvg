@@ -1090,7 +1090,7 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
         .set(como(tokenAdmin))
         .expect(200);
 
-      expect(body).toHaveLength(18);
+      expect(body).toHaveLength(19);
       expect(
         body.find((p: { clave: string }) => p.clave === 'horasTrabajoPorDia'),
       ).toMatchObject({
@@ -1114,6 +1114,49 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
       for (const parametro of body) {
         expect(parametro.descripcion.length).toBeGreaterThan(10);
       }
+    });
+
+    it('la anticipación máxima (30 días) muestra el rango de cada tipo y ninguna mínima puede superarla', async () => {
+      const { body } = await http()
+        .get('/api/configuracion')
+        .set(como(tokenAdmin))
+        .expect(200);
+      expect(valoresDe(body)).toMatchObject({
+        anticipacionMinimaTortaDias: 4,
+        anticipacionMinimaMesaDulceDias: 15,
+        anticipacionMinimaTortaMesaDulceDias: 20,
+        anticipacionMaximaDias: 30,
+      });
+      const nota = (clave: string) =>
+        body.find((p: { clave: string }) => p.clave === clave).nota;
+      expect(nota('anticipacionMinimaTortaDias')).toBe(
+        'Se puede pedir con entre 4 y 30 días de anticipación: un rango de 26 días.',
+      );
+
+      const minimaDeMas = await http()
+        .patch('/api/configuracion')
+        .set(como(tokenAdmin))
+        .send({ anticipacionMinimaMesaDulceDias: 31 })
+        .expect(422);
+      expect(minimaDeMas.body.errores).toEqual({
+        anticipacionMinimaMesaDulceDias: [
+          'No puede superar la anticipación máxima (30 días).',
+        ],
+      });
+      const maximaDeMenos = await http()
+        .patch('/api/configuracion')
+        .set(como(tokenAdmin))
+        .send({ anticipacionMaximaDias: 10 })
+        .expect(422);
+      expect(maximaDeMenos.body.errores).toEqual({
+        anticipacionMaximaDias: [
+          'No puede ser menor que la anticipación mínima de solo mesa dulce (15 días).',
+        ],
+      });
+      const [sinCambios] = await dataSource.query(
+        `SELECT "anticipacionMinimaMesaDulceDias" AS minima, "anticipacionMaximaDias" AS maxima FROM "configuracion_sistema"`,
+      );
+      expect(sinCambios).toEqual({ minima: 15, maxima: 30 });
     });
 
     it('los plazos de cancelación: la torta en horas (1 a 168) y las mesas dulces en días (1 a 60)', async () => {

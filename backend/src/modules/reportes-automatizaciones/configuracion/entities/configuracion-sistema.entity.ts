@@ -34,11 +34,18 @@ export class ConfiguracionSistema {
   @Column({ type: 'integer', default: 4 })
   anticipacionMinimaTortaDias!: number;
 
-  @Column({ type: 'integer', default: 30 })
+  @Column({ type: 'integer', default: 15 })
   anticipacionMinimaMesaDulceDias!: number;
 
-  @Column({ type: 'integer', default: 60 })
+  @Column({ type: 'integer', default: 20 })
   anticipacionMinimaTortaMesaDulceDias!: number;
+
+  /**
+   * Hasta cuántos días corridos antes se puede encargar un pedido personalizado (los tres tipos):
+   * el precio del pedido queda fijo y los de los insumos cambian. Nunca menor que las mínimas.
+   */
+  @Column({ type: 'integer', default: 30 })
+  anticipacionMaximaDias!: number;
 
   @Column({ type: 'integer', default: 1 })
   limitePedidosPorCliente!: number;

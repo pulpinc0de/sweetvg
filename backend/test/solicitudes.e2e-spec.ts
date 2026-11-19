@@ -276,18 +276,26 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
 
     it.each([
       ['Torta', 4],
-      ['MesaDulce', 30],
-      ['TortaConMesaDulce', 60],
+      ['MesaDulce', 15],
+      ['TortaConMesaDulce', 20],
     ])(
-      'para %s no ofrece fechas con menos de %i días de anticipación',
+      'para %s ofrece fechas desde %i días de anticipación y hasta la máxima (30 días)',
       async (tipo, dias) => {
         const { body } = await primerRetiro(tipo);
+        const ultimo = body.dias.at(-1).fecha;
 
         expect(body.anticipacionDias).toBe(dias);
+        expect(body.anticipacionMaximaDias).toBe(30);
         expect(body.dias[0].fecha >= sumarDias(fechaLocalISO(), dias)).toBe(
           true,
         );
+        expect(ultimo <= sumarDias(fechaLocalISO(), 30)).toBe(true);
         expect(body.fechaMinima).toBe(body.dias[0].fecha);
+        expect(body.fechaMaxima).toBe(
+          body.dias
+            .filter((d: { horas: string[] }) => d.horas.length > 0)
+            .at(-1).fecha,
+        );
       },
     );
 
@@ -479,6 +487,20 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
   });
 
   describe('enviar la solicitud', () => {
+    it('no acepta una fecha de retiro más allá de la anticipación máxima', async () => {
+      const datos = await tortaValida({
+        fecha: sumarDias(fechaLocalISO(), 31),
+      });
+
+      const { body } = await crear(tokenA, datos).expect(422);
+
+      expect(body.errores.fecha).toEqual([
+        expect.stringMatching(
+          /^Se puede encargar con hasta 30 días de anticipación: elegí una fecha hasta el /,
+        ),
+      ]);
+    });
+
     it('rechaza un piso más pesado que el de abajo o con otra forma, junto al campo de ese piso', async () => {
       const datos = await tortaValida({
         pisos: [piso({ pesoKg: 1 }), piso({ pesoKg: 2, forma: 'Cuadrada' })],

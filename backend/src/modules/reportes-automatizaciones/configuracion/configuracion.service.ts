@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
-import { ErrorDeNegocio } from '../../../common/errores/excepciones';
+import {
+  ErrorDeCampos,
+  ErrorDeNegocio,
+} from '../../../common/errores/excepciones';
 import { ActualizarParametrosDto } from './dto/actualizar-parametros.dto';
 import {
   ConfiguracionSistema,
@@ -9,6 +12,7 @@ import {
 } from './entities/configuracion-sistema.entity';
 import { HorarioAtencion } from './entities/horario-atencion.entity';
 import { PeriodoNoLaborable } from './entities/periodo-no-laborable.entity';
+import { ANTICIPACIONES_MINIMAS } from './parametros.definicion';
 
 /** Lectura y edición de los parámetros del sistema, y lectura del horario y los períodos no laborables. */
 @Injectable()
@@ -28,7 +32,8 @@ export class ConfiguracionService {
 
   /**
    * Cambia los parámetros indicados y deja los demás como estaban. Los valores ya fueron
-   * validados contra el rango de cada parámetro; acá solo se exige que haya algo para cambiar.
+   * validados contra el rango de cada parámetro; acá se exige que haya algo para cambiar y que
+   * ninguna anticipación mínima supere a la máxima (si no, ese tipo de pedido no se podría pedir).
    */
   async actualizar(
     datos: ActualizarParametrosDto,
@@ -43,8 +48,38 @@ export class ConfiguracionService {
         'DATOS_INVALIDOS',
       );
     }
+    this.validarAnticipaciones(
+      { ...(await this.obtener()), ...cambios },
+      cambios,
+    );
     await this.configuracion.update(ID_CONFIGURACION, cambios);
     return this.obtener();
+  }
+
+  /**
+   * El error va en el parámetro que se cambió: en la mínima si se cambió ella (o si no se tocó
+   * ninguna de las dos), y en la máxima si lo que bajó fue la máxima.
+   */
+  private validarAnticipaciones(
+    resultado: ConfiguracionSistema,
+    cambios: Record<string, unknown>,
+  ): void {
+    const maxima = resultado.anticipacionMaximaDias;
+    const errores: Record<string, string[]> = {};
+    for (const { clave, tipo } of ANTICIPACIONES_MINIMAS) {
+      const minima = resultado[clave];
+      if (minima <= maxima) continue;
+      if (clave in cambios || !('anticipacionMaximaDias' in cambios)) {
+        errores[clave] = [
+          `No puede superar la anticipación máxima (${maxima} días).`,
+        ];
+      } else {
+        errores.anticipacionMaximaDias ??= [
+          `No puede ser menor que la anticipación mínima de ${tipo} (${minima} días).`,
+        ];
+      }
+    }
+    if (Object.keys(errores).length > 0) throw new ErrorDeCampos(errores);
   }
 
   /** Prende o apaga la cotización automática a proveedores (MI-02). */

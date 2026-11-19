@@ -18,6 +18,7 @@ import type { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedid
 import {
   anticipacionMinimaDias,
   incluyeTorta,
+  validarAnticipacionMaxima,
 } from '../solicitudes-negocio/solicitudes.calculos';
 import type { CancelarPedidoNegocioDto } from './dto/cancelar-pedido-negocio.dto';
 import type { EstadoVistoDto } from './dto/estado-visto.dto';
@@ -268,6 +269,11 @@ export class GestionPedidosService {
         `La fecha seleccionada no cumple con el tiempo mínimo de anticipación requerido para este tipo de pedido.${proxima ? ` La próxima fecha disponible es el ${comoFecha(proxima)}.` : ''}`,
       );
     }
+    validarAnticipacionMaxima(
+      fecha,
+      fechaLocalISO(ahora),
+      config.anticipacionMaximaDias,
+    );
     const dia = dias.find((d) => d.fecha === fecha && d.horas.length > 0);
     if (!dia) {
       throw new ErrorDeCampo(

@@ -9,6 +9,7 @@ import {
   porcionesDePeso,
   precioPorUnidad,
   sumarSubtotales,
+  validarAnticipacionMaxima,
   validarArmadoDeTorta,
 } from './solicitudes.calculos';
 import { ErrorDeCampos } from '../../../common/errores/excepciones';
@@ -206,6 +207,19 @@ describe('solicitudes.calculos', () => {
       expect(presupuesto.sena + presupuesto.saldo).toBeCloseTo(
         presupuesto.total,
         2,
+      );
+    });
+  });
+
+  describe('anticipación máxima', () => {
+    it('acepta hasta el último día permitido y rechaza el siguiente, junto a la fecha', () => {
+      expect(() =>
+        validarAnticipacionMaxima('2026-12-19', '2026-11-19', 30),
+      ).not.toThrow();
+      expect(() =>
+        validarAnticipacionMaxima('2026-12-20', '2026-11-19', 30),
+      ).toThrow(
+        'Se puede encargar con hasta 30 días de anticipación: elegí una fecha hasta el sábado, 19 de diciembre de 2026.',
       );
     });
   });

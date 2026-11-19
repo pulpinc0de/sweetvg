@@ -2,6 +2,7 @@ import {
   ErrorDeCampo,
   ErrorDeCampos,
 } from '../../../common/errores/excepciones';
+import { formatearFecha, sumarDias } from '../../../common/utils/fechas';
 import { multiplicarMonto, sumarMontos } from '../../../common/utils/dinero';
 import {
   TipoPedido,
@@ -31,6 +32,28 @@ export function anticipacionMinimaDias(
     return config.anticipacionMinimaMesaDulceDias;
   }
   return config.anticipacionMinimaTortaMesaDulceDias;
+}
+
+/** El último día que se puede elegir para retirar un pedido personalizado (`AAAA-MM-DD`). */
+export const fechaMaximaDeRetiro = (hoy: string, maximaDias: number): string =>
+  sumarDias(hoy, maximaDias);
+
+/**
+ * Un pedido personalizado no se puede encargar con más anticipación que la máxima configurada:
+ * su precio queda fijo y los de los insumos cambian.
+ */
+export function validarAnticipacionMaxima(
+  fecha: string,
+  hoy: string,
+  maximaDias: number,
+): void {
+  const limite = fechaMaximaDeRetiro(hoy, maximaDias);
+  if (fecha > limite) {
+    throw new ErrorDeCampo(
+      'fecha',
+      `Se puede encargar con hasta ${maximaDias} días de anticipación: elegí una fecha hasta el ${formatearFecha(limite)}.`,
+    );
+  }
 }
 
 /** Lo que hace falta de un piso para revisar cómo se arma la torta. */

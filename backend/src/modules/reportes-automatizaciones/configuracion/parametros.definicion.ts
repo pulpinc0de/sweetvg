@@ -67,6 +67,17 @@ export const DEFINICIONES_PARAMETROS: DefinicionParametro[] = [
     maximo: 365,
   },
   {
+    clave: 'anticipacionMaximaDias',
+    grupo: 'Pedidos y plazos',
+    etiqueta: 'Anticipación máxima',
+    descripcion:
+      'Con cuántos días de anticipación como máximo se puede encargar un pedido personalizado (torta, mesa dulce o ambas). El precio de un pedido queda fijo, así que esto evita tomar pedidos para muy adelante con precios que después cambian. No puede ser menor que ninguna anticipación mínima.',
+    unidad: 'días',
+    entero: true,
+    minimo: 1,
+    maximo: 365,
+  },
+  {
     clave: 'plazoRespuestaDias',
     grupo: 'Pedidos y plazos',
     etiqueta: 'Plazo de respuesta a una solicitud',
@@ -240,6 +251,48 @@ export const DEFINICION_POR_CLAVE = new Map(
 /** Un parámetro tal como lo muestra la pantalla: su valor actual y lo que hace falta para editarlo. */
 export interface ParametroVista extends DefinicionParametro {
   valor: number;
+  /** Un dato calculado para entender el valor (por ejemplo, el rango de días para pedir), o null. */
+  nota: string | null;
+}
+
+/** Las anticipaciones mínimas, con el tipo de pedido al que aplica cada una. */
+export const ANTICIPACIONES_MINIMAS = [
+  { clave: 'anticipacionMinimaTortaDias', tipo: 'solo torta' },
+  { clave: 'anticipacionMinimaMesaDulceDias', tipo: 'solo mesa dulce' },
+  {
+    clave: 'anticipacionMinimaTortaMesaDulceDias',
+    tipo: 'torta con mesa dulce',
+  },
+] as const satisfies readonly { clave: ClaveParametro; tipo: string }[];
+
+const enDias = (dias: number) => `${dias} ${dias === 1 ? 'día' : 'días'}`;
+
+/** Entre qué anticipaciones se puede pedir y cuántos días de margen hay entre la mínima y la máxima. */
+export function rangoDeAnticipacion(minimo: number, maximo: number): string {
+  if (minimo > maximo) {
+    return `La mínima (${enDias(minimo)}) supera a la máxima (${enDias(maximo)}): no se puede pedir. Corregí una de las dos.`;
+  }
+  if (minimo === maximo) {
+    return `Solo se puede pedir con exactamente ${enDias(minimo)} de anticipación.`;
+  }
+  return `Se puede pedir con entre ${minimo} y ${maximo} días de anticipación: un rango de ${enDias(maximo - minimo)}.`;
+}
+
+function notaDe(
+  clave: ClaveParametro,
+  config: ConfiguracionSistema,
+): string | null {
+  const maxima = config.anticipacionMaximaDias;
+  const minima = ANTICIPACIONES_MINIMAS.find((m) => m.clave === clave);
+  if (minima) return rangoDeAnticipacion(config[minima.clave], maxima);
+  if (clave === 'anticipacionMaximaDias') {
+    const rangos = ANTICIPACIONES_MINIMAS.map(
+      (m) =>
+        `${m.tipo}, ${config[m.clave] > maxima ? 'no se puede pedir' : enDias(maxima - config[m.clave])}`,
+    );
+    return `Rango para pedir: ${rangos.join('; ')}.`;
+  }
+  return null;
 }
 
 export function aVistaDeParametros(
@@ -248,5 +301,6 @@ export function aVistaDeParametros(
   return DEFINICIONES_PARAMETROS.map((definicion) => ({
     ...definicion,
     valor: config[definicion.clave],
+    nota: notaDe(definicion.clave, config),
   }));
 }

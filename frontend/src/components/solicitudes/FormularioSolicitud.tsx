@@ -14,8 +14,9 @@ import {
   useHorariosDeSolicitud,
   useOpcionesDeSolicitud,
 } from "@/hooks/useSolicitudes";
+import { useRevisionDeArmado } from "@/hooks/useRevisionDeArmado";
 import { comoErrorDeApi } from "@/lib/errores";
-import { formatearFechaLarga, formatearPrecio } from "@/lib/formatos";
+import { formatearPrecio } from "@/lib/formatos";
 import type {
   BorradorDeReenvio,
   DatosDeEstimacion,
@@ -126,13 +127,22 @@ function Formulario({
     [tipo, conTorta, cubierta, pisos, items],
   );
   const { estimacion, calculando } = useEstimacion(datosParaEstimar);
+  const pisosParaRevisar = useMemo(
+    () =>
+      conTorta
+        ? pisos.map(aDatosDePiso).map(({ forma, formaPersonalizada, pesoKg }) => ({ forma, formaPersonalizada, pesoKg }))
+        : [],
+    [conTorta, pisos],
+  );
+  // Lo que el servidor ya avisa mientras se arma la torta (antes de enviar).
+  const erroresDeArmado = useRevisionDeArmado("solicitudes", pisosParaRevisar);
 
   const error = enviar.error ? comoErrorDeApi(enviar.error) : null;
   const errorDe = (campo: string) => error?.errores[campo]?.[0];
   const errorDePiso = (indice: number) => {
     const prefijo = `pisos.${indice}.`;
     return Object.fromEntries(
-      Object.entries(error?.errores ?? {})
+      Object.entries({ ...erroresDeArmado, ...error?.errores })
         .filter(([campo]) => campo.startsWith(prefijo))
         .map(([campo, mensajes]) => [campo.slice(prefijo.length), mensajes[0]]),
     );
@@ -407,22 +417,6 @@ function Formulario({
             </h2>
             <p className="text-sm text-ink-soft">
               Todo se retira en el local: no hacemos envíos.
-              {horarios.data && horarios.data.fechaMinima && (
-                <>
-                  {" "}
-                  Por el tipo de pedido, se necesita una anticipación mínima de{" "}
-                  {horarios.data.anticipacionDias} días: podés elegir desde el{" "}
-                  {formatearFechaLarga(horarios.data.fechaMinima)}
-                  {horarios.data.fechaMaxima && (
-                    <>
-                      {" "}
-                      hasta el {formatearFechaLarga(horarios.data.fechaMaxima)} (se encarga con hasta{" "}
-                      {horarios.data.anticipacionMaximaDias} días de anticipación)
-                    </>
-                  )}
-                  .
-                </>
-              )}
             </p>
           </div>
           {horarios.isPending ? (
@@ -438,6 +432,7 @@ function Formulario({
                 etiqueta="Día de retiro"
                 dias={dias}
                 hoy={horarios.data.hoy}
+                aclaracion={horarios.data.aclaracion}
                 valor={fecha}
                 deshabilitado={enCurso}
                 error={errorDe("fecha")}

@@ -17,8 +17,9 @@ import {
   usePresupuestoPresencial,
   useRegistrarPedidoPresencial,
 } from "@/hooks/usePedidosPresenciales";
+import { useRevisionDeArmado } from "@/hooks/useRevisionDeArmado";
 import { comoErrorDeApi } from "@/lib/errores";
-import { formatearFechaLarga, formatearPrecio } from "@/lib/formatos";
+import { formatearPrecio } from "@/lib/formatos";
 import type { ClienteResumen } from "@/types/clientes";
 import type {
   DatosDePresupuesto,
@@ -102,13 +103,22 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
   );
   const { presupuesto, calculando, error: errorDelPresupuesto } =
     usePresupuestoPresencial(datosParaPresupuesto);
+  const pisosParaRevisar = useMemo(
+    () =>
+      conTorta
+        ? pisos.map(aDatosDePiso).map(({ forma, formaPersonalizada, pesoKg }) => ({ forma, formaPersonalizada, pesoKg }))
+        : [],
+    [conTorta, pisos],
+  );
+  // Lo que el servidor ya avisa mientras se arma la torta (antes de registrar).
+  const erroresDeArmado = useRevisionDeArmado("pedidos-presenciales", pisosParaRevisar);
 
   const error = registrar.error ? comoErrorDeApi(registrar.error) : null;
   const errorDe = (campo: string) => error?.errores[campo]?.[0];
   const errorDePiso = (indice: number) => {
     const prefijo = `pisos.${indice}.`;
     return Object.fromEntries(
-      Object.entries(error?.errores ?? {})
+      Object.entries({ ...erroresDeArmado, ...error?.errores })
         .filter(([campo]) => campo.startsWith(prefijo))
         .map(([campo, mensajes]) => [campo.slice(prefijo.length), mensajes[0]]),
     );
@@ -402,13 +412,6 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
             <h2 id="titulo-retiro" className={TITULO_DE_SECCION}>
               Fecha y hora de retiro
             </h2>
-            {horarios.data?.fechaMinima && (
-              <p className="text-sm text-ink-soft">
-                Con {horarios.data.anticipacionDias} días de anticipación: desde el{" "}
-                {formatearFechaLarga(horarios.data.fechaMinima)}
-                {horarios.data.fechaMaxima && <> hasta el {formatearFechaLarga(horarios.data.fechaMaxima)}</>}.
-              </p>
-            )}
           </div>
           {horarios.isPending ? (
             <Cargando texto="Cargando las fechas disponibles…" />
@@ -420,6 +423,7 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
                 etiqueta="Día de retiro"
                 dias={dias}
                 hoy={horarios.data.hoy}
+                aclaracion={horarios.data.aclaracion}
                 valor={fecha}
                 deshabilitado={enCurso}
                 error={errorDe("fecha")}

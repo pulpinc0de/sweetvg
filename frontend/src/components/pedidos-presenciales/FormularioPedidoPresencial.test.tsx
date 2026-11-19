@@ -62,6 +62,7 @@ const horarios = {
   fechaMaxima: "2026-11-07",
   anticipacionDias: 4,
   anticipacionMaximaDias: 30,
+  aclaracion: "Los días tachados no se pueden elegir.",
   dias: [{ fecha: "2026-11-06", horas: ["08:00", "08:30"], horasPasadas: [] }],
 };
 
@@ -71,9 +72,14 @@ const json = (status: number, cuerpo: unknown) =>
   new Response(JSON.stringify(cuerpo), { status, headers: { "content-type": "application/json" } });
 
 /** Responde según la ruta; `alRegistrar` decide la respuesta de guardar el pedido. */
-function simularApi(alRegistrar: () => Response, capacidad: unknown = { alerta: false, mensaje: null }) {
+function simularApi(
+  alRegistrar: () => Response,
+  capacidad: unknown = { alerta: false, mensaje: null },
+  revisionDeArmado: unknown = { errores: {} },
+) {
   const simulado = vi.fn<(url: string, opciones?: RequestInit) => Promise<Response>>((url) => {
     if (url.includes("/horarios-retiro")) return Promise.resolve(json(200, horarios));
+    if (url.endsWith("/revisar-armado")) return Promise.resolve(json(200, revisionDeArmado));
     if (url.includes("/capacidad")) return Promise.resolve(json(200, capacidad));
     if (url.endsWith("/presupuesto")) return Promise.resolve(json(200, presupuesto));
     if (url === "/api/pedidos-presenciales") return Promise.resolve(alRegistrar());
@@ -127,6 +133,19 @@ describe("FormularioPedidoPresencial", () => {
       montoSenaInformado: 25000,
       cobro: { medioPago: "Efectivo", montoRecibido: 30000 },
     });
+  });
+
+  it("avisa enseguida, sin registrar, si un piso pesa más que el de abajo", async () => {
+    const aviso = "El piso 2 no puede pesar más que el piso 1, que va abajo (1 kg).";
+    const fetchSimulado = simularApi(() => json(201, {}), undefined, { errores: { "pisos.1.pesoKg": [aviso] } });
+    renderConProveedores(<FormularioPedidoPresencial cliente={cliente} opciones={opciones} alRegistrar={vi.fn()} />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Agregar un piso" }));
+    await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 1/), "1");
+    await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 2/), "2");
+
+    expect(await screen.findByText(aviso)).toBeInTheDocument();
+    expect(fetchSimulado.mock.calls.some(([url]) => url === "/api/pedidos-presenciales")).toBe(false);
   });
 
   it("muestra junto a cada campo lo que rechaza el servidor", async () => {

@@ -69,7 +69,7 @@ test.describe("solicitar torta personalizada y mesa dulce", () => {
       .first()
       .click();
     await expect(resumen.getByText("Subtotal de mesa dulce")).toBeVisible();
-    await expect(page.getByText(/anticipación mínima de 60 días/)).toBeVisible();
+    await expect(page.getByText(/torta con mesa dulce se encarga con al menos \d+ días y hasta \d+ días de anticipación/)).toBeVisible();
 
     await elegirPrimerRetiro(page);
     await page.getByRole("button", { name: "Enviar solicitud" }).click();
@@ -101,7 +101,7 @@ test.describe("solicitar torta personalizada y mesa dulce", () => {
       .getByRole("button", { name: /^Agregar 6 unidades de/ })
       .first()
       .click();
-    await expect(page.getByText(/anticipación mínima de 30 días/)).toBeVisible();
+    await expect(page.getByText(/mesa dulce se encarga con al menos \d+ días y hasta \d+ días de anticipación/)).toBeVisible();
     await elegirPrimerRetiro(page);
 
     await page.getByRole("button", { name: "Enviar solicitud" }).click();

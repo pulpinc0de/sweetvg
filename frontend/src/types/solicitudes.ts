@@ -58,6 +58,8 @@ export interface HorariosDeSolicitud {
   fechaMaxima: string | null;
   anticipacionDias: number;
   anticipacionMaximaDias: number;
+  /** Por qué hay días tachados (anticipación mínima y máxima), escrito por el servidor. */
+  aclaracion: string;
   dias: DiaDeRetiro[];
 }
 

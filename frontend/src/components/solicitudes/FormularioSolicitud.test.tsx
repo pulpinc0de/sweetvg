@@ -68,6 +68,8 @@ const horarios = {
   fechaMaxima: "2026-11-07",
   anticipacionDias: 4,
   anticipacionMaximaDias: 30,
+  aclaracion:
+    "Los días tachados no se pueden elegir. Un pedido de torta personalizada se encarga con al menos 4 días y hasta 30 días de anticipación: podés elegir desde el viernes, 6 de noviembre de 2026 hasta el sábado, 7 de noviembre de 2026, en los días en que atendemos.",
   dias: [
     { fecha: "2026-11-06", horas: ["08:00", "08:30"], horasPasadas: [] },
     { fecha: "2026-11-07", horas: ["09:00"], horasPasadas: [] },
@@ -92,6 +94,8 @@ interface Servidor {
   estimar: { status: number; cuerpo: unknown };
   /** Lo que responde `POST /solicitudes`. */
   crear: { status: number; cuerpo: unknown };
+  /** Lo que responde `POST /solicitudes/revisar-armado`. */
+  revisarArmado: { status: number; cuerpo: unknown };
 }
 
 /** Un servidor simulado que responde según la dirección: las pantallas piden varias cosas a la vez. */
@@ -99,6 +103,7 @@ function simularServidor(cambios: Partial<Servidor> = {}) {
   const servidor: Servidor = {
     estimar: { status: 200, cuerpo: estimacion },
     crear: { status: 201, cuerpo: solicitudCreada },
+    revisarArmado: { status: 200, cuerpo: { errores: {} } },
     ...cambios,
   };
   const simulado = vi.fn((direccion: string, opciones?: RequestInit) => {
@@ -109,6 +114,7 @@ function simularServidor(cambios: Partial<Servidor> = {}) {
     else if (direccion.includes("/solicitudes/horarios-retiro"))
       respuesta = { status: 200, cuerpo: horarios };
     else if (direccion.endsWith("/solicitudes/estimar")) respuesta = servidor.estimar;
+    else if (direccion.endsWith("/solicitudes/revisar-armado")) respuesta = servidor.revisarArmado;
     else if (direccion.endsWith("/api/solicitudes") && metodo === "POST")
       respuesta = servidor.crear;
     else respuesta = { status: 404, cuerpo: {} };
@@ -198,13 +204,34 @@ describe("FormularioSolicitud", () => {
     expect(screen.getAllByRole("radio", { name: "Redonda" })).toHaveLength(1);
   });
 
-  it("informa desde y hasta qué día se puede retirar, con la anticipación máxima que indica el servidor", async () => {
+  it("junto al calendario explica por qué hay días tachados, con el texto del servidor", async () => {
     simularServidor();
     renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
 
-    expect(await screen.findByText(/hasta el .*7.* de noviembre/)).toHaveTextContent(
-      /se encarga con hasta 30 días de anticipación/,
+    expect(await screen.findByRole("group", { name: "Día de retiro" })).toHaveAccessibleDescription(
+      horarios.aclaracion,
     );
+  });
+
+  it("avisa enseguida, sin enviar, si un piso pesa más que el de abajo", async () => {
+    const simulado = simularServidor({
+      revisarArmado: {
+        status: 200,
+        cuerpo: { errores: { "pisos.1.pesoKg": ["El piso 2 no puede pesar más que el piso 1, que va abajo (1 kg)."] } },
+      },
+    });
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+    await screen.findByRole("group", { name: "Piso 1" });
+    await userEvent.click(screen.getByRole("button", { name: "Agregar un piso" }));
+    await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 1/), "1");
+    await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 2/), "2");
+
+    expect(await screen.findByText("El piso 2 no puede pesar más que el piso 1, que va abajo (1 kg).")).toBeInTheDocument();
+    expect(ultimoPedidoA(simulado, "/solicitudes/revisar-armado").pisos).toEqual([
+      expect.objectContaining({ pesoKg: 1 }),
+      expect.objectContaining({ pesoKg: 2 }),
+    ]);
+    expect(simulado.mock.calls.some(([url, init]) => String(url).endsWith("/api/solicitudes") && init?.method === "POST")).toBe(false);
   });
 
   it("se pueden agregar pisos hasta el máximo que indica el servidor, y quitarlos", async () => {

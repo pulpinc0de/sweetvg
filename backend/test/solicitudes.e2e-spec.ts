@@ -1225,10 +1225,10 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
   });
 
   describe('Mis Pedidos', () => {
-    const misPedidos = (token = tokenA, orden?: string) =>
+    const misPedidos = (token = tokenA, orden?: string, sentido?: string) =>
       http()
         .get('/api/mis-pedidos')
-        .query(orden ? { orden } : {})
+        .query({ ...(orden ? { orden } : {}), ...(sentido ? { sentido } : {}) })
         .set(como(token));
 
     /** Una compra online ya registrada, con el estado, el retiro y la fecha de compra que se indiquen. */
@@ -1335,6 +1335,18 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
         '2030-01',
         'solicitud',
       ]);
+
+      const primeroLoMasAntiguo = await misPedidos(
+        tokenA,
+        'compra',
+        'antiguo',
+      ).expect(200);
+      expect(numeros(primeroLoMasAntiguo.body)).toEqual([
+        '2030-06',
+        '2030-01',
+        'solicitud',
+      ]);
+      await misPedidos(tokenA, 'compra', 'cualquiera').expect(400);
     });
 
     it('un orden que no existe se señala junto al campo', async () => {

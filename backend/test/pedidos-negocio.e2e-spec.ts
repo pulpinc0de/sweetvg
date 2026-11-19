@@ -349,6 +349,16 @@ describe('Pedidos para el personal del negocio (e2e)', () => {
         '2026-02-05T12:00:00.000Z',
       );
 
+      const compraMasAntigua = await buscar({
+        busqueda: 'agendaprueba',
+        orden: 'compra',
+        sentido: 'antiguo',
+      }).expect(200);
+      expect(ids(compraMasAntigua.body)).toEqual([
+        compradoAntes.id,
+        compradoDespues.id,
+      ]);
+
       const invalido = await buscar({ orden: 'precio' }).expect(400);
       expect(invalido.body.errores.orden).toHaveLength(1);
     });

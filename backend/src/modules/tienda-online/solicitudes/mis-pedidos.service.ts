@@ -24,8 +24,9 @@ import { ComprasService } from '../compras/compras.service';
 import type { SolicitudVista } from './dto/respuesta-solicitud.dto';
 import { DesistirPedidoService } from '../pagos-online/desistir-pedido.service';
 import {
-  masRecientePrimero,
+  compararFechas,
   OrdenPorFecha,
+  SentidoDeOrden,
 } from '../../../common/utils/orden-por-fecha';
 import { SolicitudesService } from './solicitudes.service';
 
@@ -108,6 +109,7 @@ export class MisPedidosService {
   async listar(
     usuarioId: string,
     orden: OrdenPorFecha = OrdenPorFecha.Compra,
+    sentido: SentidoDeOrden = SentidoDeOrden.Reciente,
   ): Promise<PedidoPropio[]> {
     const cliente = await this.carrito.clienteActivo(usuarioId);
     const [solicitudes, compras, pedidos, config] = await Promise.all([
@@ -150,10 +152,12 @@ export class MisPedidosService {
         cancelacion: null,
       })),
     ];
-    // Lo más reciente primero; lo que no tiene fecha, al final.
+    // Lo más reciente (o lo más antiguo) primero; lo que no tiene fecha, al final.
     const fechaDe = (fila: PedidoPropio) =>
       orden === OrdenPorFecha.Retiro ? fila.fechaRetiro : fila.fechaCompra;
-    return filas.sort((a, b) => masRecientePrimero(fechaDe(a), fechaDe(b)));
+    return filas.sort((a, b) =>
+      compararFechas(fechaDe(a), fechaDe(b), sentido),
+    );
   }
 
   /** Un pedido propio con todo lo que hace falta para pagar su seña o ver su estado. */

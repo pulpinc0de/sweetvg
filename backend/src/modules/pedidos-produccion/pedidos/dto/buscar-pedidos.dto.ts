@@ -9,7 +9,10 @@ import {
   Min,
 } from 'class-validator';
 import { Recortar } from '../../../../common/decorators/recortar.decorator';
-import { OrdenPorFecha } from '../../../../common/utils/orden-por-fecha';
+import {
+  OrdenPorFecha,
+  SentidoDeOrden,
+} from '../../../../common/utils/orden-por-fecha';
 import { LIMITE_MAXIMO } from '../../../../common/utils/paginacion';
 import { NombreEstadoPedido } from '../entities/estado-pedido.entity';
 import { FiltrosDeFechaDto } from './filtros-de-fecha.dto';
@@ -34,6 +37,13 @@ export class BuscarPedidosDto extends FiltrosDeFechaDto {
     message: 'Elegí cómo ordenar: por fecha de compra o por fecha de retiro.',
   })
   orden?: OrdenPorFecha;
+
+  /** Lo más reciente primero (por defecto) o lo más antiguo primero. */
+  @IsOptional()
+  @IsIn(Object.values(SentidoDeOrden), {
+    message: 'Elegí qué mostrar primero: lo más reciente o lo más antiguo.',
+  })
+  sentido?: SentidoDeOrden;
 
   @IsOptional()
   @Type(() => Number)

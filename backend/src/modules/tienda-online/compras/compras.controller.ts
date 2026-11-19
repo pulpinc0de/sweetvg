@@ -43,13 +43,16 @@ export class ComprasController {
   }
 
   // Va antes que `:id`: si no, "historial" se tomaría por el identificador de una compra.
-  /** `?orden=compra` (por defecto) o `?orden=retiro`: lo más reciente primero. */
+  /**
+   * `?orden=compra` (por defecto) o `?orden=retiro`, y `?sentido=reciente` (por defecto: lo
+   * último, arriba) o `?sentido=antiguo`.
+   */
   @Get('historial')
   historial(
     @UsuarioActual() usuario: UsuarioAutenticado,
     @Query() consulta: OrdenPorFechaDto,
   ): Promise<CompraDelHistorial[]> {
-    return this.compras.historial(usuario.id, consulta.orden);
+    return this.compras.historial(usuario.id, consulta.orden, consulta.sentido);
   }
 
   @Get(':id')

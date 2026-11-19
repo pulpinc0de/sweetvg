@@ -883,10 +883,10 @@ describe('Compra online (e2e)', () => {
         .post(`/api/punto-venta/ventas/${ventaId}/retirar`)
         .set(como(token));
 
-    const historial = (token = tokenA, orden?: string) =>
+    const historial = (token = tokenA, orden?: string, sentido?: string) =>
       http()
         .get('/api/compras/historial')
-        .query(orden ? { orden } : {})
+        .query({ ...(orden ? { orden } : {}), ...(sentido ? { sentido } : {}) })
         .set(como(token));
 
     it('hace falta tener sesión', async () => {
@@ -957,6 +957,13 @@ describe('Compra online (e2e)', () => {
 
       const porRetiro = await historial(tokenA, 'retiro').expect(200);
       expect(ids(porRetiro.body)).toEqual([primera, segunda]);
+
+      const compraMasAntigua = await historial(
+        tokenA,
+        'compra',
+        'antiguo',
+      ).expect(200);
+      expect(ids(compraMasAntigua.body)).toEqual([primera, segunda]);
     });
 
     it('cada cliente ve solo sus compras', async () => {

@@ -22,13 +22,16 @@ import { MisPedidosService, type PedidoPropio } from './mis-pedidos.service';
 export class MisPedidosController {
   constructor(private readonly misPedidos: MisPedidosService) {}
 
-  /** `?orden=compra` (por defecto) o `?orden=retiro`: lo más reciente primero. */
+  /**
+   * `?orden=compra` (por defecto) o `?orden=retiro`, y `?sentido=reciente` (por defecto: lo
+   * último, arriba) o `?sentido=antiguo`.
+   */
   @Get()
   listar(
     @UsuarioActual() usuario: UsuarioAutenticado,
     @Query() consulta: OrdenPorFechaDto,
   ): Promise<PedidoPropio[]> {
-    return this.misPedidos.listar(usuario.id, consulta.orden);
+    return this.misPedidos.listar(usuario.id, consulta.orden, consulta.sentido);
   }
 
   /** Un pedido confirmado, para pagar su seña o ver cómo va. */

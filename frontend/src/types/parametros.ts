@@ -18,6 +18,8 @@ export interface Parametro {
   minimo: number;
   maximo: number;
   valor: number;
+  /** Un dato que calcula el servidor para entender el valor (por ejemplo, el rango de días para pedir). */
+  nota: string | null;
 }
 
 /** Los parámetros a cambiar: se mandan solo los que cambiaron. */

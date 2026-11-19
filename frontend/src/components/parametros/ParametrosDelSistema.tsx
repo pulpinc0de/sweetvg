@@ -198,13 +198,18 @@ function CampoDeParametro({
 }) {
   const unidad = parametro.unidad ? ` (${parametro.unidad})` : "";
   return (
-    <CampoTexto
-      etiqueta={`${parametro.etiqueta}${unidad}`}
-      inputMode={parametro.entero ? "numeric" : "decimal"}
-      autoComplete="off"
-      error={error}
-      ayuda={`${parametro.descripcion} Entre ${formato(parametro.minimo)} y ${formato(parametro.maximo)}.`}
-      {...registro}
-    />
+    <div className="flex flex-col gap-1.5">
+      <CampoTexto
+        etiqueta={`${parametro.etiqueta}${unidad}`}
+        inputMode={parametro.entero ? "numeric" : "decimal"}
+        autoComplete="off"
+        error={error}
+        ayuda={`${parametro.descripcion} Entre ${formato(parametro.minimo)} y ${formato(parametro.maximo)}.`}
+        {...registro}
+      />
+      {parametro.nota && (
+        <p className="rounded-lg bg-paper px-3 py-2 text-sm font-medium text-ink">{parametro.nota}</p>
+      )}
+    </div>
   );
 }

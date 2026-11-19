@@ -405,7 +405,8 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
             {horarios.data?.fechaMinima && (
               <p className="text-sm text-ink-soft">
                 Con {horarios.data.anticipacionDias} días de anticipación: desde el{" "}
-                {formatearFechaLarga(horarios.data.fechaMinima)}.
+                {formatearFechaLarga(horarios.data.fechaMinima)}
+                {horarios.data.fechaMaxima && <> hasta el {formatearFechaLarga(horarios.data.fechaMaxima)}</>}.
               </p>
             )}
           </div>

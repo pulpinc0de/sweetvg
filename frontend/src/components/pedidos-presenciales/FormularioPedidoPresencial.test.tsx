@@ -59,7 +59,9 @@ const presupuesto = {
 const horarios = {
   hoy: "2026-11-02",
   fechaMinima: "2026-11-06",
+  fechaMaxima: "2026-11-07",
   anticipacionDias: 4,
+  anticipacionMaximaDias: 30,
   dias: [{ fecha: "2026-11-06", horas: ["08:00", "08:30"], horasPasadas: [] }],
 };
 

@@ -412,7 +412,15 @@ function Formulario({
                   {" "}
                   Por el tipo de pedido, se necesita una anticipación mínima de{" "}
                   {horarios.data.anticipacionDias} días: podés elegir desde el{" "}
-                  {formatearFechaLarga(horarios.data.fechaMinima)}.
+                  {formatearFechaLarga(horarios.data.fechaMinima)}
+                  {horarios.data.fechaMaxima && (
+                    <>
+                      {" "}
+                      hasta el {formatearFechaLarga(horarios.data.fechaMaxima)} (se encarga con hasta{" "}
+                      {horarios.data.anticipacionMaximaDias} días de anticipación)
+                    </>
+                  )}
+                  .
                 </>
               )}
             </p>

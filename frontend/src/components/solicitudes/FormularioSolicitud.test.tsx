@@ -65,7 +65,9 @@ const opciones = {
 const horarios = {
   hoy: "2026-11-02",
   fechaMinima: "2026-11-06",
+  fechaMaxima: "2026-11-07",
   anticipacionDias: 4,
+  anticipacionMaximaDias: 30,
   dias: [
     { fecha: "2026-11-06", horas: ["08:00", "08:30"], horasPasadas: [] },
     { fecha: "2026-11-07", horas: ["09:00"], horasPasadas: [] },
@@ -194,6 +196,15 @@ describe("FormularioSolicitud", () => {
     expect(within(arriba).getByLabelText(/^Sabor del bizcochuelo del piso 2/)).toBeInTheDocument();
     expect(within(arriba).queryByRole("radio")).not.toBeInTheDocument();
     expect(screen.getAllByRole("radio", { name: "Redonda" })).toHaveLength(1);
+  });
+
+  it("informa desde y hasta qué día se puede retirar, con la anticipación máxima que indica el servidor", async () => {
+    simularServidor();
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+
+    expect(await screen.findByText(/hasta el .*7.* de noviembre/)).toHaveTextContent(
+      /se encarga con hasta 30 días de anticipación/,
+    );
   });
 
   it("se pueden agregar pisos hasta el máximo que indica el servidor, y quitarlos", async () => {

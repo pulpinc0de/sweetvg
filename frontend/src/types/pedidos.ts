@@ -114,8 +114,32 @@ export interface CambiosDePedido {
   notasProduccion?: string;
 }
 
+/** Un insumo del pedido: lo que necesita, lo reservado, lo ya usado y lo que falta. */
+export interface InsumoDelPedido {
+  insumoId: string;
+  insumo: string;
+  unidad: string;
+  necesario: number;
+  reservado: number;
+  consumido: number;
+  faltante: number;
+  /** Alguno de los lotes reservados vence antes del día de retiro. */
+  venceAntesDelRetiro: boolean;
+}
+
+/** Un pedido en curso con algún problema de insumos. */
+export interface PedidoConAvisoDeInsumos {
+  pedidoId: string;
+  numero: number;
+  /** Momento `ISO`. */
+  fechaRetiro: string;
+  avisos: string[];
+}
+
 export interface DetalleDePedidoNegocio {
   id: string;
+  /** Null en los pedidos anteriores a las reservas de insumos. */
+  insumos: { insumos: InsumoDelPedido[]; avisos: string[] } | null;
   numero: number;
   estado: EstadoPedido;
   estadoEtiqueta: string;

@@ -12,7 +12,6 @@ import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorat
 import type { UsuarioAutenticado } from '../../../common/guards/usuario-autenticado';
 import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
 import { ConfirmarSolicitudDto } from './dto/confirmar-solicitud.dto';
-import { EstimarCostoDto } from './dto/estimar-costo.dto';
 import { RechazarSolicitudDto } from './dto/rechazar-solicitud.dto';
 import {
   GestionSolicitudesService,
@@ -45,14 +44,12 @@ export class GestionSolicitudesController {
     return this.gestion.detalle(id);
   }
 
-  /** El precio con la estimación que se está cargando, sin guardar nada. */
-  @Post(':id/presupuesto')
-  @HttpCode(200)
+  /** El precio con la tarifa vigente de la cubierta, sin guardar nada. */
+  @Get(':id/presupuesto')
   presupuesto(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() datos: EstimarCostoDto,
   ): Promise<PresupuestoVista> {
-    return this.gestion.presupuesto(id, datos);
+    return this.gestion.presupuesto(id);
   }
 
   @Post(':id/confirmar')

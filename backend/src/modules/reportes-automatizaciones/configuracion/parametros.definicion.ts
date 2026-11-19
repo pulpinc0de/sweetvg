@@ -12,6 +12,7 @@ export type ClaveParametro = Exclude<
 export type GrupoParametro =
   | 'Pedidos y plazos'
   | 'Precios y producción'
+  | 'Precio de la torta personalizada'
   | 'Capacidad y alertas'
   | 'Descuentos';
 
@@ -175,6 +176,50 @@ export const DEFINICIONES_PARAMETROS: DefinicionParametro[] = [
     entero: false,
     minimo: 0,
     maximo: 9_999_999,
+  },
+  {
+    clave: 'montoFijoCubiertaCrema',
+    grupo: 'Precio de la torta personalizada',
+    etiqueta: 'Monto fijo: cubierta de crema',
+    descripcion:
+      'Lo que se suma a cada torta con cubierta de crema, además del peso por el precio del kilo.',
+    unidad: '$',
+    entero: false,
+    minimo: 0,
+    maximo: 9_999_999,
+  },
+  {
+    clave: 'horasManoObraPorKiloCrema',
+    grupo: 'Precio de la torta personalizada',
+    etiqueta: 'Horas de trabajo por kilo: cubierta de crema',
+    descripcion:
+      'Cuántas horas de trabajo lleva cada kilo de torta con cubierta de crema. Se cobran al valor de la hora de trabajo.',
+    unidad: 'horas',
+    entero: false,
+    minimo: 0,
+    maximo: 24,
+  },
+  {
+    clave: 'montoFijoCubiertaPastaAzucar',
+    grupo: 'Precio de la torta personalizada',
+    etiqueta: 'Monto fijo: cubierta de pasta de azúcar',
+    descripcion:
+      'Lo que se suma a cada torta con cubierta de pasta de azúcar, además del peso por el precio del kilo.',
+    unidad: '$',
+    entero: false,
+    minimo: 0,
+    maximo: 9_999_999,
+  },
+  {
+    clave: 'horasManoObraPorKiloPastaAzucar',
+    grupo: 'Precio de la torta personalizada',
+    etiqueta: 'Horas de trabajo por kilo: cubierta de pasta de azúcar',
+    descripcion:
+      'Cuántas horas de trabajo lleva cada kilo de torta con cubierta de pasta de azúcar. Se cobran al valor de la hora de trabajo.',
+    unidad: 'horas',
+    entero: false,
+    minimo: 0,
+    maximo: 24,
   },
   {
     clave: 'redondeoPrecios',

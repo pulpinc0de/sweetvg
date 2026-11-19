@@ -71,13 +71,21 @@ export interface ItemEstimado {
   subtotal: number;
 }
 
-/** El precio estimado de una solicitud. Es referencial: el monto final lo define el negocio. */
+/** El precio de una solicitud, calculado por el servidor con los valores vigentes. */
 export interface EstimacionVista {
   pisos: PisoEstimado[];
   pesoTotalKg: number;
   porcionesTotales: number;
   /** Peso total por el precio del kilo de la cubierta. Null si no incluye torta o no hay precio. */
   precioBaseTorta: number | null;
+  /** Lo que se suma a la torta según la cubierta: monto fijo y mano de obra. Null sin torta o sin precio. */
+  agregadosTorta: {
+    montoFijoCubierta: number;
+    horasManoObra: number;
+    manoObra: number;
+  } | null;
+  /** Precio base + monto fijo + mano de obra. Null sin torta o sin precio. */
+  totalTorta: number | null;
   items: ItemEstimado[];
   /** Null si no incluye mesa dulce. */
   subtotalMesaDulce: number | null;

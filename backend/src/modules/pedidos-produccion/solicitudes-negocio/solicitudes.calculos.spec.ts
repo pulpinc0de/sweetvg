@@ -1,6 +1,10 @@
 import {
   calcularLineaDeMesaDulce,
+  calcularPrecioTorta,
   calcularPresupuesto,
+  costosDeEstimacion,
+  desgloseDeTorta,
+  tarifaDeCubierta,
   calcularSena,
   calcularTorta,
   fechaLimiteDeRespuesta,
@@ -117,15 +121,68 @@ describe('solicitudes.calculos', () => {
     });
   });
 
-  describe('calcularPresupuesto', () => {
-    it('una torta suma al precio base el diseño, los insumos especiales y la mano de obra', () => {
-      const presupuesto = calcularPresupuesto({
-        precioBaseTorta: 152000,
-        costos: {
+  describe('precio automático de la torta', () => {
+    const parametros = {
+      montoFijoCubiertaCrema: 5000,
+      montoFijoCubiertaPastaAzucar: 12000,
+      horasManoObraPorKiloCrema: 0.5,
+      horasManoObraPorKiloPastaAzucar: 1.25,
+      costoManoObraHora: 4000,
+    };
+
+    it('cada cubierta tiene su monto fijo y sus horas de trabajo por kilo', () => {
+      expect(tarifaDeCubierta('Crema', 38000, parametros)).toEqual({
+        precioPorKilo: 38000,
+        montoFijo: 5000,
+        horasManoObraPorKilo: 0.5,
+        valorHora: 4000,
+      });
+      expect(
+        tarifaDeCubierta('PastaDeAzucar', 49000, parametros),
+      ).toMatchObject({ montoFijo: 12000, horasManoObraPorKilo: 1.25 });
+    });
+
+    it('peso × kilo + monto fijo + peso × horas por kilo × valor de la hora', () => {
+      const tarifa = tarifaDeCubierta('PastaDeAzucar', 49000, parametros);
+
+      expect(calcularPrecioTorta(3.5, tarifa)).toEqual({
+        precioBase: 171500,
+        montoFijoCubierta: 12000,
+        horasManoObra: 4.38,
+        manoObra: 17520,
+        total: 201020,
+      });
+    });
+
+    it('el desglose guarda los valores aplicados, para que un cambio posterior no altere el pedido', () => {
+      const tarifa = tarifaDeCubierta('Crema', 38000, parametros);
+
+      expect(desgloseDeTorta(2, tarifa)).toEqual({
+        precioKiloCubiertaAplicado: 38000,
+        montoFijoCubiertaAplicado: 5000,
+        horasManoObraPorKiloAplicadas: 0.5,
+        horasManoObra: 1,
+        valorHoraAplicado: 4000,
+      });
+    });
+
+    it('un pedido anterior al precio automático suma su diseño y sus insumos especiales', () => {
+      expect(
+        costosDeEstimacion({
           costoDiseno: 8000,
           montoInsumosEspeciales: 5000,
+          montoFijoCubiertaAplicado: null,
           horasManoObra: 3,
-        },
+        }),
+      ).toEqual({ montoFijo: 13000, horasManoObra: 3 });
+    });
+  });
+
+  describe('calcularPresupuesto', () => {
+    it('una torta suma al precio base el monto fijo y la mano de obra', () => {
+      const presupuesto = calcularPresupuesto({
+        precioBaseTorta: 152000,
+        costos: { montoFijo: 13000, horasManoObra: 3 },
         valorHora: 4000,
         subtotalMesaDulce: null,
         porcentajeSena: 50,
@@ -145,11 +202,7 @@ describe('solicitudes.calculos', () => {
     it('las horas pueden tener decimales y la mano de obra se redondea al centavo', () => {
       const presupuesto = calcularPresupuesto({
         precioBaseTorta: 38000,
-        costos: {
-          costoDiseno: 0,
-          montoInsumosEspeciales: 0,
-          horasManoObra: 1.5,
-        },
+        costos: { montoFijo: 0, horasManoObra: 1.5 },
         valorHora: 3333.33,
         subtotalMesaDulce: null,
         porcentajeSena: 50,
@@ -181,11 +234,7 @@ describe('solicitudes.calculos', () => {
     it('una torta con mesa dulce suma las dos partes', () => {
       const presupuesto = calcularPresupuesto({
         precioBaseTorta: 76000,
-        costos: {
-          costoDiseno: 4000,
-          montoInsumosEspeciales: 0,
-          horasManoObra: 2,
-        },
+        costos: { montoFijo: 4000, horasManoObra: 2 },
         valorHora: 4000,
         subtotalMesaDulce: 10800,
         porcentajeSena: 50,

@@ -57,7 +57,12 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
   let precioCrema: number;
   let productoMesa: { productoId: string; precioUnidad: number };
   let retiroTorta: { fecha: string; hora: string };
-  let anterior: { costoManoObraHora: number; limitePedidosPorCliente: number };
+  let anterior: {
+    costoManoObraHora: number;
+    limitePedidosPorCliente: number;
+    montoFijoCubiertaCrema: number;
+    horasManoObraPorKiloCrema: number;
+  };
 
   const http = () => request(app.getHttpServer());
   const como = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -173,9 +178,8 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
     tipoPedido: 'Torta',
     cubierta: 'Crema',
     pisos: [PISO],
-    costoDiseno: 1000,
-    horasManoObra: 2,
   };
+  /** 2 kg de crema: peso × kilo + monto fijo (1000) + 2 kg × 1 hora por kilo × valor de la hora. */
   const totalTortaBase = () => 2 * precioCrema + 1000 + 2 * VALOR_HORA;
 
   const registrar = (datos: Record<string, unknown>) =>
@@ -209,11 +213,11 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
     // Los parámetros los carga el Administrador: se fijan para las pruebas y se devuelven al terminar.
     anterior = (
       await dataSource.query(
-        `SELECT "costoManoObraHora", "limitePedidosPorCliente" FROM "configuracion_sistema"`,
+        `SELECT "costoManoObraHora", "limitePedidosPorCliente", "montoFijoCubiertaCrema", "horasManoObraPorKiloCrema" FROM "configuracion_sistema"`,
       )
     )[0];
     await dataSource.query(
-      `UPDATE "configuracion_sistema" SET "costoManoObraHora" = $1, "limitePedidosPorCliente" = 1`,
+      `UPDATE "configuracion_sistema" SET "costoManoObraHora" = $1, "limitePedidosPorCliente" = 1, "montoFijoCubiertaCrema" = 1000, "horasManoObraPorKiloCrema" = 1`,
       [VALOR_HORA],
     );
 
@@ -267,8 +271,13 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
   afterAll(async () => {
     await limpiarTodo();
     await dataSource.query(
-      `UPDATE "configuracion_sistema" SET "costoManoObraHora" = $1, "limitePedidosPorCliente" = $2`,
-      [anterior.costoManoObraHora, anterior.limitePedidosPorCliente],
+      `UPDATE "configuracion_sistema" SET "costoManoObraHora" = $1, "limitePedidosPorCliente" = $2, "montoFijoCubiertaCrema" = $3, "horasManoObraPorKiloCrema" = $4`,
+      [
+        anterior.costoManoObraHora,
+        anterior.limitePedidosPorCliente,
+        anterior.montoFijoCubiertaCrema,
+        anterior.horasManoObraPorKiloCrema,
+      ],
     );
     await app.close();
   });
@@ -280,11 +289,17 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
   });
 
   describe('presupuesto', () => {
-    it('calcula la torta con la estimación del negocio, la seña y el saldo', async () => {
+    it('calcula la torta con la tarifa de la cubierta (monto fijo y horas por kilo), la seña y el saldo', async () => {
       const { body } = await presupuesto(tortaBase).expect(200);
       const total = totalTortaBase();
       expect(body).toMatchObject({
         precioBaseTorta: 2 * precioCrema,
+        agregadosTorta: {
+          montoFijoCubierta: 1000,
+          horasManoObra: 2,
+          manoObra: 2 * VALOR_HORA,
+        },
+        totalTorta: total,
         manoObra: 2 * VALOR_HORA,
         subtotalEstimacion: 1000 + 2 * VALOR_HORA,
         total,
@@ -299,14 +314,6 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
         items: [{ productoId: productoMesa.productoId, cantidad: 12 }],
       }).expect(200);
       expect(body.total).toBe(productoMesa.precioUnidad * 12);
-    });
-
-    it('exige las horas de trabajo si hay torta', async () => {
-      const { body } = await presupuesto({
-        ...tortaBase,
-        horasManoObra: undefined,
-      }).expect(422);
-      expect(body.errores.horasManoObra).toBeDefined();
     });
 
     it('la mesa dulce va de a 6 unidades', async () => {
@@ -358,9 +365,14 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
       expect(pedido.fechaAcreditacionSena).not.toBeNull();
       expect(pedido.imagenesReferencia).toEqual([]);
       expect(pedido.pisos).toHaveLength(1);
+      // El desglose lo calcula el sistema con la tarifa vigente.
       expect(pedido.estimacion).toMatchObject({
+        precioKiloCubiertaAplicado: precioCrema,
+        montoFijoCubiertaAplicado: 1000,
+        horasManoObraPorKiloAplicadas: 1,
         horasManoObra: 2,
         valorHoraAplicado: VALOR_HORA,
+        costoDiseno: null,
       });
       expect(pedido.cambios.map((c) => c.estado.nombre)).toEqual([
         NombreEstadoPedido.Senado,

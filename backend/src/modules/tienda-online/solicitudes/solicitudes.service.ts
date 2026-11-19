@@ -84,6 +84,9 @@ import {
   precioPorUnidad,
   erroresDeArmado,
   sumarSubtotales,
+  calcularPrecioTorta,
+  tarifaDeCubierta,
+  type TarifaDeCubierta,
   validarAnticipacionMaxima,
   validarArmadoDeTorta,
 } from '../../pedidos-produccion/solicitudes-negocio/solicitudes.calculos';
@@ -146,7 +149,8 @@ export interface LineaResuelta extends ItemEstimado {
 
 export interface Estimacion {
   vista: EstimacionVista;
-  precioPorKilo: number | null;
+  /** Lo que se aplicó para el precio de la torta; null sin torta o sin precio de la cubierta. */
+  tarifa: TarifaDeCubierta | null;
   lineas: LineaResuelta[];
 }
 
@@ -276,8 +280,7 @@ export class SolicitudesService {
   async estimar(datos: EstimarSolicitudDto): Promise<EstimacionVista> {
     this.validarCoherencia(datos);
     const config = await this.configuracion.obtener();
-    return (await this.calcular(datos, config.porcentajeSenaDefecto, true))
-      .vista;
+    return (await this.calcular(datos, config, true)).vista;
   }
 
   crear(usuarioId: string, datos: CrearSolicitudDto): Promise<SolicitudVista> {
@@ -316,11 +319,7 @@ export class SolicitudesService {
     const config = await this.configuracion.obtener();
     const imagenes = this.validarImagenes(datos.imagenes ?? [], cliente.id);
     const fechaRetiro = await this.validarRetiro(datos, config);
-    const estimacion = await this.calcular(
-      datos,
-      config.porcentajeSenaDefecto,
-      true,
-    );
+    const estimacion = await this.calcular(datos, config, true);
 
     const ahora = new Date();
     const aTexto = (texto?: string) => (texto ? texto : null);
@@ -396,7 +395,7 @@ export class SolicitudesService {
     );
     return this.armarVista(
       guardada,
-      estimacion.precioPorKilo,
+      estimacion.tarifa,
       config.porcentajeSenaDefecto,
       null,
     );
@@ -585,11 +584,11 @@ export class SolicitudesService {
       this.configuracion.obtener(),
       this.negocio.reenviosDelCliente(cliente.id),
     ]);
-    const precios = await this.preciosVigentes();
+    const tarifas = await this.tarifasVigentes(config);
     return solicitudes.map((s) =>
       this.armarVista(
         s,
-        s.cubierta ? precios[s.cubierta] : null,
+        s.cubierta ? tarifas[s.cubierta] : null,
         config.porcentajeSenaDefecto,
         reenvios.get(s.id) ?? null,
       ),
@@ -604,7 +603,7 @@ export class SolicitudesService {
     const reenvios = await this.negocio.reenviosDelCliente(cliente.id);
     const vista = this.armarVista(
       solicitud,
-      solicitud.cubierta ? await this.precioPorKilo(solicitud.cubierta) : null,
+      solicitud.cubierta ? await this.tarifa(solicitud.cubierta, config) : null,
       config.porcentajeSenaDefecto,
       reenvios.get(solicitud.id) ?? null,
     );
@@ -786,17 +785,21 @@ export class SolicitudesService {
     return imagenes;
   }
 
-  /** El precio base de la torta y la mesa dulce, con cada línea resuelta contra el catálogo. */
+  /**
+   * El precio de la torta (peso, monto fijo y mano de obra según la cubierta) y el de la mesa
+   * dulce, con cada línea resuelta contra el catálogo.
+   */
   async calcular(
     datos: EstimarSolicitudDto,
-    porcentajeSena: number,
+    config: ConfiguracionSistema,
     exigirPrecio: boolean,
   ): Promise<Estimacion> {
     const conTorta = incluyeTorta(datos.tipoPedido);
-    let precioPorKilo: number | null = null;
+    const porcentajeSena = config.porcentajeSenaDefecto;
+    let tarifa: TarifaDeCubierta | null = null;
     if (conTorta && datos.cubierta) {
-      precioPorKilo = await this.precioPorKilo(datos.cubierta);
-      if (precioPorKilo === null && exigirPrecio) throw precioNoDisponible();
+      tarifa = await this.tarifa(datos.cubierta, config);
+      if (tarifa === null && exigirPrecio) throw precioNoDisponible();
     }
     const lineas = incluyeMesaDulce(datos.tipoPedido)
       ? await this.resolverMesaDulce(datos.items ?? [])
@@ -804,12 +807,12 @@ export class SolicitudesService {
     return {
       vista: this.armarEstimacion(
         (datos.pisos ?? []).map((p) => p.pesoKg),
-        precioPorKilo,
+        tarifa,
         lineas,
         conTorta,
         porcentajeSena,
       ),
-      precioPorKilo,
+      tarifa,
       lineas,
     };
   }
@@ -852,20 +855,22 @@ export class SolicitudesService {
 
   private armarEstimacion(
     pesosPorPiso: number[],
-    precioPorKilo: number | null,
+    tarifa: TarifaDeCubierta | null,
     lineas: ItemEstimado[],
     conTorta: boolean,
     porcentajeSena: number,
   ): EstimacionVista {
-    const torta = calcularTorta(pesosPorPiso, precioPorKilo ?? 0);
-    const precioBase =
-      conTorta && precioPorKilo !== null ? torta.precioBase : null;
+    const torta = calcularTorta(pesosPorPiso, tarifa?.precioPorKilo ?? 0);
+    const precio =
+      conTorta && tarifa
+        ? calcularPrecioTorta(torta.pesoTotalKg, tarifa)
+        : null;
     const subtotalMesaDulce =
       lineas.length > 0 ? sumarSubtotales(lineas) : null;
-    const hayTotal = !conTorta || precioBase !== null;
+    const hayTotal = !conTorta || precio !== null;
     const total = hayTotal
       ? sumarSubtotales([
-          { subtotal: precioBase ?? 0 },
+          { subtotal: precio?.total ?? 0 },
           { subtotal: subtotalMesaDulce ?? 0 },
         ])
       : null;
@@ -876,7 +881,15 @@ export class SolicitudesService {
       })),
       pesoTotalKg: torta.pesoTotalKg,
       porcionesTotales: torta.porcionesTotales,
-      precioBaseTorta: precioBase,
+      precioBaseTorta: precio?.precioBase ?? null,
+      agregadosTorta: precio
+        ? {
+            montoFijoCubierta: precio.montoFijoCubierta,
+            horasManoObra: precio.horasManoObra,
+            manoObra: precio.manoObra,
+          }
+        : null,
+      totalTorta: precio?.total ?? null,
       items: lineas.map(
         ({ productoId, nombre, cantidad, precioUnitario, subtotal }) => ({
           productoId,
@@ -901,17 +914,28 @@ export class SolicitudesService {
     return presentacion?.precioVenta ?? null;
   }
 
-  private async preciosVigentes(): Promise<Record<Cubierta, number | null>> {
+  /** La tarifa vigente de una cubierta; null si el negocio todavía no cargó el precio del kilo. */
+  async tarifa(
+    cubierta: Cubierta,
+    config: ConfiguracionSistema,
+  ): Promise<TarifaDeCubierta | null> {
+    const precio = await this.precioPorKilo(cubierta);
+    return precio === null ? null : tarifaDeCubierta(cubierta, precio, config);
+  }
+
+  private async tarifasVigentes(
+    config: ConfiguracionSistema,
+  ): Promise<Record<Cubierta, TarifaDeCubierta | null>> {
     const [Crema, PastaDeAzucar] = await Promise.all([
-      this.precioPorKilo('Crema'),
-      this.precioPorKilo('PastaDeAzucar'),
+      this.tarifa('Crema', config),
+      this.tarifa('PastaDeAzucar', config),
     ]);
     return { Crema, PastaDeAzucar };
   }
 
   private armarVista(
     solicitud: SolicitudPedidoOnline,
-    precioPorKilo: number | null,
+    tarifa: TarifaDeCubierta | null,
     porcentajeSena: number,
     reenviadaComo: { id: string; numero: number } | null,
   ): SolicitudVista {
@@ -920,7 +944,7 @@ export class SolicitudesService {
     );
     const estimacion = this.armarEstimacion(
       pisos.map((p) => p.pesoKg),
-      precioPorKilo,
+      tarifa,
       solicitud.items.map((item) => ({
         productoId: item.producto.id,
         nombre: item.producto.nombre,

@@ -5,6 +5,7 @@ import {
 import { formatearFecha, sumarDias } from '../../../common/utils/fechas';
 import { multiplicarMonto, sumarMontos } from '../../../common/utils/dinero';
 import {
+  Cubierta,
   TipoPedido,
   type TipoPedido as TipoPedidoTipo,
 } from './entities/solicitud-pedido-online.entity';
@@ -196,53 +197,131 @@ export function fechaLimiteDeRespuesta(enviada: Date, plazoDias: number): Date {
   return new Date(enviada.getTime() + plazoDias * MS_POR_DIA);
 }
 
+/**
+ * Lo que el negocio suma a una torta además del peso por el precio del kilo: un monto fijo y la
+ * mano de obra (horas por el valor de la hora).
+ */
 export interface CostosDeTorta {
-  costoDiseno: number;
-  montoInsumosEspeciales: number;
+  montoFijo: number;
   horasManoObra: number;
 }
 
-/** Lo que carga el operador al estimar una torta, tal como llega (todo opcional). */
-export interface CostosIngresados {
-  costoDiseno?: number;
-  descripcionInsumosEspeciales?: string;
-  montoInsumosEspeciales?: number;
-  horasManoObra?: number;
+/** Lo que configura el negocio para cobrar la torta según su cubierta. */
+export interface TarifaDeCubierta {
+  precioPorKilo: number;
+  montoFijo: number;
+  horasManoObraPorKilo: number;
+  /** El valor de la hora de trabajo. */
+  valorHora: number;
+}
+
+/** Los parámetros de los que sale la tarifa de cada cubierta. */
+export interface ParametrosDeTarifa {
+  montoFijoCubiertaCrema: number;
+  montoFijoCubiertaPastaAzucar: number;
+  horasManoObraPorKiloCrema: number;
+  horasManoObraPorKiloPastaAzucar: number;
+  costoManoObraHora: number;
+}
+
+/** La tarifa de una cubierta: su precio por kilo (del catálogo) y lo que configuró el negocio. */
+export function tarifaDeCubierta(
+  cubierta: Cubierta,
+  precioPorKilo: number,
+  parametros: ParametrosDeTarifa,
+): TarifaDeCubierta {
+  const crema = cubierta === Cubierta.Crema;
+  return {
+    precioPorKilo,
+    montoFijo: crema
+      ? parametros.montoFijoCubiertaCrema
+      : parametros.montoFijoCubiertaPastaAzucar,
+    horasManoObraPorKilo: crema
+      ? parametros.horasManoObraPorKiloCrema
+      : parametros.horasManoObraPorKiloPastaAzucar,
+    valorHora: parametros.costoManoObraHora,
+  };
+}
+
+export interface PrecioDeTorta {
+  /** Peso total por el precio del kilo de la cubierta. */
+  precioBase: number;
+  montoFijoCubierta: number;
+  /** Peso total por las horas de trabajo por kilo. */
+  horasManoObra: number;
+  /** Las horas de trabajo por el valor de la hora. */
+  manoObra: number;
+  total: number;
 }
 
 /**
- * Los costos que el negocio suma a una torta, ya validados; nulo si el pedido no incluye torta.
- * Las horas son obligatorias y, si se cobran insumos especiales, hay que describirlos.
+ * El precio de una torta, sin intervención de nadie: peso × precio del kilo de la cubierta +
+ * monto fijo de la cubierta + peso × horas de trabajo por kilo × valor de la hora.
  */
-export function leerCostosDeTorta(
-  tipo: TipoPedidoTipo,
-  datos: CostosIngresados,
-): CostosDeTorta | null {
-  if (!incluyeTorta(tipo)) return null;
-  if (datos.horasManoObra === undefined) {
-    throw new ErrorDeCampo(
-      'horasManoObra',
-      'Indicá las horas de trabajo: tienen que ser mayores a cero.',
-    );
-  }
-  const monto = datos.montoInsumosEspeciales ?? 0;
-  if (monto > 0 && !datos.descripcionInsumosEspeciales) {
-    throw new ErrorDeCampo(
-      'descripcionInsumosEspeciales',
-      'Describí los insumos especiales que estás cobrando.',
-    );
-  }
+export function calcularPrecioTorta(
+  pesoTotalKg: number,
+  tarifa: TarifaDeCubierta,
+): PrecioDeTorta {
+  const precioBase = redondearCentavos(pesoTotalKg * tarifa.precioPorKilo);
+  const horasManoObra = redondearCentavos(
+    pesoTotalKg * tarifa.horasManoObraPorKilo,
+  );
+  const manoObra = redondearCentavos(horasManoObra * tarifa.valorHora);
   return {
-    costoDiseno: datos.costoDiseno ?? 0,
-    montoInsumosEspeciales: monto,
-    horasManoObra: datos.horasManoObra,
+    precioBase,
+    montoFijoCubierta: tarifa.montoFijo,
+    horasManoObra,
+    manoObra,
+    total: sumarMontos([precioBase, tarifa.montoFijo, manoObra]),
+  };
+}
+
+/** El desglose que se guarda con el pedido: los valores vigentes al tomarlo. */
+export interface DesgloseDeTorta {
+  precioKiloCubiertaAplicado: number;
+  montoFijoCubiertaAplicado: number;
+  horasManoObraPorKiloAplicadas: number;
+  horasManoObra: number;
+  valorHoraAplicado: number;
+}
+
+export function desgloseDeTorta(
+  pesoTotalKg: number,
+  tarifa: TarifaDeCubierta,
+): DesgloseDeTorta {
+  return {
+    precioKiloCubiertaAplicado: tarifa.precioPorKilo,
+    montoFijoCubiertaAplicado: tarifa.montoFijo,
+    horasManoObraPorKiloAplicadas: tarifa.horasManoObraPorKilo,
+    horasManoObra: calcularPrecioTorta(pesoTotalKg, tarifa).horasManoObra,
+    valorHoraAplicado: tarifa.valorHora,
+  };
+}
+
+/**
+ * Lo que se sumó a una torta según su desglose guardado: el monto fijo de la cubierta y, en los
+ * pedidos anteriores al precio automático, el diseño y los insumos especiales.
+ */
+export function costosDeEstimacion(estimacion: {
+  costoDiseno: number | null;
+  montoInsumosEspeciales: number | null;
+  montoFijoCubiertaAplicado: number | null;
+  horasManoObra: number;
+}): CostosDeTorta {
+  return {
+    montoFijo: sumarMontos([
+      estimacion.costoDiseno ?? 0,
+      estimacion.montoInsumosEspeciales ?? 0,
+      estimacion.montoFijoCubiertaAplicado ?? 0,
+    ]),
+    horasManoObra: estimacion.horasManoObra,
   };
 }
 
 export interface Presupuesto {
   /** Horas de trabajo por el valor de la hora vigente. */
   manoObra: number;
-  /** Diseño + insumos especiales + mano de obra (lo que el negocio suma al precio base). */
+  /** Monto fijo + mano de obra (lo que se suma al precio base). */
   subtotalEstimacion: number;
   /** Peso por precio del kilo, más la estimación. Cero si no hay torta. */
   totalTorta: number;
@@ -253,8 +332,8 @@ export interface Presupuesto {
 }
 
 /**
- * El precio de un pedido: la torta (precio base más lo que estima el negocio) y la mesa dulce,
- * con la seña y el saldo. Sin torta (`precioBaseTorta` nulo) no hay estimación.
+ * El precio de un pedido: la torta (precio base más monto fijo y mano de obra) y la mesa dulce,
+ * con la seña y el saldo. Sin torta (`precioBaseTorta` nulo) no hay agregados.
  */
 export function calcularPresupuesto(datos: {
   precioBaseTorta: number | null;
@@ -268,7 +347,7 @@ export function calcularPresupuesto(datos: {
     ? redondearCentavos(costos.horasManoObra * valorHora)
     : 0;
   const subtotalEstimacion = costos
-    ? sumarMontos([costos.costoDiseno, costos.montoInsumosEspeciales, manoObra])
+    ? sumarMontos([costos.montoFijo, manoObra])
     : 0;
   const totalTorta =
     precioBaseTorta === null

@@ -28,6 +28,9 @@ const CORREO_EMPLEADO = 'gestion.empleado.e2e@sweetvg.test';
 const CORREO_ADMIN = 'gestion.admin.e2e@sweetvg.test';
 const CLAVE = 'Clave2026';
 const VALOR_HORA = 4000;
+/** La tarifa de la cubierta de crema que se fija para las pruebas (y se devuelve al terminar). */
+const MONTO_FIJO_CREMA = 5000;
+const HORAS_POR_KILO_CREMA = 0.5;
 
 /** Un almacenamiento en memoria: firma cualquier archivo que se haya "subido". */
 class AlmacenamientoDePrueba {
@@ -69,6 +72,7 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
   let idA: string;
   let idEmpleado: string;
   let valorHoraAnterior: number;
+  let tarifaAnterior: { monto: number; horas: number };
   let correos: MensajeCorreo[] = [];
   let correosQueFallan: string[] = [];
   const almacenamiento = new AlmacenamientoDePrueba();
@@ -202,15 +206,8 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
 
   const gestion = (ruta = '', token = tokenEmpleado) =>
     http().get(`/api/gestion-solicitudes${ruta}`).set(como(token));
-  const presupuesto = (
-    id: string,
-    datos: Record<string, unknown>,
-    token = tokenEmpleado,
-  ) =>
-    http()
-      .post(`/api/gestion-solicitudes/${id}/presupuesto`)
-      .set(como(token))
-      .send(datos);
+  const presupuesto = (id: string, token = tokenEmpleado) =>
+    http().get(`/api/gestion-solicitudes/${id}/presupuesto`).set(como(token));
   const confirmar = (
     id: string,
     datos: Record<string, unknown>,
@@ -230,12 +227,8 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
       .set(como(token))
       .send(datos);
 
-  const costosDeTorta = {
-    costoDiseno: 8000,
-    montoInsumosEspeciales: 5000,
-    descripcionInsumosEspeciales: 'Topper de acrílico',
-    horasManoObra: 3,
-  };
+  /** Al confirmar ya no se carga nada: el precio lo calcula el sistema. */
+  const costosDeTorta = {};
 
   beforeAll(async () => {
     const modulo = await Test.createTestingModule({ imports: [AppModule] })
@@ -270,6 +263,14 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
       `UPDATE "configuracion_sistema" SET "costoManoObraHora" = $1`,
       [VALOR_HORA],
     );
+    const [tarifa] = await dataSource.query(
+      `SELECT "montoFijoCubiertaCrema" AS monto, "horasManoObraPorKiloCrema" AS horas FROM "configuracion_sistema"`,
+    );
+    tarifaAnterior = tarifa;
+    await dataSource.query(
+      `UPDATE "configuracion_sistema" SET "montoFijoCubiertaCrema" = $1, "horasManoObraPorKiloCrema" = $2`,
+      [MONTO_FIJO_CREMA, HORAS_POR_KILO_CREMA],
+    );
 
     await limpiarTodo();
     const a = await crearCuenta(CORREO_A, 'Ana', 'Cliente', '3751111111');
@@ -295,8 +296,8 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
   afterAll(async () => {
     await limpiarTodo();
     await dataSource.query(
-      `UPDATE "configuracion_sistema" SET "costoManoObraHora" = $1`,
-      [valorHoraAnterior],
+      `UPDATE "configuracion_sistema" SET "costoManoObraHora" = $1, "montoFijoCubiertaCrema" = $2, "horasManoObraPorKiloCrema" = $3`,
+      [valorHoraAnterior, tarifaAnterior.monto, tarifaAnterior.horas],
     );
     await app.close();
   });
@@ -412,7 +413,6 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
         pesoTotalKg: 3.5,
         porcionesTotales: 35,
         precioBaseTorta: 3.5 * precioCrema,
-        requiereEstimacion: true,
         valorHora: VALOR_HORA,
         porcentajeSena: 50,
         puedeProcesarse: true,
@@ -432,12 +432,11 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
       ]);
     });
 
-    it('una mesa dulce sola no requiere estimación y su precio sale del catálogo', async () => {
+    it('una mesa dulce sola no lleva precio de torta y su precio sale del catálogo', async () => {
       const creada = await solicitarMesaDulce();
 
       const { body } = await gestion(`/${creada.id}`).expect(200);
 
-      expect(body.requiereEstimacion).toBe(false);
       expect(body.precioBaseTorta).toBeNull();
       expect(body.subtotalMesaDulce).toBe(12 * productoMesa.precioUnidad);
     });
@@ -466,22 +465,24 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
     });
   });
 
-  describe('presupuesto (la estimación que se va cargando)', () => {
-    it('suma al precio base el diseño, los insumos especiales y la mano de obra, y calcula la seña y el saldo', async () => {
+  describe('presupuesto (calculado por el sistema)', () => {
+    it('suma al precio base el monto fijo de la cubierta y la mano de obra por kilo, con la seña y el saldo', async () => {
       const creada = await solicitarTorta();
 
-      const { body } = await presupuesto(creada.id, costosDeTorta).expect(200);
+      const { body } = await presupuesto(creada.id).expect(200);
 
       const base = 3.5 * precioCrema;
+      const horas = 3.5 * HORAS_POR_KILO_CREMA;
       expect(body).toMatchObject({
         precioBaseTorta: base,
-        costoDiseno: 8000,
-        montoInsumosEspeciales: 5000,
-        horasManoObra: 3,
+        precioPorKilo: precioCrema,
+        montoFijoCubierta: MONTO_FIJO_CREMA,
+        horasManoObraPorKilo: HORAS_POR_KILO_CREMA,
+        horasManoObra: horas,
         valorHora: VALOR_HORA,
-        manoObra: 3 * VALOR_HORA,
-        subtotalEstimacion: 8000 + 5000 + 3 * VALOR_HORA,
-        total: base + 8000 + 5000 + 3 * VALOR_HORA,
+        manoObra: horas * VALOR_HORA,
+        subtotalEstimacion: MONTO_FIJO_CREMA + horas * VALOR_HORA,
+        total: base + MONTO_FIJO_CREMA + horas * VALOR_HORA,
         porcentajeSena: 50,
       });
       expect(body.sena).toBe(body.total / 2);
@@ -491,80 +492,18 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
     it('con una mesa dulce sola, el total sale de los productos', async () => {
       const creada = await solicitarMesaDulce();
 
-      const { body } = await presupuesto(creada.id, {}).expect(200);
+      const { body } = await presupuesto(creada.id).expect(200);
 
       expect(body.total).toBe(12 * productoMesa.precioUnidad);
       expect(body.manoObra).toBe(0);
-    });
-
-    it('sin horas de trabajo no calcula, y lo señala junto al campo', async () => {
-      const creada = await solicitarTorta();
-
-      const { body } = await presupuesto(creada.id, {
-        costoDiseno: 1000,
-      }).expect(422);
-
-      expect(body.errores.horasManoObra[0]).toMatch(/horas de trabajo/);
-    });
-
-    it('si cobra insumos especiales hay que describirlos', async () => {
-      const creada = await solicitarTorta();
-
-      const { body } = await presupuesto(creada.id, {
-        horasManoObra: 2,
-        montoInsumosEspeciales: 3000,
-      }).expect(422);
-
-      expect(body.errores.descripcionInsumosEspeciales).toHaveLength(1);
-    });
-
-    it.each([
-      ['costoDiseno', { costoDiseno: -1, horasManoObra: 2 }],
-      [
-        'montoInsumosEspeciales',
-        { montoInsumosEspeciales: -5, horasManoObra: 2 },
-      ],
-      ['horasManoObra', { horasManoObra: 0 }],
-      ['horasManoObra', { horasManoObra: -2 }],
-    ])(
-      'un valor inválido en %s se señala junto al campo',
-      async (campo, datos) => {
-        const creada = await solicitarTorta();
-
-        const { body } = await presupuesto(creada.id, datos).expect(400);
-
-        expect(body.errores[campo]).toHaveLength(1);
-      },
-    );
-
-    it('si todavía no está cargado el valor de la hora, avisa que lo tiene que cargar el Administrador', async () => {
-      const creada = await solicitarTorta();
-      await dataSource.query(
-        `UPDATE "configuracion_sistema" SET "costoManoObraHora" = 0`,
-      );
-
-      try {
-        const { body } = await presupuesto(creada.id, costosDeTorta).expect(
-          409,
-        );
-
-        expect(body.erroresGenerales[0]).toMatch(/valor de la hora de trabajo/);
-      } finally {
-        await dataSource.query(
-          `UPDATE "configuracion_sistema" SET "costoManoObraHora" = $1`,
-          [VALOR_HORA],
-        );
-      }
+      expect(body.precioPorKilo).toBeNull();
     });
   });
 
   describe('confirmar una solicitud', () => {
     it('crea el pedido pendiente de seña con los datos de la solicitud, la estimación y el plazo para pagar', async () => {
       const creada = await solicitarTorta();
-      const { body: previo } = await presupuesto(
-        creada.id,
-        costosDeTorta,
-      ).expect(200);
+      const { body: previo } = await presupuesto(creada.id).expect(200);
 
       const { body } = await confirmar(creada.id, {
         ...costosDeTorta,
@@ -605,7 +544,7 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
       expect(pedido.fechaAcreditacionSena).toBeNull();
     });
 
-    it('copia los pisos al pedido y guarda la estimación con el valor de la hora aplicado y quién la hizo', async () => {
+    it('copia los pisos al pedido y guarda el desglose del precio con los valores aplicados, sin usuario', async () => {
       const creada = await solicitarTorta();
 
       const { body } = await confirmar(creada.id, costosDeTorta).expect(200);
@@ -633,17 +572,21 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
         `SELECT * FROM "estimacion_costo_torta" WHERE "pedidoId" = $1`,
         [body.pedidoId],
       );
-      const [usuarioDelEmpleado] = await dataSource.query(
-        `SELECT "id" FROM "usuario" WHERE "personaId" = $1`,
-        [idEmpleado],
-      );
+      // La calcula el sistema: no tiene usuario ni diseño cargado a mano.
       expect(estimacion).toMatchObject({
-        descripcionInsumosEspeciales: 'Topper de acrílico',
-        usuarioId: usuarioDelEmpleado.id,
+        usuarioId: null,
+        costoDiseno: null,
+        montoInsumosEspeciales: null,
+        descripcionInsumosEspeciales: null,
       });
-      expect(Number(estimacion.costoDiseno)).toBe(8000);
-      expect(Number(estimacion.montoInsumosEspeciales)).toBe(5000);
-      expect(Number(estimacion.horasManoObra)).toBe(3);
+      expect(Number(estimacion.precioKiloCubiertaAplicado)).toBe(precioCrema);
+      expect(Number(estimacion.montoFijoCubiertaAplicado)).toBe(
+        MONTO_FIJO_CREMA,
+      );
+      expect(Number(estimacion.horasManoObraPorKiloAplicadas)).toBe(
+        HORAS_POR_KILO_CREMA,
+      );
+      expect(Number(estimacion.horasManoObra)).toBe(3.5 * HORAS_POR_KILO_CREMA);
       expect(Number(estimacion.valorHoraAplicado)).toBe(VALOR_HORA);
     });
 
@@ -753,24 +696,6 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
       const { body } = await confirmar(creada.id, costosDeTorta).expect(409);
 
       expect(body.erroresGenerales[0]).toMatch(/Venció el plazo/);
-    });
-
-    it('exige las horas de trabajo y la descripción de los insumos, junto al campo', async () => {
-      const creada = await solicitarTorta();
-
-      const sinHoras = await confirmar(creada.id, { costoDiseno: 100 }).expect(
-        422,
-      );
-      const sinDescripcion = await confirmar(creada.id, {
-        horasManoObra: 1,
-        montoInsumosEspeciales: 500,
-      }).expect(422);
-
-      expect(sinHoras.body.errores.horasManoObra).toHaveLength(1);
-      expect(
-        sinDescripcion.body.errores.descripcionInsumosEspeciales,
-      ).toHaveLength(1);
-      expect(await estadoDeSolicitud(creada.id)).toBe('Pendiente');
     });
 
     it('la nota para el cliente tiene hasta 500 caracteres', async () => {
@@ -1074,12 +999,10 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
           .set(como(tokenAdmin))
           .send({ costoManoObraHora: 5000 })
           .expect(200);
-        const estimado = await presupuesto(creada.id, {
-          horasManoObra: 2,
-        }).expect(200);
+        const estimado = await presupuesto(creada.id).expect(200);
 
         expect(valoresDe(body).costoManoObraHora).toBe(5000);
-        expect(estimado.body.manoObra).toBe(10000);
+        expect(estimado.body.manoObra).toBe(3.5 * HORAS_POR_KILO_CREMA * 5000);
       } finally {
         await dataSource.query(
           `UPDATE "configuracion_sistema" SET "costoManoObraHora" = $1`,
@@ -1094,7 +1017,7 @@ describe('Gestión de solicitudes por el negocio (e2e)', () => {
         .set(como(tokenAdmin))
         .expect(200);
 
-      expect(body).toHaveLength(19);
+      expect(body).toHaveLength(23);
       expect(
         body.find((p: { clave: string }) => p.clave === 'horasTrabajoPorDia'),
       ).toMatchObject({

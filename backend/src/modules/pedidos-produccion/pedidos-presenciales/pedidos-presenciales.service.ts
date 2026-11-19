@@ -29,7 +29,8 @@ import type { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedid
 import {
   calcularPresupuesto,
   incluyeTorta,
-  leerCostosDeTorta,
+  desgloseDeTorta,
+  type DesgloseDeTorta,
   type CostosDeTorta,
   validarArmadoDeTorta,
 } from '../solicitudes-negocio/solicitudes.calculos';
@@ -62,7 +63,8 @@ const diaYMes = (fecha: string) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
 
 interface Calculo {
   presupuesto: PresupuestoPresencial;
-  costos: CostosDeTorta | null;
+  /** El desglose de la torta que se guarda con el pedido; null sin torta. */
+  desglose: DesgloseDeTorta | null;
   lineas: LineaResuelta[];
 }
 
@@ -151,7 +153,10 @@ export class PedidosPresencialesService {
     }
     const config = await this.configuracion.obtener();
     const fechaRetiro = await this.solicitudes.validarRetiro(datos, config);
-    const { presupuesto, costos, lineas } = await this.calcular(datos, config);
+    const { presupuesto, desglose, lineas } = await this.calcular(
+      datos,
+      config,
+    );
     if (datos.montoSenaInformado !== presupuesto.sena) {
       throw new ErrorDeNegocio(
         'El precio cambió mientras cargabas el pedido. Revisá el resumen y volvé a confirmar.',
@@ -196,15 +201,7 @@ export class PedidosPresencialesService {
           datos.tipoPedido,
           config,
         ),
-        estimacion: costos
-          ? {
-              ...costos,
-              descripcionInsumosEspeciales: aTexto(
-                datos.descripcionInsumosEspeciales,
-              ),
-              valorHoraAplicado: config.costoManoObraHora,
-            }
-          : null,
+        estimacion: desglose,
         pisos: (conTorta ? (datos.pisos ?? []) : []).map((piso) => ({
           forma: piso.forma,
           formaPersonalizada:
@@ -297,18 +294,22 @@ export class PedidosPresencialesService {
     config: ConfiguracionSistema,
   ): Promise<Calculo> {
     this.solicitudes.validarCoherencia(datos);
-    const costos = leerCostosDeTorta(datos.tipoPedido, datos);
-    if (costos && config.costoManoObraHora <= 0) {
-      throw new ErrorDeNegocio(
-        'Todavía no está cargado el valor de la hora de trabajo. El Administrador tiene que cargarlo en "Parámetros".',
-        409,
-      );
-    }
-    const { vista, lineas } = await this.solicitudes.calcular(
+    const { vista, lineas, tarifa } = await this.solicitudes.calcular(
       datos,
-      config.porcentajeSenaDefecto,
+      config,
       true,
     );
+    // El precio de la torta lo calcula el sistema con la tarifa de la cubierta.
+    const desglose =
+      tarifa && vista.precioBaseTorta !== null
+        ? desgloseDeTorta(vista.pesoTotalKg, tarifa)
+        : null;
+    const costos: CostosDeTorta | null = desglose
+      ? {
+          montoFijo: desglose.montoFijoCubiertaAplicado,
+          horasManoObra: desglose.horasManoObra,
+        }
+      : null;
     const precios = calcularPresupuesto({
       precioBaseTorta: vista.precioBaseTorta,
       costos,
@@ -329,7 +330,7 @@ export class PedidosPresencialesService {
         porcentajeSena: config.porcentajeSenaDefecto,
         valorHora: config.costoManoObraHora,
       },
-      costos,
+      desglose,
       lineas,
     };
   }

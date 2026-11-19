@@ -643,7 +643,11 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
       insumos: { insumos: { insumo: string }[] } | null;
     }) => cuerpo.insumos?.insumos.find((i) => i.insumo === INSUMO);
     /** Toma un pedido con el precio que calcula el servidor (la seña informada tiene que coincidir). */
-    const tomarPedido = async (telefono: string, pesoKg = 2) => {
+    const tomarPedido = async (
+      telefono: string,
+      esperado: number,
+      pesoKg = 2,
+    ) => {
       const clienteId = await crearCliente('Rocío', telefono);
       const datos = { ...tortaBase, pisos: [pisoDePrueba(pesoKg)] };
       const { body: precio } = await presupuesto(datos).expect(200);
@@ -653,7 +657,7 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
         ...retiroTorta,
         montoSenaInformado: precio.sena,
         cobro: { medioPago: 'Efectivo', montoRecibido: precio.sena },
-      });
+      }).expect(esperado);
     };
 
     beforeAll(async () => {
@@ -716,7 +720,7 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
     });
 
     it('al tomar el pedido reserva sus insumos, y el detalle muestra lo necesario y lo reservado', async () => {
-      const { body } = await (await tomarPedido('3758100001')).expect(201);
+      const { body } = await tomarPedido('3758100001', 201);
       pedidoId = body.pedidoId;
 
       const pedido = await detalle(pedidoId);
@@ -747,7 +751,7 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
     });
 
     it('si no alcanzan los insumos, el pedido no se toma y se dice qué falta', async () => {
-      const { body } = await (await tomarPedido('3758100002', 10)).expect(409);
+      const { body } = await tomarPedido('3758100002', 409, 10);
 
       expect(body.erroresGenerales[0]).toMatch(
         new RegExp(
@@ -809,7 +813,7 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
         .expect(201);
       await nuevoLote(1, manana);
 
-      const { body } = await (await tomarPedido('3758100003')).expect(201);
+      const { body } = await tomarPedido('3758100003', 201);
 
       const pedido = await detalle(body.pedidoId);
       expect(delInsumo(pedido)).toMatchObject({

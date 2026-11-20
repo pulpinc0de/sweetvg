@@ -23,6 +23,7 @@ import { EstadoVistoDto } from './dto/estado-visto.dto';
 import { ModificarPedidoDto } from './dto/modificar-pedido.dto';
 import type {
   AgendaDeProduccion,
+  ResumenDelInicio,
   DetalleDePedidoNegocio,
   PedidoCanceladoPorCliente,
   PedidoDeAgenda,
@@ -59,6 +60,12 @@ export class PedidosController {
   @Get('agenda-produccion')
   agendaProduccion(): Promise<AgendaDeProduccion> {
     return this.consulta.agendaProduccion();
+  }
+
+  /** Los números del inicio del panel: pedidos en curso y cómo viene la producción. */
+  @Get('resumen-inicio')
+  resumenDelInicio(): Promise<ResumenDelInicio> {
+    return this.consulta.resumenDelInicio();
   }
 
   /** Los pedidos en curso con insumos faltantes o reservados en lotes que vencen antes del retiro. */

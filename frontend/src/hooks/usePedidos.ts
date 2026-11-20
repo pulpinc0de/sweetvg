@@ -14,6 +14,7 @@ import type {
   PedidoConAvisoDeInsumos,
   PedidoDeAgenda,
   PedidoEncontrado,
+  ResumenDelInicio,
 } from "@/types/pedidos";
 
 export const PEDIDOS_POR_PAGINA = 15;
@@ -26,6 +27,14 @@ function armarConsulta(valores: Record<string, string | number>): string {
     if (texto) parametros.set(clave, texto);
   }
   return parametros.toString();
+}
+
+/** Los números del inicio del panel: pedidos en curso y cómo viene la producción. */
+export function useResumenDelInicio() {
+  return useQuery({
+    queryKey: ["pedidos", "resumen-inicio"] as const,
+    queryFn: ({ signal }) => api<ResumenDelInicio>("pedidos/resumen-inicio", { signal }),
+  });
 }
 
 /** Los pedidos que cancelaron los clientes en los últimos días (el servidor decide cuáles). */

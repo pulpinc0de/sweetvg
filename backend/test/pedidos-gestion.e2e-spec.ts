@@ -5,6 +5,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { hashearContrasena } from '../src/common/utils/contrasena';
+import { fechaLocalISO, instanteLocal } from '../src/common/utils/fechas';
 import { configuracionSeed } from '../src/database/seeds/configuracion.seed';
 import { estadosPedidoSeed } from '../src/database/seeds/estados-pedido.seed';
 import { mediosPagoSeed } from '../src/database/seeds/medios-pago.seed';
@@ -498,6 +499,64 @@ describe('Modificar, cancelar y producir pedidos desde el panel (e2e)', () => {
     it('si otro operador ya lo avanzó, no lo avanza dos veces', async () => {
       const id = await crearPedido(NombreEstadoPedido.EnProduccion);
       await avanzar(id, 'Senado').expect(409);
+    });
+  });
+
+  describe('Resumen del inicio del panel', () => {
+    const resumen = async () =>
+      (
+        await http()
+          .get('/api/pedidos/resumen-inicio')
+          .set(como(tokenEmpleado))
+          .expect(200)
+      ).body;
+
+    it('hace falta tener sesión', async () => {
+      await http().get('/api/pedidos/resumen-inicio').expect(401);
+    });
+
+    it('cuenta los pedidos en curso, los listos, los de esta semana y cómo viene la producción', async () => {
+      // La base es compartida: se compara contra lo que había antes.
+      const antes = await resumen();
+      const estaSemana = instanteLocal(fechaLocalISO(), '15:00');
+      const listo = await crearPedido(NombreEstadoPedido.ListoParaEntrega);
+      const atrasado = await crearPedido(NombreEstadoPedido.Senado);
+      await crearPedido(NombreEstadoPedido.EnProduccion);
+      await crearPedido(NombreEstadoPedido.Entregado);
+      // Uno que el cliente todavía está pagando en la tienda no cuenta para nada.
+      const apartado = await crearPedido(NombreEstadoPedido.PendienteDeSena);
+      for (const id of [listo, apartado]) {
+        await dataSource
+          .getRepository(Pedido)
+          .update(id, { fechaEntregaComprometida: estaSemana });
+      }
+      await dataSource
+        .getRepository(OrdenDeProduccion)
+        .update(
+          { pedido: { id: atrasado } },
+          { fechaInicioSugerida: '2020-01-01' },
+        );
+
+      const despues = await resumen();
+
+      expect(despues.pedidos.enCurso - antes.pedidos.enCurso).toBe(3);
+      expect(
+        despues.pedidos.listosParaEntregar - antes.pedidos.listosParaEntregar,
+      ).toBe(1);
+      expect(
+        despues.pedidos.seRetiranEstaSemana - antes.pedidos.seRetiranEstaSemana,
+      ).toBe(1);
+      expect(despues.produccion.porEmpezar - antes.produccion.porEmpezar).toBe(
+        1,
+      );
+      expect(
+        despues.produccion.enProduccion - antes.produccion.enProduccion,
+      ).toBe(1);
+      expect(despues.produccion.enRiesgo - antes.produccion.enRiesgo).toBe(1);
+      expect(
+        despues.produccion.semana.pedidos - antes.produccion.semana.pedidos,
+      ).toBe(1);
+      expect(despues.produccion.semana.capacidadMaxima).toBeGreaterThan(0);
     });
   });
 

@@ -1,12 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  Between,
-  Brackets,
-  Not,
-  Repository,
-  type SelectQueryBuilder,
-} from 'typeorm';
+import { Brackets, Repository, type SelectQueryBuilder } from 'typeorm';
 import {
   ErrorDeCampo,
   ErrorDeNegocio,
@@ -26,6 +20,7 @@ import {
 } from '../../../common/utils/paginacion';
 import { AlmacenamientoService } from '../../../integraciones/almacenamiento/almacenamiento.service';
 import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
+import type { ConfiguracionSistema } from '../../reportes-automatizaciones/configuracion/entities/configuracion-sistema.entity';
 import type { Persona } from '../../seguridad-acceso/empleados/entities/persona.entity';
 import { EstadoOrdenDeProduccion } from '../produccion/entities/orden-de-produccion.entity';
 import {
@@ -65,6 +60,8 @@ import type {
   PedidoCanceladoPorCliente,
   PedidoDeAgenda,
   PedidoEncontrado,
+  ResumenDelInicio,
+  SemanaDeProduccion,
 } from './dto/respuesta-pedido.dto';
 import { NombreEstadoPedido } from './entities/estado-pedido.entity';
 import { Pedido } from './entities/pedido.entity';
@@ -100,6 +97,18 @@ const ETIQUETAS_ESTADO_ORDEN: Record<EstadoOrdenDeProduccion, string> = {
 /** Minutos desde la medianoche → `HH:mm`. */
 const aHora = (minutos: number) =>
   `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
+
+/** Deja afuera los pedidos que el cliente todavía está pagando en la tienda (apartados). */
+const SIN_APARTADOS =
+  'NOT (estado.nombre = :apartado AND "pedido"."solicitudId" IS NULL)';
+
+/** El primer y el último instante de la semana que empieza el lunes dado, en hora de Argentina. */
+function limitesDeLaSemana(lunes: string): [Date, Date] {
+  return [
+    instanteLocal(lunes, '00:00'),
+    new Date(instanteLocal(sumarDias(lunes, 7), '00:00').getTime() - 1),
+  ];
+}
 
 /** Cuántos días se muestran en el inicio del panel los pedidos que cancelaron los clientes. */
 export const DIAS_AVISO_CANCELACIONES = 7;
@@ -477,30 +486,7 @@ export class ConsultaPedidosService {
       ),
     ].sort();
     const semanas = await Promise.all(
-      lunes.map(async (desde) => {
-        const hasta = sumarDias(desde, 6);
-        const cantidad = await this.pedidos.count({
-          where: {
-            estado: { nombre: Not(NombreEstadoPedido.Cancelado) },
-            fechaEntregaComprometida: Between(
-              instanteLocal(desde, '00:00'),
-              new Date(
-                instanteLocal(sumarDias(hasta, 1), '00:00').getTime() - 1,
-              ),
-            ),
-          },
-        });
-        const maximo = config.capacidadMaxSemanal;
-        return {
-          desde,
-          hasta,
-          pedidos: cantidad,
-          capacidadMaxima: maximo,
-          alerta:
-            maximo > 0 &&
-            (cantidad * 100) / maximo >= config.porcentajeAlertaCapacidad,
-        };
-      }),
+      lunes.map((desde) => this.cargaDeLaSemana(desde, config)),
     );
 
     return {
@@ -516,6 +502,84 @@ export class ConsultaPedidosService {
   }
 
   /**
+   * Los números del inicio del panel: los pedidos en curso y cómo viene la producción. Usa las
+   * mismas reglas que la Agenda de Producción (en riesgo: debía empezar y todavía no empezó).
+   */
+  async resumenDelInicio(): Promise<ResumenDelInicio> {
+    const hoy = fechaLocalISO(new Date());
+    const lunes = sumarDias(hoy, 1 - diaDeLaSemana(hoy));
+    const [enCurso, config] = await Promise.all([
+      this.pedidos
+        .createQueryBuilder('pedido')
+        .innerJoinAndSelect('pedido.estado', 'estado')
+        .leftJoinAndSelect('pedido.ordenDeProduccion', 'orden')
+        .where('estado.nombre IN (:...estados)', {
+          estados: [...ESTADOS_DE_LA_AGENDA],
+        })
+        .getMany(),
+      this.configuracion.obtener(),
+    ]);
+    const en = (estado: NombreEstadoPedido) =>
+      enCurso.filter((p) => p.estado.nombre === estado);
+    const [desde, hasta] = limitesDeLaSemana(lunes);
+    return {
+      pedidos: {
+        enCurso: enCurso.length,
+        listosParaEntregar: en(NombreEstadoPedido.ListoParaEntrega).length,
+        seRetiranEstaSemana: enCurso.filter(
+          (p) =>
+            p.fechaEntregaComprometida >= desde &&
+            p.fechaEntregaComprometida <= hasta,
+        ).length,
+      },
+      produccion: {
+        porEmpezar: en(NombreEstadoPedido.Senado).length,
+        enProduccion: en(NombreEstadoPedido.EnProduccion).length,
+        enRiesgo: en(NombreEstadoPedido.Senado).filter(
+          (p) =>
+            p.ordenDeProduccion !== null &&
+            p.ordenDeProduccion.fechaInicioSugerida <= hoy,
+        ).length,
+        semana: await this.cargaDeLaSemana(lunes, config),
+      },
+    };
+  }
+
+  /**
+   * Cuántos pedidos se retiran en la semana que empieza el lunes dado, frente a la capacidad
+   * semanal. Cuentan todos menos los cancelados y los que el cliente todavía está pagando.
+   */
+  private async cargaDeLaSemana(
+    desde: string,
+    config: ConfiguracionSistema,
+  ): Promise<SemanaDeProduccion> {
+    const hasta = sumarDias(desde, 6);
+    const [inicio, fin] = limitesDeLaSemana(desde);
+    const cantidad = await this.pedidos
+      .createQueryBuilder('pedido')
+      .innerJoin('pedido.estado', 'estado')
+      .where(SIN_APARTADOS, { apartado: NombreEstadoPedido.PendienteDeSena })
+      .andWhere('estado.nombre <> :cancelado', {
+        cancelado: NombreEstadoPedido.Cancelado,
+      })
+      .andWhere('pedido.fechaEntregaComprometida BETWEEN :inicio AND :fin', {
+        inicio,
+        fin,
+      })
+      .getCount();
+    const maximo = config.capacidadMaxSemanal;
+    return {
+      desde,
+      hasta,
+      pedidos: cantidad,
+      capacidadMaxima: maximo,
+      alerta:
+        maximo > 0 &&
+        (cantidad * 100) / maximo >= config.porcentajeAlertaCapacidad,
+    };
+  }
+
+  /**
    * Pedido con su estado y su cliente: lo que comparten la búsqueda y la agenda. No incluye los
    * que el cliente está comprando en la tienda (apartados hasta que se acredite la seña).
    */
@@ -525,10 +589,7 @@ export class ConsultaPedidosService {
       .innerJoinAndSelect('pedido.estado', 'estado')
       .innerJoinAndSelect('pedido.cliente', 'cliente')
       .innerJoinAndSelect('cliente.persona', 'persona')
-      .where(
-        'NOT (estado.nombre = :apartado AND "pedido"."solicitudId" IS NULL)',
-        { apartado: NombreEstadoPedido.PendienteDeSena },
-      );
+      .where(SIN_APARTADOS, { apartado: NombreEstadoPedido.PendienteDeSena });
   }
 
   /** Los días de retiro entre "desde" y "hasta", ambos incluidos, en hora de Argentina. */

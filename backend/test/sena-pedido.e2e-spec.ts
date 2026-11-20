@@ -931,6 +931,86 @@ describe('Seña de un pedido (e2e)', () => {
     });
   });
 
+  describe('cobros de pedidos en Ventas del panel', () => {
+    const cobros = (filtros: Record<string, unknown>, token = tokenAdmin) =>
+      http()
+        .get('/api/punto-venta/cobros-de-pedidos')
+        .query(filtros)
+        .set(como(token));
+
+    it('lista la seña y el saldo cobrados, del más reciente al más antiguo, con su medio', async () => {
+      const pedido = await crearPedido();
+      await pagarSena(pedido.id).expect(200);
+      mercadoPagoInforma(pagada());
+      await notificar(mercadoPago.ultimaOrden).expect(200);
+      const cobro = await http()
+        .post(`/api/pedidos/${pedido.id}/cobro`)
+        .set(como(tokenAdmin))
+        .send({
+          medioPago: 'Efectivo',
+          montoACobrar: SENA,
+          montoRecibido: SENA,
+        });
+      expect(cobro.status).toBeLessThan(300);
+
+      const { body } = await cobros({ numero: pedido.numeroPedido }).expect(
+        200,
+      );
+
+      expect(body.total).toBe(2);
+      expect(body.items).toEqual([
+        expect.objectContaining({
+          pedidoId: pedido.id,
+          numeroPedido: pedido.numeroPedido,
+          cliente: 'Ana Seña',
+          concepto: 'Saldo',
+          conceptoEtiqueta: 'Saldo',
+          medioPago: 'Efectivo',
+          monto: SENA,
+        }),
+        expect.objectContaining({
+          concepto: 'Sena',
+          conceptoEtiqueta: 'Seña',
+          medioPago: 'Billetera virtual',
+          monto: SENA,
+        }),
+      ]);
+      const soloSenas = await cobros({
+        numero: pedido.numeroPedido,
+        concepto: 'Sena',
+      }).expect(200);
+      expect(soloSenas.body.items).toHaveLength(1);
+    });
+
+    it('un cobro que todavía espera la confirmación de MercadoPago no figura', async () => {
+      const pedido = await crearPedido();
+      await pagarSena(pedido.id).expect(200);
+
+      const { body } = await cobros({ numero: pedido.numeroPedido }).expect(
+        200,
+      );
+
+      expect(body.items).toEqual([]);
+    });
+
+    it('busca por cliente y valida los filtros junto a cada campo', async () => {
+      const { body } = await cobros({ cliente: 'Ana Seña' }).expect(200);
+      expect(Array.isArray(body.items)).toBe(true);
+
+      const fechas = await cobros({
+        desde: '2026-05-10',
+        hasta: '2026-05-01',
+      }).expect(422);
+      expect(fechas.body.errores.hasta).toHaveLength(1);
+      const concepto = await cobros({ concepto: 'Total' }).expect(400);
+      expect(concepto.body.errores.concepto).toEqual(['Elegí seña o saldo.']);
+    });
+
+    it('un cliente no puede verlos', async () => {
+      await cobros({}, tokenA).expect(403);
+    });
+  });
+
   describe('Mis Pedidos', () => {
     it('mientras se paga la seña el pedido no figura en la lista, pero su detalle permite reintentar el pago', async () => {
       const pedido = await crearPedido();
@@ -1026,6 +1106,59 @@ describe('Seña de un pedido (e2e)', () => {
         estado: 'Senado',
         estadoEtiqueta: 'Señado',
       });
+    });
+
+    it('al entregarse, sale de Mis Pedidos y pasa al historial con la seña y el saldo, cada uno con su medio', async () => {
+      const pedido = await crearPedido();
+      await pagarSena(pedido.id).expect(200);
+      mercadoPagoInforma(pagada());
+      await notificar(mercadoPago.ultimaOrden).expect(200);
+      // En el local: se cobra el saldo en efectivo y el pedido avanza hasta entregarse.
+      const cobro = await http()
+        .post(`/api/pedidos/${pedido.id}/cobro`)
+        .set(como(tokenAdmin))
+        .send({
+          medioPago: 'Efectivo',
+          montoACobrar: SENA,
+          montoRecibido: SENA,
+        });
+      expect(cobro.status).toBeLessThan(300);
+      for (const estadoVisto of [
+        NombreEstadoPedido.Senado,
+        NombreEstadoPedido.EnProduccion,
+        NombreEstadoPedido.ListoParaEntrega,
+      ]) {
+        await http()
+          .post(`/api/pedidos/${pedido.id}/avanzar`)
+          .set(como(tokenAdmin))
+          .send({ estadoVisto })
+          .expect(200);
+      }
+
+      const enCurso = await http()
+        .get('/api/mis-pedidos')
+        .set(como(tokenA))
+        .expect(200);
+      expect(enCurso.body.some((p: { id: string }) => p.id === pedido.id)).toBe(
+        false,
+      );
+
+      const { body } = await http()
+        .get('/api/compras/historial')
+        .set(como(tokenA))
+        .expect(200);
+      const fila = body.find((f: { id: string }) => f.id === pedido.id);
+      expect(fila).toMatchObject({
+        origen: 'Pedido',
+        numero: pedido.numeroPedido,
+        tipo: 'Torta personalizada',
+        montoTotal: SENA * 2,
+        pagos: [
+          { concepto: 'Seña', medio: 'Billetera virtual', monto: SENA },
+          { concepto: 'Saldo', medio: 'Efectivo', monto: SENA },
+        ],
+      });
+      expect(fila.fechaHoraRetiroEfectivo).not.toBeNull();
     });
 
     it('un cliente no ve los pedidos de otro', async () => {

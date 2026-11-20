@@ -7,10 +7,12 @@ import type { Pagina } from "@/types/empleados";
 import type {
   CatalogoDelMostrador,
   CierreRegistrado,
+  CobroDePedidoResumen,
   ComprobanteDeVenta,
   DatosDeRegistroDeVenta,
   DatosDeVenta,
   EstadoDeLaCaja,
+  FiltrosDeCobros,
   FiltrosDeVentas,
   VentaCalculada,
   VentaResumen,
@@ -83,6 +85,19 @@ export function useBuscarVentas(filtros: FiltrosDeVentas) {
     queryFn: ({ signal }) =>
       api<Pagina<VentaResumen>>(
         `punto-venta/ventas?${armarConsulta({ ...filtros, limite: VENTAS_POR_PAGINA })}`,
+        { signal },
+      ),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Las señas y los saldos cobrados de los pedidos personalizados, con los filtros elegidos. */
+export function useBuscarCobrosDePedidos(filtros: FiltrosDeCobros) {
+  return useQuery({
+    queryKey: ["punto-venta", "cobros-de-pedidos", filtros] as const,
+    queryFn: ({ signal }) =>
+      api<Pagina<CobroDePedidoResumen>>(
+        `punto-venta/cobros-de-pedidos?${armarConsulta({ ...filtros, limite: VENTAS_POR_PAGINA })}`,
         { signal },
       ),
     placeholderData: keepPreviousData,

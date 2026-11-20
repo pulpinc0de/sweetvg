@@ -70,18 +70,18 @@ backend/
         ├── tienda-online/
         │   ├── catalogo-publico/
         │   ├── carrito/         (CarritoOnline, ItemCarrito)
-        │   ├── compras/         (cierre de la compra de productos estándar)
-        │   ├── solicitudes/     (solicitar torta y mesa dulce, reenviar, consultar estado propio)
+        │   ├── compras/         (cierre de la compra de productos estándar; historial de compras y pedidos entregados)
+        │   ├── solicitudes/     (armar y comprar torta y mesa dulce pagando la seña, Mis pedidos)
         │   └── pagos-online/    (pago con billetera virtual y webhook)
         │
         ├── punto-venta/
         │   ├── ventas/          (Venta, DetalleVenta; registrar, buscar, anular)
-        │   ├── pagos/           (Pago, MedioPago; cobro de seña y saldo)
+        │   ├── pagos/           (Pago, MedioPago; cobro de seña y saldo; cobros de pedidos en Ventas)
         │   └── cierre-caja/     (CierreCaja)
         │
         ├── pedidos-produccion/
-        │   ├── pedidos/         (Pedido, DetallePedido, PisoTorta, CambioEstadoPedido; registrar, buscar, modificar, cancelar)
-        │   ├── solicitudes-negocio/  (SolicitudPedidoOnline, ItemSolicitud, EstimacionCostoTorta; confirmar y rechazar)
+        │   ├── pedidos/         (Pedido, DetallePedido, PisoTorta, CambioEstadoPedido, EstimacionCostoTorta; registrar, buscar, modificar, cancelar; resumen del inicio del panel)
+        │   ├── solicitudes-negocio/  (cálculos y opciones de la torta y la mesa dulce; SolicitudPedidoOnline e ItemSolicitud quedan hasta la migración final)
         │   └── produccion/      (OrdenDeProduccion, agenda de producción, cambios de estado)
         │
         ├── inventario-catalogo/
@@ -99,7 +99,7 @@ backend/
             └── automatizaciones/
                 ├── cotizaciones-automaticas/   (MI-02)
                 ├── campana-reactivacion/       (MI-03: CampanaReactivacion, EjecucionCampana, ClienteCampana)
-                └── tareas-programadas/         (solicitudes vencidas, señas impagas, lotes vencidos)
+                └── tareas-programadas/         (compras sin pagar, señas impagas, lotes vencidos)
 ```
 
 **Qué lleva cada carpeta de funcionalidad:**
@@ -109,7 +109,7 @@ backend/
 ├── <funcionalidad>.module.ts
 ├── <funcionalidad>.controller.ts     (solo recibe la petición y delega; sin lógica de negocio)
 ├── <funcionalidad>.service.ts        (reglas de negocio, validaciones y cálculos)
-├── dto/                              (datos de entrada y salida, con sus validaciones; un archivo por operación, por ejemplo crear-solicitud.dto.ts)
+├── dto/                              (datos de entrada y salida, con sus validaciones; un archivo por operación, por ejemplo comprar-pedido.dto.ts)
 ├── entities/                         (entidades de la base de datos: una por concepto del modelo de dominio)
 └── <funcionalidad>.service.spec.ts   (pruebas unitarias del servicio)
 ```
@@ -154,7 +154,7 @@ Si una carpeta crece, se divide en más servicios (uno por caso de uso grande), 
 ## Roles
 
 - **Visitante anónimo:** solo ve el catálogo.
-- **Cliente:** compra y solicita pedidos desde la tienda online. Debe tener sesión.
+- **Cliente:** compra productos y pedidos personalizados desde la tienda online. Debe tener sesión.
 - **Empleado:** punto de venta, registro presencial de pedidos, producción, existencias y consultas. Sin acceso a reportes, usuarios ni configuración.
 - **Administrador (Vanesa):** acceso total. El sistema nunca puede quedarse sin un Administrador activo.
 
@@ -164,14 +164,14 @@ El panel interno (empleados y administrador) y la tienda online tienen accesos s
 
 **Modalidades de venta**
 - **Productos de vidriera (compra estándar online):** pago inmediato del 100% con billetera virtual. El cliente elige la hora de retiro dentro del horario comercial (lunes a viernes 08:00 a 12:00 y 16:00 a 20:00; sábados 08:00 a 12:00). Todo se retira en el local: no hay delivery.
-- **Pedidos personalizados online (torta, mesa dulce, o torta con mesa dulce):** el cliente envía una **solicitud** (no es todavía un pedido). El negocio la **confirma** (con estimación de costo en las tortas) o la **rechaza** con un motivo. Si la confirma, el cliente tiene **48 horas** para abonar una **seña del 50%** por billetera virtual. Al acreditarse la seña, el pedido pasa a "Señado" y se genera la orden de producción.
+- **Pedidos personalizados online (torta, mesa dulce, o torta con mesa dulce):** el cliente **compra directo**, sin solicitud ni respuesta del negocio. Arma el pedido viendo el precio que calcula el servidor, toca **"Confirmar compra"** y ve un resumen (lo elegido, el retiro, el total, la **seña del 50%**, el resto a pagar al retirar, el plazo para cancelar y el aviso de que la seña no se devuelve). Con **"Confirmar y pagar la seña"** va a MercadoPago. Si el precio cambió mientras armaba el pedido, no se cobra y se le pide revisar. Al acreditarse la seña, el pedido nace "Señado", aparece en Mis pedidos y se genera la orden de producción.
 - **Pedidos presenciales:** se cargan en el local y solo se guardan si la seña se cobra en el mismo acto.
 - **El sistema no procesa dinero en el mostrador:** el operador lo recibe por fuera (efectivo, transferencia o QR) y el sistema **registra** la venta, el medio de pago y, en efectivo, el vuelto. Solo se procesa dinero online, por billetera virtual.
 
 **Seña y cancelación**
 - **La seña NUNCA se reintegra.** El cliente debe ver un aviso en pantalla antes de pagarla y antes de confirmar una cancelación.
 - Se puede cancelar mientras el pedido no haya entrado en producción y dentro de un plazo contado **desde la acreditación de la seña**, configurable por tipo: por defecto 24 horas (solo torta), 4 días (solo mesa dulce) o 7 días (torta con mesa dulce). Cada pedido guarda el plazo vigente al crearse (`plazoCancelacionHoras`): un cambio posterior del parámetro no altera los pedidos ya creados. El cliente ve el plazo antes de pagar la seña.
-- Un pedido online "Pendiente de Seña" el cliente lo puede cancelar sin cargo (todavía no pagó nada).
+- Mientras el cliente paga la seña, el pedido queda **apartado** ("Pendiente de Seña", con sus insumos reservados) durante la espera de un pago online (15 minutos, se renueva si reintenta el pago). No figura en Mis pedidos ni en el panel y no se cancela: si la seña no se paga, el pedido se borra sin aviso, porque no hubo compra. Si empieza otra compra, la que dejó sin pagar se descarta.
 
 **Descuentos en el mostrador**
 - Se aplican solo en una venta del punto de venta, sobre el total de la venta (no por ítem), como un porcentaje. Es opcional. No aplican a pedidos personalizados. La campaña de reactivación no genera códigos de descuento.
@@ -188,9 +188,7 @@ El panel interno (empleados y administrador) y la tienda online tienen accesos s
 | Anticipación mínima, solo mesa dulce | 15 días corridos |
 | Anticipación mínima, torta con mesa dulce | 20 días corridos |
 | Anticipación máxima (los tres tipos de pedido personalizado) | 30 días corridos (de 1 a 365; ninguna mínima puede superarla) |
-| Plazo de respuesta del negocio a una solicitud | 2 días corridos |
-| Plazo para pagar la seña tras la confirmación | 48 horas |
-| Espera de confirmación de un pago online | 15 minutos |
+| Espera de confirmación de un pago online (y tiempo que se aparta una compra mientras se paga la seña) | 15 minutos |
 | Bloqueo de acceso | 15 minutos tras 5 intentos fallidos |
 | Enlace de recuperación de contraseña | 30 minutos, un solo uso |
 | Capacidad máxima semanal de pedidos | 10 (informativa: no bloquea la toma de pedidos) |
@@ -206,13 +204,13 @@ El panel interno (empleados y administrador) y la tienda online tienen accesos s
 
 Fijos (no configurables): el aviso de días no laborables aparece en la tienda 15 días antes del período; el horario de atención se guarda en `HorarioAtencion`.
 
-**Solicitudes:** estados Pendiente, Confirmada, Rechazada y Vencida. Si el negocio no responde a tiempo pasa a Vencida y el cliente puede **reenviarla** con los mismos datos.
+**Pedidos:** estados PendienteDeSena, Senado, EnProduccion, ListoParaEntrega, Entregado y Cancelado. Los avances son secuenciales. Una compra online cuya seña no se paga a tiempo se descarta (no queda pedido). Un pedido entregado sale de Mis pedidos y pasa al historial de compras del cliente, con la seña y el saldo y el medio de cada uno. Los cobros de los pedidos (señas y saldos) se ven en Ventas del panel, aparte de las ventas: siguen siendo pagos del pedido.
 
-**Pedidos:** estados PendienteDeSena, Senado, EnProduccion, ListoParaEntrega, Entregado y Cancelado. Los avances son secuenciales. Una seña no pagada a tiempo cancela el pedido.
+**Inicio del panel** (Empleado y Administrador): tarjetas con números que calcula el servidor. Pedidos (en curso, listos para entregar, se retiran esta semana), Producción (por empezar, en producción, en riesgo, carga de la semana frente a la capacidad) y Lotes de insumos (por vencer y vencidos). Debajo, los avisos de cancelaciones, insumos de pedidos y stock bajo, solo cuando hay algo. Usuarios y Parámetros están solo en el menú.
 
 **Mesa dulce:** cantidades siempre en **múltiplos de 6** (mínimo 6). Las recetas tienen escalas de 6 en 6 hasta un máximo por producto (60 por defecto); para cantidades mayores se combinan escalas.
 
-**Torta personalizada:** se arma por pisos (1 a 5; forma, peso de 1 a 10 kg por piso de medio en medio, sabor y relleno), con cubierta de crema o pasta de azúcar. La forma es **una sola para toda la torta** (cada piso la guarda igual) y cada piso pesa **igual o menos** que el de abajo (el piso 1 es la base); el servidor lo avisa mientras se eligen los pesos y lo rechaza al guardar. No se pide tamaño: el precio y las porciones (10 por kilo) salen del peso. Precio = peso total × precio por kg de la cubierta + estimación del negocio (diseño + insumos especiales + horas de mano de obra × valor por hora) + mesa dulce si la hay. Los sabores del bizcochuelo y los rellenos los administra el Administrador en Parámetros (`OpcionTorta`); **no cambian el precio**. Cada piso guarda el nombre elegido, así renombrar o desactivar una opción no altera los pedidos ya hechos. "Otro" en sabor o relleno es texto libre.
+**Torta personalizada:** se arma por pisos (1 a 5; forma, peso de 1 a 10 kg por piso de medio en medio, sabor y relleno), con cubierta de crema o pasta de azúcar. La forma es **una sola para toda la torta** (cada piso la guarda igual) y cada piso pesa **igual o menos** que el de abajo (el piso 1 es la base); el servidor lo avisa mientras se eligen los pesos y lo rechaza al guardar. No se pide tamaño: el precio y las porciones (10 por kilo) salen del peso. El precio lo calcula el sistema: peso total × precio por kg de la cubierta + monto fijo de la cubierta + horas de mano de obra por kilo de la cubierta × peso × valor de la hora + mesa dulce si la hay (los montos y horas por cubierta se configuran en Parámetros). El pedido guarda el desglose aplicado (`EstimacionCostoTorta`). Los sabores del bizcochuelo y los rellenos los administra el Administrador en Parámetros (`OpcionTorta`); **no cambian el precio** y solo se ofrecen los activos con receta. No hay "Otro" en sabor ni relleno. Cada piso guarda el nombre elegido, así renombrar o desactivar una opción no altera los pedidos ya hechos. Al tomar un pedido se **reservan** sus insumos; sin insumos suficientes, no se toma.
 
 **Cliente opcional:** nadie está obligado a registrarse para comprar en el mostrador. Una venta sin cliente es "Consumidor final". El registro presencial pide nombre, apellido y **teléfono (obligatorio y único)**; correo y nota, opcionales (el correo, único si se carga). Si ya hay un cliente con el mismo nombre y apellido (sin distinguir mayúsculas, tildes ni espacios), el sistema avisa y muestra las coincidencias: el operador elige ese cliente o confirma que es otra persona. El registro online pide todos los datos. Si alguien se registra online con un correo que ya existe en un perfil presencial, se vincula previa verificación del correo.
 
@@ -234,7 +232,7 @@ Fijos (no configurables): el aviso de días no laborables aparece en la tienda 1
 - **MI-01, ingreso con Google (OAuth 2.0):** un cliente nuevo desde la tienda web se da de alta automáticamente. Empleados y administradores solo ingresan por Google si el Administrador ya registró su correo.
 - **MI-02, solicitudes de cotización automáticas:** cuando el stock calculado de un insumo cae por debajo de su mínimo, el sistema calcula la cantidad a reponer (máximo menos stock actual), agrupa los faltantes por proveedor principal, genera un PDF por proveedor y lo envía por correo. Se dispara de inmediato, no una vez por semana: solo cuando el stock **cruza** el mínimo hacia abajo. Se puede apagar desde Parámetros. La respuesta del proveedor no se registra en el sistema (estados de la solicitud: Enviada o Error de envío).
 - **MI-03, campaña de reactivación:** un proceso programado (por defecto, lunes 09:00) detecta clientes inactivos (umbral configurable, mínimo 7 días, por defecto 60) y les envía un correo personalizado. Hay dos mensajes: uno para quienes se registraron y nunca compraron y otro para quienes hace tiempo no compran. **No genera código de descuento.** Un cliente cuenta como reactivado si compra dentro de los días de seguimiento (`diasSeguimiento`, por defecto 30). Tiene su reporte de efectividad.
-- Procesos automáticos que no son módulos inteligentes pero deben existir: vencimiento de solicitudes sin respuesta, cancelación de pedidos con seña impaga al vencer el plazo para pagarla, y paso de lotes a vencidos.
+- Procesos automáticos que no son módulos inteligentes pero deben existir: descarte de las compras online cuya seña no se pagó dentro de la espera (si el pago llegó y el aviso no, se acredita en lugar de descartar), y paso de lotes a vencidos.
 
 ## Orden de construcción
 
@@ -265,6 +263,7 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - **ItemCarrito:** cantidad, precioUnitarioVigente
 - **SolicitudPedidoOnline:** numeroSolicitud, fechaSolicitud, tipoPedido, cubierta, tematica, dedicatoria, fechaRetiroSolicitada, imagenesReferencia, estado, fechaLimiteRespuesta, fechaProcesamiento, motivoRechazo, mensajeRechazo
 - **ItemSolicitud:** cantidad, precioUnitarioVigente
+- *SolicitudPedidoOnline e ItemSolicitud ya no se usan (el cliente compra directo). Quedan en la base, con los pedidos viejos que las referencian, hasta la migración final que las borra, que se hace con un respaldo previo. Lo mismo `plazoRespuestaDias` y `plazoPagoSenaHoras` de ConfiguracionSistema.*
 
 **Ventas y pagos**
 - **Venta:** numeroVenta, fechaHora, montoTotal, canalOrigen, estado, fechaHoraRetiro, fechaHoraRetiroEfectivo, porcentajeDescuento, operadorDescuento, motivoDescuento
@@ -431,18 +430,17 @@ La numeración es provisoria y se rehace al final. **Referite a los casos de uso
 
 **Tienda Online**
 - Consultar Catálogo Público Web
-- Solicitar Torta Personalizada Online
+- Comprar Torta Personalizada Online
 - Agregar Mesa Dulce al Pedido
-- Solicitar Mesa Dulce Online
+- Comprar Mesa Dulce Online
 - Agregar Producto al Carrito
 - Quitar Producto del Carrito
 - Modificar Cantidad del Carrito
 - Comprar Productos Estándar Online (cierre de la compra del carrito)
 - Pagar mediante Billetera Virtual (seña del 50% o compra estándar al 100%)
-- Consultar Estado de Pedido Propio (incluye solicitudes)
-- Consultar Historial de Compras Propio
+- Consultar Estado de Pedido Propio
+- Consultar Historial de Compras Propio (incluye los pedidos personalizados entregados)
 - Cancelar Pedido Personalizado Online
-- Reenviar Solicitud de Pedido Online
 
 **Clientes**
 - Registrar Cliente
@@ -462,8 +460,6 @@ La numeración es provisoria y se rehace al final. **Referite a los casos de uso
 
 **Pedidos y Producción**
 - Registrar Pedido Personalizado Presencial
-- Confirmar Solicitud de Pedido Online y Estimar Costo
-- Rechazar Solicitud de Pedido Online
 - Buscar Pedido
 - Consultar Agenda de Pedidos
 - Consultar Detalle de Pedido
@@ -514,7 +510,6 @@ La numeración es provisoria y se rehace al final. **Referite a los casos de uso
 
 No implementes nada de esto sin preguntarme primero:
 
-- **Anular una solicitud pendiente:** el cliente todavía no puede retirar una solicitud que el negocio no respondió. (Un pedido "Pendiente de Seña" sí lo puede cancelar sin cargo.)
 - **Baja de los correos de la campaña:** falta definir cómo un cliente deja de recibir los correos de reactivación.
 
 Resuelta el 19/11/2026: **retiro de compras online**, que el Empleado o el Administrador marcan como retirada desde el detalle de la venta, en el panel (Ventas muestra también las compras online pagadas); el sistema guarda cuándo se retiró (`fechaHoraRetiroEfectivo`). Al retirar, el cliente muestra el correo de la compra o dice su número. Los pedidos y compras del cliente y Buscar Pedido se ordenan por fecha de compra o de retiro, lo más reciente primero.

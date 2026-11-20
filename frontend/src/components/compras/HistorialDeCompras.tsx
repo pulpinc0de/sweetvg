@@ -9,8 +9,8 @@ import { comoErrorDeApi } from "@/lib/errores";
 import { formatearMomento, formatearPrecio } from "@/lib/formatos";
 
 /**
- * El listado de compras ya retiradas, por fecha de compra o de retiro (lo más reciente primero).
- * El orden, el resumen y los montos los arma el servidor.
+ * Lo que el cliente ya retiró: compras de vidriera y pedidos personalizados entregados, por fecha
+ * de compra o de retiro (lo más reciente primero). El orden, el resumen y los montos los arma el servidor.
  */
 export function HistorialDeCompras() {
   const [orden, setOrden] = useState<OrdenDeLista>(ORDEN_POR_DEFECTO);
@@ -40,7 +40,7 @@ function ListaDeCompras({ orden }: { orden: OrdenDeLista }) {
     return (
       <EstadoVacio
         titulo="Todavía no registrás compras finalizadas en tu cuenta."
-        texto="Cuando retires una compra en el local, la vas a ver acá."
+        texto="Cuando retires una compra o un pedido en el local, lo vas a ver acá."
       />
     );
   }
@@ -48,21 +48,33 @@ function ListaDeCompras({ orden }: { orden: OrdenDeLista }) {
   return (
     <ul className="flex flex-col gap-3" aria-busy={consulta.isFetching}>
       {compras.map((compra) => (
-        <li key={compra.id}>
+        <li key={`${compra.origen}-${compra.id}`}>
           <Link
-            href={`/compra/${compra.id}`}
+            href={compra.origen === "Pedido" ? `/pedido/${compra.id}` : `/compra/${compra.id}`}
             className="flex flex-col gap-1 rounded-xl border border-line bg-white p-4 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-4"
           >
             <span className="flex flex-col gap-0.5">
               <span className="text-sm text-ink-soft">
-                {compra.tipo} · N° {compra.numeroVenta} · Comprada el {formatearMomento(compra.fechaHora)} hs
+                {compra.tipo} · N° {compra.numero} · {compra.origen === "Pedido" ? "Pedido" : "Comprada"} el{" "}
+                {formatearMomento(compra.fechaHora)} hs
                 {compra.fechaHoraRetiroEfectivo ? (
-                  <> · Retirada el {formatearMomento(compra.fechaHoraRetiroEfectivo)} hs</>
+                  <>
+                    {" "}
+                    · {compra.origen === "Pedido" ? "Entregado" : "Retirada"} el{" "}
+                    {formatearMomento(compra.fechaHoraRetiroEfectivo)} hs
+                  </>
                 ) : (
                   compra.fechaHoraRetiro && <> · Retiro: {formatearMomento(compra.fechaHoraRetiro)} hs</>
                 )}
               </span>
               <span className="font-semibold">{compra.resumen}</span>
+              {compra.pagos.length > 0 && (
+                <span className="text-sm text-ink-soft">
+                  {compra.pagos
+                    .map((pago) => `${pago.concepto}: ${formatearPrecio(pago.monto)} (${pago.medio})`)
+                    .join(" · ")}
+                </span>
+              )}
             </span>
             <span className="font-serif text-xl whitespace-nowrap">
               {formatearPrecio(compra.montoTotal)}

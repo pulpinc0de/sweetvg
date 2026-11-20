@@ -82,6 +82,20 @@ export interface ComprobanteDeVenta {
 }
 
 /** Una fila del listado de ventas. */
+/** Un cobro de un pedido personalizado (seña o saldo), en el listado de Ventas. */
+export interface CobroDePedidoResumen {
+  id: string;
+  fechaHora: Date;
+  pedidoId: string;
+  numeroPedido: number;
+  cliente: string;
+  /** `Sena` o `Saldo`. */
+  concepto: string;
+  conceptoEtiqueta: string;
+  medioPago: string;
+  monto: number;
+}
+
 export interface VentaResumen {
   id: string;
   numeroVenta: number;

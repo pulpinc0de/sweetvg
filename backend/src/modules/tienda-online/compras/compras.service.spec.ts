@@ -1,4 +1,5 @@
 import type { DataSource } from 'typeorm';
+import type { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
 import type { Pago } from '../../punto-venta/pagos/entities/pago.entity';
 import type { PagosService } from '../../punto-venta/pagos/pagos.service';
 import type { VentasService } from '../../punto-venta/ventas/ventas.service';
@@ -31,6 +32,7 @@ describe('ComprasService.cerrarComprasAbandonadas', () => {
       pagos as unknown as PagosService,
       pagosOnline as unknown as PagosOnlineService,
       configuracion as unknown as ConfiguracionService,
+      {} as PedidosService,
     );
   });
 

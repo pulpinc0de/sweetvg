@@ -47,20 +47,33 @@ export interface CompraVista {
   esperandoConfirmacion: boolean;
 }
 
-/** Una compra ya retirada, en el listado del historial. */
+/** Un pago de lo que ya se retiró: en un pedido, la seña o el saldo. */
+export interface PagoDelHistorial {
+  /** Por ejemplo "Seña" o "Saldo". */
+  concepto: string;
+  medio: string;
+  monto: number;
+}
+
+/** Algo que el cliente ya retiró: una compra de vidriera o un pedido personalizado entregado. */
 export interface CompraDelHistorial {
+  /** `Compra` (productos de vidriera) o `Pedido` (torta o mesa dulce personalizada). */
+  origen: 'Compra' | 'Pedido';
   id: string;
-  numeroVenta: number;
+  /** El número de la compra o del pedido. */
+  numero: number;
   /** Cuándo se compró. */
   fechaHora: Date;
   /** El día y la hora de retiro que eligió el cliente. */
   fechaHoraRetiro: Date | null;
-  /** Cuándo la retiró de verdad; null en las retiradas antes de guardarse este dato. */
+  /** Cuándo lo retiró de verdad; null en las retiradas antes de guardarse este dato. */
   fechaHoraRetiroEfectivo: Date | null;
   tipo: string;
   /** Qué se compró, en una línea (por ejemplo `2 × Torta de chocolate (Entera)`). */
   resumen: string;
   montoTotal: number;
+  /** En un pedido, la seña y el saldo con su medio de pago; en una compra, vacío (se pagó entera online). */
+  pagos: PagoDelHistorial[];
 }
 
 /** Una compra ya pagada que espera que el cliente la retire. */

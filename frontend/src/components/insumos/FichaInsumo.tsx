@@ -170,7 +170,7 @@ function DatosDelInsumo({ ficha }: { ficha: InsumoFicha }) {
     ["Descripción", comoTexto(ficha.descripcion, "Sin descripción")],
     ["Unidad de medida", `${ficha.unidad.nombre} (${sigla})`],
     ["Perecedero", ficha.esPerecedero ? "Sí: cada lote necesita fecha de vencimiento" : "No"],
-    ["Proveedor principal", ficha.proveedorPrincipal?.nombre ?? "Sin asignar"],
+    ["Proveedores", ficha.proveedores.length > 0 ? "" : "Sin asignar"],
     ["Stock mínimo", formatearCantidad(ficha.stockMinimo, sigla, "Sin umbral")],
     ["Stock máximo", formatearCantidad(ficha.stockMaximo, sigla, "Sin umbral")],
   ];
@@ -180,13 +180,20 @@ function DatosDelInsumo({ ficha }: { ficha: InsumoFicha }) {
         <div key={titulo} className="contents">
           <dt className="text-sm font-semibold text-ink-soft">{titulo}</dt>
           <dd className="whitespace-pre-line break-words">
-            {titulo === "Proveedor principal" && ficha.proveedorPrincipal ? (
-              <Link
-                href={`/panel/proveedores/${ficha.proveedorPrincipal.id}`}
-                className="text-terracotta-text hover:underline"
-              >
-                {valor}
-              </Link>
+            {titulo === "Proveedores" && ficha.proveedores.length > 0 ? (
+              <ul className="flex flex-col gap-0.5">
+                {ficha.proveedores.map((proveedor) => (
+                  <li key={proveedor.id}>
+                    <Link
+                      href={`/panel/proveedores/${proveedor.id}`}
+                      className="text-terracotta-text hover:underline"
+                    >
+                      {proveedor.nombre}
+                    </Link>
+                    {proveedor.activo ? "" : " (dado de baja: no recibe cotizaciones)"}
+                  </li>
+                ))}
+              </ul>
             ) : (
               valor
             )}

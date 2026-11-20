@@ -50,14 +50,14 @@ function cuerpoEnviado(simulado: ReturnType<typeof simularApi>) {
 }
 
 describe("FormularioInsumo", () => {
-  it("envía el alta con la unidad, el proveedor y los umbrales escritos con coma", async () => {
+  it("envía el alta con la unidad, los proveedores y los umbrales escritos con coma", async () => {
     const alGuardar = vi.fn();
     const simulado = simularApi(() => json(201, { id: "i1" }));
     renderConProveedores(<FormularioInsumo alGuardar={alGuardar} alCancelar={vi.fn()} />);
 
     await userEvent.type(await screen.findByLabelText(/^Nombre/), "Harina 0000");
     await userEvent.selectOptions(screen.getByLabelText(/^Unidad de medida/), "kg");
-    await userEvent.selectOptions(screen.getByLabelText(/^Proveedor principal/), "p1");
+    await userEvent.click(screen.getByRole("checkbox", { name: "El Molino" }));
     await userEvent.click(screen.getByLabelText(/Es perecedero/));
     await userEvent.type(screen.getByLabelText(/^Stock mínimo/), "2,5");
     await userEvent.type(screen.getByLabelText(/^Stock máximo/), "10");
@@ -70,7 +70,7 @@ describe("FormularioInsumo", () => {
       descripcion: "",
       unidadMedidaId: "kg",
       esPerecedero: true,
-      proveedorPrincipalId: "p1",
+      proveedorIds: ["p1"],
       stockMinimo: 2.5,
       stockMaximo: 10,
     });

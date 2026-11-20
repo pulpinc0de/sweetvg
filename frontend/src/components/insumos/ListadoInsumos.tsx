@@ -95,7 +95,7 @@ export function ListadoInsumos() {
                   Stock mínimo
                 </th>
                 <th scope="col" className="px-4 py-3 font-semibold">
-                  Proveedor principal
+                  Proveedores
                 </th>
                 <th scope="col" className="px-4 py-3 font-semibold">
                   Estado
@@ -123,7 +123,9 @@ export function ListadoInsumos() {
                   <td className="px-4 py-3">
                     {formatearCantidad(insumo.stockMinimo, insumo.unidad.sigla, "Sin umbral")}
                   </td>
-                  <td className="px-4 py-3">{insumo.proveedorPrincipal?.nombre ?? "Sin asignar"}</td>
+                  <td className="px-4 py-3">
+                    {insumo.proveedores.length > 0 ? insumo.proveedores.map((p) => p.nombre).join(", ") : "Sin asignar"}
+                  </td>
                   <td className="px-4 py-3">
                     <Insignia tono={insumo.activo ? "ok" : "apagado"}>
                       {insumo.activo ? "Activo" : "Dado de baja"}

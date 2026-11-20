@@ -18,6 +18,7 @@ import type { Venta } from '../../punto-venta/ventas/entities/venta.entity';
 import type { VentasService } from '../../punto-venta/ventas/ventas.service';
 import type { CarritoService } from '../carrito/carrito.service';
 import type { ConfirmacionDeSenaService } from './confirmacion-sena.service';
+import type { ConfirmacionDeSaldoService } from './confirmacion-saldo.service';
 import { PagosOnlineService } from './pagos-online.service';
 
 const ID_PAGO = '0b6f3f0e-8a53-4d49-9a43-0f0d7e6f5a11';
@@ -150,6 +151,7 @@ describe('PagosOnlineService', () => {
       clientes as unknown as ClientesService,
       correo as unknown as CorreoService,
       sena as unknown as ConfirmacionDeSenaService,
+      {} as ConfirmacionDeSaldoService,
     );
   });
 

@@ -44,6 +44,8 @@ import { SenaImpagaService } from '../src/modules/tienda-online/pagos-online/sen
 const CORREO_A = 'sena.a.e2e@sweetvg.test';
 const CORREO_B = 'sena.b.e2e@sweetvg.test';
 const CORREO_ADMIN = 'sena.admin.e2e@sweetvg.test';
+/** Un cliente cargado en el local: tiene correo, pero no cuenta en la tienda. */
+const CORREO_LOCAL = 'sena.local.e2e@sweetvg.test';
 const CLAVE = 'Clave2026';
 const SECRETO = 'secreto-de-prueba-del-webhook';
 
@@ -118,7 +120,7 @@ describe('Seña de un pedido (e2e)', () => {
 
   const http = () => request(app.getHttpServer());
   const como = (token: string) => ({ Authorization: `Bearer ${token}` });
-  const personas = `SELECT "id" FROM "persona" WHERE "email" IN ('${CORREO_A}', '${CORREO_B}', '${CORREO_ADMIN}')`;
+  const personas = `SELECT "id" FROM "persona" WHERE "email" IN ('${CORREO_A}', '${CORREO_B}', '${CORREO_ADMIN}', '${CORREO_LOCAL}')`;
 
   async function limpiarPedidos() {
     const pedidos = `SELECT "id" FROM "pedido" WHERE "clienteId" IN (${personas})`;
@@ -928,6 +930,222 @@ describe('Seña de un pedido (e2e)', () => {
       const { body } = await cancelar(pedido.id).expect(409);
 
       expect(body.erroresGenerales).toEqual(['Este pedido ya está cancelado.']);
+    });
+  });
+
+  describe('pedido listo y saldo online', () => {
+    const avanzar = (pedidoId: string, estadoVisto: NombreEstadoPedido) =>
+      http()
+        .post(`/api/pedidos/${pedidoId}/avanzar`)
+        .set(como(tokenAdmin))
+        .send({ estadoVisto });
+
+    const pagarSaldo = (pedidoId: string, token = tokenA) =>
+      http()
+        .post(`/api/pagos-online/pedidos/${pedidoId}/saldo`)
+        .set(como(token));
+
+    const cobrarEnElLocal = (pedidoId: string, monto = SENA) =>
+      http()
+        .post(`/api/pedidos/${pedidoId}/cobro`)
+        .set(como(tokenAdmin))
+        .send({
+          medioPago: 'Efectivo',
+          montoACobrar: monto,
+          montoRecibido: monto,
+        });
+
+    const verComoCliente = async (pedidoId: string) =>
+      (
+        await http()
+          .get(`/api/mis-pedidos/pedidos/${pedidoId}`)
+          .set(como(tokenA))
+          .expect(200)
+      ).body;
+
+    /** Un pedido con la seña pagada online, que avanza hasta quedar listo para retirar. */
+    async function crearPedidoListo() {
+      const pedido = await crearPedido();
+      await pagarSena(pedido.id).expect(200);
+      mercadoPagoInforma(pagada());
+      await notificar(mercadoPago.ultimaOrden).expect(200);
+      await avanzar(pedido.id, NombreEstadoPedido.Senado).expect(200);
+      correos = [];
+      await avanzar(pedido.id, NombreEstadoPedido.EnProduccion).expect(200);
+      return pedido;
+    }
+
+    it('al marcarlo listo, le avisa al cliente con el saldo y el enlace para pagarlo online', async () => {
+      const pedido = await crearPedidoListo();
+
+      const aviso = correosPara(CORREO_A);
+      expect(aviso).toHaveLength(1);
+      expect(aviso[0].asunto).toBe(
+        `Tu pedido N° ${pedido.numeroPedido} está listo`,
+      );
+      expect(aviso[0].texto).toContain('25.000');
+      expect(aviso[0].texto).toContain(`/pedido/${pedido.id}`);
+      expect(aviso[0].texto).toContain('al retirarlo en el local');
+    });
+
+    it('a un cliente cargado en el local, sin cuenta en la tienda, le avisa sin el enlace de pago', async () => {
+      const persona = await dataSource.getRepository(Persona).save({
+        nombre: 'Lola',
+        apellido: 'Local',
+        telefono: '3751 444444',
+        email: CORREO_LOCAL,
+      });
+      await dataSource.getRepository(Cliente).save({
+        id: persona.id,
+        estado: 'Activo',
+        fechaRegistro: '2026-01-01',
+        canalAlta: 'Presencial',
+      });
+      const pedido = await crearPedido({ clienteId: persona.id });
+      await cobrarEnElLocal(pedido.id).expect((r) =>
+        expect(r.status).toBeLessThan(300),
+      );
+      await avanzar(pedido.id, NombreEstadoPedido.Senado).expect(200);
+      correos = [];
+      await avanzar(pedido.id, NombreEstadoPedido.EnProduccion).expect(200);
+
+      const aviso = correosPara(CORREO_LOCAL);
+      expect(aviso).toHaveLength(1);
+      expect(aviso[0].texto).toContain('lo abonás al retirarlo');
+      expect(aviso[0].texto).not.toContain('/pedido/');
+    });
+
+    it('antes de que esté listo, el saldo no se puede pagar online', async () => {
+      const pedido = await crearPedido();
+      await pagarSena(pedido.id).expect(200);
+      mercadoPagoInforma(pagada());
+      await notificar(mercadoPago.ultimaOrden).expect(200);
+
+      const { body } = await pagarSaldo(pedido.id).expect(409);
+
+      expect(body.erroresGenerales[0]).toContain(
+        'cuando el pedido esté listo para retirar',
+      );
+      expect((await verComoCliente(pedido.id)).saldo).toBeNull();
+    });
+
+    it('paga el saldo online: se cobra lo que falta, al acreditarse queda pago, se le avisa y se puede entregar', async () => {
+      const pedido = await crearPedidoListo();
+      const listo = await verComoCliente(pedido.id);
+      expect(listo.saldo).toEqual({
+        monto: SENA,
+        puedePagar: true,
+        esperandoConfirmacion: false,
+      });
+      expect(listo.mensaje).toContain('Podés pagar el saldo');
+
+      const { body } = await pagarSaldo(pedido.id).expect(200);
+
+      expect(body).toMatchObject({
+        pedidoId: pedido.id,
+        numeroPedido: pedido.numeroPedido,
+        montoSaldo: SENA,
+      });
+      expect(body.urlPago).toContain('mercadopago.example');
+      const cobro = mercadoPago.cobros.at(-1)!;
+      expect(cobro.items).toEqual([
+        {
+          titulo: `Saldo del pedido N° ${pedido.numeroPedido}`,
+          cantidad: 1,
+          precioUnitario: SENA,
+        },
+      ]);
+      expect(cobro.urlRetorno).toMatch(new RegExp(`/pedido/${pedido.id}$`));
+      // Mientras se confirma: el cliente no lo paga de nuevo y en el local no se cobra.
+      expect((await verComoCliente(pedido.id)).saldo).toMatchObject({
+        puedePagar: false,
+        esperandoConfirmacion: true,
+      });
+      const enElLocal = await http()
+        .get(`/api/pedidos/${pedido.id}/cobro`)
+        .set(como(tokenAdmin))
+        .expect(200);
+      expect(enElLocal.body.cobro).toBeNull();
+      expect(enElLocal.body.motivoSinCobro).toContain('billetera virtual');
+      await cobrarEnElLocal(pedido.id).expect(409);
+
+      correos = [];
+      mercadoPagoInforma(pagada());
+      await notificar(mercadoPago.ultimaOrden).expect(200);
+
+      const saldos = (await pagosDe(pedido.id)).filter(
+        (p) => p.tipo === 'Saldo',
+      );
+      expect(saldos).toHaveLength(1);
+      expect(saldos[0].estado).toBe(EstadoPago.Completado);
+      const pagado = await verComoCliente(pedido.id);
+      expect(pagado).toMatchObject({
+        saldo: null,
+        saldoPendiente: 0,
+        montoAbonado: SENA * 2,
+      });
+      expect(pagado.mensaje).toContain('ya está pago');
+      const aviso = correosPara(CORREO_A);
+      expect(aviso).toHaveLength(1);
+      expect(aviso[0].asunto).toBe(
+        `Recibimos el pago del saldo - Pedido N° ${pedido.numeroPedido}`,
+      );
+      // El local confirma la entrega: ya no queda saldo.
+      await avanzar(pedido.id, NombreEstadoPedido.ListoParaEntrega).expect(200);
+      expect((await verPedido(pedido.id)).estado.nombre).toBe(
+        NombreEstadoPedido.Entregado,
+      );
+    });
+
+    it('si el cliente reintenta, cancela la orden anterior y reabre el mismo pago', async () => {
+      const pedido = await crearPedidoListo();
+      await pagarSaldo(pedido.id).expect(200);
+      const primera = mercadoPago.ultimaOrden;
+
+      await pagarSaldo(pedido.id).expect(200);
+
+      expect(mercadoPago.canceladas).toContain(primera);
+      expect(
+        (await pagosDe(pedido.id)).filter((p) => p.tipo === 'Saldo'),
+      ).toHaveLength(1);
+    });
+
+    it('con el saldo ya pagado en el local, no se puede pagar online', async () => {
+      const pedido = await crearPedidoListo();
+      await cobrarEnElLocal(pedido.id).expect((r) =>
+        expect(r.status).toBeLessThan(300),
+      );
+
+      const { body } = await pagarSaldo(pedido.id).expect(409);
+
+      expect(body.erroresGenerales[0]).toBe(
+        'El saldo de este pedido ya está pagado.',
+      );
+    });
+
+    it('un monto distinto no se toma como saldo y se alerta al Administrador', async () => {
+      const pedido = await crearPedidoListo();
+      await pagarSaldo(pedido.id).expect(200);
+      correos = [];
+      mercadoPagoInforma(pagada(1000));
+
+      await notificar(mercadoPago.ultimaOrden).expect(200);
+
+      const saldo = (await pagosDe(pedido.id)).find((p) => p.tipo === 'Saldo');
+      expect(saldo?.estado).toBe(EstadoPago.PendienteConfirmacion);
+      const alerta = correosPara(CORREO_ADMIN);
+      expect(alerta).toHaveLength(1);
+      expect(alerta[0].asunto).toBe(
+        `Revisar el pago del saldo del pedido N° ${pedido.numeroPedido}`,
+      );
+      expect(correosPara(CORREO_A)).toHaveLength(0);
+    });
+
+    it('no deja pagar el saldo de un pedido ajeno ni a quien no es cliente', async () => {
+      const pedido = await crearPedidoListo();
+
+      await pagarSaldo(pedido.id, tokenB).expect(404);
+      await pagarSaldo(pedido.id, tokenAdmin).expect(403);
     });
   });
 

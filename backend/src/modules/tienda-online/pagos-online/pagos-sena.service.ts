@@ -2,10 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
-import {
-  EstadoPago,
-  TipoPago,
-} from '../../punto-venta/pagos/entities/pago.entity';
+import { EstadoPago } from '../../punto-venta/pagos/entities/pago.entity';
 import { PagosService } from '../../punto-venta/pagos/pagos.service';
 import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import { CarritoService } from '../carrito/carrito.service';
@@ -74,7 +71,7 @@ export class PagosSenaService {
     };
   }
 
-  /** Cuando la confirmación del pago no llegó: consulta a la billetera virtual cómo quedó. */
+  /** Cuando la confirmación del pago (seña o saldo) no llegó: consulta a la billetera virtual cómo quedó. */
   async verificar(usuarioId: string, pedidoId: string): Promise<void> {
     const cliente = await this.carrito.clienteActivo(usuarioId);
     const pedido = await this.pedidos.buscarDelCliente(pedidoId, cliente.id);
@@ -85,11 +82,11 @@ export class PagosSenaService {
         'NO_ENCONTRADO',
       );
     }
-    const pendiente = pedido.pagos.find(
-      (p) =>
-        p.tipo === TipoPago.Sena &&
-        p.estado === EstadoPago.PendienteConfirmacion,
+    const pendientes = pedido.pagos.filter(
+      (p) => p.estado === EstadoPago.PendienteConfirmacion,
     );
-    if (pendiente) await this.pagosOnline.verificarEstado(pendiente);
+    for (const pendiente of pendientes) {
+      await this.pagosOnline.verificarEstado(pendiente);
+    }
   }
 }

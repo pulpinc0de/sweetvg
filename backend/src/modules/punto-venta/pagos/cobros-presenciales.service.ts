@@ -195,9 +195,15 @@ export class CobrosPresencialesService {
         }
         return conCobro(TipoPago.Sena, pedido.montoSena);
       default:
-        return saldoPendiente > 0
-          ? conCobro(TipoPago.Saldo, saldoPendiente)
-          : sinCobro('El pedido ya está pagado por completo.');
+        if (saldoPendiente <= 0) {
+          return sinCobro('El pedido ya está pagado por completo.');
+        }
+        if (pagos.some((p) => p.estado === EstadoPago.PendienteConfirmacion)) {
+          return sinCobro(
+            'El cliente está pagando el saldo con billetera virtual. Esperá unos minutos a que se confirme o se rechace antes de cobrarlo en el local.',
+          );
+        }
+        return conCobro(TipoPago.Saldo, saldoPendiente);
     }
   }
 }

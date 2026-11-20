@@ -219,9 +219,9 @@ export const inventarioSeed: Seed = {
           unidadMedida: await unidades.findOneByOrFail({
             sigla: ejemplo.unidad,
           }),
-          proveedorPrincipal: ejemplo.proveedor
-            ? await proveedores.findOneByOrFail({ nombre: ejemplo.proveedor })
-            : null,
+          proveedores: ejemplo.proveedor
+            ? [await proveedores.findOneByOrFail({ nombre: ejemplo.proveedor })]
+            : [],
         }),
       );
     }

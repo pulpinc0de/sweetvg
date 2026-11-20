@@ -218,7 +218,7 @@ describe('Reportes de pedidos y capacidad, y de stock y cotizaciones (e2e)', () 
         'La fecha hasta no puede ser anterior a la fecha desde.',
       ]);
       await consultar('solicitudes-cotizacion', {
-        estado: 'Respondida',
+        estado: 'Archivada',
       }).expect(400);
       await consultar('solicitudes-cotizacion', {
         proveedorId: SIN_ID,

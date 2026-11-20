@@ -67,12 +67,9 @@ const MAXIMO_EXISTENCIAS = 1000;
 const insumoNoEncontrado = () =>
   new ErrorDeNegocio('No encontramos el insumo.', 404, 'NO_ENCONTRADO');
 
-export function mensajeProveedorQuitado(proveedor: string): string {
-  return (
-    `Su proveedor principal, ${proveedor}, está dado de baja, así que el insumo quedó sin ` +
-    'proveedor principal. Asignale otro desde "Modificar insumo".'
-  );
-}
+/** Al reactivar un insumo cuyos proveedores se dieron de baja mientras tanto. */
+export const MENSAJE_SIN_PROVEEDOR_ACTIVO =
+  'Ninguno de sus proveedores está activo, así que no se le va a pedir cotización. Agregale uno desde "Modificar insumo".';
 
 /**
  * Registrar, buscar, consultar, modificar, dar de baja y reactivar insumos, y configurar sus
@@ -99,9 +96,7 @@ export class GestionInsumosService {
     validarUmbrales(datos.stockMinimo, datos.stockMaximo);
     await this.exigirNombreLibre(datos.nombre);
     const unidadMedida = await this.exigirUnidad(datos.unidadMedidaId);
-    const proveedorPrincipal = datos.proveedorPrincipalId
-      ? await this.exigirProveedorActivo(datos.proveedorPrincipalId)
-      : null;
+    const proveedores = await this.exigirProveedores(datos.proveedorIds ?? []);
 
     const insumo = await this.insumos.crear({
       nombre: datos.nombre,
@@ -110,7 +105,7 @@ export class GestionInsumosService {
       stockMinimo: datos.stockMinimo ?? null,
       stockMaximo: datos.stockMaximo ?? null,
       unidadMedida,
-      proveedorPrincipal,
+      proveedores,
     });
     return this.ficha(insumo.id);
   }
@@ -292,25 +287,22 @@ export class GestionInsumosService {
         ? insumo.unidadMedida
         : await this.exigirCambioDeUnidad(insumo, datos.unidadMedidaId);
 
-    let proveedorPrincipal = insumo.proveedorPrincipal;
-    if (datos.proveedorPrincipalId === null) {
-      proveedorPrincipal = null;
-    } else if (
-      datos.proveedorPrincipalId !== undefined &&
-      datos.proveedorPrincipalId !== insumo.proveedorPrincipal?.id
-    ) {
-      proveedorPrincipal = await this.exigirProveedorActivo(
-        datos.proveedorPrincipalId,
-      );
-    }
+    // Los que ya tenía pueden quedar aunque se hayan dado de baja; los nuevos tienen que estar activos.
+    const proveedores =
+      datos.proveedorIds === undefined
+        ? null
+        : await this.exigirProveedores(
+            datos.proveedorIds,
+            insumo.proveedores.map((p) => p.id),
+          );
 
     await this.insumos.actualizar(id, {
       nombre: datos.nombre,
       descripcion: datos.descripcion || null,
       esPerecedero: datos.esPerecedero,
       unidadMedida,
-      proveedorPrincipal,
     });
+    if (proveedores) await this.insumos.cambiarProveedores(id, proveedores);
     return this.ficha(id);
   }
 
@@ -363,8 +355,8 @@ export class GestionInsumosService {
   }
 
   /**
-   * Vuelve a poder usarse, con sus umbrales y su historial. Si su proveedor principal se dio de
-   * baja mientras tanto, se lo quita y avisa: un insumo activo no puede apuntar a un proveedor inactivo.
+   * Vuelve a poder usarse, con sus umbrales, sus proveedores y su historial. Si todos sus
+   * proveedores se dieron de baja mientras tanto, se avisa: así no se le pide cotización a nadie.
    */
   async reactivar(id: string): Promise<InsumoReactivado> {
     const aviso = await this.dataSource.transaction(async (manager) => {
@@ -374,12 +366,10 @@ export class GestionInsumosService {
 
       const insumo = await this.cargar(id);
       await this.insumos.cambiarActivo(id, true, manager);
-      const proveedor = insumo.proveedorPrincipal;
-      if (proveedor && !proveedor.activo) {
-        await this.insumos.quitarProveedorPrincipal(id, manager);
-        return mensajeProveedorQuitado(proveedor.nombre);
-      }
-      return null;
+      const sinActivos =
+        insumo.proveedores.length > 0 &&
+        insumo.proveedores.every((p) => !p.activo);
+      return sinActivos ? MENSAJE_SIN_PROVEEDOR_ACTIVO : null;
     });
     return { ...(await this.ficha(id)), aviso };
   }
@@ -451,15 +441,23 @@ export class GestionInsumosService {
       .map((p) => p.nombre);
   }
 
-  private async exigirProveedorActivo(id: string): Promise<Proveedor> {
-    const proveedor = await this.proveedores.buscarPorId(id);
-    if (!proveedor || !proveedor.activo) {
-      throw new ErrorDeCampo(
-        'proveedorPrincipalId',
-        'Elegí un proveedor activo.',
-      );
+  /**
+   * Los proveedores elegidos, que tienen que existir y estar activos. Los que el insumo ya tenía
+   * (`yaElegidos`) pueden quedar aunque se hayan dado de baja.
+   */
+  private async exigirProveedores(
+    ids: string[],
+    yaElegidos: string[] = [],
+  ): Promise<Proveedor[]> {
+    const proveedores: Proveedor[] = [];
+    for (const id of ids) {
+      const proveedor = await this.proveedores.buscarPorId(id);
+      if (!proveedor || (!proveedor.activo && !yaElegidos.includes(id))) {
+        throw new ErrorDeCampo('proveedorIds', 'Elegí proveedores activos.');
+      }
+      proveedores.push(proveedor);
     }
-    return proveedor;
+    return proveedores;
   }
 }
 
@@ -554,12 +552,9 @@ function aResumen(insumo: Insumo, stockActual: number): InsumoResumen {
     stockMinimo: insumo.stockMinimo,
     stockMaximo: insumo.stockMaximo,
     semaforo: semaforoDelStock(stockActual, insumo.stockMinimo),
-    proveedorPrincipal: insumo.proveedorPrincipal
-      ? {
-          id: insumo.proveedorPrincipal.id,
-          nombre: insumo.proveedorPrincipal.nombre,
-        }
-      : null,
+    proveedores: (insumo.proveedores ?? [])
+      .map((p) => ({ id: p.id, nombre: p.nombre, activo: p.activo }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
     activo: insumo.activo,
   };
 }

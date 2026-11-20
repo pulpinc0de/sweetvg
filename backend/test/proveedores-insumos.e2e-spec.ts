@@ -230,7 +230,7 @@ describe('Proveedores e insumos (e2e)', () => {
         contacto: 'Carlos',
         observaciones: 'Entrega los martes',
         activo: true,
-        insumosPrincipales: [],
+        insumos: [],
         restricciones: { modificar: null, darDeBaja: null },
       });
     });
@@ -319,15 +319,15 @@ describe('Proveedores e insumos (e2e)', () => {
   });
 
   describe('Dar de Baja Proveedor', () => {
-    it('no se puede mientras sea el principal de un insumo activo', async () => {
+    it('no se puede mientras sea el único proveedor activo de un insumo activo', async () => {
       const { body: proveedor } = await registrarProveedor().expect(201);
-      await registrarInsumo({ proveedorPrincipalId: proveedor.id }).expect(201);
+      await registrarInsumo({ proveedorIds: [proveedor.id] }).expect(201);
 
       const { body: ficha } = await http()
         .get(`/api/proveedores/${proveedor.id}`)
         .set(como(tokenAdmin))
         .expect(200);
-      expect(ficha.insumosPrincipales).toEqual([
+      expect(ficha.insumos).toEqual([
         expect.objectContaining({ nombre: `${PREFIJO} Harina`, activo: true }),
       ]);
       expect(ficha.restricciones.darDeBaja).toContain(`${PREFIJO} Harina`);
@@ -337,10 +337,28 @@ describe('Proveedores e insumos (e2e)', () => {
         .set(como(tokenAdmin))
         .send({ confirmar: true })
         .expect(409);
-      expect(body.erroresGenerales[0]).toContain('Asigná otro proveedor');
+      expect(body.erroresGenerales[0]).toContain('Agregale otro proveedor');
     });
 
-    it('lo da de baja, ya no se puede modificar ni elegir como principal', async () => {
+    it('con otro proveedor activo en el insumo, sí se puede dar de baja', async () => {
+      const { body: proveedor } = await registrarProveedor().expect(201);
+      const { body: otro } = await registrarProveedor({
+        nombre: `${PREFIJO} Distribuidora`,
+        email: 'distribuidora.e2e@sweetvg.test',
+        telefono: '3751000002',
+      }).expect(201);
+      await registrarInsumo({ proveedorIds: [proveedor.id, otro.id] }).expect(
+        201,
+      );
+
+      await http()
+        .post(`/api/proveedores/${proveedor.id}/dar-de-baja`)
+        .set(como(tokenAdmin))
+        .send({ confirmar: true })
+        .expect(200);
+    });
+
+    it('lo da de baja, ya no se puede modificar ni agregar a un insumo', async () => {
       const { body: proveedor } = await registrarProveedor().expect(201);
       await http()
         .post(`/api/proveedores/${proveedor.id}/dar-de-baja`)
@@ -366,20 +384,20 @@ describe('Proveedores e insumos (e2e)', () => {
         })
         .expect(409);
       const { body: error } = await registrarInsumo({
-        proveedorPrincipalId: proveedor.id,
+        proveedorIds: [proveedor.id],
       }).expect(422);
-      expect(error.errores.proveedorPrincipalId).toEqual([
-        'Elegí un proveedor activo.',
+      expect(error.errores.proveedorIds).toEqual([
+        'Elegí proveedores activos.',
       ]);
     });
   });
 
   describe('Registrar Insumo', () => {
-    it('registra un insumo activo con su unidad, proveedor y umbrales', async () => {
+    it('registra un insumo activo con su unidad, proveedores y umbrales', async () => {
       const { body: proveedor } = await registrarProveedor().expect(201);
       const { body } = await registrarInsumo({
         descripcion: 'Bolsa de 25 kg',
-        proveedorPrincipalId: proveedor.id,
+        proveedorIds: [proveedor.id],
         stockMinimo: 10,
         stockMaximo: 50.5,
       }).expect(201);
@@ -390,7 +408,7 @@ describe('Proveedores e insumos (e2e)', () => {
         esPerecedero: true,
         stockMinimo: 10,
         stockMaximo: 50.5,
-        proveedorPrincipal: { id: proveedor.id },
+        proveedores: [{ id: proveedor.id, activo: true }],
         activo: true,
       });
     });
@@ -398,7 +416,7 @@ describe('Proveedores e insumos (e2e)', () => {
     it('acepta un insumo sin proveedor ni umbrales', async () => {
       const { body } = await registrarInsumo().expect(201);
       expect(body).toMatchObject({
-        proveedorPrincipal: null,
+        proveedores: [],
         stockMinimo: null,
         stockMaximo: null,
       });
@@ -440,9 +458,9 @@ describe('Proveedores e insumos (e2e)', () => {
   });
 
   describe('Buscar, Modificar y Configurar Umbrales', () => {
-    it('busca por nombre del insumo o de su proveedor', async () => {
+    it('busca por nombre del insumo o de uno de sus proveedores', async () => {
       const { body: proveedor } = await registrarProveedor().expect(201);
-      await registrarInsumo({ proveedorPrincipalId: proveedor.id }).expect(201);
+      await registrarInsumo({ proveedorIds: [proveedor.id] }).expect(201);
       await registrarInsumo({
         nombre: `${PREFIJO} Leche`,
         unidadMedidaId: litro.id,
@@ -466,7 +484,7 @@ describe('Proveedores e insumos (e2e)', () => {
       expect(porNombre.body.items[0].unidad.sigla).toBe('l');
     });
 
-    it('modifica los datos, cambia y quita el proveedor principal', async () => {
+    it('modifica los datos, cambia y quita los proveedores', async () => {
       const { body: proveedor } = await registrarProveedor().expect(201);
       const { body: insumo } = await registrarInsumo({
         descripcion: 'Vieja',
@@ -479,14 +497,14 @@ describe('Proveedores e insumos (e2e)', () => {
           nombre: `${PREFIJO} Harina 000`,
           unidadMedidaId: kilo.id,
           esPerecedero: false,
-          proveedorPrincipalId: proveedor.id,
+          proveedorIds: [proveedor.id],
         })
         .expect(200);
       expect(conProveedor).toMatchObject({
         nombre: `${PREFIJO} Harina 000`,
         descripcion: null,
         esPerecedero: false,
-        proveedorPrincipal: { id: proveedor.id },
+        proveedores: [{ id: proveedor.id }],
       });
 
       const { body: sinProveedor } = await http()
@@ -496,10 +514,10 @@ describe('Proveedores e insumos (e2e)', () => {
           nombre: `${PREFIJO} Harina 000`,
           unidadMedidaId: kilo.id,
           esPerecedero: false,
-          proveedorPrincipalId: null,
+          proveedorIds: [],
         })
         .expect(200);
-      expect(sinProveedor.proveedorPrincipal).toBeNull();
+      expect(sinProveedor.proveedores).toEqual([]);
     });
 
     it('configura los umbrales y valida su consistencia', async () => {
@@ -528,7 +546,7 @@ describe('Proveedores e insumos (e2e)', () => {
     it('lo da de baja: ya no se modifica ni se configura, y libera al proveedor', async () => {
       const { body: proveedor } = await registrarProveedor().expect(201);
       const { body: insumo } = await registrarInsumo({
-        proveedorPrincipalId: proveedor.id,
+        proveedorIds: [proveedor.id],
       }).expect(201);
 
       const { body } = await http()
@@ -589,10 +607,10 @@ describe('Proveedores e insumos (e2e)', () => {
         .expect(409);
     });
 
-    it('reactiva un insumo con sus umbrales y le quita el proveedor dado de baja', async () => {
+    it('reactiva un insumo con sus umbrales y avisa si todos sus proveedores se dieron de baja', async () => {
       const { body: proveedor } = await registrarProveedor().expect(201);
       const { body: insumo } = await registrarInsumo({
-        proveedorPrincipalId: proveedor.id,
+        proveedorIds: [proveedor.id],
         stockMinimo: 1,
         stockMaximo: 4,
       }).expect(201);
@@ -607,15 +625,15 @@ describe('Proveedores e insumos (e2e)', () => {
         activo: true,
         stockMinimo: 1,
         stockMaximo: 4,
-        proveedorPrincipal: null,
+        proveedores: [{ id: proveedor.id, activo: false }],
       });
-      expect(body.aviso).toContain(`${PREFIJO} Molino`);
+      expect(body.aviso).toContain('Ninguno de sus proveedores está activo');
     });
 
     it('reactiva un insumo sin aviso si su proveedor sigue activo', async () => {
       const { body: proveedor } = await registrarProveedor().expect(201);
       const { body: insumo } = await registrarInsumo({
-        proveedorPrincipalId: proveedor.id,
+        proveedorIds: [proveedor.id],
       }).expect(201);
       await darDeBaja(`insumos/${insumo.id}`);
 
@@ -624,7 +642,7 @@ describe('Proveedores e insumos (e2e)', () => {
         .set(como(tokenAdmin))
         .expect(200);
       expect(body.aviso).toBeNull();
-      expect(body.proveedorPrincipal).toMatchObject({ id: proveedor.id });
+      expect(body.proveedores).toMatchObject([{ id: proveedor.id }]);
     });
   });
 });

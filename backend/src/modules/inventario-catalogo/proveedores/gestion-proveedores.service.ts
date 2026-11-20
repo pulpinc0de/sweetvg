@@ -1,3 +1,4 @@
+import type { Insumo } from '../insumos/entities/insumo.entity';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import {
@@ -31,11 +32,25 @@ const proveedorNoEncontrado = () =>
   new ErrorDeNegocio('No encontramos al proveedor.', 404, 'NO_ENCONTRADO');
 
 /** Mensaje de por qué no se puede dar de baja: es el proveedor principal de insumos activos. */
-export function mensajeProveedorPrincipal(insumos: string[]): string {
+export function mensajeUnicoProveedor(insumos: string[]): string {
   return (
-    `Es el proveedor principal de ${insumos.join(', ')}. ` +
-    'Asigná otro proveedor a esos insumos desde su ficha antes de darlo de baja.'
+    `Es el único proveedor activo de ${insumos.join(', ')}. ` +
+    'Agregale otro proveedor a esos insumos desde su ficha antes de darlo de baja.'
   );
+}
+
+/** Los insumos activos que se quedarían sin ningún proveedor activo si este se da de baja. */
+function insumosQueSeQuedanSinProveedor(
+  insumos: Insumo[],
+  proveedorId: string,
+): string[] {
+  return insumos
+    .filter(
+      (i) =>
+        i.activo &&
+        !i.proveedores.some((p) => p.id !== proveedorId && p.activo),
+    )
+    .map((i) => i.nombre);
 }
 
 /** Registrar, buscar, consultar, modificar, dar de baja y reactivar proveedores. */
@@ -73,12 +88,12 @@ export class GestionProveedoresService {
 
   async ficha(id: string): Promise<ProveedorFicha> {
     const proveedor = await this.cargar(id);
-    const insumos = await this.insumos.listarDeProveedorPrincipal(id);
-    const activos = insumos.filter((i) => i.activo).map((i) => i.nombre);
+    const insumos = await this.insumos.listarDeProveedor(id);
+    const sinOtro = insumosQueSeQuedanSinProveedor(insumos, id);
     return {
       ...aResumen(proveedor),
       observaciones: proveedor.observaciones,
-      insumosPrincipales: insumos.map((i) => ({
+      insumos: insumos.map((i) => ({
         id: i.id,
         nombre: i.nombre,
         activo: i.activo,
@@ -87,8 +102,8 @@ export class GestionProveedoresService {
         modificar: proveedor.activo ? null : MENSAJE_INACTIVO_NO_SE_MODIFICA,
         darDeBaja: !proveedor.activo
           ? MENSAJE_YA_DADO_DE_BAJA
-          : activos.length > 0
-            ? mensajeProveedorPrincipal(activos)
+          : sinOtro.length > 0
+            ? mensajeUnicoProveedor(sinOtro)
             : null,
         reactivar: proveedor.activo ? MENSAJE_YA_ACTIVO : null,
       },
@@ -117,11 +132,12 @@ export class GestionProveedoresService {
       if (!proveedor.activo) {
         throw new ErrorDeNegocio(MENSAJE_YA_DADO_DE_BAJA, 409);
       }
-      const activos = (await this.insumos.listarDeProveedorPrincipal(id))
-        .filter((i) => i.activo)
-        .map((i) => i.nombre);
-      if (activos.length > 0) {
-        throw new ErrorDeNegocio(mensajeProveedorPrincipal(activos), 409);
+      const sinOtro = insumosQueSeQuedanSinProveedor(
+        await this.insumos.listarDeProveedor(id),
+        id,
+      );
+      if (sinOtro.length > 0) {
+        throw new ErrorDeNegocio(mensajeUnicoProveedor(sinOtro), 409);
       }
       await this.proveedores.cambiarActivo(id, false, manager);
     });

@@ -1,4 +1,7 @@
 import {
+  IsArray,
+  ArrayUnique,
+  ArrayMaxSize,
   IsBoolean,
   IsNotEmpty,
   IsNumber,
@@ -39,9 +42,13 @@ export class RegistrarInsumoDto {
   @IsBoolean()
   esPerecedero!: boolean;
 
+  /** Los proveedores que lo venden: a todos se les pide cotización cuando baja del mínimo. */
   @IsOptional()
-  @IsUUID()
-  proveedorPrincipalId?: string;
+  @IsArray({ message: 'Elegí los proveedores de la lista.' })
+  @ArrayMaxSize(20, { message: 'Podés elegir hasta 20 proveedores.' })
+  @ArrayUnique({ message: 'Cada proveedor puede elegirse una sola vez.' })
+  @IsUUID('4', { each: true, message: 'Elegí los proveedores de la lista.' })
+  proveedorIds?: string[];
 
   @IsOptional()
   @IsNumber(ReglaCantidad, { message: MENSAJE_DECIMALES_CANTIDAD })

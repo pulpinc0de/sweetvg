@@ -14,8 +14,8 @@ export interface ProveedorResumen {
  */
 export interface ProveedorFicha extends ProveedorResumen {
   observaciones: string | null;
-  /** Insumos que tienen a este proveedor como principal. */
-  insumosPrincipales: { id: string; nombre: string; activo: boolean }[];
+  /** Los insumos que vende este proveedor. */
+  insumos: { id: string; nombre: string; activo: boolean }[];
   restricciones: {
     modificar: string | null;
     darDeBaja: string | null;

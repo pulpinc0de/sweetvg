@@ -41,7 +41,7 @@ describe('GestionProveedoresService', () => {
       | 'cambiarActivo'
     >
   >;
-  let insumos: jest.Mocked<Pick<InsumosService, 'listarDeProveedorPrincipal'>>;
+  let insumos: jest.Mocked<Pick<InsumosService, 'listarDeProveedor'>>;
   let servicio: GestionProveedoresService;
   const manager = {} as EntityManager;
 
@@ -55,7 +55,7 @@ describe('GestionProveedoresService', () => {
       bloquear: jest.fn().mockResolvedValue(crearProveedor()),
       cambiarActivo: jest.fn().mockResolvedValue(undefined),
     };
-    insumos = { listarDeProveedorPrincipal: jest.fn().mockResolvedValue([]) };
+    insumos = { listarDeProveedor: jest.fn().mockResolvedValue([]) };
     const dataSource = {
       transaction: jest.fn((trabajo: (m: EntityManager) => unknown) =>
         trabajo(manager),
@@ -118,10 +118,14 @@ describe('GestionProveedoresService', () => {
   });
 
   describe('darDeBaja', () => {
-    it('lo da de baja si no es principal de ningún insumo activo', async () => {
-      insumos.listarDeProveedorPrincipal.mockResolvedValue([
-        { id: 'i1', nombre: 'Harina', activo: false } as Insumo,
-      ]);
+    const otro = { id: 'p2', activo: true };
+    const este = { id: 'p1', activo: true };
+
+    it('lo da de baja si cada insumo activo que vende tiene otro proveedor activo', async () => {
+      insumos.listarDeProveedor.mockResolvedValue([
+        { id: 'i1', nombre: 'Harina', activo: false, proveedores: [este] },
+        { id: 'i2', nombre: 'Azúcar', activo: true, proveedores: [este, otro] },
+      ] as unknown as Insumo[]);
       await servicio.darDeBaja('p1');
       expect(proveedores.cambiarActivo).toHaveBeenCalledWith(
         'p1',
@@ -130,11 +134,17 @@ describe('GestionProveedoresService', () => {
       );
     });
 
-    it('lo bloquea e indica los insumos activos que lo tienen como principal', async () => {
-      insumos.listarDeProveedorPrincipal.mockResolvedValue([
-        { id: 'i1', nombre: 'Harina', activo: true } as Insumo,
-        { id: 'i2', nombre: 'Azúcar', activo: true } as Insumo,
-      ]);
+    it('lo bloquea e indica los insumos activos que se quedarían sin proveedor activo', async () => {
+      insumos.listarDeProveedor.mockResolvedValue([
+        { id: 'i1', nombre: 'Harina', activo: true, proveedores: [este] },
+        {
+          id: 'i2',
+          nombre: 'Azúcar',
+          activo: true,
+          proveedores: [este, { id: 'p3', activo: false }],
+        },
+        { id: 'i3', nombre: 'Cacao', activo: true, proveedores: [este, otro] },
+      ] as unknown as Insumo[]);
       await expect(servicio.darDeBaja('p1')).rejects.toMatchObject({
         mensaje: expect.stringContaining('Harina, Azúcar') as string,
       });

@@ -27,7 +27,7 @@ function crearInsumo(cambios: Partial<Insumo> = {}): Insumo {
     esPerecedero: true,
     activo: true,
     unidadMedida: kilo,
-    proveedorPrincipal: null,
+    proveedores: [],
     ...cambios,
   } as Insumo;
 }
@@ -51,7 +51,7 @@ describe('GestionInsumosService', () => {
       | 'buscarUnidad'
       | 'bloquear'
       | 'cambiarActivo'
-      | 'quitarProveedorPrincipal'
+      | 'cambiarProveedores'
     >
   >;
   let proveedores: jest.Mocked<Pick<ProveedoresService, 'buscarPorId'>>;
@@ -78,7 +78,7 @@ describe('GestionInsumosService', () => {
       buscarUnidad: jest.fn().mockResolvedValue(kilo),
       bloquear: jest.fn().mockResolvedValue(crearInsumo()),
       cambiarActivo: jest.fn().mockResolvedValue(undefined),
-      quitarProveedorPrincipal: jest.fn().mockResolvedValue(undefined),
+      cambiarProveedores: jest.fn().mockResolvedValue(undefined),
     };
     proveedores = {
       buscarPorId: jest
@@ -149,11 +149,11 @@ describe('GestionInsumosService', () => {
   });
 
   describe('registrar', () => {
-    it('crea el insumo con su unidad, su proveedor y los umbrales', async () => {
+    it('crea el insumo con su unidad, sus proveedores y los umbrales', async () => {
       await servicio.registrar({
         ...datosValidos,
         descripcion: '',
-        proveedorPrincipalId: 'p1',
+        proveedorIds: ['p1'],
         stockMinimo: 5,
         stockMaximo: 20,
       });
@@ -162,7 +162,7 @@ describe('GestionInsumosService', () => {
           nombre: 'Harina',
           descripcion: null,
           unidadMedida: kilo,
-          proveedorPrincipal: proveedorActivo,
+          proveedores: [proveedorActivo],
           stockMinimo: 5,
           stockMaximo: 20,
         }),
@@ -203,34 +203,50 @@ describe('GestionInsumosService', () => {
         activo: false,
       } as unknown as Proveedor);
       await expect(
-        servicio.registrar({ ...datosValidos, proveedorPrincipalId: 'p1' }),
-      ).rejects.toMatchObject({ campo: 'proveedorPrincipalId' });
+        servicio.registrar({ ...datosValidos, proveedorIds: ['p1'] }),
+      ).rejects.toMatchObject({ campo: 'proveedorIds' });
     });
   });
 
   describe('modificar', () => {
     const cambios = { ...datosValidos, nombre: 'Harina 000' };
 
-    it('conserva el proveedor si no se indica y lo quita con null', async () => {
+    it('sin la lista no toca los proveedores; con la lista los reemplaza, y vacía los quita', async () => {
       const proveedor = proveedorActivo as unknown as Proveedor;
       insumos.buscarPorId.mockResolvedValue(
-        crearInsumo({ proveedorPrincipal: proveedor }),
+        crearInsumo({ proveedores: [proveedor] }),
       );
 
       await servicio.modificar('i1', cambios);
-      expect(insumos.actualizar).toHaveBeenLastCalledWith(
-        'i1',
-        expect.objectContaining({ proveedorPrincipal: proveedor }),
-      );
+      expect(insumos.cambiarProveedores).not.toHaveBeenCalled();
 
-      await servicio.modificar('i1', {
-        ...cambios,
-        proveedorPrincipalId: null,
-      });
-      expect(insumos.actualizar).toHaveBeenLastCalledWith(
-        'i1',
-        expect.objectContaining({ proveedorPrincipal: null }),
+      await servicio.modificar('i1', { ...cambios, proveedorIds: ['p1'] });
+      expect(insumos.cambiarProveedores).toHaveBeenLastCalledWith('i1', [
+        proveedor,
+      ]);
+
+      await servicio.modificar('i1', { ...cambios, proveedorIds: [] });
+      expect(insumos.cambiarProveedores).toHaveBeenLastCalledWith('i1', []);
+    });
+
+    it('conserva un proveedor que ya tenía aunque se haya dado de baja, pero no agrega uno inactivo', async () => {
+      const inactivo = {
+        ...proveedorActivo,
+        activo: false,
+      } as unknown as Proveedor;
+      proveedores.buscarPorId.mockResolvedValue(inactivo);
+      insumos.buscarPorId.mockResolvedValue(
+        crearInsumo({ proveedores: [inactivo] }),
       );
+      await servicio.modificar('i1', { ...cambios, proveedorIds: ['p1'] });
+      expect(insumos.cambiarProveedores).toHaveBeenLastCalledWith('i1', [
+        inactivo,
+      ]);
+
+      insumos.buscarPorId.mockResolvedValue(crearInsumo());
+      await expect(
+        servicio.modificar('i1', { ...cambios, proveedorIds: ['p1'] }),
+      ).rejects.toMatchObject({ campo: 'proveedorIds' });
     });
 
     it('puede conservar su propio nombre', async () => {
@@ -282,37 +298,34 @@ describe('GestionInsumosService', () => {
   });
 
   describe('reactivar', () => {
-    it('lo reactiva sin aviso si su proveedor sigue activo', async () => {
+    it('lo reactiva sin aviso si tiene algún proveedor activo', async () => {
       insumos.bloquear.mockResolvedValue(crearInsumo({ activo: false }));
       insumos.buscarPorId.mockResolvedValue(
         crearInsumo({
           activo: false,
-          proveedorPrincipal: proveedorActivo as unknown as Proveedor,
+          proveedores: [proveedorActivo as unknown as Proveedor],
         }),
       );
       const resultado = await servicio.reactivar('i1');
       expect(insumos.cambiarActivo).toHaveBeenCalledWith('i1', true, manager);
-      expect(insumos.quitarProveedorPrincipal).not.toHaveBeenCalled();
       expect(resultado.aviso).toBeNull();
     });
 
-    it('le quita el proveedor dado de baja y avisa', async () => {
+    it('si todos sus proveedores se dieron de baja, lo reactiva y avisa que no se le va a pedir cotización', async () => {
       insumos.bloquear.mockResolvedValue(crearInsumo({ activo: false }));
       insumos.buscarPorId.mockResolvedValue(
         crearInsumo({
           activo: false,
-          proveedorPrincipal: {
-            ...proveedorActivo,
-            activo: false,
-          } as unknown as Proveedor,
+          proveedores: [
+            { ...proveedorActivo, activo: false } as unknown as Proveedor,
+          ],
         }),
       );
       const resultado = await servicio.reactivar('i1');
-      expect(insumos.quitarProveedorPrincipal).toHaveBeenCalledWith(
-        'i1',
-        manager,
+      expect(insumos.cambiarActivo).toHaveBeenCalledWith('i1', true, manager);
+      expect(resultado.aviso).toContain(
+        'Ninguno de sus proveedores está activo',
       );
-      expect(resultado.aviso).toContain('Molino');
     });
 
     it('no reactiva un insumo activo', async () => {

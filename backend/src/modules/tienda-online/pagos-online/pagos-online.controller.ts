@@ -14,6 +14,7 @@ import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorat
 import type { UsuarioAutenticado } from '../../../common/guards/usuario-autenticado';
 import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
 import { PagosOnlineService } from './pagos-online.service';
+import { PagosSaldoService, type SaldoIniciado } from './pagos-saldo.service';
 import { PagosSenaService, type SenaIniciada } from './pagos-sena.service';
 
 /** Lo que importa del cuerpo de una notificación de MercadoPago. */
@@ -27,6 +28,7 @@ export class PagosOnlineController {
   constructor(
     private readonly pagosOnline: PagosOnlineService,
     private readonly pagosSena: PagosSenaService,
+    private readonly pagosSaldo: PagosSaldoService,
   ) {}
 
   /**
@@ -62,7 +64,29 @@ export class PagosOnlineController {
     return this.pagosSena.iniciar(usuario.id, id);
   }
 
-  /** Cuando la confirmación no llegó: consulta a MercadoPago cómo quedó el pago de la seña. */
+  /** El cliente paga online el saldo de un pedido listo para retirar: devuelve la dirección del checkout. */
+  @Roles(NombreRol.Cliente)
+  @Post('pedidos/:id/saldo')
+  @HttpCode(200)
+  pagarSaldo(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<SaldoIniciado> {
+    return this.pagosSaldo.iniciar(usuario.id, id);
+  }
+
+  /** Cuando la confirmación no llegó: consulta a MercadoPago cómo quedó el pago (seña o saldo) del pedido. */
+  @Roles(NombreRol.Cliente)
+  @Post('pedidos/:id/verificar-pago')
+  @HttpCode(200)
+  verificarPago(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    return this.pagosSena.verificar(usuario.id, id);
+  }
+
+  /** Igual que verificar-pago (se conserva por compatibilidad). */
   @Roles(NombreRol.Cliente)
   @Post('pedidos/:id/verificar-sena')
   @HttpCode(200)

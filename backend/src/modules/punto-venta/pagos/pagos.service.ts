@@ -107,6 +107,41 @@ export class PagosService {
   }
 
   /**
+   * Deja listo el pago online del saldo del pedido por el monto que falta pagar. Si el cliente ya
+   * lo había intentado (en curso o rechazado), se reabre el mismo pago. El pedido tiene que estar
+   * bloqueado en la transacción para que dos intentos simultáneos no creen dos pagos.
+   */
+  async prepararPagoSaldoOnline(
+    manager: EntityManager,
+    pedidoId: string,
+    monto: number,
+  ): Promise<Pago> {
+    const repositorio = manager.getRepository(Pago);
+    const medio = await manager
+      .getRepository(MedioPago)
+      .findOneByOrFail({ nombre: NombreMedioPago.BilleteraVirtual });
+    const existente = await repositorio.findOne({
+      where: {
+        pedido: { id: pedidoId },
+        tipo: TipoPago.Saldo,
+        medioPago: { id: medio.id },
+        estado: In([EstadoPago.PendienteConfirmacion, EstadoPago.Rechazado]),
+      },
+    });
+    const pago =
+      existente ??
+      repositorio.create({
+        tipo: TipoPago.Saldo,
+        medioPago: medio,
+        pedido: { id: pedidoId } as Pedido,
+      });
+    pago.monto = monto;
+    pago.estado = EstadoPago.PendienteConfirmacion;
+    pago.fechaHora = new Date();
+    return repositorio.save(pago);
+  }
+
+  /**
    * Registra un cobro hecho en el mostrador (la seña o el saldo de un pedido). El dinero lo recibe
    * el operador por fuera: acá queda asentado, ya completado, con lo que entregó el cliente si
    * pagó en efectivo.

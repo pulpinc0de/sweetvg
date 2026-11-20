@@ -33,6 +33,7 @@ import {
   motivoParaNoModificar,
   siguienteEstado,
 } from './pedidos.reglas';
+import { AvisoPedidoListoService } from './aviso-pedido-listo.service';
 import { PedidosService } from './pedidos.service';
 
 /** Cuántos días hacia adelante se buscan para sugerir la próxima fecha disponible. */
@@ -70,6 +71,7 @@ export class GestionPedidosService {
     private readonly pedidos: PedidosService,
     private readonly produccion: ProduccionService,
     private readonly configuracion: ConfiguracionService,
+    private readonly avisoListo: AvisoPedidoListoService,
   ) {}
 
   async modificar(id: string, datos: ModificarPedidoDto): Promise<void> {
@@ -186,7 +188,7 @@ export class GestionPedidosService {
     datos: EstadoVistoDto,
   ): Promise<void> {
     const ahora = new Date();
-    await this.dataSource.transaction(async (manager) => {
+    const nuevoEstado = await this.dataSource.transaction(async (manager) => {
       const pedido = await this.tomar(manager, id, datos.estadoVisto);
       const siguiente = siguienteEstado(pedido.estado.nombre);
       if (!siguiente) {
@@ -225,7 +227,12 @@ export class GestionPedidosService {
           EstadoOrdenDeProduccion.Lista,
         );
       }
+      return siguiente.estado;
     });
+    // El aviso sale cuando el cambio ya quedó guardado: si el correo falla, el pedido igual está listo.
+    if (nuevoEstado === NombreEstadoPedido.ListoParaEntrega) {
+      await this.avisoListo.avisar(id);
+    }
   }
 
   /** El pedido bloqueado, en el estado que vio el operador. */

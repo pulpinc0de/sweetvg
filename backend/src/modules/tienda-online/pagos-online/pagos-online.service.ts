@@ -20,12 +20,14 @@ import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.en
 import { StockVidrieraService } from '../../inventario-catalogo/stock-vidriera/stock-vidriera.service';
 import {
   EstadoPago,
+  TipoPago,
   type Pago,
 } from '../../punto-venta/pagos/entities/pago.entity';
 import { PagosService } from '../../punto-venta/pagos/pagos.service';
 import type { Venta } from '../../punto-venta/ventas/entities/venta.entity';
 import { VentasService } from '../../punto-venta/ventas/ventas.service';
 import { CarritoService } from '../carrito/carrito.service';
+import { ConfirmacionDeSaldoService } from './confirmacion-saldo.service';
 import {
   ConfirmacionDeSenaService,
   type AvisosDeSena,
@@ -43,6 +45,7 @@ export interface LineaDeCobro {
 /** Lo que quedó confirmado al procesar un pago, con los avisos que hay que mandar. */
 type Confirmado =
   | { tipo: 'compra'; correo: MensajeCorreo | null }
+  /** La seña o el saldo de un pedido: los avisos se mandan igual. */
   | { tipo: 'sena'; avisos: AvisosDeSena };
 
 export interface Notificacion extends DatosDeNotificacion {
@@ -71,6 +74,7 @@ export class PagosOnlineService {
     private readonly clientes: ClientesService,
     private readonly correo: CorreoService,
     private readonly sena: ConfirmacionDeSenaService,
+    private readonly saldo: ConfirmacionDeSaldoService,
   ) {
     this.urlFrontend = config.get('app', { infer: true }).urlFrontend;
   }
@@ -105,6 +109,26 @@ export class PagosOnlineService {
       [
         {
           titulo: `Seña del pedido N° ${pedido.numeroPedido}`,
+          cantidad: 1,
+          precioUnitario: pago.monto,
+        },
+      ],
+      `${this.urlFrontend}/pedido/${pedido.id}`,
+      emailComprador,
+    );
+  }
+
+  /** Lo mismo para el saldo de un pedido listo: un solo ítem por lo que falta pagar. */
+  iniciarCobroDeSaldo(
+    pedido: Pick<Pedido, 'id' | 'numeroPedido'>,
+    pago: Pago,
+    emailComprador: string | null,
+  ): Promise<string> {
+    return this.abrirCobro(
+      pago,
+      [
+        {
+          titulo: `Saldo del pedido N° ${pedido.numeroPedido}`,
           cantidad: 1,
           precioUnitario: pago.monto,
         },
@@ -235,6 +259,25 @@ export class PagosOnlineService {
           const mismoMonto =
             Math.round(orden.montoPagado * 100) ===
             Math.round(pago.monto * 100);
+          if (pago.pedido && pago.tipo === TipoPago.Saldo) {
+            // Tampoco el saldo: si el monto no coincide, queda para revisión manual.
+            return {
+              tipo: 'sena',
+              avisos: mismoMonto
+                ? await this.saldo.confirmar(
+                    manager,
+                    pago,
+                    pago.pedido.id,
+                    orden.id,
+                  )
+                : await this.saldo.montoDistinto(
+                    manager,
+                    pago,
+                    pago.pedido.id,
+                    orden,
+                  ),
+            };
+          }
           if (pago.pedido) {
             // No se confirma una seña por un monto distinto al esperado: queda para revisión manual.
             return {

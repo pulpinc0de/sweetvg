@@ -1,3 +1,6 @@
+import { CorreoModule } from '../../../integraciones/correo/correo.module';
+import { EmpleadosModule } from '../../seguridad-acceso/empleados/empleados.module';
+import { AvisoPedidoListoService } from './aviso-pedido-listo.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AlmacenamientoModule } from '../../../integraciones/almacenamiento/almacenamiento.module';
@@ -23,6 +26,9 @@ import { InsumosDelPedidoService } from './insumos-del-pedido.service';
     InsumosModule,
     RecetasModule,
     ProductosModule,
+    // Para avisarle al cliente que su pedido está listo.
+    CorreoModule,
+    EmpleadosModule,
   ],
   controllers: [PedidosController],
   providers: [
@@ -30,6 +36,7 @@ import { InsumosDelPedidoService } from './insumos-del-pedido.service';
     ConsultaPedidosService,
     GestionPedidosService,
     InsumosDelPedidoService,
+    AvisoPedidoListoService,
   ],
   exports: [PedidosService, InsumosDelPedidoService],
 })

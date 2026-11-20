@@ -204,7 +204,7 @@ El panel interno (empleados y administrador) y la tienda online tienen accesos s
 
 Fijos (no configurables): el aviso de días no laborables aparece en la tienda 15 días antes del período; el horario de atención se guarda en `HorarioAtencion`.
 
-**Pedidos:** estados PendienteDeSena, Senado, EnProduccion, ListoParaEntrega, Entregado y Cancelado. Los avances son secuenciales. Una compra online cuya seña no se paga a tiempo se descarta (no queda pedido). Un pedido entregado sale de Mis pedidos y pasa al historial de compras del cliente, con la seña y el saldo y el medio de cada uno. Los cobros de los pedidos (señas y saldos) se ven en Ventas del panel, aparte de las ventas: siguen siendo pagos del pedido.
+**Pedidos:** estados PendienteDeSena, Senado, EnProduccion, ListoParaEntrega, Entregado y Cancelado. Los avances son secuenciales. Una compra online cuya seña no se paga a tiempo se descarta (no queda pedido). Al marcarse "Listo para entrega" se le avisa al cliente por correo con el saldo; si tiene cuenta en la tienda, puede pagarlo online (billetera virtual) desde ese momento, o al retirarlo en el local. Mientras un pago online del saldo espera confirmación, no se cobra el saldo en el local. Un pedido entregado sale de Mis pedidos y pasa al historial de compras del cliente, con la seña y el saldo y el medio de cada uno. Los cobros de los pedidos (señas y saldos) se ven en Ventas del panel, aparte de las ventas: siguen siendo pagos del pedido.
 
 **Inicio del panel** (Empleado y Administrador): tarjetas con números que calcula el servidor. Pedidos (en curso, listos para entregar, se retiran esta semana), Producción (por empezar, en producción, en riesgo, carga de la semana frente a la capacidad) y Lotes de insumos (por vencer y vencidos). Debajo, los avisos de cancelaciones, insumos de pedidos y stock bajo, solo cuando hay algo. Usuarios y Parámetros están solo en el menú.
 
@@ -277,8 +277,8 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - **DetallePedido:** cantidad, precioUnitario
 - **EstadoPedido:** nombre, descripcion (valores: PendienteDeSena, Senado, EnProduccion, ListoParaEntrega, Entregado, Cancelado)
 - **CambioEstadoPedido:** fechaHora
-- **PisoTorta:** numeroPiso, forma, formaPersonalizada, pesoKg, sabor, saborPersonalizado, relleno, rellenoPersonalizado (sabor y relleno guardan el nombre elegido de OpcionTorta, u "Otro")
-- **EstimacionCostoTorta:** costoDiseno, descripcionInsumosEspeciales, montoInsumosEspeciales, horasManoObra, valorHoraAplicado, fechaHora
+- **PisoTorta:** numeroPiso, forma, formaPersonalizada, pesoKg, sabor, saborPersonalizado, relleno, rellenoPersonalizado (sabor y relleno guardan el nombre elegido de OpcionTorta; "Otro" solo en pedidos anteriores)
+- **EstimacionCostoTorta:** precioKiloCubiertaAplicado, montoFijoCubiertaAplicado, horasManoObraPorKiloAplicadas, horasManoObra, valorHoraAplicado, fechaHora (la genera el sistema con la tarifa vigente; costoDiseno, descripcionInsumosEspeciales y montoInsumosEspeciales solo en pedidos anteriores)
 - **OrdenDeProduccion:** fechaCreacion, fechaInicioSugerida, tiempoEstimadoDias, ajusteManual, estado
 
 **Catálogo y recetas**
@@ -299,13 +299,14 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - **Insumo:** nombre, descripcion, stockMinimo, stockMaximo, esPerecedero, activo
 - **LoteInsumo:** fechaIngreso, fechaVencimiento, cantidadInicial, cantidadRestante, precioUnitarioCompra, estado
 - **MovimientoInsumo:** tipoMovimiento, cantidad, fechaHora, motivo
+- **ReservaInsumo:** cantidad, fechaHora, estado (Activa, Consumida o Liberada)
 - **HistorialPrecioInsumo:** precioUnitario, fechaDesde, fechaHasta, origen
 - **Proveedor:** nombre, contacto, email, telefono, observaciones, activo
 - **SolicitudCotizacion:** numeroSdc, fechaEnvio, emailDestino, estado, rutaPdf
 - **DetalleSdc:** cantidadSolicitada
 
 **Configuración, campañas y auditoría**
-- **ConfiguracionSistema:** capacidadMaxSemanal, porcentajeAlertaCapacidad, anticipacionMinimaTortaDias, anticipacionMinimaMesaDulceDias, anticipacionMinimaTortaMesaDulceDias, anticipacionMaximaDias, limitePedidosPorCliente, plazoRespuestaDias, plazoPagoSenaHoras, minutosEsperaPago, porcentajeSenaDefecto, plazoCancelacionTortaHoras, plazoCancelacionMesaDulceDias, plazoCancelacionTortaMesaDulceDias, diasAlertaVencimiento, costoManoObraHora, redondeoPrecios, porcentajeDescuentoMaximoEmpleado, horasTrabajoPorDia, cotizacionAutomaticaActiva
+- **ConfiguracionSistema:** capacidadMaxSemanal, porcentajeAlertaCapacidad, anticipacionMinimaTortaDias, anticipacionMinimaMesaDulceDias, anticipacionMinimaTortaMesaDulceDias, anticipacionMaximaDias, limitePedidosPorCliente, plazoRespuestaDias, plazoPagoSenaHoras, minutosEsperaPago, porcentajeSenaDefecto, plazoCancelacionTortaHoras, plazoCancelacionMesaDulceDias, plazoCancelacionTortaMesaDulceDias, diasAlertaVencimiento, costoManoObraHora, montoFijoCubiertaCrema, montoFijoCubiertaPastaAzucar, horasManoObraPorKiloCrema, horasManoObraPorKiloPastaAzucar, redondeoPrecios, porcentajeDescuentoMaximoEmpleado, horasTrabajoPorDia, cotizacionAutomaticaActiva (plazoRespuestaDias y plazoPagoSenaHoras ya no se usan: se quitan en la migración final)
 - **PeriodoNoLaborable:** fechaDesde, fechaHasta, motivo
 - **HorarioAtencion:** diaSemana, horaDesde, horaHasta (un registro por tramo; un día con horario cortado tiene dos)
 - **OpcionTorta:** nombre, tipo (Sabor o Relleno), activo
@@ -318,6 +319,7 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 
 **Valores que se calculan y NO se guardan** (el backend los calcula cuando se piden):
 - Stock actual de un Insumo: suma de cantidadRestante de sus lotes vigentes.
+- Lo disponible de un LoteInsumo: su cantidadRestante menos sus ReservaInsumo activas.
 - Precio unitario vigente de un Insumo: el del último lote ingresado.
 - Subtotales, total del carrito, saldo pendiente, monto abonado y estado de pago de un Pedido, vuelto de un pago en efectivo.
 - Peso total, precio base de la torta y porciones (de cada piso y totales, 10 por kilo) de un pedido o solicitud.
@@ -363,6 +365,8 @@ Multiplicidad: se lee primero el lado de Concepto A y después el de Concepto B.
 | Cliente | realiza | Pedido | 1 — 0..* | asociación |
 | Pedido | contiene | PisoTorta | 1 — 0..5 | composición |
 | Pedido | contiene | DetallePedido | 1 — 0..* | composición |
+| Pedido | contiene | ReservaInsumo | 1 — 0..* | composición |
+| ReservaInsumo | toma de | LoteInsumo | 0..* — 1 | asociación |
 | DetallePedido | referencia | Producto | 0..* — 1 | asociación |
 | DetallePedido | referencia | ModalidadProducto | 0..* — 1 | asociación |
 | Pedido | tiene | EstadoPedido | 0..* — 1 | asociación |
@@ -370,12 +374,13 @@ Multiplicidad: se lee primero el lado de Concepto A y después el de Concepto B.
 | CambioEstadoPedido | pasa a | EstadoPedido | 0..* — 1 | asociación |
 | Usuario | realiza | CambioEstadoPedido | 0..1 — 0..* | asociación |
 | Pedido | tiene | EstimacionCostoTorta | 1 — 0..1 | composición |
-| Usuario | genera | EstimacionCostoTorta | 1 — 0..* | asociación |
+| Usuario | genera | EstimacionCostoTorta | 0..1 — 0..* | asociación |
 | Pedido | genera | OrdenDeProduccion | 1 — 0..1 | asociación |
 | Producto | se clasifica en | CategoriaProducto | 0..* — 1 | asociación |
 | Producto | tiene | ModalidadProducto | 1 — 1..* | asociación |
 | Producto | tiene registrado | StockVidriera | 1 — 0..1 | asociación |
 | Producto | tiene | Receta | 1 — 0..1 | asociación |
+| OpcionTorta | tiene | Receta | 1 — 0..1 | asociación |
 | Producto | se compone de | ComponenteProducto | 1 — 0..* | composición |
 | ComponenteProducto | referencia | Producto | 0..* — 1 | asociación |
 | Receta | contiene | EscalaReceta | 1 — 1..* | composición |
@@ -411,7 +416,9 @@ Multiplicidad: se lee primero el lado de Concepto A y después el de Concepto B.
 
 **Restricción:** un Pago pertenece a una Venta o a un Pedido, nunca a ambos.
 
-`ConfiguracionSistema` (una sola instancia), `PeriodoNoLaborable`, `HorarioAtencion` y `OpcionTorta` no se relacionan con otros conceptos (PisoTorta guarda el nombre de la opción, no una referencia).
+**Restricción:** una Receta pertenece a un Producto o a una OpcionTorta (su receta por kilo), nunca a los dos.
+
+`ConfiguracionSistema` (una sola instancia), `PeriodoNoLaborable` y `HorarioAtencion` no se relacionan con otros conceptos. `OpcionTorta` solo se relaciona con su Receta: PisoTorta guarda el nombre de la opción, no una referencia.
 
 ## Casos de uso
 
@@ -437,7 +444,7 @@ La numeración es provisoria y se rehace al final. **Referite a los casos de uso
 - Quitar Producto del Carrito
 - Modificar Cantidad del Carrito
 - Comprar Productos Estándar Online (cierre de la compra del carrito)
-- Pagar mediante Billetera Virtual (seña del 50% o compra estándar al 100%)
+- Pagar mediante Billetera Virtual (seña del 50%, saldo de un pedido listo o compra estándar al 100%)
 - Consultar Estado de Pedido Propio
 - Consultar Historial de Compras Propio (incluye los pedidos personalizados entregados)
 - Cancelar Pedido Personalizado Online

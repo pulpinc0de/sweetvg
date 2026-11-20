@@ -1,3 +1,5 @@
+import { ConfirmacionDeSaldoService } from './confirmacion-saldo.service';
+import { PagosSaldoService } from './pagos-saldo.service';
 import { Module } from '@nestjs/common';
 import { CorreoModule } from '../../../integraciones/correo/correo.module';
 import { MercadoPagoModule } from '../../../integraciones/mercadopago/mercadopago.module';
@@ -34,7 +36,9 @@ import { SenaImpagaService } from './sena-impaga.service';
   providers: [
     PagosOnlineService,
     ConfirmacionDeSenaService,
+    ConfirmacionDeSaldoService,
     PagosSenaService,
+    PagosSaldoService,
     SenaImpagaService,
     DesistirPedidoService,
     PedidosApartadosService,

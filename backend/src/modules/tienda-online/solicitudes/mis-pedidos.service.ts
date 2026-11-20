@@ -12,6 +12,7 @@ import {
   textoDePlazo,
 } from '../../pedidos-produccion/pedidos/pedidos.calculos';
 import { ETIQUETAS_ESTADO_PEDIDO } from '../../pedidos-produccion/pedidos/pedidos.opciones';
+import { describirPedido } from '../../pedidos-produccion/pedidos/descripcion-pedido';
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
 import { ETIQUETAS_TIPO_PEDIDO } from '../../pedidos-produccion/solicitudes-negocio/solicitudes.opciones';
 import {
@@ -41,6 +42,15 @@ export interface SenaPropia {
   aviso: string;
 }
 
+/** El saldo de un pedido listo para retirar, que el cliente puede pagar online. */
+export interface SaldoPropio {
+  monto: number;
+  /** Se puede iniciar el pago ahora: no hay otro pago en curso. */
+  puedePagar: boolean;
+  /** Hay un pago del saldo esperando la confirmación de la billetera virtual. */
+  esperandoConfirmacion: boolean;
+}
+
 /** Cancelar el pedido es posible ahora, y esto es lo que se le explica antes de confirmar. */
 export interface CancelacionPropia {
   aviso: string;
@@ -53,6 +63,8 @@ export interface PedidoPropio {
   numero: number;
   /** Por ejemplo "Torta personalizada" o "Compra estándar". */
   tipoEtiqueta: string;
+  /** Qué se pidió, en una línea (cubierta, peso, sabores y rellenos, mesa dulce); solo en el detalle de un pedido. */
+  descripcion: string | null;
   /** Cuándo se hizo el pedido o la compra. */
   fechaCompra: Date;
   fechaRetiro: Date | null;
@@ -68,6 +80,8 @@ export interface PedidoPropio {
   fechaLimiteCancelacion: Date | null;
   /** Solo en los pedidos que esperan la seña. */
   sena: SenaPropia | null;
+  /** Solo en los pedidos listos para retirar a los que les queda saldo: se puede pagar online. */
+  saldo: SaldoPropio | null;
   /** Presente solo si el cliente puede cancelar el pedido ahora: sin pagar la seña o dentro del plazo. */
   cancelacion: CancelacionPropia | null;
 }
@@ -122,6 +136,7 @@ export class MisPedidosService {
         id: c.id,
         numero: c.numeroVenta,
         tipoEtiqueta: 'Compra estándar',
+        descripcion: null,
         fechaCompra: c.fechaHora,
         fechaRetiro: c.fechaHoraRetiro,
         montoTotal: c.montoTotal,
@@ -134,6 +149,7 @@ export class MisPedidosService {
         saldoPendiente: null,
         fechaLimiteCancelacion: null,
         sena: null,
+        saldo: null,
         cancelacion: null,
       })),
     ];
@@ -185,15 +201,19 @@ export class MisPedidosService {
       pedido.fechaAcreditacionSena,
     );
 
-    const pagoEnCurso = pedido.pagos.find(
-      (p) =>
-        p.tipo === TipoPago.Sena &&
-        p.estado === EstadoPago.PendienteConfirmacion,
-    );
-    const esperandoConfirmacion =
-      pagoEnCurso !== undefined &&
-      ahora.getTime() <
-        pagoEnCurso.fechaHora.getTime() + minutosEsperaPago * 60_000;
+    // Un pago online en curso, mientras dura la espera de su confirmación.
+    const esperando = (tipo: TipoPago) => {
+      const enCurso = pedido.pagos.find(
+        (p) => p.tipo === tipo && p.estado === EstadoPago.PendienteConfirmacion,
+      );
+      return (
+        enCurso !== undefined &&
+        ahora.getTime() <
+          enCurso.fechaHora.getTime() + minutosEsperaPago * 60_000
+      );
+    };
+    const esperandoConfirmacion = esperando(TipoPago.Sena);
+    const esperandoSaldo = esperando(TipoPago.Saldo);
     const enPlazo =
       pedido.fechaLimiteSena !== null && ahora < pedido.fechaLimiteSena;
 
@@ -202,6 +222,11 @@ export class MisPedidosService {
       id: pedido.id,
       numero: pedido.numeroPedido,
       tipoEtiqueta: ETIQUETAS_TIPO_PEDIDO[pedido.tipoPedido],
+      // En el listado no se cargan los pisos ni la mesa dulce: la descripción va en el detalle.
+      descripcion:
+        pedido.pisos && pedido.detalles
+          ? describirPedido(pedido) || null
+          : null,
       fechaCompra: pedido.fechaPedido,
       fechaRetiro: pedido.fechaEntregaComprometida,
       montoTotal: pedido.montoTotal,
@@ -217,9 +242,17 @@ export class MisPedidosService {
             saldoPendiente,
             fechaLimiteCancelacion,
             ahora,
+            esperandoSaldo,
           ),
       saldoPendiente,
-      fechaLimiteCancelacion,
+      // Solo mientras todavía se puede cancelar: señado y dentro del plazo. Uno en producción,
+      // listo o entregado ya no se cancela.
+      fechaLimiteCancelacion:
+        estado === NombreEstadoPedido.Senado &&
+        fechaLimiteCancelacion !== null &&
+        ahora < fechaLimiteCancelacion
+          ? fechaLimiteCancelacion
+          : null,
       sena:
         estado === NombreEstadoPedido.PendienteDeSena
           ? {
@@ -228,6 +261,14 @@ export class MisPedidosService {
               puedePagar: enPlazo && !esperandoConfirmacion,
               esperandoConfirmacion,
               aviso: AVISO_SENA_NO_REINTEGRABLE,
+            }
+          : null,
+      saldo:
+        estado === NombreEstadoPedido.ListoParaEntrega && saldoPendiente > 0
+          ? {
+              monto: saldoPendiente,
+              puedePagar: !esperandoSaldo,
+              esperandoConfirmacion: esperandoSaldo,
             }
           : null,
       // Lo que todavía se está pagando no se cancela: si no se paga, se descarta solo.
@@ -275,6 +316,7 @@ export class MisPedidosService {
     saldoPendiente: number,
     fechaLimiteCancelacion: Date | null,
     ahora: Date,
+    esperandoSaldo: boolean,
   ): string | null {
     switch (pedido.estado.nombre) {
       case NombreEstadoPedido.PendienteDeSena: {
@@ -291,7 +333,12 @@ export class MisPedidosService {
       case NombreEstadoPedido.EnProduccion:
         return 'Estamos preparando tu pedido.';
       case NombreEstadoPedido.ListoParaEntrega:
-        return `Tu pedido está listo. Retiralo en el local y abonás el saldo de ${formatearMonto(saldoPendiente)}.`;
+        if (saldoPendiente <= 0) {
+          return 'Tu pedido está listo y ya está pago. Retiralo en el local.';
+        }
+        return esperandoSaldo
+          ? 'Tu pedido está listo. Estamos confirmando el pago del saldo.'
+          : `Tu pedido está listo. Podés pagar el saldo de ${formatearMonto(saldoPendiente)} online o al retirarlo en el local.`;
       case NombreEstadoPedido.Cancelado:
         return pedido.motivoCancelacion;
       default:

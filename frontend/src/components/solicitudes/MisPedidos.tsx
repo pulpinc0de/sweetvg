@@ -126,11 +126,18 @@ function ListaDeMisPedidos({ orden }: { orden: OrdenDeLista }) {
 
             {pedido.mensaje && <p className="text-sm text-ink-soft">{pedido.mensaje}</p>}
           </Link>
-          {pedido.sena?.puedePagar && (
+          {(pedido.sena?.puedePagar || pedido.saldo?.puedePagar) && (
             <div className="flex flex-wrap gap-3 px-4 pb-4">
-              <Link href={destinoDe(pedido)} className={ENLACE_PRIMARIO}>
-                Pagar la seña · {formatearPrecio(pedido.sena.monto)}
-              </Link>
+              {pedido.sena?.puedePagar && (
+                <Link href={destinoDe(pedido)} className={ENLACE_PRIMARIO}>
+                  Pagar la seña · {formatearPrecio(pedido.sena.monto)}
+                </Link>
+              )}
+              {pedido.saldo?.puedePagar && (
+                <Link href={destinoDe(pedido)} className={ENLACE_PRIMARIO}>
+                  Pagar el saldo · {formatearPrecio(pedido.saldo.monto)}
+                </Link>
+              )}
             </div>
           )}
         </li>

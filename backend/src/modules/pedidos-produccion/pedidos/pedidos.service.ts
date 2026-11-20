@@ -556,7 +556,13 @@ export class PedidosService {
   ): Promise<Pedido | null> {
     return this.pedidos.findOne({
       where: { id: pedidoId, cliente: { id: clienteId } },
-      relations: { estado: true, solicitud: true, pagos: { medioPago: true } },
+      relations: {
+        estado: true,
+        solicitud: true,
+        pagos: { medioPago: true },
+        pisos: true,
+        detalles: { producto: true },
+      },
     });
   }
 
@@ -631,7 +637,7 @@ export class PedidosService {
       relations: {
         estado: true,
         pisos: true,
-        detalles: true,
+        detalles: { producto: true },
         pagos: { medioPago: true },
         cambios: { estado: true },
       },
@@ -708,6 +714,57 @@ export class PedidosService {
       );
     }
     return pedido;
+  }
+
+  /**
+   * Toma el pedido del cliente para cobrarle el saldo online: lo bloquea (dos intentos a la vez no
+   * pueden abrir dos cobros) y verifica que esté listo para retirar y que le quede saldo, que se
+   * calcula con lo que ya pagó.
+   */
+  async tomarParaCobrarSaldo(
+    manager: EntityManager,
+    pedidoId: string,
+    clienteId: string,
+  ): Promise<{ pedido: Pedido; saldo: number }> {
+    const pedido = await manager
+      .getRepository(Pedido)
+      .createQueryBuilder('pedido')
+      .innerJoinAndSelect('pedido.estado', 'estado')
+      .innerJoin('pedido.cliente', 'cliente')
+      .setLock('pessimistic_write', undefined, ['pedido'])
+      .where('pedido.id = :pedidoId AND cliente.id = :clienteId', {
+        pedidoId,
+        clienteId,
+      })
+      .getOne();
+    if (!pedido) {
+      throw new ErrorDeNegocio(
+        'No encontramos ese pedido.',
+        404,
+        'NO_ENCONTRADO',
+      );
+    }
+    switch (pedido.estado.nombre) {
+      case NombreEstadoPedido.ListoParaEntrega:
+        break;
+      case NombreEstadoPedido.Cancelado:
+        throw new ErrorDeNegocio(
+          'Este pedido se canceló: no hay saldo para pagar.',
+          409,
+        );
+      case NombreEstadoPedido.Entregado:
+        throw new ErrorDeNegocio('Este pedido ya se entregó.', 409);
+      default:
+        throw new ErrorDeNegocio(
+          'El saldo se puede pagar online cuando el pedido esté listo para retirar. Te avisamos por correo.',
+          409,
+        );
+    }
+    const saldo = await this.saldoPendiente(manager, pedidoId);
+    if (saldo <= 0) {
+      throw new ErrorDeNegocio('El saldo de este pedido ya está pagado.', 409);
+    }
+    return { pedido, saldo };
   }
 
   /**

@@ -8,7 +8,7 @@ import { fechaLocalISO, instanteLocal } from '../../../common/utils/fechas';
 import { multiplicarMonto } from '../../../common/utils/dinero';
 import { NombreEstadoPedido } from '../../pedidos-produccion/pedidos/entities/estado-pedido.entity';
 import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.entity';
-import { describirPreparacion } from '../../pedidos-produccion/pedidos/pedidos.calculos';
+import { describirPedido } from '../../pedidos-produccion/pedidos/descripcion-pedido';
 import { ETIQUETAS_TIPO_PAGO } from '../../pedidos-produccion/pedidos/pedidos.opciones';
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
 import { ETIQUETAS_TIPO_PEDIDO } from '../../pedidos-produccion/solicitudes-negocio/solicitudes.opciones';
@@ -186,7 +186,7 @@ export class ComprasService {
       fechaHoraRetiroEfectivo:
         entregas.length > 0 ? new Date(Math.max(...entregas)) : null,
       tipo,
-      resumen: describirPreparacion(pedido) || tipo,
+      resumen: describirPedido(pedido) || tipo,
       montoTotal: pedido.montoTotal,
       pagos: pedido.pagos
         .filter((pago) => pago.estado === EstadoPago.Completado)

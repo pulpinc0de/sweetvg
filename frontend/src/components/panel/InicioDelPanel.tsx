@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { AvisoDeStockBajo } from "@/components/insumos/AvisoDeStockBajo";
 import { AvisoDeVencimientos } from "@/components/insumos/AvisoDeVencimientos";
-import { AvisoDeSolicitudes } from "@/components/panel/AvisoDeSolicitudes";
 import { AvisoDeCancelaciones } from "@/components/pedidos/AvisoDeCancelaciones";
 import { AvisoDeInsumos } from "@/components/pedidos/AvisoDeInsumos";
 import { useSesion } from "@/hooks/useSesion";
@@ -20,7 +19,6 @@ export function InicioDelPanel() {
       </header>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <AvisoDeSolicitudes />
         <AvisoDeCancelaciones />
         <AvisoDeInsumos />
         <AvisoDeStockBajo />
@@ -28,17 +26,6 @@ export function InicioDelPanel() {
       </div>
 
       <ul className="grid gap-4 sm:grid-cols-2">
-        <li>
-          <Link
-            href="/panel/solicitudes"
-            className="flex h-full flex-col gap-1 rounded-xl border border-line bg-paper p-5 hover:border-terracotta"
-          >
-            <span className="font-serif text-xl">Solicitudes</span>
-            <span className="text-sm text-ink-soft">
-              Revisar los pedidos personalizados de la tienda, estimar su costo y confirmarlos o rechazarlos.
-            </span>
-          </Link>
-        </li>
         <li>
           <Link
             href="/panel/pedidos"

@@ -53,7 +53,7 @@ export function MiPerfil() {
           <Link href="/mis-pedidos" className={TARJETA}>
             <span className="font-serif text-xl">Mis pedidos</span>
             <span className="text-sm text-ink-soft">
-              Tus solicitudes y compras en curso, con su estado y sus pagos.
+              Tus pedidos y compras en curso, con su estado y sus pagos.
             </span>
           </Link>
         </li>

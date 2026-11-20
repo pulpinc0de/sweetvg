@@ -4,10 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderConProveedores } from "@/test/utilidades";
 import { FormularioSolicitud } from "./FormularioSolicitud";
 
-const empujar = vi.fn();
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: empujar }),
-}));
+const redirigir = vi.fn();
 
 const opciones = {
   tipos: [],
@@ -56,8 +53,13 @@ const opciones = {
     porcentajeSena: 50,
   },
   textos: {
-    avisoTorta: "Este es un precio estimado. Te respondemos en 2 días.",
-    avisoMesaDulce: "El negocio revisará tu solicitud.",
+    avisoSena: "Para confirmar tu pedido pagás ahora una seña del 50% con billetera virtual. El resto lo abonás al retirar.",
+    avisoNoReintegro: "La seña no se devuelve en ningún caso, ni siquiera si cancelás el pedido.",
+    plazoCancelacion: {
+      Torta: "Podés cancelar dentro de 24 horas desde que pagás la seña.",
+      MesaDulce: "Podés cancelar dentro de 4 días desde que pagás la seña.",
+      TortaConMesaDulce: "Podés cancelar dentro de 7 días desde que pagás la seña.",
+    },
     terminosMesaDulce: ["Abonás el 50% como seña.", "La seña NO se reintegra."],
   },
 };
@@ -81,19 +83,23 @@ const estimacion = {
   pesoTotalKg: 2,
   porcionesTotales: 20,
   precioBaseTorta: 76000,
+  agregadosTorta: null,
+  totalTorta: 76000,
   items: [],
   subtotalMesaDulce: null,
   totalEstimado: 76000,
   senaEstimada: 38000,
+  saldoEstimado: 38000,
 };
 
-const solicitudCreada = { id: "s1", numeroSolicitud: 9 };
+const URL_DE_PAGO = "https://mercadopago.test/checkout/p1";
+const cobroIniciado = { pedidoId: "p1", numeroPedido: 9, montoSena: 38000, urlPago: URL_DE_PAGO };
 
 interface Servidor {
   /** Lo que responde `POST /solicitudes/estimar`. */
   estimar: { status: number; cuerpo: unknown };
-  /** Lo que responde `POST /solicitudes`. */
-  crear: { status: number; cuerpo: unknown };
+  /** Lo que responde `POST /mis-pedidos` (la compra). */
+  comprar: { status: number; cuerpo: unknown };
   /** Lo que responde `POST /solicitudes/revisar-armado`. */
   revisarArmado: { status: number; cuerpo: unknown };
 }
@@ -102,7 +108,7 @@ interface Servidor {
 function simularServidor(cambios: Partial<Servidor> = {}) {
   const servidor: Servidor = {
     estimar: { status: 200, cuerpo: estimacion },
-    crear: { status: 201, cuerpo: solicitudCreada },
+    comprar: { status: 201, cuerpo: cobroIniciado },
     revisarArmado: { status: 200, cuerpo: { errores: {} } },
     ...cambios,
   };
@@ -115,8 +121,8 @@ function simularServidor(cambios: Partial<Servidor> = {}) {
       respuesta = { status: 200, cuerpo: horarios };
     else if (direccion.endsWith("/solicitudes/estimar")) respuesta = servidor.estimar;
     else if (direccion.endsWith("/solicitudes/revisar-armado")) respuesta = servidor.revisarArmado;
-    else if (direccion.endsWith("/api/solicitudes") && metodo === "POST")
-      respuesta = servidor.crear;
+    else if (direccion.endsWith("/api/mis-pedidos") && metodo === "POST")
+      respuesta = servidor.comprar;
     else respuesta = { status: 404, cuerpo: {} };
     return Promise.resolve(
       new Response(JSON.stringify(respuesta.cuerpo), {
@@ -140,21 +146,28 @@ function ultimoPedidoA(simulado: ReturnType<typeof simularServidor>, final: stri
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  empujar.mockClear();
+  redirigir.mockClear();
 });
 
-/** "Enviar solicitud" muestra el resumen; recién al confirmarlo se envía. */
-async function enviarYConfirmar() {
-  await userEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
-  const dialogo = await screen.findByRole("dialog", { name: "¿Confirmar pedido personalizado?" });
-  await userEvent.click(within(dialogo).getByRole("button", { name: "Confirmar y enviar" }));
+/** ¿Se mandó la compra al servidor? */
+const seCompro = (simulado: ReturnType<typeof simularServidor>) =>
+  simulado.mock.calls.some(([url, init]) => String(url).endsWith("/api/mis-pedidos") && init?.method === "POST");
+
+/** "Confirmar compra" muestra el resumen; recién al confirmarlo se compra y se va a pagar. */
+async function comprarYConfirmar() {
+  await userEvent.click(screen.getByRole("button", { name: "Confirmar compra" }));
+  const dialogo = await screen.findByRole("dialog", { name: "¿Confirmar compra?" });
+  const pagar = within(dialogo).getByRole("button", { name: "Confirmar y pagar la seña" });
+  // Se habilita cuando el servidor terminó de calcular el precio.
+  await waitFor(() => expect(pagar).toBeEnabled(), { timeout: 4000 });
+  await userEvent.click(pagar);
   return dialogo;
 }
 
 describe("FormularioSolicitud", () => {
   it("muestra la carga y después las cubiertas con su precio por kilo, tal como las informa el servidor", async () => {
     simularServidor();
-    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
 
     expect(screen.getByRole("status")).toHaveTextContent("Cargando las opciones");
     expect(await screen.findByRole("heading", { name: "Cubierta" })).toBeInTheDocument();
@@ -178,7 +191,7 @@ describe("FormularioSolicitud", () => {
         ),
       ),
     );
-    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "No tenés permiso para realizar esta acción.",
@@ -188,7 +201,7 @@ describe("FormularioSolicitud", () => {
 
   it("aclara que cada piso lleva su sabor y relleno, cuál es la base, y la forma se elige una vez por su figura", async () => {
     simularServidor();
-    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
     await screen.findByRole("group", { name: "Piso 1" });
     expect(screen.getByText(/Cada piso lleva su propio sabor de bizcochuelo/)).toBeInTheDocument();
 
@@ -206,7 +219,7 @@ describe("FormularioSolicitud", () => {
 
   it("junto al calendario explica por qué hay días tachados, con el texto del servidor", async () => {
     simularServidor();
-    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
 
     expect(await screen.findByRole("group", { name: "Día de retiro" })).toHaveAccessibleDescription(
       horarios.aclaracion,
@@ -220,7 +233,7 @@ describe("FormularioSolicitud", () => {
         cuerpo: { errores: { "pisos.1.pesoKg": ["El piso 2 no puede pesar más que el piso 1, que va abajo (1 kg)."] } },
       },
     });
-    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
     await screen.findByRole("group", { name: "Piso 1" });
     await userEvent.click(screen.getByRole("button", { name: "Agregar un piso" }));
     await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 1/), "1");
@@ -231,12 +244,12 @@ describe("FormularioSolicitud", () => {
       expect.objectContaining({ pesoKg: 1 }),
       expect.objectContaining({ pesoKg: 2 }),
     ]);
-    expect(simulado.mock.calls.some(([url, init]) => String(url).endsWith("/api/solicitudes") && init?.method === "POST")).toBe(false);
+    expect(seCompro(simulado)).toBe(false);
   });
 
   it("se pueden agregar pisos hasta el máximo que indica el servidor, y quitarlos", async () => {
     simularServidor();
-    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
     await screen.findByRole("group", { name: "Piso 1" });
     const agregar = screen.getByRole("button", { name: "Agregar un piso" });
 
@@ -252,7 +265,7 @@ describe("FormularioSolicitud", () => {
 
   it("el peso se elige de la lista que informa el servidor, y no se pide tamaño", async () => {
     simularServidor();
-    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
     await screen.findByRole("group", { name: "Piso 1" });
 
     expect(screen.queryByLabelText(/^Tamaño/)).not.toBeInTheDocument();
@@ -267,7 +280,7 @@ describe("FormularioSolicitud", () => {
 
   it("si elige 'Otro' en forma, sabor o relleno, pide describirlo", async () => {
     simularServidor();
-    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
     await screen.findByRole("group", { name: "Piso 1" });
     expect(screen.queryByLabelText(/¿Qué forma querés\?/)).not.toBeInTheDocument();
 
@@ -283,26 +296,28 @@ describe("FormularioSolicitud", () => {
     ).toBeInTheDocument();
   });
 
-  it("muestra el precio estimado y las porciones que calculó el servidor, sin calcular nada", async () => {
+  it("muestra el total, la seña, el resto y las porciones que calculó el servidor, sin calcular nada", async () => {
     simularServidor();
-    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
     await screen.findByRole("group", { name: "Piso 1" });
 
     await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 1/), "2");
 
     const resumen = await screen.findByRole("region", { name: "Resumen" }, { timeout: 4000 });
     expect(
-      await within(resumen).findByText("Precio estimado", {}, { timeout: 4000 }),
+      await within(resumen).findByText("Total", {}, { timeout: 4000 }),
     ).toBeInTheDocument();
     // El precio base de la torta y el total salen los dos del servidor.
     expect(within(resumen).getAllByText(/\$\s?76\.000/)).toHaveLength(2);
     expect(within(resumen).getByText("2 kg")).toBeInTheDocument();
     expect(screen.getByText("Porciones estimadas: 20")).toBeInTheDocument();
-    expect(within(resumen).getByText(/Seña si se confirma: \$\s?38\.000/)).toBeInTheDocument();
-    expect(within(resumen).getByText(/Te respondemos en 2 días/)).toBeInTheDocument();
+    const pago = within(resumen).getByText("Seña que pagás al comprar").closest("dl") as HTMLElement;
+    expect(within(pago).getAllByText(/\$\s?38\.000/)).toHaveLength(2);
+    expect(within(pago).getByText("Resto, al retirar")).toBeInTheDocument();
+    expect(within(resumen).getByText(/pagás ahora una seña del 50%/)).toBeInTheDocument();
   });
 
-  it("mientras la solicitud está incompleta, el servidor no estima y se pide completar los datos", async () => {
+  it("mientras el pedido está incompleto, el servidor no calcula el precio y se pide completar los datos", async () => {
     simularServidor({
       estimar: {
         status: 400,
@@ -314,17 +329,17 @@ describe("FormularioSolicitud", () => {
         },
       },
     });
-    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+    renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
 
     expect(
-      await screen.findByText("Completá los datos del pedido para ver el precio estimado."),
+      await screen.findByText("Completá los datos del pedido para ver el precio."),
     ).toBeInTheDocument();
   });
 
   describe("mesa dulce", () => {
     it("en una torta, la mesa dulce se agrega a pedido; las cantidades suben de a 6", async () => {
       simularServidor();
-      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
       await screen.findByRole("group", { name: "Piso 1" });
       expect(screen.queryByText("Brigadeiros")).not.toBeInTheDocument();
 
@@ -363,7 +378,7 @@ describe("FormularioSolicitud", () => {
     });
   });
 
-  describe("enviar", () => {
+  describe("comprar", () => {
     async function completarRetiro() {
       await userEvent.click(
         await screen.findByRole("button", { name: /, 6 de noviembre de 2026/ }),
@@ -373,17 +388,17 @@ describe("FormularioSolicitud", () => {
 
     it("hasta que no se elige día y hora, el botón no se habilita", async () => {
       simularServidor();
-      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
       await screen.findByRole("group", { name: "Piso 1" });
 
-      expect(screen.getByRole("button", { name: "Enviar solicitud" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Confirmar compra" })).toBeDisabled();
       await completarRetiro();
-      expect(screen.getByRole("button", { name: "Enviar solicitud" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Confirmar compra" })).toBeEnabled();
     });
 
-    it("manda lo que el cliente completó y, si el servidor la registra, lo lleva al detalle", async () => {
+    it("compra lo que el cliente completó, con la seña que vio, y lo lleva a pagarla a MercadoPago", async () => {
       const simulado = simularServidor();
-      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
       await screen.findByRole("group", { name: "Piso 1" });
 
       await userEvent.click(screen.getByRole("radio", { name: /Crema/ }));
@@ -393,10 +408,10 @@ describe("FormularioSolicitud", () => {
       await userEvent.selectOptions(screen.getByLabelText(/^Relleno del piso 1/), "DulceDeLeche");
       await userEvent.type(screen.getByLabelText(/Dedicatoria/), "Feliz cumple");
       await completarRetiro();
-      await enviarYConfirmar();
+      await comprarYConfirmar();
 
-      await waitFor(() => expect(empujar).toHaveBeenCalledWith("/solicitud/s1"));
-      expect(ultimoPedidoA(simulado, "/api/solicitudes")).toMatchObject({
+      await waitFor(() => expect(redirigir).toHaveBeenCalledWith(URL_DE_PAGO));
+      expect(ultimoPedidoA(simulado, "/api/mis-pedidos")).toMatchObject({
         tipoPedido: "Torta",
         cubierta: "Crema",
         pisos: [
@@ -411,12 +426,13 @@ describe("FormularioSolicitud", () => {
         hora: "08:30",
         dedicatoria: "Feliz cumple",
         imagenes: [],
+        montoSenaInformado: 38000,
       });
     });
 
-    it("antes de enviar muestra el resumen de la solicitud y, si el cliente vuelve, no la envía", async () => {
+    it("antes de comprar muestra el resumen con el total, la seña, el resto, el plazo y que la seña no se devuelve; si vuelve, no compra", async () => {
       const simulado = simularServidor();
-      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
       await screen.findByRole("group", { name: "Piso 1" });
 
       await userEvent.click(screen.getByRole("radio", { name: /Crema/ }));
@@ -425,22 +441,29 @@ describe("FormularioSolicitud", () => {
       await userEvent.selectOptions(screen.getByLabelText(/^Sabor del bizcochuelo del piso 1/), "Chocolate");
       await userEvent.selectOptions(screen.getByLabelText(/^Relleno del piso 1/), "DulceDeLeche");
       await completarRetiro();
-      await userEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
+      await userEvent.click(screen.getByRole("button", { name: "Confirmar compra" }));
 
-      const dialogo = await screen.findByRole("dialog", { name: "¿Confirmar pedido personalizado?" });
+      const dialogo = await screen.findByRole("dialog", { name: "¿Confirmar compra?" });
       expect(within(dialogo).getByText("Torta personalizada")).toBeInTheDocument();
       expect(within(dialogo).getByText(/Piso 1: Redonda, 2\.5 kg/)).toBeInTheDocument();
       expect(within(dialogo).getByText(/a las 08:30 hs, en el local/)).toBeInTheDocument();
-      expect(within(dialogo).getByText(/todavía no es un pedido/)).toBeInTheDocument();
+      const total = await within(dialogo).findByText("Total", {}, { timeout: 4000 });
+      const pago = total.closest("dl") as HTMLElement;
+      expect(within(pago).getByText(/\$\s?76\.000/)).toBeInTheDocument();
+      expect(within(pago).getByText("Seña (50%) que pagás ahora")).toBeInTheDocument();
+      expect(within(pago).getByText("Resto, al retirar")).toBeInTheDocument();
+      expect(within(dialogo).getByText("Podés cancelar dentro de 24 horas desde que pagás la seña.")).toBeInTheDocument();
+      expect(within(dialogo).getByText(/La seña no se devuelve en ningún caso/)).toBeInTheDocument();
 
       await userEvent.click(within(dialogo).getByRole("button", { name: "Volver" }));
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(simulado.mock.calls.some(([url, init]) => String(url).endsWith("/api/solicitudes") && init?.method === "POST")).toBe(false);
+      expect(seCompro(simulado)).toBe(false);
+      expect(redirigir).not.toHaveBeenCalled();
     });
 
     it("si un piso pesa más que el de abajo, el error del servidor aparece en ese piso y el de forma, en la forma de la torta", async () => {
       simularServidor({
-        crear: {
+        comprar: {
           status: 422,
           cuerpo: {
             statusCode: 422,
@@ -453,12 +476,12 @@ describe("FormularioSolicitud", () => {
           },
         },
       });
-      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
       await screen.findByRole("group", { name: "Piso 1" });
       await userEvent.click(screen.getByRole("button", { name: "Agregar un piso" }));
       await completarRetiro();
 
-      await enviarYConfirmar();
+      await comprarYConfirmar();
 
       const arriba = screen.getByRole("group", { name: "Piso 2 (arriba)" });
       expect(await within(arriba).findByText(/no puede pesar más que el piso 1/)).toBeInTheDocument();
@@ -471,7 +494,7 @@ describe("FormularioSolicitud", () => {
 
     it("los errores del servidor se muestran junto a cada campo, incluso dentro de un piso", async () => {
       simularServidor({
-        crear: {
+        comprar: {
           status: 400,
           cuerpo: {
             statusCode: 400,
@@ -485,22 +508,22 @@ describe("FormularioSolicitud", () => {
           },
         },
       });
-      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
       await screen.findByRole("group", { name: "Piso 1" });
       await completarRetiro();
 
-      await enviarYConfirmar();
+      await comprarYConfirmar();
 
       expect(await screen.findByText("El peso mínimo por piso es de 1 kg.")).toBeInTheDocument();
       expect(screen.getByText("Elegí la forma del piso.")).toBeInTheDocument();
       expect(screen.getByText("Elegí el tipo de cubierta.")).toBeInTheDocument();
       expect(screen.getByText("Revisá los campos marcados.")).toBeInTheDocument();
-      expect(empujar).not.toHaveBeenCalled();
+      expect(redirigir).not.toHaveBeenCalled();
     });
 
     it("un error general del servidor (por ejemplo, el límite de solicitudes) se muestra en un aviso", async () => {
       simularServidor({
-        crear: {
+        comprar: {
           status: 409,
           cuerpo: {
             statusCode: 409,
@@ -510,11 +533,11 @@ describe("FormularioSolicitud", () => {
           },
         },
       });
-      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" />);
+      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
       await screen.findByRole("group", { name: "Piso 1" });
       await completarRetiro();
 
-      await enviarYConfirmar();
+      await comprarYConfirmar();
 
       expect(
         await screen.findByText("Ya tenés un pedido personalizado en curso."),

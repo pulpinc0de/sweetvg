@@ -51,7 +51,7 @@ function aDatosDePiso(piso: BorradorDePiso): DatosDePiso {
 }
 
 /**
- * Registrar Pedido Personalizado Presencial. Se arma con las mismas reglas que la solicitud online;
+ * Registrar Pedido Personalizado Presencial. Se arma con las mismas reglas que la compra online;
  * el servidor valida y calcula todo, y el pedido se guarda solo junto con el cobro de la seña.
  */
 export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: Props) {

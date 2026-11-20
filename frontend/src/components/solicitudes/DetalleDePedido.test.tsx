@@ -17,7 +17,7 @@ const sena = (cambios = {}) => ({
 
 const AVISO_SIN_CARGO = "Todavía no pagaste la seña, así que el pedido se cancela sin ningún cargo.";
 const AVISO_CON_SENA =
-  "La seña de $ 20.000 que pagaste no será reintegrada. Para volver a pedirlo tendrías que enviar una solicitud nueva.";
+  "La seña de $ 20.000 que pagaste no será reintegrada. Para volver a pedirlo tendrías que hacer un pedido nuevo.";
 
 const pedido = (cambios = {}) => ({
   tipo: "Pedido",
@@ -30,8 +30,6 @@ const pedido = (cambios = {}) => ({
   estado: "PendienteDeSena",
   estadoEtiqueta: "Pendiente de seña",
   mensaje: "Confirmamos tu pedido. Pagá la seña antes del viernes.",
-  puedeReenviar: false,
-  reenviadaComo: null,
   saldoPendiente: 40000,
   fechaLimiteCancelacion: null,
   sena: sena(),

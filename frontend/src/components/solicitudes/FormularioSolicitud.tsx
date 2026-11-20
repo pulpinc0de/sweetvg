@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { type FormEvent, useMemo, useState } from "react";
 import { CalendarioDeRetiro } from "@/components/compras/CalendarioDeRetiro";
 import { SelectorDeHora } from "@/components/compras/SelectorDeHora";
@@ -9,7 +8,7 @@ import { Boton } from "@/components/ui/Boton";
 import { CampoCasilla, CampoTexto } from "@/components/ui/Campo";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import {
-  useEnviarSolicitud,
+  useComprarPedido,
   useEstimacion,
   useHorariosDeSolicitud,
   useOpcionesDeSolicitud,
@@ -18,14 +17,13 @@ import { useRevisionDeArmado } from "@/hooks/useRevisionDeArmado";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearPrecio } from "@/lib/formatos";
 import type {
-  BorradorDeReenvio,
   DatosDeEstimacion,
   DatosDePiso,
   ImagenSubida,
   OpcionesDeSolicitud,
   TipoPedido,
 } from "@/types/solicitudes";
-import { ConfirmarSolicitud } from "./ConfirmarSolicitud";
+import { ConfirmarCompra } from "./ConfirmarCompra";
 import { ImagenesDeReferencia } from "./ImagenesDeReferencia";
 import { type BorradorDePiso, nuevoPiso, PISO_VACIO, PisoDeTorta } from "./PisoDeTorta";
 import { erroresDeLaForma, FormaDeLaTorta } from "./FormaDeLaTorta";
@@ -35,14 +33,19 @@ import { SeccionMesaDulce } from "./SeccionMesaDulce";
 interface Props {
   /** Desde dónde se entra: una torta (a la que se le puede sumar mesa dulce) o una mesa dulce sola. */
   tipoInicial: "Torta" | "MesaDulce";
-  /** Al reenviar una solicitud vencida: sus datos, que se precargan, y cuál era. */
-  borrador?: BorradorDeReenvio;
+  /** A dónde ir para pagar la seña. Por defecto, la dirección del checkout de la billetera virtual. */
+  alRedirigir?: (url: string) => void;
 }
+
+const irA = (url: string) => window.location.assign(url);
 
 const TITULO_DE_SECCION = "font-serif text-2xl";
 
-/** Formulario para pedir una torta personalizada y/o una mesa dulce. El servidor valida y calcula todo. */
-export function FormularioSolicitud({ tipoInicial, borrador }: Props) {
+/**
+ * Formulario para comprar una torta personalizada y/o una mesa dulce: se arma, se confirma la
+ * compra y se paga la seña en MercadoPago. El servidor valida y calcula todo.
+ */
+export function FormularioSolicitud({ tipoInicial, alRedirigir = irA }: Props) {
   const opciones = useOpcionesDeSolicitud();
 
   if (opciones.isPending) return <Cargando texto="Cargando las opciones…" />;
@@ -54,7 +57,7 @@ export function FormularioSolicitud({ tipoInicial, borrador }: Props) {
       />
     );
   }
-  return <Formulario opciones={opciones.data} tipoInicial={tipoInicial} borrador={borrador} />;
+  return <Formulario opciones={opciones.data} tipoInicial={tipoInicial} alRedirigir={alRedirigir} />;
 }
 
 function aDatosDePiso(piso: BorradorDePiso): DatosDePiso {
@@ -71,41 +74,29 @@ function aDatosDePiso(piso: BorradorDePiso): DatosDePiso {
   };
 }
 
-/** Los datos de un piso del borrador, en la forma en que el formulario los edita (el peso, como texto). */
-function aBorradorDePiso(piso: BorradorDeReenvio["pisos"][number]): BorradorDePiso {
-  return { ...piso, pesoKg: piso.pesoKg === null ? "" : String(piso.pesoKg) };
-}
-
 function Formulario({
   opciones,
   tipoInicial,
-  borrador,
+  alRedirigir,
 }: {
   opciones: OpcionesDeSolicitud;
   tipoInicial: Props["tipoInicial"];
-  borrador?: BorradorDeReenvio;
+  alRedirigir: (url: string) => void;
 }) {
-  const router = useRouter();
-  const enviar = useEnviarSolicitud(borrador?.solicitudOriginalId);
+  const compra = useComprarPedido();
 
   const conTorta = tipoInicial === "Torta";
-  const [conMesa, setConMesa] = useState(
-    tipoInicial === "MesaDulce" || borrador?.tipoPedido === "TortaConMesaDulce",
-  );
+  const [conMesa, setConMesa] = useState(tipoInicial === "MesaDulce");
   const tipo: TipoPedido = conTorta ? (conMesa ? "TortaConMesaDulce" : "Torta") : "MesaDulce";
 
-  const [cubierta, setCubierta] = useState(borrador?.cubierta ?? "");
-  const [pisos, setPisos] = useState<BorradorDePiso[]>(() =>
-    borrador && borrador.pisos.length > 0 ? borrador.pisos.map(aBorradorDePiso) : [PISO_VACIO],
-  );
-  const [cantidades, setCantidades] = useState<Record<string, number>>(() =>
-    Object.fromEntries((borrador?.items ?? []).map((item) => [item.productoId, item.cantidad])),
-  );
-  const [tematica, setTematica] = useState(borrador?.tematica ?? "");
-  const [dedicatoria, setDedicatoria] = useState(borrador?.dedicatoria ?? "");
-  const [imagenes, setImagenes] = useState<ImagenSubida[]>(borrador?.imagenes ?? []);
-  const [fecha, setFecha] = useState(borrador?.fecha ?? "");
-  const [hora, setHora] = useState(borrador?.hora ?? "");
+  const [cubierta, setCubierta] = useState("");
+  const [pisos, setPisos] = useState<BorradorDePiso[]>([PISO_VACIO]);
+  const [cantidades, setCantidades] = useState<Record<string, number>>({});
+  const [tematica, setTematica] = useState("");
+  const [dedicatoria, setDedicatoria] = useState("");
+  const [imagenes, setImagenes] = useState<ImagenSubida[]>([]);
+  const [fecha, setFecha] = useState("");
+  const [hora, setHora] = useState("");
   const [aceptaTerminos, setAceptaTerminos] = useState(false);
 
   const horarios = useHorariosDeSolicitud(tipo);
@@ -134,10 +125,10 @@ function Formulario({
         : [],
     [conTorta, pisos],
   );
-  // Lo que el servidor ya avisa mientras se arma la torta (antes de enviar).
+  // Lo que el servidor ya avisa mientras se arma la torta (antes de comprar).
   const erroresDeArmado = useRevisionDeArmado("solicitudes", pisosParaRevisar);
 
-  const error = enviar.error ? comoErrorDeApi(enviar.error) : null;
+  const error = compra.error ? comoErrorDeApi(compra.error) : null;
   const errorDe = (campo: string) => error?.errores[campo]?.[0];
   const errorDePiso = (indice: number) => {
     const prefijo = `pisos.${indice}.`;
@@ -151,18 +142,18 @@ function Formulario({
     errorDe("items") ??
     Object.entries(error?.errores ?? {}).find(([campo]) => campo.startsWith("items."))?.[1][0];
   const hayErroresDeCampo = Object.keys(error?.errores ?? {}).length > 0;
-  const enCurso = enviar.isPending || enviar.isSuccess;
+  const enCurso = compra.isPending || compra.isSuccess;
 
   function cambiarMesa(valor: boolean) {
     // Cada tipo de pedido pide una anticipación distinta: hay que volver a elegir el día.
     setConMesa(valor);
     setFecha("");
     setHora("");
-    enviar.reset();
+    compra.reset();
   }
 
   function cambiarPiso(indice: number, cambios: Partial<BorradorDePiso>) {
-    enviar.reset();
+    compra.reset();
     setPisos((actuales) =>
       actuales.map((piso, i) => (i === indice ? { ...piso, ...cambios } : piso)),
     );
@@ -172,12 +163,15 @@ function Formulario({
 
   function pedirConfirmacion(e: FormEvent) {
     e.preventDefault();
-    enviar.reset();
+    compra.reset();
     setConfirmando(true);
   }
 
-  function enviarSolicitud() {
-    enviar.mutate(
+  function comprar() {
+    // La seña que el cliente vio: si el precio cambió mientras tanto, el servidor no cobra y avisa.
+    const montoSenaInformado = estimacion?.senaEstimada;
+    if (montoSenaInformado == null) return;
+    compra.mutate(
       {
         ...datosParaEstimar,
         fecha,
@@ -186,9 +180,10 @@ function Formulario({
         dedicatoria: conTorta ? dedicatoria.trim() || undefined : undefined,
         imagenes: imagenes.map((imagen) => imagen.ruta),
         aceptaTerminos: tipo === "MesaDulce" ? aceptaTerminos : undefined,
+        montoSenaInformado,
       },
       {
-        onSuccess: (solicitud) => router.push(`/solicitud/${solicitud.id}`),
+        onSuccess: (cobro) => alRedirigir(cobro.urlPago),
         // Si el servidor la rechaza, se cierra el resumen para ver cada error junto a su campo.
         onError: () => setConfirmando(false),
       },
@@ -206,15 +201,6 @@ function Formulario({
       className="grid gap-8 lg:grid-cols-[1fr_22rem] lg:items-start"
     >
       <div className="flex flex-col gap-10">
-        {borrador && (
-          <div className="flex flex-col gap-3">
-            <Alerta tono="info">
-              Cargamos los mismos datos de tu solicitud anterior. Revisalos, cambiá lo que quieras y
-              enviala de nuevo.
-            </Alerta>
-            <Alerta tono="info" mensajes={borrador.avisos} />
-          </div>
-        )}
         {conTorta && (
           <section aria-labelledby="titulo-cubierta" className="flex flex-col gap-3">
             <h2 id="titulo-cubierta" className={TITULO_DE_SECCION}>
@@ -243,7 +229,7 @@ function Formulario({
                       disabled={enCurso}
                       className="size-5 accent-terracotta"
                       onChange={() => {
-                        enviar.reset();
+                        compra.reset();
                         setCubierta(opcion.valor);
                       }}
                     />
@@ -286,7 +272,7 @@ function Formulario({
               errores={erroresDeLaForma(error?.errores)}
               deshabilitado={enCurso}
               alCambiar={(cambios) => {
-                enviar.reset();
+                compra.reset();
                 setPisos((actuales) => actuales.map((piso) => ({ ...piso, ...cambios })));
               }}
             />
@@ -317,7 +303,7 @@ function Formulario({
                 variante="secundario"
                 disabled={enCurso || pisos.length >= opciones.reglas.maximoPisos}
                 onClick={() => {
-                  enviar.reset();
+                  compra.reset();
                   setPisos((actuales) => [...actuales, nuevoPiso(actuales)]);
                 }}
               >
@@ -353,7 +339,7 @@ function Formulario({
               deshabilitado={enCurso}
               error={errorDeMesaDulce}
               alCambiar={(productoId, cantidad) => {
-                enviar.reset();
+                compra.reset();
                 setCantidades((actuales) => ({
                   ...actuales,
                   [productoId]: cantidad,
@@ -403,7 +389,7 @@ function Formulario({
               deshabilitado={enCurso}
               error={errorDe("imagenes")}
               alCambiar={(nuevas) => {
-                enviar.reset();
+                compra.reset();
                 setImagenes(nuevas);
               }}
             />
@@ -437,7 +423,7 @@ function Formulario({
                 deshabilitado={enCurso}
                 error={errorDe("fecha")}
                 alElegir={(elegida) => {
-                  enviar.reset();
+                  compra.reset();
                   setFecha(elegida);
                   setHora("");
                 }}
@@ -451,7 +437,7 @@ function Formulario({
                 deshabilitado={enCurso}
                 error={errorDe("hora")}
                 alElegir={(elegida) => {
-                  enviar.reset();
+                  compra.reset();
                   setHora(elegida);
                 }}
               />
@@ -466,7 +452,7 @@ function Formulario({
           calculando={calculando}
           conTorta={conTorta}
           cubiertaEtiqueta={cubiertaElegida?.etiqueta}
-          aviso={conTorta ? opciones.textos.avisoTorta : opciones.textos.avisoMesaDulce}
+          aviso={opciones.textos.avisoSena}
         />
 
         {tipo === "MesaDulce" && (
@@ -489,7 +475,7 @@ function Formulario({
               disabled={enCurso}
               error={errorDe("aceptaTerminos")}
               onChange={(e) => {
-                enviar.reset();
+                compra.reset();
                 setAceptaTerminos(e.target.checked);
               }}
             />
@@ -504,22 +490,22 @@ function Formulario({
           cargando={enCurso}
           disabled={fecha === "" || hora === ""}
         >
-          {enviar.isSuccess ? "Enviada" : "Enviar solicitud"}
+          Confirmar compra
         </Boton>
       </div>
 
-      <ConfirmarSolicitud
+      <ConfirmarCompra
         abierto={confirmando}
-        enviando={enviar.isPending}
-        enviada={enviar.isSuccess}
+        yendoAPagar={enCurso}
         tipo={tipo}
         opciones={opciones}
         cubierta={cubierta}
         pisos={pisos}
         estimacion={estimacion}
+        calculando={calculando}
         fecha={fecha}
         hora={hora}
-        alConfirmar={enviarSolicitud}
+        alConfirmar={comprar}
         alCerrar={() => setConfirmando(false)}
       />
     </form>

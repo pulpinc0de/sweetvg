@@ -13,8 +13,8 @@ export default function PedirTorta() {
           Pedí tu torta personalizada
         </h1>
         <p className="text-ink-soft">
-          Armá tu torta por pisos y, si querés, sumale una mesa dulce. Nosotros revisamos tu
-          solicitud y te respondemos con el precio final.
+          Armá tu torta por pisos y, si querés, sumale una mesa dulce. Ves el precio al instante;
+          al confirmar la compra pagás la seña y tu pedido queda reservado.
         </p>
       </header>
       <FormularioSolicitud tipoInicial="Torta" />

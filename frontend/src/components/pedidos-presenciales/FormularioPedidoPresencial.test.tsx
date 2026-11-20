@@ -29,7 +29,12 @@ const opciones = {
     plazoRespuestaDias: 2,
     porcentajeSena: 50,
   },
-  textos: { avisoTorta: "", avisoMesaDulce: "", terminosMesaDulce: [] },
+  textos: {
+    avisoSena: "",
+    avisoNoReintegro: "",
+    plazoCancelacion: { Torta: "", MesaDulce: "", TortaConMesaDulce: "" },
+    terminosMesaDulce: [],
+  },
   valorHora: 4000,
   mediosDePago: [
     { valor: "Efectivo", etiqueta: "Efectivo" },

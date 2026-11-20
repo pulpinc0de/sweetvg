@@ -11,7 +11,8 @@ export default function PedirMesaDulce() {
           Armá tu mesa dulce
         </h1>
         <p className="text-ink-soft">
-          Elegí los productos y las cantidades. Nosotros revisamos tu solicitud y te respondemos.
+          Elegí los productos y las cantidades. Ves el precio al instante; al confirmar la compra
+          pagás la seña y tu pedido queda reservado.
         </p>
       </header>
       <FormularioSolicitud tipoInicial="MesaDulce" />

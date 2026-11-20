@@ -12,14 +12,13 @@ export function PedidosPersonalizados() {
       </h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <Link href="/pedir-torta" className={TARJETA}>
-          <span className="font-serif text-xl">Solicitar torta personalizada</span>
+          <span className="font-serif text-xl">Comprar torta personalizada</span>
           <span className="text-ink-soft">
-            Elegí la cubierta, los pisos, los sabores y los rellenos. Te respondemos con el precio
-            final.
+            Elegí la cubierta, los pisos, los sabores y los rellenos, y mirá el precio al instante.
           </span>
         </Link>
         <Link href="/pedir-mesa-dulce" className={TARJETA}>
-          <span className="font-serif text-xl">Solicitar mesa dulce</span>
+          <span className="font-serif text-xl">Comprar mesa dulce</span>
           <span className="text-ink-soft">
             Cupcakes, galletitas, pop cakes, bocaditos, shots y brigadeiros para tu evento.
           </span>

@@ -29,17 +29,14 @@ const sinSesion = errorDelServidor(401, {
   erroresGenerales: ["Tu sesión terminó o no es válida. Iniciá sesión de nuevo."],
 });
 
-/** Responde según la ruta: el perfil, el resumen de solicitudes y el cierre de sesión. */
-function simularServidor({ perfil, pendientes }: { perfil: object; pendientes: number }) {
+/** Responde según la ruta: el perfil y el cierre de sesión. */
+function simularServidor({ perfil }: { perfil: object }) {
   const json = (cuerpo: unknown) =>
     Promise.resolve(
       new Response(JSON.stringify(cuerpo), { status: 200, headers: { "content-type": "application/json" } }),
     );
   const simulado = vi.fn((url: string) => {
     if (url === "/api/auth/cerrar-sesion") return Promise.resolve(new Response(null, { status: 204 }));
-    if (url === "/api/gestion-solicitudes/resumen") {
-      return json({ cantidad: pendientes, proximoVencimiento: pendientes ? "2026-11-18T13:30:00.000Z" : null });
-    }
     return json(perfil);
   });
   vi.stubGlobal("fetch", simulado);
@@ -107,7 +104,7 @@ describe("MarcoPanel", () => {
     expect(await screen.findByText("Contenido interno")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Usuarios" })).toHaveAttribute("href", "/panel/empleados");
     expect(screen.getByRole("link", { name: "Parámetros" })).toHaveAttribute("href", "/panel/parametros");
-    expect(screen.getByRole("link", { name: "Solicitudes" })).toHaveAttribute("href", "/panel/solicitudes");
+    expect(screen.queryByRole("link", { name: "Solicitudes" })).toBeNull();
     // Mi perfil está arriba, en el encabezado, con el nombre y el rol.
     expect(screen.getByRole("link", { name: /Mi perfil: Vanesa Gamón, Administrador/ })).toHaveAttribute(
       "href",
@@ -121,7 +118,6 @@ describe("MarcoPanel", () => {
     expect(await screen.findByText("Contenido interno")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Usuarios" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Parámetros" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Solicitudes" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Pedidos" })).toHaveAttribute("href", "/panel/pedidos");
   });
 
@@ -133,7 +129,7 @@ describe("MarcoPanel", () => {
   });
 
   it("cerrar sesión pide confirmación, llama al servidor y vuelve al inicio de la tienda", async () => {
-    const fetchSimulado = simularServidor({ perfil: perfil(), pendientes: 0 });
+    const fetchSimulado = simularServidor({ perfil: perfil() });
     dibujar();
     await userEvent.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
     const dialogo = await screen.findByRole("dialog");
@@ -147,27 +143,5 @@ describe("MarcoPanel", () => {
       method: "POST",
       headers: { "content-type": "application/json" },
     });
-  });
-
-  it("marca en el menú cuántas solicitudes esperan respuesta", async () => {
-    simularServidor({ perfil: perfil({ rol: "Empleado" }), pendientes: 3 });
-    dibujar();
-
-    // El número llega con una segunda consulta, después del perfil.
-    const enlace = await screen.findByRole(
-      "link",
-      { name: /^Solicitudes\s*\(3 sin responder\)$/ },
-      { timeout: 3000 },
-    );
-    expect(enlace).toHaveAttribute("href", "/panel/solicitudes");
-  });
-
-  it("sin solicitudes pendientes, el menú no muestra ningún número", async () => {
-    const fetchSimulado = simularServidor({ perfil: perfil(), pendientes: 0 });
-    dibujar();
-
-    await screen.findByRole("navigation", { name: "Secciones del panel" });
-    await waitFor(() => expect(llamadasA(fetchSimulado, "/api/gestion-solicitudes/resumen")).toHaveLength(1));
-    expect(screen.getByRole("link", { name: "Solicitudes" })).toBeInTheDocument();
   });
 });

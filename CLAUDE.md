@@ -204,7 +204,7 @@ El panel interno (empleados y administrador) y la tienda online tienen accesos s
 
 Fijos (no configurables): el aviso de días no laborables aparece en la tienda 15 días antes del período; el horario de atención se guarda en `HorarioAtencion`.
 
-**Pedidos:** estados PendienteDeSena, Senado, EnProduccion, ListoParaEntrega, Entregado y Cancelado. Los avances son secuenciales. Una compra online cuya seña no se paga a tiempo se descarta (no queda pedido). Un pedido entregado sale de Mis pedidos y pasa al historial de compras del cliente, con la seña y el saldo y el medio de cada uno. Los cobros de los pedidos (señas y saldos) se ven en Ventas del panel, aparte de las ventas: siguen siendo pagos del pedido.
+**Pedidos:** estados PendienteDeSena, Senado, EnProduccion, ListoParaEntrega, Entregado y Cancelado. Los avances son secuenciales. Una compra online cuya seña no se paga a tiempo se descarta (no queda pedido). Al marcarse "Listo para entrega" se le avisa al cliente por correo con el saldo; si tiene cuenta en la tienda, puede pagarlo online (billetera virtual) desde ese momento, o al retirarlo en el local. Mientras un pago online del saldo espera confirmación, no se cobra el saldo en el local. Un pedido entregado sale de Mis pedidos y pasa al historial de compras del cliente, con la seña y el saldo y el medio de cada uno. Los cobros de los pedidos (señas y saldos) se ven en Ventas del panel, aparte de las ventas: siguen siendo pagos del pedido.
 
 **Inicio del panel** (Empleado y Administrador): tarjetas con números que calcula el servidor. Pedidos (en curso, listos para entregar, se retiran esta semana), Producción (por empezar, en producción, en riesgo, carga de la semana frente a la capacidad) y Lotes de insumos (por vencer y vencidos). Debajo, los avisos de cancelaciones, insumos de pedidos y stock bajo, solo cuando hay algo. Usuarios y Parámetros están solo en el menú.
 
@@ -444,7 +444,7 @@ La numeración es provisoria y se rehace al final. **Referite a los casos de uso
 - Quitar Producto del Carrito
 - Modificar Cantidad del Carrito
 - Comprar Productos Estándar Online (cierre de la compra del carrito)
-- Pagar mediante Billetera Virtual (seña del 50% o compra estándar al 100%)
+- Pagar mediante Billetera Virtual (seña del 50%, saldo de un pedido listo o compra estándar al 100%)
 - Consultar Estado de Pedido Propio
 - Consultar Historial de Compras Propio (incluye los pedidos personalizados entregados)
 - Cancelar Pedido Personalizado Online

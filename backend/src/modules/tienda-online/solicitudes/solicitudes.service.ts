@@ -89,6 +89,10 @@ import {
   type TarifaDeCubierta,
   validarAnticipacionMaxima,
   validarArmadoDeTorta,
+  calcularPresupuesto,
+  desgloseDeTorta,
+  type DesgloseDeTorta,
+  type Presupuesto,
 } from '../../pedidos-produccion/solicitudes-negocio/solicitudes.calculos';
 
 import {
@@ -143,6 +147,18 @@ const precioNoDisponible = () =>
 /** Un producto de mesa dulce ya resuelto contra el catálogo. */
 export interface LineaResuelta extends ItemEstimado {
   modalidadId: string;
+}
+
+/**
+ * El precio completo de lo que se arma (torta, mesa dulce o ambas), con lo que se guarda en el
+ * pedido. Es el mismo cálculo para la compra en la tienda y para el pedido que se toma en el local.
+ */
+export interface PresupuestoCompleto {
+  vista: EstimacionVista;
+  lineas: LineaResuelta[];
+  /** El desglose del precio de la torta que se guarda con el pedido; null sin torta. */
+  desglose: DesgloseDeTorta | null;
+  precios: Presupuesto;
 }
 
 export interface Estimacion {
@@ -236,11 +252,7 @@ export class SolicitudesService {
         plazoRespuestaDias: config.plazoRespuestaDias,
         porcentajeSena: config.porcentajeSenaDefecto,
       },
-      textos: armarTextos(
-        config.plazoRespuestaDias,
-        config.porcentajeSenaDefecto,
-        config.plazoCancelacionMesaDulceDias,
-      ),
+      textos: armarTextos(config.porcentajeSenaDefecto, config),
     };
   }
 
@@ -766,7 +778,7 @@ export class SolicitudesService {
   }
 
   /** Las imágenes tienen que ser de este cliente y estar bien formadas; no se aceptan rutas ajenas. */
-  private validarImagenes(imagenes: string[], clienteId: string): string[] {
+  validarImagenes(imagenes: string[], clienteId: string): string[] {
     const prefijo = `solicitudes/${clienteId}/`;
     const validas = imagenes.every(
       (ruta) =>
@@ -813,6 +825,33 @@ export class SolicitudesService {
       tarifa,
       lineas,
     };
+  }
+
+  /** El precio completo, con la seña y el saldo: exige que el precio de la cubierta esté cargado. */
+  async presupuesto(
+    datos: EstimarSolicitudDto,
+    config: ConfiguracionSistema,
+  ): Promise<PresupuestoCompleto> {
+    this.validarCoherencia(datos);
+    const { vista, lineas, tarifa } = await this.calcular(datos, config, true);
+    // El precio de la torta lo calcula el sistema con la tarifa de la cubierta.
+    const desglose =
+      tarifa && vista.precioBaseTorta !== null
+        ? desgloseDeTorta(vista.pesoTotalKg, tarifa)
+        : null;
+    const precios = calcularPresupuesto({
+      precioBaseTorta: vista.precioBaseTorta,
+      costos: desglose
+        ? {
+            montoFijo: desglose.montoFijoCubiertaAplicado,
+            horasManoObra: desglose.horasManoObra,
+          }
+        : null,
+      valorHora: config.costoManoObraHora,
+      subtotalMesaDulce: vista.subtotalMesaDulce,
+      porcentajeSena: config.porcentajeSenaDefecto,
+    });
+    return { vista, lineas, desglose, precios };
   }
 
   /** Cruza lo pedido con los productos de mesa dulce que hoy se ofrecen y calcula cada línea. */
@@ -872,6 +911,7 @@ export class SolicitudesService {
           { subtotal: subtotalMesaDulce ?? 0 },
         ])
       : null;
+    const sena = total === null ? null : calcularSena(total, porcentajeSena);
     return {
       pisos: torta.pisos.map(({ numeroPiso, porciones }) => ({
         numeroPiso,
@@ -899,7 +939,11 @@ export class SolicitudesService {
       ),
       subtotalMesaDulce,
       totalEstimado: total,
-      senaEstimada: total === null ? null : calcularSena(total, porcentajeSena),
+      senaEstimada: sena,
+      saldoEstimado:
+        total === null || sena === null
+          ? null
+          : sumarSubtotales([{ subtotal: total }, { subtotal: -sena }]),
     };
   }
 

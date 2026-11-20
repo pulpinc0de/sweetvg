@@ -306,6 +306,27 @@ export class PagosService {
     });
   }
 
+  /**
+   * Borra los pagos sin completar de un pedido que se descarta porque nunca se pagó. Si alguno se
+   * completó (el dinero se cobró), no borra nada y devuelve falso: ese pedido no se puede descartar.
+   */
+  async eliminarSinCompletarDelPedido(
+    manager: EntityManager,
+    pedidoId: string,
+  ): Promise<boolean> {
+    const repositorio = manager.getRepository(Pago);
+    const pagos = await repositorio.find({
+      where: { pedido: { id: pedidoId } },
+    });
+    if (pagos.some((pago) => pago.estado === EstadoPago.Completado)) {
+      return false;
+    }
+    if (pagos.length > 0) {
+      await repositorio.delete(pagos.map((pago) => pago.id));
+    }
+    return true;
+  }
+
   async rechazar(manager: EntityManager, pago: Pago): Promise<void> {
     await manager
       .getRepository(Pago)

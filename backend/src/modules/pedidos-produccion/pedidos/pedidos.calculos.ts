@@ -10,7 +10,7 @@ import type { Pedido } from './entities/pedido.entity';
 const MS_POR_HORA = 3_600_000;
 const HORAS_POR_DIA = 24;
 
-type PlazosDeCancelacion = Pick<
+export type PlazosDeCancelacion = Pick<
   ConfiguracionSistema,
   | 'plazoCancelacionTortaHoras'
   | 'plazoCancelacionMesaDulceDias'

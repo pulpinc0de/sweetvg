@@ -515,13 +515,20 @@ export class ConsultaPedidosService {
     };
   }
 
-  /** Pedido con su estado y su cliente: lo que comparten la búsqueda y la agenda. */
+  /**
+   * Pedido con su estado y su cliente: lo que comparten la búsqueda y la agenda. No incluye los
+   * que el cliente está comprando en la tienda (apartados hasta que se acredite la seña).
+   */
   private consultaBase(): SelectQueryBuilder<Pedido> {
     return this.pedidos
       .createQueryBuilder('pedido')
       .innerJoinAndSelect('pedido.estado', 'estado')
       .innerJoinAndSelect('pedido.cliente', 'cliente')
-      .innerJoinAndSelect('cliente.persona', 'persona');
+      .innerJoinAndSelect('cliente.persona', 'persona')
+      .where(
+        'NOT (estado.nombre = :apartado AND "pedido"."solicitudId" IS NULL)',
+        { apartado: NombreEstadoPedido.PendienteDeSena },
+      );
   }
 
   /** Los días de retiro entre "desde" y "hasta", ambos incluidos, en hora de Argentina. */

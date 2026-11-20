@@ -27,11 +27,8 @@ import { plazoCancelacionHorasDe } from '../pedidos/pedidos.calculos';
 import { PedidosService } from '../pedidos/pedidos.service';
 import type { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
 import {
-  calcularPresupuesto,
   incluyeTorta,
-  desgloseDeTorta,
   type DesgloseDeTorta,
-  type CostosDeTorta,
   validarArmadoDeTorta,
 } from '../solicitudes-negocio/solicitudes.calculos';
 import { SolicitudesNegocioService } from '../solicitudes-negocio/solicitudes-negocio.service';
@@ -293,35 +290,14 @@ export class PedidosPresencialesService {
     datos: PresupuestoPresencialDto,
     config: ConfiguracionSistema,
   ): Promise<Calculo> {
-    this.solicitudes.validarCoherencia(datos);
-    const { vista, lineas, tarifa } = await this.solicitudes.calcular(
-      datos,
-      config,
-      true,
-    );
-    // El precio de la torta lo calcula el sistema con la tarifa de la cubierta.
-    const desglose =
-      tarifa && vista.precioBaseTorta !== null
-        ? desgloseDeTorta(vista.pesoTotalKg, tarifa)
-        : null;
-    const costos: CostosDeTorta | null = desglose
-      ? {
-          montoFijo: desglose.montoFijoCubiertaAplicado,
-          horasManoObra: desglose.horasManoObra,
-        }
-      : null;
-    const precios = calcularPresupuesto({
-      precioBaseTorta: vista.precioBaseTorta,
-      costos,
-      valorHora: config.costoManoObraHora,
-      subtotalMesaDulce: vista.subtotalMesaDulce,
-      porcentajeSena: config.porcentajeSenaDefecto,
-    });
+    const { vista, lineas, desglose, precios } =
+      await this.solicitudes.presupuesto(datos, config);
     return {
       presupuesto: {
         ...vista,
         totalEstimado: precios.total,
         senaEstimada: precios.sena,
+        saldoEstimado: precios.saldo,
         manoObra: precios.manoObra,
         subtotalEstimacion: precios.subtotalEstimacion,
         total: precios.total,

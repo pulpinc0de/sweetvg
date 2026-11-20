@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
 import { formatearMonto } from '../../../common/utils/dinero';
-import { formatearFechaHora } from '../../../common/utils/fechas';
+import { formatearFechaHora, horaLocal } from '../../../common/utils/fechas';
 import { AVISO_SENA_NO_REINTEGRABLE } from '../../../integraciones/correo/plantillas/sena-pedido.plantilla';
 import { NombreEstadoPedido } from '../../pedidos-produccion/pedidos/entities/estado-pedido.entity';
 import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.entity';
@@ -21,14 +21,12 @@ import {
 import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import { CarritoService } from '../carrito/carrito.service';
 import { ComprasService } from '../compras/compras.service';
-import type { SolicitudVista } from './dto/respuesta-solicitud.dto';
 import { DesistirPedidoService } from '../pagos-online/desistir-pedido.service';
 import {
   compararFechas,
   OrdenPorFecha,
   SentidoDeOrden,
 } from '../../../common/utils/orden-por-fecha';
-import { SolicitudesService } from './solicitudes.service';
 
 /** La seña de un pedido que el negocio confirmó, con lo que hace falta para pagarla. */
 export interface SenaPropia {
@@ -48,32 +46,27 @@ export interface CancelacionPropia {
   aviso: string;
 }
 
-/** Una fila de "Mis Pedidos": una solicitud, un pedido confirmado o una compra, lista para mostrar. */
+/** Una fila de "Mis Pedidos": un pedido personalizado o una compra, lista para mostrar. */
 export interface PedidoPropio {
-  tipo: 'Solicitud' | 'Pedido' | 'Compra';
+  tipo: 'Pedido' | 'Compra';
   id: string;
   numero: number;
   /** Por ejemplo "Torta personalizada" o "Compra estándar". */
   tipoEtiqueta: string;
-  /** Cuándo se hizo: la solicitud, el pedido o la compra. */
+  /** Cuándo se hizo el pedido o la compra. */
   fechaCompra: Date;
   fechaRetiro: Date | null;
-  /** Null mientras el monto no está definido (una solicitud sin confirmar). */
-  montoTotal: number | null;
+  montoTotal: number;
   montoAbonado: number;
   estado: string;
   estadoEtiqueta: string;
   /** Lo que hay que saber de su estado, en lenguaje natural. */
   mensaje: string | null;
-  /** Una solicitud vencida que todavía no se reenvió se puede reenviar. */
-  puedeReenviar: boolean;
-  /** Si ya se reenvió, la solicitud nueva. */
-  reenviadaComo: { id: string; numero: number } | null;
-  /** Lo que falta pagar; solo en los pedidos confirmados. */
+  /** Lo que falta pagar; solo en los pedidos. */
   saldoPendiente: number | null;
   /** Hasta cuándo se puede cancelar; nulo mientras no se acreditó la seña. */
   fechaLimiteCancelacion: Date | null;
-  /** Solo en los pedidos confirmados que esperan la seña. */
+  /** Solo en los pedidos que esperan la seña. */
   sena: SenaPropia | null;
   /** Presente solo si el cliente puede cancelar el pedido ahora: sin pagar la seña o dentro del plazo. */
   cancelacion: CancelacionPropia | null;
@@ -81,14 +74,15 @@ export interface PedidoPropio {
 
 /** Lo que se le dice al cliente que desiste antes de pagar la seña. */
 const AVISO_CANCELACION_SIN_CARGO =
-  'Todavía no pagaste la seña, así que el pedido se cancela sin ningún cargo. Para volver a pedirlo tendrías que enviar una solicitud nueva.';
+  'Todavía no pagaste la seña, así que el pedido se cancela sin ningún cargo. Para volver a pedirlo tendrías que hacer un pedido nuevo.';
 
-const ETIQUETAS_ESTADO_SOLICITUD: Record<string, string> = {
-  Pendiente: 'Pendiente',
-  Confirmada: 'Confirmada',
-  Rechazada: 'Rechazada',
-  Vencida: 'Vencida',
-};
+/** Cómo se muestra el pedido que el cliente compró y todavía está pagando. */
+const ETIQUETA_APARTADO = 'Esperando el pago de la seña';
+
+/** El pedido que el cliente compró en la tienda y todavía no tiene la seña acreditada. */
+const esApartado = (pedido: Pedido) =>
+  pedido.estado.nombre === NombreEstadoPedido.PendienteDeSena &&
+  pedido.solicitud === null;
 
 /**
  * Los pedidos y compras del cliente en un solo listado, ordenado por fecha de compra o de retiro
@@ -98,7 +92,6 @@ const ETIQUETAS_ESTADO_SOLICITUD: Record<string, string> = {
 @Injectable()
 export class MisPedidosService {
   constructor(
-    private readonly solicitudes: SolicitudesService,
     private readonly compras: ComprasService,
     private readonly carrito: CarritoService,
     private readonly pedidos: PedidosService,
@@ -112,20 +105,14 @@ export class MisPedidosService {
     sentido: SentidoDeOrden = SentidoDeOrden.Reciente,
   ): Promise<PedidoPropio[]> {
     const cliente = await this.carrito.clienteActivo(usuarioId);
-    const [solicitudes, compras, pedidos, config] = await Promise.all([
-      this.solicitudes.listarPropias(usuarioId),
+    const [compras, pedidos, config] = await Promise.all([
       this.compras.pendientesDeRetiro(usuarioId),
       this.pedidos.listarDelCliente(cliente.id),
       this.configuracion.obtener(),
     ]);
-    // Una solicitud confirmada ya es un pedido: se muestra una sola vez, como pedido.
-    const confirmadas = new Set(pedidos.map((p) => p.solicitud?.id));
     const ahora = new Date();
 
     const filas: PedidoPropio[] = [
-      ...solicitudes
-        .filter((s) => !confirmadas.has(s.id))
-        .map((s) => this.deSolicitud(s)),
       // Los entregados pasan al historial.
       ...pedidos
         .filter((p) => p.estado.nombre !== NombreEstadoPedido.Entregado)
@@ -144,8 +131,6 @@ export class MisPedidosService {
         mensaje: c.fechaHoraRetiro
           ? `Retirala en el local el ${formatearFechaHora(c.fechaHoraRetiro)} hs.`
           : null,
-        puedeReenviar: false,
-        reenviadaComo: null,
         saldoPendiente: null,
         fechaLimiteCancelacion: null,
         sena: null,
@@ -222,15 +207,17 @@ export class MisPedidosService {
       montoTotal: pedido.montoTotal,
       montoAbonado: calcularMontoAbonado(pedido.pagos),
       estado,
-      estadoEtiqueta: ETIQUETAS_ESTADO_PEDIDO[estado],
-      mensaje: this.mensajeDePedido(
-        pedido,
-        saldoPendiente,
-        fechaLimiteCancelacion,
-        ahora,
-      ),
-      puedeReenviar: false,
-      reenviadaComo: null,
+      estadoEtiqueta: esApartado(pedido)
+        ? ETIQUETA_APARTADO
+        : ETIQUETAS_ESTADO_PEDIDO[estado],
+      mensaje: esApartado(pedido)
+        ? this.mensajeDeApartado(pedido, esperandoConfirmacion)
+        : this.mensajeDePedido(
+            pedido,
+            saldoPendiente,
+            fechaLimiteCancelacion,
+            ahora,
+          ),
       saldoPendiente,
       fechaLimiteCancelacion,
       sena:
@@ -243,8 +230,24 @@ export class MisPedidosService {
               aviso: AVISO_SENA_NO_REINTEGRABLE,
             }
           : null,
-      cancelacion: this.cancelacionDe(pedido, fechaLimiteCancelacion, ahora),
+      // Lo que todavía se está pagando no se cancela: si no se paga, se descarta solo.
+      cancelacion: esApartado(pedido)
+        ? null
+        : this.cancelacionDe(pedido, fechaLimiteCancelacion, ahora),
     };
+  }
+
+  /** El pedido que el cliente compró y todavía no tiene la seña acreditada. */
+  private mensajeDeApartado(
+    pedido: Pedido,
+    esperandoConfirmacion: boolean,
+  ): string {
+    if (esperandoConfirmacion) {
+      return 'Estamos confirmando tu pago. En cuanto se acredite la seña, tu pedido queda confirmado.';
+    }
+    return pedido.fechaLimiteSena
+      ? `El pago de la seña no se completó. Podés intentarlo de nuevo hasta las ${horaLocal(pedido.fechaLimiteSena).slice(0, 5)} hs; si no, el pedido se descarta.`
+      : 'El pago de la seña no se completó. Podés intentarlo de nuevo.';
   }
 
   /** Cuándo el cliente puede cancelar y qué se le avisa: el servidor decide, igual que al cancelar. */
@@ -259,7 +262,7 @@ export class MisPedidosService {
       case NombreEstadoPedido.Senado:
         return fechaLimiteCancelacion && ahora < fechaLimiteCancelacion
           ? {
-              aviso: `La seña de ${formatearMonto(calcularMontoAbonado(pedido.pagos))} que pagaste no será reintegrada. Para volver a pedirlo tendrías que enviar una solicitud nueva.`,
+              aviso: `La seña de ${formatearMonto(calcularMontoAbonado(pedido.pagos))} que pagaste no será reintegrada. Para volver a pedirlo tendrías que hacer un pedido nuevo.`,
             }
           : null;
       default:
@@ -291,52 +294,6 @@ export class MisPedidosService {
         return `Tu pedido está listo. Retiralo en el local y abonás el saldo de ${formatearMonto(saldoPendiente)}.`;
       case NombreEstadoPedido.Cancelado:
         return pedido.motivoCancelacion;
-      default:
-        return null;
-    }
-  }
-
-  private deSolicitud(solicitud: SolicitudVista): PedidoPropio {
-    return {
-      tipo: 'Solicitud',
-      id: solicitud.id,
-      numero: solicitud.numeroSolicitud,
-      tipoEtiqueta: solicitud.tipoPedidoEtiqueta,
-      fechaCompra: solicitud.fechaSolicitud,
-      fechaRetiro: solicitud.fechaRetiroSolicitada,
-      // El monto se define cuando el negocio la confirma.
-      montoTotal:
-        solicitud.estado === 'Confirmada'
-          ? solicitud.estimacion.totalEstimado
-          : null,
-      montoAbonado: 0,
-      estado: solicitud.estado,
-      estadoEtiqueta:
-        ETIQUETAS_ESTADO_SOLICITUD[solicitud.estado] ?? solicitud.estado,
-      mensaje: this.mensajeDeSolicitud(solicitud),
-      puedeReenviar: solicitud.puedeReenviar,
-      reenviadaComo: solicitud.reenviadaComo,
-      saldoPendiente: null,
-      fechaLimiteCancelacion: null,
-      sena: null,
-      cancelacion: null,
-    };
-  }
-
-  private mensajeDeSolicitud(solicitud: SolicitudVista): string | null {
-    switch (solicitud.estado) {
-      case 'Pendiente':
-        return `En revisión por el negocio. Respuesta estimada antes del ${formatearFechaHora(solicitud.fechaLimiteRespuesta)} hs.`;
-      case 'Vencida':
-        return solicitud.reenviadaComo
-          ? `No pudimos responderla a tiempo. Ya la reenviaste: es la solicitud N° ${solicitud.reenviadaComo.numero}.`
-          : 'No pudimos responderla a tiempo. Podés reenviarla con los mismos datos.';
-      case 'Rechazada':
-        return [solicitud.motivoRechazo, solicitud.mensajeRechazo]
-          .filter(Boolean)
-          .join('. ');
-      case 'Confirmada':
-        return 'El negocio confirmó tu solicitud.';
       default:
         return null;
     }

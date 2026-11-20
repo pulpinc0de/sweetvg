@@ -13,14 +13,32 @@ import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorat
 import type { UsuarioAutenticado } from '../../../common/guards/usuario-autenticado';
 import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
 import { OrdenPorFechaDto } from '../../../common/utils/orden-por-fecha';
+import type { SenaIniciada } from '../pagos-online/pagos-sena.service';
+import { CompraPedidoService } from './compra-pedido.service';
 import { CancelarPedidoDto } from './dto/cancelar-pedido.dto';
+import { ComprarPedidoDto } from './dto/comprar-pedido.dto';
 import { MisPedidosService, type PedidoPropio } from './mis-pedidos.service';
 
 /** "Mis Pedidos": solo el cliente, y siempre los suyos. */
 @Controller('mis-pedidos')
 @Roles(NombreRol.Cliente)
 export class MisPedidosController {
-  constructor(private readonly misPedidos: MisPedidosService) {}
+  constructor(
+    private readonly misPedidos: MisPedidosService,
+    private readonly compra: CompraPedidoService,
+  ) {}
+
+  /**
+   * Compra una torta personalizada, una mesa dulce o ambas: aparta el pedido y devuelve la dirección
+   * del checkout para pagar la seña. El pedido nace "Señado" cuando la seña se acredita.
+   */
+  @Post()
+  comprar(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Body() datos: ComprarPedidoDto,
+  ): Promise<SenaIniciada> {
+    return this.compra.comprar(usuario.id, datos);
+  }
 
   /**
    * `?orden=compra` (por defecto) o `?orden=retiro`, y `?sentido=reciente` (por defecto: lo

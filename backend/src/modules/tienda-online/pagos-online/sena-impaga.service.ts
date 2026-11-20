@@ -8,12 +8,14 @@ import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.en
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
 import { PagosService } from '../../punto-venta/pagos/pagos.service';
 import { PagosOnlineService } from './pagos-online.service';
+import { PedidosApartadosService } from './pedidos-apartados.service';
 
 /** Cuántos pedidos se revisan por corrida. */
 const LOTE_DE_PEDIDOS = 50;
 
 /**
- * Cancela los pedidos cuya seña no se pagó dentro del plazo. Antes de cancelar cierra los cobros
+ * Cancela los pedidos cuya seña no se pagó dentro del plazo (y descarta los que el cliente compró
+ * en la tienda y no terminó de pagar). Antes de cancelar cierra los cobros
  * que hubiera abiertos (consultando a MercadoPago, por si se pagó y el aviso no llegó), así una
  * seña pagada a último momento no se pierde y una orden abierta no se puede pagar después.
  * Es una acción automática: no tiene usuario.
@@ -30,6 +32,7 @@ export class SenaImpagaService {
     private readonly pagos: PagosService,
     private readonly pagosOnline: PagosOnlineService,
     private readonly correo: CorreoService,
+    private readonly apartados: PedidosApartadosService,
   ) {
     this.urlFrontend = config.get('app', { infer: true }).urlFrontend;
   }
@@ -46,6 +49,11 @@ export class SenaImpagaService {
     let cancelados = 0;
     for (const vencido of vencidos) {
       try {
+        // Un pedido que el cliente compró y no pagó no se cancela: se descarta, no hubo pedido.
+        if (await this.pedidos.esApartado(vencido.id)) {
+          await this.apartados.descartar(vencido.id, ahora);
+          continue;
+        }
         const cancelado = await this.cancelar(vencido.id, ahora);
         if (cancelado) {
           cancelados++;

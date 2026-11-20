@@ -1,6 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, EntityManager, In, LessThan, Not, Repository } from 'typeorm';
+import {
+  Between,
+  EntityManager,
+  In,
+  IsNull,
+  LessThan,
+  Not,
+  Repository,
+} from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
 import { instanteLocal, sumarDias } from '../../../common/utils/fechas';
 import type { Cliente } from '../../clientes/entities/cliente.entity';
@@ -93,6 +101,30 @@ export interface DatosPedidoPresencial {
   /** Quién tomó el pedido. */
   usuarioId: string;
   ahora: Date;
+}
+
+/**
+ * Lo que hace falta para guardar el pedido que el cliente compra en la tienda: queda apartado
+ * (con sus insumos reservados) mientras paga la seña, y nace "Señado" cuando se acredita.
+ */
+export interface DatosPedidoOnline extends Omit<
+  DatosPedidoPresencial,
+  'usuarioId'
+> {
+  imagenesReferencia: string[];
+  /** Hasta cuándo se espera el pago de la seña; pasado ese momento, el pedido se descarta. */
+  fechaLimiteSena: Date;
+  /** El usuario del cliente que lo compra. */
+  usuarioId: string;
+}
+
+/** Lo que distingue a cada forma de crear un pedido. */
+interface ComoNace {
+  estado: EstadoPedido;
+  canalOrigen: CanalOrigenPedido;
+  imagenesReferencia: string[];
+  fechaLimiteSena: Date | null;
+  fechaAcreditacionSena: Date | null;
 }
 
 /** Los estados que ocupan lugar en la semana de producción: todos menos el cancelado. */
@@ -228,30 +260,149 @@ export class PedidosService {
     manager: EntityManager,
     datos: DatosPedidoPresencial,
   ): Promise<{ pedido: Pedido; orden: OrdenDeProduccion }> {
+    const guardado = await this.guardarNuevo(manager, datos, {
+      estado: await this.estado(manager, NombreEstadoPedido.Senado),
+      canalOrigen: CanalOrigenPedido.Presencial,
+      imagenesReferencia: [],
+      fechaLimiteSena: null,
+      fechaAcreditacionSena: datos.ahora,
+    });
+    const pedido = await this.cargarCompleto(manager, guardado.id);
+    const orden = await this.produccion.crearOrden(
+      manager,
+      pedido,
+      datos.ahora,
+    );
+    return { pedido, orden };
+  }
+
+  /**
+   * Guarda el pedido que el cliente compra en la tienda, apartado mientras paga la seña: con sus
+   * insumos reservados, pero sin mostrarse en ningún listado. Cuando se acredita la seña pasa a
+   * "Señado" (ver acreditarSena); si no se paga a tiempo, se descarta sin dejar rastro.
+   */
+  async crearApartado(
+    manager: EntityManager,
+    datos: DatosPedidoOnline,
+  ): Promise<Pedido> {
+    const guardado = await this.guardarNuevo(manager, datos, {
+      estado: await this.estado(manager, NombreEstadoPedido.PendienteDeSena),
+      canalOrigen: CanalOrigenPedido.Online,
+      imagenesReferencia: datos.imagenesReferencia,
+      fechaLimiteSena: datos.fechaLimiteSena,
+      fechaAcreditacionSena: null,
+    });
+    return this.cargarCompleto(manager, guardado.id);
+  }
+
+  /** Si el pedido está apartado: el cliente lo compró en la tienda y todavía no se acreditó la seña. */
+  esApartado(pedidoId: string): Promise<boolean> {
+    return this.pedidos.exists({
+      where: {
+        id: pedidoId,
+        estado: { nombre: NombreEstadoPedido.PendienteDeSena },
+        solicitud: IsNull(),
+      },
+    });
+  }
+
+  /** Los pedidos apartados del cliente: los que está pagando (o dejó sin pagar). */
+  async apartadosDelCliente(
+    manager: EntityManager,
+    clienteId: string,
+  ): Promise<string[]> {
+    const pedidos = await manager.getRepository(Pedido).find({
+      where: {
+        cliente: { id: clienteId },
+        estado: { nombre: NombreEstadoPedido.PendienteDeSena },
+        solicitud: IsNull(),
+      },
+      select: { id: true },
+    });
+    return pedidos.map((pedido) => pedido.id);
+  }
+
+  /**
+   * Toma un pedido apartado para descartarlo: lo bloquea y verifica que siga apartado (puede haberse
+   * pagado en el medio) y, salvo que se pida lo contrario, que se haya pasado la espera del pago.
+   * Devuelve falso si ya no corresponde descartarlo.
+   */
+  async tomarApartadoParaDescartar(
+    manager: EntityManager,
+    pedidoId: string,
+    ahora: Date,
+    aunqueNoHayaVencido: boolean,
+  ): Promise<boolean> {
+    const bloqueado = await this.bloquear(manager, pedidoId);
+    if (bloqueado.estado.nombre !== NombreEstadoPedido.PendienteDeSena) {
+      return false;
+    }
+    const sinSolicitud = await manager
+      .getRepository(Pedido)
+      .exists({ where: { id: pedidoId, solicitud: IsNull() } });
+    if (!sinSolicitud) return false;
+    if (aunqueNoHayaVencido) return true;
+    return (
+      bloqueado.fechaLimiteSena !== null && bloqueado.fechaLimiteSena < ahora
+    );
+  }
+
+  /**
+   * Borra un pedido apartado que no se pagó, con sus pisos, su mesa dulce, su estimación y sus
+   * reservas de insumos (que así quedan libres). Antes, quien llama tiene que haberlo tomado con
+   * tomarApartadoParaDescartar y haber quitado sus pagos sin completar.
+   */
+  async eliminarApartado(
+    manager: EntityManager,
+    pedidoId: string,
+  ): Promise<void> {
+    await this.reservas.eliminarDelPedido(manager, pedidoId);
+    await manager.getRepository(Pedido).delete(pedidoId);
+  }
+
+  /** El cliente reintenta pagar la seña de un pedido apartado: se le da de nuevo toda la espera. */
+  async extenderApartado(
+    manager: EntityManager,
+    pedidoId: string,
+    hasta: Date,
+  ): Promise<void> {
+    await manager
+      .getRepository(Pedido)
+      .update(
+        { id: pedidoId, solicitud: IsNull() },
+        { fechaLimiteSena: hasta },
+      );
+  }
+
+  /** Crea el pedido con sus pisos y su mesa dulce, su estimación, sus reservas y su primer estado. */
+  private async guardarNuevo(
+    manager: EntityManager,
+    datos: DatosPedidoPresencial | DatosPedidoOnline,
+    como: ComoNace,
+  ): Promise<Pedido> {
     const { ahora } = datos;
-    const senado = await this.estado(manager, NombreEstadoPedido.Senado);
     const repositorio = manager.getRepository(Pedido);
     const guardado = await repositorio.save(
       repositorio.create({
         fechaPedido: ahora,
         fechaEntregaComprometida: datos.fechaEntregaComprometida,
-        canalOrigen: CanalOrigenPedido.Presencial,
+        canalOrigen: como.canalOrigen,
         tipoPedido: datos.tipoPedido,
         cubierta: datos.cubierta,
         tematica: datos.tematica,
         dedicatoria: datos.dedicatoria,
         notasProduccion: null,
-        imagenesReferencia: [],
+        imagenesReferencia: como.imagenesReferencia,
         montoTotal: datos.montoTotal,
         porcentajeSena: datos.porcentajeSena,
         plazoCancelacionHoras: datos.plazoCancelacionHoras,
         montoSena: datos.montoSena,
-        fechaLimiteSena: null,
-        fechaAcreditacionSena: ahora,
+        fechaLimiteSena: como.fechaLimiteSena,
+        fechaAcreditacionSena: como.fechaAcreditacionSena,
         notaParaCliente: null,
         motivoCancelacion: null,
         cliente: { id: datos.clienteId } as Cliente,
-        estado: senado,
+        estado: como.estado,
         solicitud: null,
         detalles: datos.lineas.map((linea) =>
           manager.getRepository(DetallePedido).create({
@@ -285,13 +436,11 @@ export class PedidosService {
     await this.registrarCambioDeEstado(
       manager,
       guardado.id,
-      senado,
+      como.estado,
       datos.usuarioId,
       ahora,
     );
-    const pedido = await this.cargarCompleto(manager, guardado.id);
-    const orden = await this.produccion.crearOrden(manager, pedido, ahora);
-    return { pedido, orden };
+    return guardado;
   }
 
   /**
@@ -495,7 +644,7 @@ export class PedidosService {
   ): Promise<Pedido | null> {
     return this.pedidos.findOne({
       where: { id: pedidoId, cliente: { id: clienteId } },
-      relations: { estado: true, pagos: { medioPago: true } },
+      relations: { estado: true, solicitud: true, pagos: { medioPago: true } },
     });
   }
 
@@ -560,9 +709,12 @@ export class PedidosService {
     return filas.map((f) => ({ ...f, unidades: Number(f.unidades) }));
   }
 
-  /** Todos los pedidos del cliente, del que se retira antes al que se retira después. */
-  listarDelCliente(clienteId: string): Promise<Pedido[]> {
-    return this.pedidos.find({
+  /**
+   * Todos los pedidos del cliente, del que se retira antes al que se retira después. No incluye
+   * los que está comprando en la tienda (apartados hasta que se acredite la seña).
+   */
+  async listarDelCliente(clienteId: string): Promise<Pedido[]> {
+    const pedidos = await this.pedidos.find({
       where: { cliente: { id: clienteId } },
       relations: {
         estado: true,
@@ -571,6 +723,11 @@ export class PedidosService {
       },
       order: { fechaEntregaComprometida: 'ASC' },
     });
+    return pedidos.filter(
+      (pedido) =>
+        pedido.estado.nombre !== NombreEstadoPedido.PendienteDeSena ||
+        pedido.solicitud !== null,
+    );
   }
 
   /**
@@ -588,6 +745,7 @@ export class PedidosService {
       .createQueryBuilder('pedido')
       .innerJoinAndSelect('pedido.estado', 'estado')
       .innerJoin('pedido.cliente', 'cliente')
+      .leftJoinAndSelect('pedido.solicitud', 'solicitud')
       .setLock('pessimistic_write', undefined, ['pedido'])
       .where('pedido.id = :pedidoId AND cliente.id = :clienteId', {
         pedidoId,
@@ -614,7 +772,9 @@ export class PedidosService {
     }
     if (pedido.fechaLimiteSena && pedido.fechaLimiteSena <= ahora) {
       throw new ErrorDeNegocio(
-        'Se venció el plazo para pagar la seña: el pedido se va a cancelar.',
+        pedido.solicitud === null
+          ? 'Pasó el tiempo para pagar la seña y el pedido se descarta. Podés armarlo de nuevo.'
+          : 'Se venció el plazo para pagar la seña: el pedido se va a cancelar.',
         409,
       );
     }

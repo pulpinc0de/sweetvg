@@ -90,14 +90,14 @@ backend/
         │   ├── precios/         (HistorialPrecioProducto, HistorialPrecioInsumo, actualización por porcentaje)
         │   ├── insumos/         (Insumo, UnidadMedida, LoteInsumo, MovimientoInsumo, umbrales)
         │   ├── stock-vidriera/  (StockVidriera, ProduccionVidriera, existencias)
-        │   └── proveedores/     (Proveedor, SolicitudCotizacion, DetalleSdc)
+        │   └── proveedores/     (Proveedor, SolicitudCotizacion, DetalleSdc, RondaCotizacion; calificación de los encargos)
         │
         └── reportes-automatizaciones/
             ├── reportes/        (ventas, rentabilidad, estado de pedidos y capacidad, stock y cotizaciones)
             ├── configuracion/   (ConfiguracionSistema, PeriodoNoLaborable)
             ├── auditoria/       (Auditoria, DetalleAuditoria, TipoAccionAuditoria)
             └── automatizaciones/
-                ├── cotizaciones-automaticas/   (MI-02)
+                ├── cotizaciones-automaticas/   (MI-02: rondas de cotización, página del proveedor, comparación, encargo)
                 ├── campana-reactivacion/       (MI-03: CampanaReactivacion, EjecucionCampana, ClienteCampana)
                 └── tareas-programadas/         (compras sin pagar, señas impagas, lotes vencidos)
 ```
@@ -201,6 +201,8 @@ El panel interno (empleados y administrador) y la tienda online tienen accesos s
 | Plazo de cancelación, torta con mesa dulce | 7 días (de 1 a 60) |
 | Tope de descuento del Empleado | A definir por el Administrador |
 | Cotización automática a proveedores (MI-02) | Activa (se puede apagar) |
+| Plazo del proveedor para cotizar con su enlace | 48 horas (de 1 a 168) |
+| Encargo automático al proveedor que gana | Desactivado (se puede prender) |
 
 Fijos (no configurables): el aviso de días no laborables aparece en la tienda 15 días antes del período; el horario de atención se guarda en `HorarioAtencion`.
 
@@ -230,7 +232,11 @@ Fijos (no configurables): el aviso de días no laborables aparece en la tienda 1
 ## Automatizaciones (módulos inteligentes)
 
 - **MI-01, ingreso con Google (OAuth 2.0):** un cliente nuevo desde la tienda web se da de alta automáticamente. Empleados y administradores solo ingresan por Google si el Administrador ya registró su correo.
-- **MI-02, solicitudes de cotización automáticas:** cuando el stock calculado de un insumo cae por debajo de su mínimo, el sistema calcula la cantidad a reponer (máximo menos stock actual), agrupa los faltantes por proveedor principal, genera un PDF por proveedor y lo envía por correo. Se dispara de inmediato, no una vez por semana: solo cuando el stock **cruza** el mínimo hacia abajo. Se puede apagar desde Parámetros. La respuesta del proveedor no se registra en el sistema (estados de la solicitud: Enviada o Error de envío).
+- **MI-02, solicitudes de cotización automáticas:** cuando el stock calculado de un insumo cae por debajo de su mínimo, el sistema calcula la cantidad a reponer (máximo menos stock actual) y arma una **ronda de cotización**: una solicitud por cada proveedor activo de esos insumos (un insumo tiene varios proveedores), con su PDF y un **enlace** que vence (48 h, configurable) para que el proveedor cargue, sin usuario, el precio unitario y la cantidad que puede entregar de cada insumo, o que no lo tiene; puede corregir mientras siga abierta. Se dispara de inmediato, solo cuando el stock **cruza** el mínimo hacia abajo, y se puede apagar desde Parámetros.
+  - La ronda se cierra cuando responden todos o vence el plazo (proceso automático cada 10 minutos), o antes si lo decide el Administrador. Cada insumo se reparte: primero el **menor precio**; si empatan, la **mejor calificación** del proveedor y después quien respondió antes. Si el elegido no cubre todo, el resto pasa al siguiente. Si nadie respondió, se cierra sin nada para encargar y se avisa.
+  - Con el **encargo automático** prendido, al cerrarse se les encarga por correo a los que ganaron; si no, el Administrador recibe la comparación y encarga desde el panel. Puede reenviar el enlace a un proveedor (el anterior deja de servir).
+  - El Administrador **califica cada encargo**: velocidad de despacho, precio y calidad (Bajo, Medio o Alto = 1, 2 y 3). El promedio general del proveedor se ve en su ficha.
+  - El precio del insumo se actualiza al comprar (el del último lote ingresado), no al cotizar.
 - **MI-03, campaña de reactivación:** un proceso programado (por defecto, lunes 09:00) detecta clientes inactivos (umbral configurable, mínimo 7 días, por defecto 60) y les envía un correo personalizado. Hay dos mensajes: uno para quienes se registraron y nunca compraron y otro para quienes hace tiempo no compran. **No genera código de descuento.** Un cliente cuenta como reactivado si compra dentro de los días de seguimiento (`diasSeguimiento`, por defecto 30). Tiene su reporte de efectividad.
 - Procesos automáticos que no son módulos inteligentes pero deben existir: descarte de las compras online cuya seña no se pagó dentro de la espera (si el pago llegó y el aviso no, se acredita en lugar de descartar), y paso de lotes a vencidos.
 
@@ -302,11 +308,12 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - **ReservaInsumo:** cantidad, fechaHora, estado (Activa, Consumida o Liberada)
 - **HistorialPrecioInsumo:** precioUnitario, fechaDesde, fechaHasta, origen
 - **Proveedor:** nombre, contacto, email, telefono, observaciones, activo
-- **SolicitudCotizacion:** numeroSdc, fechaEnvio, emailDestino, estado, rutaPdf
-- **DetalleSdc:** cantidadSolicitada
+- **RondaCotizacion:** numero, fechaCreacion, fechaCierre, estado (Abierta, Cerrada o Encargada)
+- **SolicitudCotizacion:** numeroSdc, fechaEnvio, emailDestino, estado (Enviada, Error de envío, Respondida o Vencida), rutaPdf, tokenAcceso (guardado cifrado), fechaVencimiento, fechaRespuesta, fechaEncargo, calificacionDespacho, calificacionPrecio, calificacionCalidad (Bajo, Medio o Alto), fechaCalificacion
+- **DetalleSdc:** cantidadSolicitada, precioUnitarioCotizado, cantidadOfrecida, cantidadEncargada
 
 **Configuración, campañas y auditoría**
-- **ConfiguracionSistema:** capacidadMaxSemanal, porcentajeAlertaCapacidad, anticipacionMinimaTortaDias, anticipacionMinimaMesaDulceDias, anticipacionMinimaTortaMesaDulceDias, anticipacionMaximaDias, limitePedidosPorCliente, plazoRespuestaDias, plazoPagoSenaHoras, minutosEsperaPago, porcentajeSenaDefecto, plazoCancelacionTortaHoras, plazoCancelacionMesaDulceDias, plazoCancelacionTortaMesaDulceDias, diasAlertaVencimiento, costoManoObraHora, montoFijoCubiertaCrema, montoFijoCubiertaPastaAzucar, horasManoObraPorKiloCrema, horasManoObraPorKiloPastaAzucar, redondeoPrecios, porcentajeDescuentoMaximoEmpleado, horasTrabajoPorDia, cotizacionAutomaticaActiva (plazoRespuestaDias y plazoPagoSenaHoras ya no se usan: se quitan en la migración final)
+- **ConfiguracionSistema:** capacidadMaxSemanal, porcentajeAlertaCapacidad, anticipacionMinimaTortaDias, anticipacionMinimaMesaDulceDias, anticipacionMinimaTortaMesaDulceDias, anticipacionMaximaDias, limitePedidosPorCliente, plazoRespuestaDias, plazoPagoSenaHoras, minutosEsperaPago, porcentajeSenaDefecto, plazoCancelacionTortaHoras, plazoCancelacionMesaDulceDias, plazoCancelacionTortaMesaDulceDias, diasAlertaVencimiento, costoManoObraHora, montoFijoCubiertaCrema, montoFijoCubiertaPastaAzucar, horasManoObraPorKiloCrema, horasManoObraPorKiloPastaAzucar, redondeoPrecios, porcentajeDescuentoMaximoEmpleado, horasTrabajoPorDia, cotizacionAutomaticaActiva, horasValidezCotizacion, encargoAutomaticoActivo (plazoRespuestaDias y plazoPagoSenaHoras ya no se usan: se quitan en la migración final)
 - **PeriodoNoLaborable:** fechaDesde, fechaHasta, motivo
 - **HorarioAtencion:** diaSemana, horaDesde, horaHasta (un registro por tramo; un día con horario cortado tiene dos)
 - **OpcionTorta:** nombre, tipo (Sabor o Relleno), activo
@@ -321,6 +328,7 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - Stock actual de un Insumo: suma de cantidadRestante de sus lotes vigentes.
 - Lo disponible de un LoteInsumo: su cantidadRestante menos sus ReservaInsumo activas.
 - Precio unitario vigente de un Insumo: el del último lote ingresado.
+- El promedio de calificación de un Proveedor (por criterio y general) y el total encargado de una SolicitudCotizacion.
 - Subtotales, total del carrito, saldo pendiente, monto abonado y estado de pago de un Pedido, vuelto de un pago en efectivo.
 - Peso total, precio base de la torta y porciones (de cada piso y totales, 10 por kilo) de un pedido o solicitud.
 - Costos de un Producto (ingredientes, mano de obra, indirectos, total y por unidad base), costo y precio base de cada ModalidadProducto, y su margen real.
@@ -398,13 +406,14 @@ Multiplicidad: se lee primero el lado de Concepto A y después el de Concepto B.
 | OrdenDeProduccion | consume | MovimientoInsumo | 0..1 — 0..* | asociación |
 | Insumo | se mide en | UnidadMedida | 0..* — 1 | asociación |
 | Insumo | se almacena en | LoteInsumo | 1 — 0..* | asociación |
-| Insumo | tiene como proveedor principal a | Proveedor | 0..* — 0..1 | asociación |
+| Insumo | es provisto por | Proveedor | 0..* — 0..* | asociación (reemplaza al proveedor principal, que se quita en la migración final) |
 | Insumo | tiene | HistorialPrecioInsumo | 1 — 0..* | composición |
 | Usuario | registra | HistorialPrecioInsumo | 0..1 — 0..* | asociación |
 | LoteInsumo | proviene de | Proveedor | 0..* — 0..1 | asociación |
 | MovimientoInsumo | afecta a | LoteInsumo | 0..* — 1 | asociación |
 | Usuario | registra | MovimientoInsumo | 1 — 0..* | asociación |
 | Proveedor | recibe | SolicitudCotizacion | 1 — 0..* | asociación |
+| RondaCotizacion | agrupa | SolicitudCotizacion | 0..1 — 0..* | asociación (las solicitudes anteriores a las rondas no tienen) |
 | SolicitudCotizacion | contiene | DetalleSdc | 1 — 1..* | composición |
 | DetalleSdc | referencia | Insumo | 0..* — 1 | asociación |
 | EjecucionCampana | pertenece a | CampanaReactivacion | 0..* — 1 | asociación |
@@ -500,6 +509,9 @@ La numeración es provisoria y se rehace al final. **Referite a los casos de uso
 - Modificar Proveedor
 - Dar de Baja Proveedor
 - Reactivar Proveedor
+- Responder Solicitud de Cotización (el proveedor, con su enlace)
+- Comparar y Encargar Cotización
+- Calificar Encargo a Proveedor
 
 **Reportes y Automatizaciones**
 - Reporte de Ventas por Período
@@ -521,7 +533,7 @@ No implementes nada de esto sin preguntarme primero:
 
 Resuelta el 19/11/2026: **retiro de compras online**, que el Empleado o el Administrador marcan como retirada desde el detalle de la venta, en el panel (Ventas muestra también las compras online pagadas); el sistema guarda cuándo se retiró (`fechaHoraRetiroEfectivo`). Al retirar, el cliente muestra el correo de la compra o dice su número. Los pedidos y compras del cliente y Buscar Pedido se ordenan por fecha de compra o de retiro, lo más reciente primero.
 
-Resueltas el 12, 13 y 14/11/2026 (detalle en `documentacion-sistema/cambios-documentacion.md`): alta, modificación y baja de insumos; opciones de torta (sabores y rellenos administrables, sin precio); respuesta de cotización (no se registra); estimación de costo en pedidos presenciales (igual que la online); descuento por código de la campaña (no hay código); duplicados de clientes (teléfono obligatorio y único, aviso de homónimos); plazos de cancelación configurables.
+Resueltas el 12, 13 y 14/11/2026 (detalle en `documentacion-sistema/cambios-documentacion.md`): alta, modificación y baja de insumos; opciones de torta (sabores y rellenos administrables, sin precio); estimación de costo en pedidos presenciales (igual que la online); descuento por código de la campaña (no hay código); duplicados de clientes (teléfono obligatorio y único, aviso de homónimos); plazos de cancelación configurables.
 
 **Mejoras futuras** (fuera de la entrega): receta por kilo de sabores, rellenos y cubiertas (costo completo de las tortas); unificar dos fichas de la misma persona; roles de base de datos de mínimo privilegio.
 

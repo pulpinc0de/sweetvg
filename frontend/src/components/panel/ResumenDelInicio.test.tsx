@@ -101,12 +101,44 @@ describe("ResumenDelInicio", () => {
     expect(numeroDe(produccion, "carga de la semana")).not.toHaveClass("text-amber-text");
   });
 
-  it("mientras carga lo indica, y si una consulta falla lo dice sin tapar las demás tarjetas", async () => {
+  it("sin pedidos ni lotes para revisar, muestra ceros", async () => {
+    const vacio = {
+      pedidos: { enCurso: 0, listosParaEntregar: 0, seRetiranEstaSemana: 0 },
+      produccion: {
+        porEmpezar: 0,
+        enProduccion: 0,
+        enRiesgo: 0,
+        semana: { desde: "2026-11-16", hasta: "2026-11-22", pedidos: 0, capacidadMaxima: 10, alerta: false },
+      },
+    };
+    simularServidor({ resumen: [200, vacio], lotes: [200, { porVencer: 0, vencidos: 0, diasAlerta: 15 }] });
+    renderConProveedores(<ResumenDelInicio />);
+
+    const pedidos = await screen.findByRole("link", { name: /^Pedidos/ });
+    await within(pedidos).findByText("en curso");
+    expect(numeroDe(pedidos, "en curso")).toHaveTextContent("0");
+    const produccion = screen.getByRole("link", { name: /^Producción/ });
+    expect(numeroDe(produccion, "en riesgo")).toHaveTextContent("0");
+    expect(numeroDe(produccion, "carga de la semana")).toHaveTextContent("0 de 10");
+    const deLotes = screen.getByRole("link", { name: /^Lotes de insumos/ });
+    await within(deLotes).findByText("vencidos para dar de baja");
+    expect(numeroDe(deLotes, "vencidos para dar de baja")).toHaveTextContent("0");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("si los números no se pueden traer, la tarjeta queda como acceso a la sección, sin mensaje de error", async () => {
     simularServidor({ resumen: [500, errorInterno] });
     renderConProveedores(<ResumenDelInicio />);
 
     expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
-    expect(await screen.findAllByText(/No pudimos cargar los números/)).toHaveLength(2);
+    const pedidos = await screen.findByRole("link", { name: /^Pedidos/ });
+    expect(
+      await within(pedidos).findByText("La agenda de los pedidos en curso y la búsqueda de cualquier pedido."),
+    ).toBeInTheDocument();
+    expect(pedidos).toHaveAttribute("href", "/panel/pedidos");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/No pudimos/)).toBeNull();
+    // Las demás tarjetas muestran sus números igual.
     const deLotes = screen.getByRole("link", { name: /^Lotes de insumos/ });
     expect(await within(deLotes).findByText("vencidos para dar de baja")).toBeInTheDocument();
   });

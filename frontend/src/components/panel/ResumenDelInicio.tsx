@@ -22,11 +22,14 @@ interface Numero {
 /** Una tarjeta del inicio: el nombre de la sección y sus números. Toda la tarjeta lleva a la sección. */
 function Tarjeta({
   titulo,
+  descripcion,
   href,
   numeros,
   estado,
 }: {
   titulo: string;
+  /** Qué hay en la sección. Se muestra si los números no se pudieron traer: es un acceso, no una alarma. */
+  descripcion: string;
   href: string;
   numeros: Numero[];
   /** Mientras se consulta o si la consulta falló, en lugar de los números. */
@@ -44,9 +47,7 @@ function Tarjeta({
           Cargando…
         </span>
       ) : estado === "error" ? (
-        <span role="alert" className="text-sm text-error">
-          No pudimos cargar los números. Tocá para ir a la sección.
-        </span>
+        <span className="text-sm text-ink-soft">{descripcion}</span>
       ) : (
         <dl className="grid grid-cols-2 gap-3">
           {numeros.map((numero) => (
@@ -82,6 +83,7 @@ export function ResumenDelInicio() {
       <li>
         <Tarjeta
           titulo="Pedidos"
+          descripcion="La agenda de los pedidos en curso y la búsqueda de cualquier pedido."
           href="/panel/pedidos"
           estado={estadoDe(resumen)}
           numeros={
@@ -102,6 +104,7 @@ export function ResumenDelInicio() {
       <li>
         <Tarjeta
           titulo="Producción"
+          descripcion="Las órdenes de producción y la carga de cada semana."
           href="/panel/produccion"
           estado={estadoDe(resumen)}
           numeros={
@@ -127,6 +130,7 @@ export function ResumenDelInicio() {
       <li>
         <Tarjeta
           titulo="Lotes de insumos"
+          descripcion="Los lotes que vencen pronto y los vencidos para dar de baja."
           href="/panel/lotes-por-vencer"
           estado={estadoDe(lotes)}
           numeros={

@@ -68,6 +68,7 @@ export function DetalleDePedidoNegocio({ id }: { id: string }) {
       </div>
       {pedido.torta && <BloqueTorta torta={pedido.torta} />}
       {pedido.mesaDulce && <BloqueMesaDulce mesaDulce={pedido.mesaDulce} />}
+      {pedido.insumos && <BloqueInsumos insumos={pedido.insumos} />}
       <BloqueDiseno pedido={pedido} />
       <BloqueControl pedido={pedido} />
     </section>
@@ -277,6 +278,59 @@ function BloqueMesaDulce({ mesaDulce }: { mesaDulce: NonNullable<Detalle["mesaDu
                 </td>
               </tr>
             </tfoot>
+          </table>
+        </div>
+      )}
+    </Bloque>
+  );
+}
+
+/** Una cantidad con hasta tres decimales y coma decimal, con su unidad. */
+const cantidad = (valor: number, unidad: string) =>
+  `${valor.toLocaleString("es-AR", { maximumFractionDigits: 3 })} ${unidad}`;
+
+/** Los insumos del pedido: lo que necesita, lo reservado, lo ya usado y lo que falta. Lo calcula el servidor. */
+function BloqueInsumos({ insumos }: { insumos: NonNullable<Detalle["insumos"]> }) {
+  return (
+    <Bloque titulo="Insumos">
+      {insumos.avisos.length > 0 && <Alerta tono="error" mensajes={insumos.avisos} />}
+      {insumos.insumos.length === 0 ? (
+        <p className="text-sm text-ink-soft">Este pedido no lleva insumos con receta.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">Insumos del pedido</caption>
+            <thead className="text-ink-soft">
+              <tr>
+                <th scope="col" className="py-2 font-semibold">Insumo</th>
+                <th scope="col" className="py-2 text-right font-semibold">Necesita</th>
+                <th scope="col" className="py-2 text-right font-semibold">Reservado</th>
+                <th scope="col" className="py-2 text-right font-semibold">Usado</th>
+                <th scope="col" className="py-2 text-right font-semibold">Falta</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {insumos.insumos.map((i) => (
+                <tr key={i.insumoId}>
+                  <td className="py-2">
+                    {i.insumo}
+                    {i.venceAntesDelRetiro && (
+                      <span className="ml-2">
+                        <Insignia tono="aviso">Vence antes del retiro</Insignia>
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-2 text-right whitespace-nowrap">{cantidad(i.necesario, i.unidad)}</td>
+                  <td className="py-2 text-right whitespace-nowrap">{cantidad(i.reservado, i.unidad)}</td>
+                  <td className="py-2 text-right whitespace-nowrap">{cantidad(i.consumido, i.unidad)}</td>
+                  <td
+                    className={`py-2 text-right whitespace-nowrap ${i.faltante > 0 ? "font-semibold text-error" : ""}`}
+                  >
+                    {cantidad(i.faltante, i.unidad)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
           </table>
         </div>
       )}

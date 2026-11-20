@@ -298,7 +298,16 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
         etiqueta: 'Corazón',
       });
       expect(body.sabores).toContainEqual({ valor: 'Café', etiqueta: 'Café' });
-      expect(body.rellenos.length).toBe(7);
+      // Sin "Otro": solo los activos con receta por kilo.
+      expect(body.rellenos).toContainEqual({
+        valor: 'Dulce de leche',
+        etiqueta: 'Dulce de leche',
+      });
+      expect(
+        [...body.sabores, ...body.rellenos].map(
+          (o: { valor: string }) => o.valor,
+        ),
+      ).not.toContain('Otro');
       // El tamaño ya no se pide: el precio y las porciones salen del peso.
       expect(body).not.toHaveProperty('tamanos');
       // Los pesos se eligen de una lista: de 1 a 10 kg, de medio en medio.
@@ -488,12 +497,8 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       },
     );
 
-    it.each([
-      ['forma', { forma: 'Otra' }, 'pisos.0.formaPersonalizada'],
-      ['sabor', { sabor: 'Otro' }, 'pisos.0.saborPersonalizado'],
-      ['relleno', { relleno: 'Otro' }, 'pisos.0.rellenoPersonalizado'],
-    ])(
-      'si elige "Otro" en %s y no lo describe, lo señala',
+    it.each([['forma', { forma: 'Otra' }, 'pisos.0.formaPersonalizada']])(
+      'si elige "Otra" en %s y no la describe, lo señala',
       async (_nombre, cambios, campo) => {
         const { body } = await estimar({
           tipoPedido: 'Torta',
@@ -640,16 +645,21 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       expect(bien.body).toEqual({ errores: {} });
     });
 
+    it('ya no acepta "Otro" en el sabor ni en el relleno: se elige de la lista', async () => {
+      const datos = await tortaValida({
+        pisos: [piso({ sabor: 'Otro', saborPersonalizado: 'Coco' })],
+      });
+
+      const { body } = await crear(tokenA, datos).expect(422);
+
+      expect(body.errores['pisos.0.sabor']).toEqual([
+        'Elegí un sabor de la lista.',
+      ]);
+    });
+
     it('registra una solicitud pendiente, con su número, su plazo de respuesta y el precio estimado', async () => {
       const datos = await tortaValida({
-        pisos: [
-          piso({ pesoKg: 2 }),
-          piso({
-            pesoKg: 1,
-            sabor: 'Otro',
-            saborPersonalizado: 'Dulce de leche y nuez',
-          }),
-        ],
+        pisos: [piso({ pesoKg: 2 }), piso({ pesoKg: 1, sabor: 'Chocolate' })],
       });
 
       const { body } = await crear(tokenA, datos).expect(201);
@@ -666,7 +676,7 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       expect(body.numeroSolicitud).toBeGreaterThan(0);
       expect(body.pisos[1]).toMatchObject({
         numeroPiso: 2,
-        sabor: 'Dulce de leche y nuez',
+        sabor: 'Chocolate',
         porciones: 10,
       });
       expect(body.estimacion.pesoTotalKg).toBe(3);
@@ -1020,10 +1030,7 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
 
     it('el borrador trae los mismos datos de la solicitud, con el día y la hora de retiro si todavía sirven', async () => {
       const vencida = await crearVencida({
-        pisos: [
-          piso({ pesoKg: 2.5, sabor: 'Otro', saborPersonalizado: 'Coco' }),
-          piso({ pesoKg: 1 }),
-        ],
+        pisos: [piso({ pesoKg: 2.5, sabor: 'Chocolate' }), piso({ pesoKg: 1 })],
       });
 
       const { body } = await borrador(vencida.id).expect(200);
@@ -1040,8 +1047,7 @@ describe('Solicitudes de torta y mesa dulce (e2e)', () => {
       expect(body.pisos[0]).toMatchObject({
         forma: 'Redonda',
         pesoKg: 2.5,
-        sabor: 'Otro',
-        saborPersonalizado: 'Coco',
+        sabor: 'Chocolate',
         relleno: 'Dulce de leche',
       });
       expect(body.fecha).toMatch(/^\d{4}-\d{2}-\d{2}$/);

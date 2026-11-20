@@ -5,6 +5,7 @@ import { AvisoDeStockBajo } from "@/components/insumos/AvisoDeStockBajo";
 import { AvisoDeVencimientos } from "@/components/insumos/AvisoDeVencimientos";
 import { AvisoDeSolicitudes } from "@/components/panel/AvisoDeSolicitudes";
 import { AvisoDeCancelaciones } from "@/components/pedidos/AvisoDeCancelaciones";
+import { AvisoDeInsumos } from "@/components/pedidos/AvisoDeInsumos";
 import { useSesion } from "@/hooks/useSesion";
 
 export function InicioDelPanel() {
@@ -21,6 +22,7 @@ export function InicioDelPanel() {
       <div className="grid gap-4 sm:grid-cols-2">
         <AvisoDeSolicitudes />
         <AvisoDeCancelaciones />
+        <AvisoDeInsumos />
         <AvisoDeStockBajo />
         <AvisoDeVencimientos />
       </div>

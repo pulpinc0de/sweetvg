@@ -11,6 +11,7 @@ import type {
   FiltrosDeAgenda,
   FiltrosDeBusqueda,
   PedidoCanceladoPorCliente,
+  PedidoConAvisoDeInsumos,
   PedidoDeAgenda,
   PedidoEncontrado,
 } from "@/types/pedidos";
@@ -32,6 +33,15 @@ export function useCanceladosPorClientes() {
   return useQuery({
     queryKey: ["pedidos", "cancelados-por-clientes"],
     queryFn: ({ signal }) => api<PedidoCanceladoPorCliente[]>("pedidos/cancelados-por-clientes", { signal }),
+    refetchInterval: 60_000,
+  });
+}
+
+/** Los pedidos en curso con insumos faltantes o que vencen antes del retiro, para el inicio del panel. */
+export function usePedidosConAvisosDeInsumos() {
+  return useQuery({
+    queryKey: ["pedidos", "avisos-de-insumos"],
+    queryFn: ({ signal }) => api<PedidoConAvisoDeInsumos[]>("pedidos/avisos-de-insumos", { signal }),
     refetchInterval: 60_000,
   });
 }

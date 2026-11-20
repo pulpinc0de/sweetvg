@@ -32,6 +32,8 @@ import {
   calcularSaldoPendiente,
 } from './pedidos.calculos';
 import type { DesgloseDeTorta } from '../solicitudes-negocio/solicitudes.calculos';
+import { ReservasInsumoService } from '../../inventario-catalogo/insumos/reservas-insumo.service';
+import { InsumosDelPedidoService } from './insumos-del-pedido.service';
 
 /** El desglose del precio de la torta que calculó el sistema, con los valores vigentes. */
 export type DatosDeEstimacion = DesgloseDeTorta;
@@ -131,6 +133,8 @@ export class PedidosService {
   constructor(
     @InjectRepository(Pedido) private readonly pedidos: Repository<Pedido>,
     private readonly produccion: ProduccionService,
+    private readonly insumosDelPedido: InsumosDelPedidoService,
+    private readonly reservas: ReservasInsumoService,
   ) {}
 
   /**
@@ -203,6 +207,8 @@ export class PedidosService {
         }),
       );
     }
+    // Sin insumos suficientes, el pedido no se toma (se deshace todo).
+    await this.insumosDelPedido.reservarAlCrear(manager, guardado.id);
     await this.registrarCambioDeEstado(
       manager,
       guardado.id,
@@ -274,6 +280,8 @@ export class PedidosService {
         }),
       );
     }
+    // Sin insumos suficientes, el pedido no se toma (se deshace todo).
+    await this.insumosDelPedido.reservarAlCrear(manager, guardado.id);
     await this.registrarCambioDeEstado(
       manager,
       guardado.id,
@@ -899,5 +907,22 @@ export class PedidosService {
         usuario: usuarioId ? ({ id: usuarioId } as Usuario) : null,
       }),
     );
+    // Los insumos reservados: se liberan si se cancela y se descuentan al entrar en producción.
+    if (estado.nombre === NombreEstadoPedido.Cancelado) {
+      await this.reservas.liberar(manager, pedidoId);
+    } else if (estado.nombre === NombreEstadoPedido.EnProduccion && usuarioId) {
+      const { numeroPedido } = await manager
+        .getRepository(Pedido)
+        .findOneOrFail({
+          where: { id: pedidoId },
+          select: { numeroPedido: true },
+        });
+      await this.reservas.consumir(
+        manager,
+        pedidoId,
+        usuarioId,
+        `Pedido N° ${numeroPedido}`,
+      );
+    }
   }
 }

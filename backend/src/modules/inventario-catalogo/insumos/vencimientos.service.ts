@@ -14,6 +14,8 @@ import { sumarCantidades } from './cantidades';
 import { InsumosService } from './insumos.service';
 import { cruzoElMinimo, diasEntre } from './inventario.calculos';
 import { LotesService } from './lotes.service';
+import { DataSource } from 'typeorm';
+import { ReservasInsumoService } from './reservas-insumo.service';
 
 /**
  * Consultar Lotes Próximos a Vencer, el aviso del inicio del panel y el proceso automático que
@@ -24,10 +26,12 @@ export class VencimientosService {
   private readonly logger = new Logger(VencimientosService.name);
 
   constructor(
+    private readonly dataSource: DataSource,
     private readonly lotes: LotesService,
     private readonly configuracion: ConfiguracionService,
     private readonly insumos: InsumosService,
     private readonly avisosDeStockBajo: AvisosDeStockBajo,
+    private readonly reservas: ReservasInsumoService,
   ) {}
 
   /** Lotes con saldo vencidos o que vencen dentro de los días de alerta, del más cercano al más lejano. */
@@ -77,7 +81,12 @@ export class VencimientosService {
   /** Proceso automático: pasa a "Vencido" los lotes vigentes cuya fecha ya pasó. */
   async marcarLotesVencidos(): Promise<number> {
     const hoy = fechaLocalISO();
-    const { cantidad, saldoPorInsumo } = await this.lotes.marcarVencidos(hoy);
+    const { cantidad, saldoPorInsumo, loteIds } =
+      await this.lotes.marcarVencidos(hoy);
+    // Lo reservado en un lote vencido pasa a otro lote del insumo (o queda faltando).
+    await this.dataSource.transaction((manager) =>
+      this.reservas.reubicarDeLotes(manager, loteIds),
+    );
     const ids = [...saldoPorInsumo.keys()];
     if (ids.length === 0) return cantidad;
 

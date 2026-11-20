@@ -225,18 +225,21 @@ export class LotesService {
    * Marca como vencidos los lotes vigentes cuya fecha pasó. Devuelve cuántos marcó y, por insumo,
    * el saldo que tenían: es lo que el stock acaba de perder por el vencimiento.
    */
-  async marcarVencidos(
-    hoy: string,
-  ): Promise<{ cantidad: number; saldoPorInsumo: Map<string, number> }> {
+  async marcarVencidos(hoy: string): Promise<{
+    cantidad: number;
+    saldoPorInsumo: Map<string, number>;
+    loteIds: string[];
+  }> {
     const resultado = await this.lotes
       .createQueryBuilder()
       .update()
       .set({ estado: EstadoLote.Vencido })
       .where('estado = :vigente', { vigente: EstadoLote.Vigente })
       .andWhere('"fechaVencimiento" < :hoy', { hoy })
-      .returning('"insumoId", "cantidadRestante"')
+      .returning('"id", "insumoId", "cantidadRestante"')
       .execute();
     const filas = (resultado.raw ?? []) as {
+      id: string;
       insumoId: string;
       cantidadRestante: string;
     }[];
@@ -250,6 +253,10 @@ export class LotesService {
         ]),
       );
     }
-    return { cantidad: filas.length, saldoPorInsumo };
+    return {
+      cantidad: filas.length,
+      saldoPorInsumo,
+      loteIds: filas.map((f) => f.id),
+    };
   }
 }

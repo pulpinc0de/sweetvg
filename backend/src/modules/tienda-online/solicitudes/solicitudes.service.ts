@@ -101,11 +101,9 @@ import {
 } from '../../reportes-automatizaciones/configuracion/entities/opcion-torta.entity';
 import { OpcionesTortaService } from '../../reportes-automatizaciones/configuracion/opciones-torta.service';
 
-/** Las opciones activas para el formulario, con "Otro" al final. */
-const conOtra = (nombres: string[]) => [
-  ...nombres.map((nombre) => ({ valor: nombre, etiqueta: nombre })),
-  { valor: OPCION_OTRA, etiqueta: OPCION_OTRA },
-];
+/** Las opciones para el formulario: el nombre es el valor y la etiqueta. */
+const aOpcionesDeNombres = (nombres: string[]) =>
+  nombres.map((nombre) => ({ valor: nombre, etiqueta: nombre }));
 
 const MAXIMO_PISOS = 5;
 
@@ -208,9 +206,9 @@ export class SolicitudesService {
       })),
       formas: aOpciones(ETIQUETAS_FORMA),
       pesosPorPiso: pesosPorPiso(),
-      // Los administra el negocio en Parámetros; "Otro" va siempre al final, con texto libre.
-      sabores: conOtra(sabores),
-      rellenos: conOtra(rellenos),
+      // Los administra el negocio en Parámetros: se ofrecen los activos con receta por kilo.
+      sabores: aOpcionesDeNombres(sabores),
+      rellenos: aOpcionesDeNombres(rellenos),
       mesaDulce: mesaDulce.map((producto) => {
         const docena = producto.modalidades[0];
         return {

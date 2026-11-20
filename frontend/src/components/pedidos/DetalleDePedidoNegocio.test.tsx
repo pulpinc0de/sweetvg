@@ -163,6 +163,47 @@ describe("DetalleDePedidoNegocio", () => {
     expect(within(torta).queryByText("Diseño")).not.toBeInTheDocument();
   });
 
+  it("el bloque de insumos muestra lo necesario, lo reservado y lo que falta, con los avisos", async () => {
+    simularRespuestas(
+      respuesta({
+        ...detalle(),
+        insumos: {
+          insumos: [
+            {
+              insumoId: "i1",
+              insumo: "Harina 0000",
+              unidad: "kg",
+              necesario: 0.48,
+              reservado: 0.48,
+              consumido: 0,
+              faltante: 0,
+              venceAntesDelRetiro: true,
+            },
+            {
+              insumoId: "i2",
+              insumo: "Manteca",
+              unidad: "kg",
+              necesario: 0.12,
+              reservado: 0,
+              consumido: 0,
+              faltante: 0.12,
+              venceAntesDelRetiro: false,
+            },
+          ],
+          avisos: ["Faltan 0.12 kg de Manteca: se reservan cuando entre un lote."],
+        },
+      }),
+    );
+    renderConProveedores(<DetalleDePedidoNegocio id="p1" />);
+    await screen.findByRole("heading", { name: "Pedido N° 21", level: 1 });
+
+    const insumos = bloque("Insumos");
+    expect(within(insumos).getByText(/Faltan 0\.12 kg de Manteca/)).toBeInTheDocument();
+    expect(within(insumos).getByText("Vence antes del retiro")).toBeInTheDocument();
+    const fila = within(insumos).getByRole("row", { name: /Manteca/ });
+    expect(within(fila).getAllByText("0,12 kg")).toHaveLength(2);
+  });
+
   it("los bloques de mesa dulce y de diseño muestran los productos, la temática y las imágenes", async () => {
     simularRespuestas(respuesta(detalle()));
     renderConProveedores(<DetalleDePedidoNegocio id="p1" />);

@@ -4,7 +4,12 @@ import { ErrorDeNegocio } from '../../../common/errores/excepciones';
 import { fechaLocalISO, sumarDias } from '../../../common/utils/fechas';
 import type { Usuario } from '../../seguridad-acceso/empleados/entities/usuario.entity';
 import type { ProduccionVidriera } from '../stock-vidriera/entities/produccion-vidriera.entity';
-import { repartirFEFO, restarCantidades, sumarCantidades } from './cantidades';
+import {
+  repartirLibreFEFO,
+  restarCantidades,
+  sumarCantidades,
+} from './cantidades';
+import { ReservasInsumoService } from './reservas-insumo.service';
 import { EstadoLote } from './entities/lote-insumo.entity';
 import { TipoMovimientoInsumo } from './entities/movimiento-insumo.entity';
 import { InsumosService } from './insumos.service';
@@ -45,21 +50,30 @@ export class ConsumoInsumosService {
   constructor(
     private readonly insumos: InsumosService,
     private readonly lotes: LotesService,
+    private readonly reservas: ReservasInsumoService,
   ) {}
 
   /** Si alcanza el stock de cada insumo, sin descontar nada (para mostrar antes de confirmar). */
   async verificar(consumos: Consumo[]): Promise<ConsumoVerificado[]> {
     const ids = consumos.map((c) => c.insumoId);
     const hoy = fechaLocalISO();
-    const [insumos, stock, alertas] = await Promise.all([
+    const [insumos, stock, reservado, alertas] = await Promise.all([
       this.insumos.listarPorIds(ids),
       this.lotes.stockPorInsumo(ids, hoy),
+      this.reservas.reservadoPorInsumo(ids, hoy),
       this.lotes.alertasDeVencimiento(ids, hoy, sumarDias(hoy, 0)),
     ]);
     const porId = new Map(insumos.map((i) => [i.id, i]));
     return consumos.map((c) => {
       const insumo = porId.get(c.insumoId)!;
-      const disponible = stock.get(c.insumoId) ?? 0;
+      // Lo reservado para pedidos no está disponible para la vidriera.
+      const disponible = Math.max(
+        0,
+        restarCantidades(
+          stock.get(c.insumoId) ?? 0,
+          reservado.get(c.insumoId) ?? 0,
+        ),
+      );
       return {
         insumoId: c.insumoId,
         nombre: insumo.nombre,
@@ -93,13 +107,14 @@ export class ConsumoInsumosService {
     const faltantes: string[] = [];
     for (const consumo of consumos) {
       const insumo = insumos.get(consumo.insumoId)!;
-      const lotes = await this.lotes.vigentesParaConsumir(
+      const libres = await this.reservas.libresParaConsumir(
         manager,
         consumo.insumoId,
         hoy,
       );
-      const disponible = sumarCantidades(lotes.map((l) => l.cantidadRestante));
-      const descuentos = repartirFEFO(lotes, consumo.cantidad);
+      const lotes = libres.map((l) => l.lote);
+      const disponible = sumarCantidades(libres.map((l) => l.libre));
+      const descuentos = repartirLibreFEFO(libres, consumo.cantidad);
       if (!descuentos) {
         faltantes.push(
           `${insumo.nombre}: faltan ${restarCantidades(consumo.cantidad, disponible)} ${insumo.unidadMedida.sigla}`,

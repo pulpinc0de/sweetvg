@@ -11,7 +11,11 @@ import { PreciosService } from '../precios/precios.service';
 import { ProveedoresService } from '../proveedores/proveedores.service';
 import { AvisosDePrecioInsumo } from './avisos-precio-insumo';
 import { AvisosDeStockBajo } from './avisos-stock-bajo';
-import { repartirFEFO, restarCantidades, sumarCantidades } from './cantidades';
+import {
+  repartirLibreFEFO,
+  restarCantidades,
+  sumarCantidades,
+} from './cantidades';
 import type { RegistrarEntradaLoteDto } from './dto/registrar-entrada-lote.dto';
 import type { RegistrarMovimientoDto } from './dto/registrar-movimiento.dto';
 import type { InventarioActualizado } from './dto/respuesta-insumo.dto';
@@ -23,6 +27,8 @@ import { GestionInsumosService } from './gestion-insumos.service';
 import { InsumosService } from './insumos.service';
 import { cruzoElMinimo } from './inventario.calculos';
 import { LotesService } from './lotes.service';
+import { AvisosDeLoteNuevo } from './avisos-lote-nuevo';
+import { ReservasInsumoService } from './reservas-insumo.service';
 
 const MENSAJE_INACTIVO =
   'El insumo está dado de baja: no se pueden registrar entradas ni salidas.';
@@ -54,6 +60,8 @@ export class MovimientosInsumoService {
     private readonly precios: PreciosService,
     private readonly avisosDePrecio: AvisosDePrecioInsumo,
     private readonly avisosDeStockBajo: AvisosDeStockBajo,
+    private readonly reservas: ReservasInsumoService,
+    private readonly avisosDeLoteNuevo: AvisosDeLoteNuevo,
   ) {}
 
   /**
@@ -119,6 +127,8 @@ export class MovimientosInsumoService {
     // El costo de los productos que lo usan cambia: se recalcula después de guardar el lote.
     if (cambioElPrecio)
       await this.avisosDePrecio.notificar(insumoId, usuarioId);
+    // A los pedidos que les faltaba este insumo se les completa la reserva.
+    await this.avisosDeLoteNuevo.notificar(insumoId);
     return { ...(await this.gestion.ficha(insumoId)), avisos: [] };
   }
 
@@ -186,6 +196,8 @@ export class MovimientosInsumoService {
           cantidadRestante: 0,
           estado: EstadoLote.Vencido,
         });
+        // Si todavía tenía algo reservado para pedidos, pasa a otro lote del insumo.
+        await this.reservas.reubicarDeLotes(manager, [lote.id]);
         // Un lote vencido ya no contaba en el stock: darlo de baja no lo cambia.
         return [];
       }
@@ -193,23 +205,29 @@ export class MovimientosInsumoService {
       if (datos.cantidad === undefined) {
         throw new ErrorDeCampo('cantidad', 'Ingresá la cantidad.');
       }
-      const vigentes = await this.lotes.vigentesParaConsumir(
+      // Lo reservado para pedidos no se puede usar para otra cosa.
+      const libres = await this.reservas.libresParaConsumir(
         manager,
         insumoId,
         hoy,
       );
-      const descuentos = repartirFEFO(vigentes, datos.cantidad);
+      const descuentos = repartirLibreFEFO(libres, datos.cantidad);
       if (!descuentos) {
-        const disponible = sumarCantidades(
-          vigentes.map((l) => l.cantidadRestante),
+        const disponible = sumarCantidades(libres.map((l) => l.libre));
+        const reservado = restarCantidades(
+          sumarCantidades(libres.map((l) => l.lote.cantidadRestante)),
+          disponible,
         );
+        const sigla = completo!.unidadMedida.sigla;
         throw new ErrorDeCampo(
           'cantidad',
-          `No alcanza el stock: hay ${disponible} ${completo!.unidadMedida.sigla} disponibles.`,
+          reservado > 0
+            ? `No alcanza el stock: hay ${disponible} ${sigla} disponibles (${reservado} ${sigla} están reservados para pedidos).`
+            : `No alcanza el stock: hay ${disponible} ${sigla} disponibles.`,
         );
       }
       for (const descuento of descuentos) {
-        const lote = vigentes.find((l) => l.id === descuento.loteId)!;
+        const lote = libres.find((l) => l.lote.id === descuento.loteId)!.lote;
         await this.lotes.registrarMovimiento(manager, {
           lote,
           tipoMovimiento: datos.tipoMovimiento,

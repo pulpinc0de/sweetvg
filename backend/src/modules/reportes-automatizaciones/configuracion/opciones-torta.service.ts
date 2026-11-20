@@ -11,6 +11,7 @@ import type {
   ModificarOpcionTortaDto,
   OpcionTortaVista,
 } from './dto/opcion-torta.dto';
+import { RecetasService } from '../../inventario-catalogo/recetas/recetas.service';
 import {
   OPCION_OTRA,
   OpcionTorta,
@@ -41,13 +42,15 @@ const aVista = (o: OpcionTorta): OpcionTortaVista => ({
 
 /**
  * Los sabores y rellenos de la torta personalizada: el negocio los administra y los formularios de
- * pedido ofrecen los activos, más "Otro" con texto libre.
+ * pedido ofrecen los activos que tienen receta por kilo (sin receta no se sabe qué insumos llevan).
+ * No hay "Otro" con texto libre: cada piso lleva un sabor y un relleno de la lista.
  */
 @Injectable()
 export class OpcionesTortaService {
   constructor(
     @InjectRepository(OpcionTorta)
     private readonly opciones: Repository<OpcionTorta>,
+    private readonly recetas: RecetasService,
   ) {}
 
   /** Todas las opciones (también las desactivadas), por tipo y por nombre. */
@@ -64,13 +67,16 @@ export class OpcionesTortaService {
     return opcion ? aVista(opcion) : null;
   }
 
-  /** Los nombres activos de un tipo, para los formularios (sin "Otro"). */
+  /** Los nombres que se ofrecen de un tipo: activos y con receta por kilo. */
   async activas(tipo: TipoOpcionTorta): Promise<string[]> {
     const filas = await this.opciones.find({
       where: { tipo, activo: true },
       order: { nombre: 'ASC' },
     });
-    return filas.map((o) => o.nombre);
+    const conReceta = await this.recetas.deOpcionesTorta(
+      filas.map((o) => o.id),
+    );
+    return filas.filter((o) => conReceta.has(o.id)).map((o) => o.nombre);
   }
 
   async crear(datos: CrearOpcionTortaDto): Promise<OpcionTortaVista> {
@@ -107,8 +113,8 @@ export class OpcionesTortaService {
   }
 
   /**
-   * Valida el sabor y el relleno de cada piso contra las opciones activas y los devuelve con el
-   * nombre tal como está en la lista. "Otro" se acepta siempre (va con su texto libre).
+   * Valida el sabor y el relleno de cada piso contra las opciones que se ofrecen (activas y con
+   * receta) y los devuelve con el nombre tal como está en la lista.
    */
   async normalizarPisos<T extends PisoConOpciones>(pisos: T[]): Promise<T[]> {
     if (pisos.length === 0) return pisos;
@@ -117,9 +123,7 @@ export class OpcionesTortaService {
       this.activas(TipoOpcionTorta.Relleno),
     ]);
     const buscar = (lista: string[], valor: string) =>
-      claveDeOpcion(valor) === claveDeOpcion(OPCION_OTRA)
-        ? OPCION_OTRA
-        : lista.find((n) => claveDeOpcion(n) === claveDeOpcion(valor));
+      lista.find((n) => claveDeOpcion(n) === claveDeOpcion(valor));
     const errores: Record<string, string[]> = {};
     const normalizados = pisos.map((piso, i) => {
       const sabor = buscar(sabores, piso.sabor);

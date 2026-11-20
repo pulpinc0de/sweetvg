@@ -4,6 +4,8 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
+import { agregarStockDePrueba } from './stock-de-prueba';
+import { VencimientosService } from '../src/modules/inventario-catalogo/insumos/vencimientos.service';
 import { fechaLocalISO } from '../src/common/utils/fechas';
 import { hashearContrasena } from '../src/common/utils/contrasena';
 import { catalogoSeed } from '../src/database/seeds/catalogo.seed';
@@ -64,6 +66,7 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
     horasManoObraPorKiloCrema: number;
   };
 
+  let quitarStockDePrueba: () => Promise<void> = () => Promise.resolve();
   const http = () => request(app.getHttpServer());
   const como = (token: string) => ({ Authorization: `Bearer ${token}` });
   const personas = `SELECT "id" FROM "persona" WHERE "apellido" = '${APELLIDO}'`;
@@ -208,6 +211,8 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
 
     await configuracionSeed.ejecutar(dataSource);
     await catalogoSeed.ejecutar(dataSource);
+    // Los pedidos reservan insumos: stock propio de la prueba, sin depender del de la base.
+    quitarStockDePrueba = await agregarStockDePrueba(dataSource);
     await estadosPedidoSeed.ejecutar(dataSource);
     await mediosPagoSeed.ejecutar(dataSource);
     // Los parámetros los carga el Administrador: se fijan para las pruebas y se devuelven al terminar.
@@ -270,6 +275,7 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
 
   afterAll(async () => {
     await limpiarTodo();
+    await quitarStockDePrueba();
     await dataSource.query(
       `UPDATE "configuracion_sistema" SET "costoManoObraHora" = $1, "limitePedidosPorCliente" = $2, "montoFijoCubiertaCrema" = $3, "horasManoObraPorKiloCrema" = $4`,
       [
@@ -590,6 +596,267 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
         montoACobrar: 20000,
       }).expect(409);
       expect(body.erroresGenerales[0]).toMatch(/billetera virtual en curso/);
+    });
+  });
+  describe('reserva de insumos', () => {
+    /**
+     * Un insumo, un sabor y un relleno propios de la prueba: el pedido solo usa este insumo, así
+     * consumirlo no toca el stock real de la base. Cada kilo de torta lleva 100 g por el sabor y
+     * 100 g por el relleno: un piso de 2 kg necesita 0,4 kg.
+     */
+    const INSUMO = `Insumo ${APELLIDO}`;
+    const SABOR = `Sabor ${APELLIDO}`;
+    const RELLENO = `Relleno ${APELLIDO}`;
+    let insumoId: string;
+    const ayer = fechaLocalISO(new Date(Date.now() - 86_400_000));
+    const manana = fechaLocalISO(new Date(Date.now() + 86_400_000));
+
+    const pisoDePrueba = (pesoKg = 2) => ({
+      ...PISO,
+      pesoKg,
+      sabor: SABOR,
+      relleno: RELLENO,
+    });
+    const nuevoLote = async (cantidad: number, vence: string) =>
+      (
+        await dataSource.query(
+          `INSERT INTO "lote_insumo" ("fechaIngreso", "fechaVencimiento", "cantidadInicial", "cantidadRestante", "precioUnitarioCompra", "estado", "insumoId")
+           VALUES ('2000-01-01T00:00:00Z', $2, $1, $1, 100, 'Vigente', $3) RETURNING "id"`,
+          [cantidad, vence, insumoId],
+        )
+      )[0].id as string;
+    const lotes = () =>
+      dataSource.query(
+        `SELECT "id", "cantidadRestante", "estado", "fechaVencimiento" FROM "lote_insumo" WHERE "insumoId" = $1 ORDER BY "fechaVencimiento"`,
+        [insumoId],
+      );
+    const detalle = async (id: string) =>
+      (
+        await http()
+          .get(`/api/pedidos/${id}`)
+          .set(como(tokenEmpleado))
+          .expect(200)
+      ).body;
+    const delInsumo = (cuerpo: {
+      insumos: { insumos: { insumo: string }[] } | null;
+    }) => cuerpo.insumos?.insumos.find((i) => i.insumo === INSUMO);
+    /** Toma un pedido con el precio que calcula el servidor (la seña informada tiene que coincidir). */
+    const tomarPedido = async (
+      telefono: string,
+      esperado: number,
+      pesoKg = 2,
+    ) => {
+      const clienteId = await crearCliente('Rocío', telefono);
+      const datos = { ...tortaBase, pisos: [pisoDePrueba(pesoKg)] };
+      const { body: precio } = await presupuesto(datos).expect(200);
+      return registrar({
+        ...datos,
+        clienteId,
+        ...retiroTorta,
+        montoSenaInformado: precio.sena,
+        cobro: { medioPago: 'Efectivo', montoRecibido: precio.sena },
+      }).expect(esperado);
+    };
+
+    beforeAll(async () => {
+      const [kg] = await dataSource.query(
+        `SELECT "id" FROM "unidad_medida" WHERE "sigla" = 'kg'`,
+      );
+      const [g] = await dataSource.query(
+        `SELECT "id" FROM "unidad_medida" WHERE "sigla" = 'g'`,
+      );
+      [{ id: insumoId }] = await dataSource.query(
+        `INSERT INTO "insumo" ("nombre", "esPerecedero", "activo", "unidadMedidaId") VALUES ($1, true, true, $2) RETURNING "id"`,
+        [INSUMO, kg.id],
+      );
+      for (const [tipo, nombre] of [
+        ['Sabor', SABOR],
+        ['Relleno', RELLENO],
+      ]) {
+        const [opcion] = await dataSource.query(
+          `INSERT INTO "opcion_torta" ("nombre", "tipo", "activo") VALUES ($1, $2, true) RETURNING "id"`,
+          [nombre, tipo],
+        );
+        const [receta] = await dataSource.query(
+          `INSERT INTO "receta" ("nombre", "opcionTortaId") VALUES ($1, $2) RETURNING "id"`,
+          [nombre, opcion.id],
+        );
+        const [escala] = await dataSource.query(
+          `INSERT INTO "escala_receta" ("unidadesRinde", "tiempoElaboracionHoras", "esReferencia", "recetaId") VALUES (1, 0, true, $1) RETURNING "id"`,
+          [receta.id],
+        );
+        await dataSource.query(
+          `INSERT INTO "detalle_receta" ("cantidadRequerida", "escalaId", "insumoId", "unidadMedidaId") VALUES (100, $1, $2, $3)`,
+          [escala.id, insumoId, g.id],
+        );
+      }
+    });
+
+    afterAll(async () => {
+      await limpiarPedidos();
+      const lotesDelInsumo = `SELECT "id" FROM "lote_insumo" WHERE "insumoId" = '${insumoId}'`;
+      await dataSource.query(
+        `DELETE FROM "reserva_insumo" WHERE "loteId" IN (${lotesDelInsumo})`,
+      );
+      await dataSource.query(
+        `DELETE FROM "movimiento_insumo" WHERE "loteId" IN (${lotesDelInsumo})`,
+      );
+      await dataSource.query(
+        `DELETE FROM "lote_insumo" WHERE "insumoId" = $1`,
+        [insumoId],
+      );
+      // Borrar las opciones borra sus recetas en cascada.
+      await dataSource.query(
+        `DELETE FROM "opcion_torta" WHERE "nombre" IN ($1, $2)`,
+        [SABOR, RELLENO],
+      );
+      await dataSource.query(`DELETE FROM "insumo" WHERE "id" = $1`, [
+        insumoId,
+      ]);
+    });
+
+    // La suite borra los pedidos antes de cada prueba: cada una arranca con un solo lote de 1 kg
+    // del insumo de prueba, que vence mucho después del retiro.
+    beforeEach(async () => {
+      const lotesDelInsumo = `SELECT "id" FROM "lote_insumo" WHERE "insumoId" = '${insumoId}'`;
+      await dataSource.query(
+        `DELETE FROM "reserva_insumo" WHERE "loteId" IN (${lotesDelInsumo})`,
+      );
+      await dataSource.query(
+        `DELETE FROM "movimiento_insumo" WHERE "loteId" IN (${lotesDelInsumo})`,
+      );
+      await dataSource.query(
+        `DELETE FROM "lote_insumo" WHERE "insumoId" = $1`,
+        [insumoId],
+      );
+      await nuevoLote(1, '2099-12-31');
+    });
+
+    it('al tomar el pedido reserva sus insumos, y lo reservado no se puede usar en una salida manual', async () => {
+      const { body } = await tomarPedido('3758100001', 201);
+
+      const pedido = await detalle(body.pedidoId);
+      expect(delInsumo(pedido)).toMatchObject({
+        unidad: 'kg',
+        necesario: 0.4,
+        reservado: 0.4,
+        faltante: 0,
+        venceAntesDelRetiro: false,
+      });
+      expect(pedido.insumos.avisos).toEqual([]);
+
+      const salida = await http()
+        .post(`/api/insumos/${insumoId}/movimientos`)
+        .set(como(tokenEmpleado))
+        .send({
+          tipoMovimiento: 'AjusteDesperdicio',
+          cantidad: 0.7,
+          motivo: 'Se cayó',
+        })
+        .expect(422);
+      expect(salida.body.errores.cantidad[0]).toMatch(
+        /hay 0\.6 kg disponibles \(0\.4 kg están reservados para pedidos\)/,
+      );
+    });
+
+    it('si no alcanzan los insumos, el pedido no se toma y se dice qué falta', async () => {
+      const { body } = await tomarPedido('3758100002', 409, 10);
+
+      expect(body.erroresGenerales[0]).toBe(
+        `No hay insumos suficientes para tomar este pedido. Faltan: 1 kg de ${INSUMO}.`,
+      );
+    });
+
+    it('si el lote reservado vence, queda faltando, se avisa, y se completa cuando entra un lote', async () => {
+      const { body } = await tomarPedido('3758100003', 201);
+      const [lote] = await lotes();
+      await dataSource.query(
+        `UPDATE "lote_insumo" SET "fechaVencimiento" = $2 WHERE "id" = $1`,
+        [lote.id, ayer],
+      );
+      await app.get(VencimientosService).marcarLotesVencidos();
+
+      expect(delInsumo(await detalle(body.pedidoId))).toMatchObject({
+        reservado: 0,
+        faltante: 0.4,
+      });
+      const avisos = await http()
+        .get('/api/pedidos/avisos-de-insumos')
+        .set(como(tokenEmpleado))
+        .expect(200);
+      expect(avisos.body).toContainEqual(
+        expect.objectContaining({
+          pedidoId: body.pedidoId,
+          avisos: [
+            `Faltan 0.4 kg de ${INSUMO}: se reservan cuando entre un lote.`,
+          ],
+        }),
+      );
+
+      await http()
+        .post(`/api/insumos/${insumoId}/lotes`)
+        .set(como(tokenEmpleado))
+        .send({
+          cantidad: 2,
+          precioUnitario: 100,
+          fechaVencimiento: '2099-12-31',
+        })
+        .expect(201);
+
+      const pedido = await detalle(body.pedidoId);
+      expect(delInsumo(pedido)).toMatchObject({ reservado: 0.4, faltante: 0 });
+      expect(pedido.insumos.avisos).toEqual([]);
+    });
+
+    it('si el único lote vence antes del retiro, lo reserva igual y avisa; al cancelar lo libera', async () => {
+      const [lote] = await lotes();
+      await dataSource.query(
+        `UPDATE "lote_insumo" SET "fechaVencimiento" = $2 WHERE "id" = $1`,
+        [lote.id, manana],
+      );
+
+      const { body } = await tomarPedido('3758100004', 201);
+
+      const pedido = await detalle(body.pedidoId);
+      expect(delInsumo(pedido)).toMatchObject({
+        reservado: 0.4,
+        venceAntesDelRetiro: true,
+      });
+      expect(pedido.insumos.avisos).toEqual([
+        `Parte de ${INSUMO} reservado vence antes del día de retiro.`,
+      ]);
+
+      await http()
+        .post(`/api/pedidos/${body.pedidoId}/cancelar`)
+        .set(como(tokenEmpleado))
+        .send({ motivo: 'Lo pidió el cliente', estadoVisto: 'Senado' })
+        .expect(200);
+      const [{ activas }] = await dataSource.query(
+        `SELECT count(*)::int AS activas FROM "reserva_insumo" WHERE "pedidoId" = $1 AND "estado" = 'Activa'`,
+        [body.pedidoId],
+      );
+      expect(activas).toBe(0);
+    });
+
+    it('al entrar en producción descuenta lo reservado del lote', async () => {
+      const { body } = await tomarPedido('3758100005', 201);
+
+      await http()
+        .post(`/api/pedidos/${body.pedidoId}/avanzar`)
+        .set(como(tokenEmpleado))
+        .send({ estadoVisto: 'Senado' })
+        .expect(200);
+
+      const pedido = await detalle(body.pedidoId);
+      expect(delInsumo(pedido)).toMatchObject({ reservado: 0, consumido: 0.4 });
+      const [lote] = await lotes();
+      expect(Number(lote.cantidadRestante)).toBe(0.6);
+      const movimientos = await dataSource.query(
+        `SELECT m."motivo" FROM "movimiento_insumo" m JOIN "lote_insumo" l ON l."id" = m."loteId"
+         WHERE l."insumoId" = $1 AND m."tipoMovimiento" = 'EgresoConsumo'`,
+        [insumoId],
+      );
+      expect(movimientos).toEqual([{ motivo: `Pedido N° ${pedido.numero}` }]);
     });
   });
 });

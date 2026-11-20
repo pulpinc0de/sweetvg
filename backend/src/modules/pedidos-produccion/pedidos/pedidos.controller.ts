@@ -28,6 +28,10 @@ import type {
   PedidoDeAgenda,
   PedidoEncontrado,
 } from './dto/respuesta-pedido.dto';
+import {
+  InsumosDelPedidoService,
+  type PedidoConAvisoDeInsumos,
+} from './insumos-del-pedido.service';
 
 /** Los pedidos personalizados, para el personal del negocio (empleados y Administrador). */
 @Controller('pedidos')
@@ -36,6 +40,7 @@ export class PedidosController {
   constructor(
     private readonly consulta: ConsultaPedidosService,
     private readonly gestion: GestionPedidosService,
+    private readonly insumosDelPedido: InsumosDelPedidoService,
   ) {}
 
   @Get()
@@ -54,6 +59,12 @@ export class PedidosController {
   @Get('agenda-produccion')
   agendaProduccion(): Promise<AgendaDeProduccion> {
     return this.consulta.agendaProduccion();
+  }
+
+  /** Los pedidos en curso con insumos faltantes o reservados en lotes que vencen antes del retiro. */
+  @Get('avisos-de-insumos')
+  avisosDeInsumos(): Promise<PedidoConAvisoDeInsumos[]> {
+    return this.insumosDelPedido.pedidosConAvisos();
   }
 
   /** Los pedidos que cancelaron los clientes en los últimos días, para el aviso del inicio. */

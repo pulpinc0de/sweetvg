@@ -8,7 +8,13 @@ import { Boton } from "@/components/ui/Boton";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
-import { useCancelarPedido, usePagarSena, usePedido, useVerificarSena } from "@/hooks/useSolicitudes";
+import {
+  useCancelarPedido,
+  usePagarSaldo,
+  usePagarSena,
+  usePedido,
+  useVerificarPago,
+} from "@/hooks/useSolicitudes";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearMomento, formatearPrecio } from "@/lib/formatos";
 import type { PedidoPropio } from "@/types/solicitudes";
@@ -113,6 +119,7 @@ function Contenido({
       </dl>
 
       {sena && <PagoDeSena pedido={pedido} sena={sena} alRedirigir={alRedirigir} />}
+      {pedido.saldo && <PagoDeSaldo pedido={pedido} saldo={pedido.saldo} alRedirigir={alRedirigir} />}
       {/* Con la seña pagada, cancelar es posible solo dentro del plazo: lo decide el servidor. */}
       {!sena && pedido.cancelacion && (
         <div className="flex flex-col gap-2 rounded-xl border border-line p-5">
@@ -146,7 +153,7 @@ function PagoDeSena({
 }) {
   const [confirmando, setConfirmando] = useState(false);
   const pagar = usePagarSena(pedido.id);
-  const verificar = useVerificarSena(pedido.id);
+  const verificar = useVerificarPago(pedido.id);
   const error = pagar.error ? comoErrorDeApi(pagar.error) : null;
   const errorAlVerificar = verificar.error ? comoErrorDeApi(verificar.error) : null;
   const yendoAPagar = pagar.isPending || pagar.isSuccess;
@@ -217,6 +224,83 @@ function PagoDeSena({
           </Boton>
           <Boton cargando={yendoAPagar} onClick={confirmarPago}>
             {pagar.isSuccess ? "Yendo a MercadoPago…" : "Entiendo, ir a pagar"}
+          </Boton>
+        </div>
+      </Dialogo>
+    </div>
+  );
+}
+
+/**
+ * El saldo de un pedido listo para retirar: se puede pagar online (previa confirmación del monto)
+ * o al retirarlo en el local. Mientras se confirma un pago, se espera y se puede verificar.
+ */
+function PagoDeSaldo({
+  pedido,
+  saldo,
+  alRedirigir,
+}: {
+  pedido: PedidoPropio;
+  saldo: NonNullable<PedidoPropio["saldo"]>;
+  alRedirigir: (url: string) => void;
+}) {
+  const [confirmando, setConfirmando] = useState(false);
+  const pagar = usePagarSaldo(pedido.id);
+  const verificar = useVerificarPago(pedido.id);
+  const error = pagar.error ? comoErrorDeApi(pagar.error) : null;
+  const errorAlVerificar = verificar.error ? comoErrorDeApi(verificar.error) : null;
+  const yendoAPagar = pagar.isPending || pagar.isSuccess;
+
+  if (saldo.esperandoConfirmacion) {
+    return (
+      <div className="flex flex-col items-center gap-4 rounded-xl border border-line p-6 text-center">
+        <Cargando texto="Estamos esperando la confirmación del pago del saldo…" />
+        <p className="max-w-md text-ink-soft">
+          Apenas MercadoPago nos avise, vas a ver tu pedido pago por completo.
+        </p>
+        <Alerta tono="error" mensajes={errorAlVerificar?.mensajes ?? []} />
+        <Boton variante="secundario" cargando={verificar.isPending} onClick={() => verificar.mutate()}>
+          Verificar el pago ahora
+        </Boton>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4 rounded-xl border border-line p-5">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-serif text-2xl">Saldo para retirar tu pedido</h2>
+        <p className="text-ink-soft">
+          Saldo a pagar: <strong>{formatearPrecio(saldo.monto)}</strong>
+        </p>
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-ink-soft">
+          Podés pagarlo ahora en MercadoPago o al retirarlo en el local (efectivo, transferencia o QR).
+        </p>
+        {saldo.puedePagar && <Boton onClick={() => setConfirmando(true)}>Pagar el saldo</Boton>}
+      </div>
+
+      <Dialogo
+        abierto={confirmando}
+        titulo="Antes de pagar el saldo"
+        alCerrar={() => setConfirmando(false)}
+        bloqueado={yendoAPagar}
+      >
+        <p>
+          Vas a pagar <strong>{formatearPrecio(saldo.monto)}</strong>, el saldo del pedido N° {pedido.numero}. Con
+          eso queda pago por completo y solo tenés que retirarlo.
+        </p>
+        <Alerta tono="error" mensajes={error?.mensajes ?? []} />
+        <div className="flex flex-wrap justify-end gap-3">
+          <Boton variante="secundario" disabled={yendoAPagar} onClick={() => setConfirmando(false)}>
+            Volver
+          </Boton>
+          <Boton
+            cargando={yendoAPagar}
+            onClick={() => pagar.mutate(undefined, { onSuccess: (cobro) => alRedirigir(cobro.urlPago) })}
+          >
+            {pagar.isSuccess ? "Yendo a MercadoPago…" : "Ir a pagar"}
           </Boton>
         </div>
       </Dialogo>

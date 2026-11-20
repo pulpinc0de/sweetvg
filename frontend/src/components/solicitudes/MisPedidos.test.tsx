@@ -26,6 +26,7 @@ const pedido = (cambios = {}) => ({
     aviso: "Si cancelás este pedido, la seña abonada no será reintegrada.",
   },
   cancelacion: { aviso: "Todavía no pagaste la seña, así que el pedido se cancela sin ningún cargo." },
+  saldo: null,
   ...cambios,
 });
 
@@ -153,6 +154,26 @@ describe("MisPedidos", () => {
     await screen.findByText("Torta personalizada · N° 21");
 
     expect(screen.queryByRole("link", { name: /Pagar la seña/ })).not.toBeInTheDocument();
+  });
+
+  it("un pedido listo con saldo ofrece pagarlo desde su fila, con el monto del servidor", async () => {
+    simularRespuestas({
+      status: 200,
+      cuerpo: [
+        senado({
+          estado: "ListoParaEntrega",
+          estadoEtiqueta: "Listo para entrega",
+          saldo: { monto: 20000, puedePagar: true, esperandoConfirmacion: false },
+        }),
+      ],
+    });
+    renderConProveedores(<MisPedidos />);
+
+    const enlace = await screen.findByRole("link", { name: /Pagar el saldo/ });
+
+    expect(enlace).toHaveTextContent(/20\.000/);
+    expect(enlace).toHaveAttribute("href", "/pedido/p1");
+    expect(screen.queryByRole("link", { name: /Pagar la seña/ })).toBeNull();
   });
 
   it("un pedido señado informa hasta cuándo se puede cancelar", async () => {

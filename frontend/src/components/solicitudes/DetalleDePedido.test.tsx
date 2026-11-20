@@ -33,6 +33,7 @@ const pedido = (cambios = {}) => ({
   saldoPendiente: 40000,
   fechaLimiteCancelacion: null,
   sena: sena(),
+  saldo: null,
   cancelacion: { aviso: AVISO_SIN_CARGO },
   ...cambios,
 });
@@ -47,6 +48,18 @@ const senado = (cambios = {}) =>
     mensaje: `Recibimos tu seña. ${AVISO}`,
     sena: null,
     cancelacion: { aviso: AVISO_CON_SENA },
+    ...cambios,
+  });
+
+/** Un pedido listo para retirar al que le queda el saldo. */
+const listo = (cambios = {}) =>
+  senado({
+    estado: "ListoParaEntrega",
+    estadoEtiqueta: "Listo para entrega",
+    mensaje: "Tu pedido está listo. Podés pagar el saldo de $ 20.000 online o al retirarlo en el local.",
+    fechaLimiteCancelacion: null,
+    cancelacion: null,
+    saldo: { monto: 20000, puedePagar: true, esperandoConfirmacion: false },
     ...cambios,
   });
 
@@ -159,7 +172,7 @@ describe("DetalleDePedido", () => {
 
     // En la primera vuelta ya se acreditó: no hace falta esperar a la notificación.
     expect(await screen.findByText("Señado")).toBeInTheDocument();
-    expect(simulado.mock.calls[1][0]).toBe("/api/pagos-online/pedidos/p1/verificar-sena");
+    expect(simulado.mock.calls[1][0]).toBe("/api/pagos-online/pedidos/p1/verificar-pago");
     expect(simulado.mock.calls[1][1].method).toBe("POST");
     expect(screen.queryByText(/esperando la confirmación/)).not.toBeInTheDocument();
   });
@@ -185,6 +198,70 @@ describe("DetalleDePedido", () => {
     expect(screen.getByText("12/11/2026 09:00 hs")).toBeInTheDocument();
     expect(screen.getAllByText(/no será reintegrada/).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Pagar la seña" })).not.toBeInTheDocument();
+  });
+
+  describe("saldo de un pedido listo", () => {
+    it("ofrece pagar el saldo online, pide confirmar el monto y recién entonces va a MercadoPago", async () => {
+      const simulado = simularRespuestas(respuesta(listo()), {
+        status: 200,
+        cuerpo: { pedidoId: "p1", numeroPedido: 21, montoSaldo: 20000, urlPago: "https://mp.test/saldo" },
+      });
+      const redirigir = vi.fn();
+      renderConProveedores(<DetalleDePedido id="p1" alRedirigir={redirigir} />);
+
+      expect(await screen.findByRole("heading", { name: "Saldo para retirar tu pedido" })).toBeInTheDocument();
+      expect(screen.getByText(/al retirarlo en el local \(efectivo, transferencia o QR\)/)).toBeInTheDocument();
+      // No se ofrece pagar la seña ni cancelar.
+      expect(screen.queryByRole("button", { name: "Pagar la seña" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Cancelar pedido" })).toBeNull();
+
+      await userEvent.click(screen.getByRole("button", { name: "Pagar el saldo" }));
+      const dialogo = await screen.findByRole("dialog", { name: "Antes de pagar el saldo" });
+      expect(dialogo).toHaveTextContent(/20\.000/);
+      expect(simulado).toHaveBeenCalledTimes(1);
+      await userEvent.click(within(dialogo).getByRole("button", { name: "Ir a pagar" }));
+
+      await vi.waitFor(() => expect(redirigir).toHaveBeenCalledWith("https://mp.test/saldo"));
+      expect(simulado.mock.calls[1][0]).toBe("/api/pagos-online/pedidos/p1/saldo");
+      expect(simulado.mock.calls[1][1].method).toBe("POST");
+    });
+
+    it("si el servidor no deja pagarlo, muestra el motivo y no redirige", async () => {
+      simularRespuestas(
+        respuesta(listo()),
+        errorDelServidor(503, { erroresGenerales: ["No pudimos comunicarnos con MercadoPago."] }),
+        respuesta(listo()),
+      );
+      const redirigir = vi.fn();
+      renderConProveedores(<DetalleDePedido id="p1" alRedirigir={redirigir} />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Pagar el saldo" }));
+      const dialogo = await screen.findByRole("dialog", { name: "Antes de pagar el saldo" });
+      await userEvent.click(within(dialogo).getByRole("button", { name: "Ir a pagar" }));
+
+      expect(await within(dialogo).findByText("No pudimos comunicarnos con MercadoPago.")).toBeInTheDocument();
+      expect(redirigir).not.toHaveBeenCalled();
+    });
+
+    it("mientras se confirma el pago del saldo, espera y verifica con el servidor", async () => {
+      const simulado = simularRespuestas(
+        respuesta(listo({ saldo: { monto: 20000, puedePagar: false, esperandoConfirmacion: true } })),
+        respuesta(undefined),
+        respuesta(
+          listo({
+            saldo: null,
+            saldoPendiente: 0,
+            montoAbonado: 40000,
+            mensaje: "Tu pedido está listo y ya está pago. Retiralo en el local.",
+          }),
+        ),
+      );
+      renderConProveedores(<DetalleDePedido id="p1" />);
+
+      expect(await screen.findByText("Tu pedido está listo y ya está pago. Retiralo en el local.")).toBeInTheDocument();
+      expect(simulado.mock.calls[1][0]).toBe("/api/pagos-online/pedidos/p1/verificar-pago");
+      expect(screen.queryByRole("heading", { name: "Saldo para retirar tu pedido" })).toBeNull();
+    });
   });
 
   it("un pedido cancelado muestra el motivo y no ofrece pagar ni cancelar", async () => {

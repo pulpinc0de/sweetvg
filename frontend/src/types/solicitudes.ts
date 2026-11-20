@@ -136,6 +136,23 @@ export interface SenaPropia {
   aviso: string;
 }
 
+/** El saldo de un pedido listo para retirar, que el cliente puede pagar online. */
+export interface SaldoPropio {
+  monto: number;
+  /** El servidor decide si se puede iniciar el pago ahora. */
+  puedePagar: boolean;
+  /** Hay un pago del saldo esperando la confirmación de la billetera virtual. */
+  esperandoConfirmacion: boolean;
+}
+
+/** El cobro del saldo, listo para mandar al cliente al checkout. */
+export interface SaldoIniciado {
+  pedidoId: string;
+  numeroPedido: number;
+  montoSaldo: number;
+  urlPago: string;
+}
+
 /** Cancelar el pedido es posible ahora, y esto es lo que se le explica antes de confirmar. */
 export interface CancelacionPropia {
   aviso: string;
@@ -170,6 +187,8 @@ export interface PedidoPropio {
   fechaLimiteCancelacion: string | null;
   /** Solo en los pedidos que esperan la seña. */
   sena: SenaPropia | null;
+  /** Solo en los pedidos listos para retirar a los que les queda saldo: se puede pagar online. */
+  saldo: SaldoPropio | null;
   /** Presente solo si el cliente puede cancelar el pedido ahora (sin pagar la seña o dentro del plazo). */
   cancelacion: CancelacionPropia | null;
 }

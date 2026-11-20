@@ -1,33 +1,12 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AlmacenamientoModule } from '../../../integraciones/almacenamiento/almacenamiento.module';
-import { CorreoModule } from '../../../integraciones/correo/correo.module';
-import { ProductosModule } from '../../inventario-catalogo/productos/productos.module';
-import { ConfiguracionModule } from '../../reportes-automatizaciones/configuracion/configuracion.module';
-import { EmpleadosModule } from '../../seguridad-acceso/empleados/empleados.module';
-import { PedidosModule } from '../pedidos/pedidos.module';
 import { SolicitudPedidoOnline } from './entities/solicitud-pedido-online.entity';
-import { GestionSolicitudesController } from './gestion-solicitudes.controller';
-import { GestionSolicitudesService } from './gestion-solicitudes.service';
-import { SolicitudesNegocioService } from './solicitudes-negocio.service';
-import { VencimientoDeSolicitudesService } from './vencimiento-solicitudes.service';
 
+/**
+ * Las solicitudes online ya no se crean: el cliente compra el pedido directamente. La tabla queda
+ * registrada hasta la migración que la borra, porque los pedidos anteriores la referencian.
+ */
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([SolicitudPedidoOnline]),
-    AlmacenamientoModule,
-    CorreoModule,
-    ProductosModule,
-    ConfiguracionModule,
-    EmpleadosModule,
-    PedidosModule,
-  ],
-  controllers: [GestionSolicitudesController],
-  providers: [
-    SolicitudesNegocioService,
-    VencimientoDeSolicitudesService,
-    GestionSolicitudesService,
-  ],
-  exports: [SolicitudesNegocioService, VencimientoDeSolicitudesService],
+  imports: [TypeOrmModule.forFeature([SolicitudPedidoOnline])],
 })
 export class SolicitudesNegocioModule {}

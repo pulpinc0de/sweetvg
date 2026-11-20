@@ -56,6 +56,16 @@ export class DesistirPedidoService {
         'NO_ENCONTRADO',
       );
     }
+    // Lo que el cliente todavía está pagando no se cancela: si no paga la seña, se descarta solo.
+    if (
+      pedido.estado.nombre === NombreEstadoPedido.PendienteDeSena &&
+      pedido.solicitud === null
+    ) {
+      throw new ErrorDeNegocio(
+        'Este pedido todavía no se pagó: si no pagás la seña, se descarta solo, sin ningún cargo.',
+        409,
+      );
+    }
     // Un pedido que no espera la seña no se toca: la transacción de abajo da el mensaje que corresponde.
     if (pedido.estado.nombre === NombreEstadoPedido.PendienteDeSena) {
       for (const pago of await this.pagos.pendientesDelPedido(pedidoId)) {

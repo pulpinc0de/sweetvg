@@ -254,6 +254,23 @@ export interface SemanaDeProduccion {
   alerta: boolean;
 }
 
+/** Los números del inicio del panel. Los calcula el servidor. */
+export interface ResumenDelInicio {
+  pedidos: {
+    /** Señados, en producción y listos para entregar. */
+    enCurso: number;
+    listosParaEntregar: number;
+    seRetiranEstaSemana: number;
+  };
+  produccion: {
+    porEmpezar: number;
+    enProduccion: number;
+    /** Debían empezar y todavía no empezaron. */
+    enRiesgo: number;
+    semana: SemanaDeProduccion;
+  };
+}
+
 export interface AgendaDeProduccion {
   hoy: string;
   ordenes: OrdenDeLaAgenda[];

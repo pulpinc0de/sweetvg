@@ -5,20 +5,16 @@ import { consultaDeOrden, type OrdenDeLista } from "@/components/ui/SelectorDeOr
 import { useConEspera } from "@/hooks/useConEspera";
 import { api, subirArchivo } from "@/lib/api";
 import type {
-  BorradorDeReenvio,
+  DatosDeCompra,
   DatosDeEstimacion,
-  DatosDeSolicitud,
   Estimacion,
   HorariosDeSolicitud,
   ImagenSubida,
   OpcionesDeSolicitud,
   PedidoPropio,
   SenaIniciada,
-  Solicitud,
   TipoPedido,
 } from "@/types/solicitudes";
-
-const claveSolicitud = (id: string) => ["solicitud", id] as const;
 
 /** Las opciones del formulario (cubiertas, formas, mesa dulce…) y sus reglas, tal como las decide el servidor. */
 export function useOpcionesDeSolicitud() {
@@ -42,8 +38,8 @@ export function useHorariosDeSolicitud(tipo: TipoPedido) {
 }
 
 /**
- * El precio estimado de lo que se va armando. Lo calcula el servidor: si la solicitud todavía
- * está incompleta responde con un error y simplemente no hay estimación todavía.
+ * El precio de lo que se va armando. Lo calcula el servidor: si el pedido todavía está
+ * incompleto responde con un error y simplemente no hay precio todavía.
  */
 export function useEstimacion(datos: DatosDeEstimacion) {
   const consultado = useConEspera(datos);
@@ -74,45 +70,14 @@ export function useSubirImagen() {
   });
 }
 
-/** Envía una solicitud nueva o, con `solicitudOriginalId`, reenvía una vencida. */
-export function useEnviarSolicitud(solicitudOriginalId?: string) {
-  const clienteDeConsultas = useQueryClient();
+/**
+ * Compra el pedido personalizado: el servidor valida todo, aparta el pedido y abre el cobro de
+ * la seña. Devuelve la dirección del checkout de la billetera virtual.
+ */
+export function useComprarPedido() {
   return useMutation({
-    mutationFn: (datos: DatosDeSolicitud) =>
-      api<Solicitud>(
-        solicitudOriginalId ? `solicitudes/${solicitudOriginalId}/reenviar` : "solicitudes",
-        { metodo: "POST", cuerpo: datos },
-      ),
-    onSuccess: (solicitud) => {
-      clienteDeConsultas.setQueryData(claveSolicitud(solicitud.id), solicitud);
-      void clienteDeConsultas.invalidateQueries({ queryKey: ["mis-pedidos"] });
-      if (solicitudOriginalId) {
-        // La vencida ya no se puede reenviar: su detalle tiene que volver a pedirse.
-        void clienteDeConsultas.invalidateQueries({
-          queryKey: claveSolicitud(solicitudOriginalId),
-        });
-      }
-    },
-  });
-}
-
-/** Los datos de una solicitud vencida para precargar el formulario de reenvío (siempre frescos). */
-export function useBorradorDeReenvio(id: string) {
-  return useQuery({
-    queryKey: ["solicitud", id, "borrador-reenvio"] as const,
-    queryFn: ({ signal }) =>
-      api<BorradorDeReenvio>(`solicitudes/${id}/borrador-reenvio`, { signal }),
-    retry: false,
-    staleTime: 0,
-    gcTime: 0,
-  });
-}
-
-/** Una solicitud propia, con el detalle de lo que se pidió. */
-export function useSolicitud(id: string) {
-  return useQuery({
-    queryKey: claveSolicitud(id),
-    queryFn: ({ signal }) => api<Solicitud>(`solicitudes/${id}`, { signal }),
+    mutationFn: (datos: DatosDeCompra) =>
+      api<SenaIniciada>("mis-pedidos", { metodo: "POST", cuerpo: datos }),
   });
 }
 

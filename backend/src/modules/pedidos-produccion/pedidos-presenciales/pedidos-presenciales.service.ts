@@ -27,14 +27,10 @@ import { plazoCancelacionHorasDe } from '../pedidos/pedidos.calculos';
 import { PedidosService } from '../pedidos/pedidos.service';
 import type { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
 import {
-  calcularPresupuesto,
   incluyeTorta,
-  desgloseDeTorta,
   type DesgloseDeTorta,
-  type CostosDeTorta,
   validarArmadoDeTorta,
 } from '../solicitudes-negocio/solicitudes.calculos';
-import { SolicitudesNegocioService } from '../solicitudes-negocio/solicitudes-negocio.service';
 import type { PresupuestoPresencialDto } from './dto/presupuesto-presencial.dto';
 import type { RegistrarPedidoPresencialDto } from './dto/registrar-pedido-presencial.dto';
 import type {
@@ -78,7 +74,6 @@ export class PedidosPresencialesService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly solicitudes: SolicitudesService,
-    private readonly negocio: SolicitudesNegocioService,
     private readonly pedidos: PedidosService,
     private readonly pagos: PagosService,
     private readonly clientes: ClientesService,
@@ -175,14 +170,14 @@ export class PedidosPresencialesService {
 
     return this.dataSource.transaction(async (manager) => {
       // De a un pedido por cliente a la vez: así el límite no se pasa con dos cargas simultáneas.
-      await this.negocio.bloquearAlCliente(manager, datos.clienteId);
-      const activos = await this.negocio.contarActivasDelCliente(
+      await this.pedidos.bloquearAlCliente(manager, datos.clienteId);
+      const activos = await this.pedidos.contarActivosDelCliente(
         manager,
         datos.clienteId,
       );
       if (activos >= config.limitePedidosPorCliente) {
         throw new ErrorDeNegocio(
-          `El cliente ya tiene ${activos} ${activos === 1 ? 'pedido personalizado' : 'pedidos personalizados'} en curso (contando sus solicitudes online) y el límite es de ${config.limitePedidosPorCliente}. El Administrador puede cambiar el límite en "Parámetros".`,
+          `El cliente ya tiene ${activos} ${activos === 1 ? 'pedido personalizado' : 'pedidos personalizados'} en curso y el límite es de ${config.limitePedidosPorCliente}. El Administrador puede cambiar el límite en "Parámetros".`,
           409,
         );
       }
@@ -293,35 +288,14 @@ export class PedidosPresencialesService {
     datos: PresupuestoPresencialDto,
     config: ConfiguracionSistema,
   ): Promise<Calculo> {
-    this.solicitudes.validarCoherencia(datos);
-    const { vista, lineas, tarifa } = await this.solicitudes.calcular(
-      datos,
-      config,
-      true,
-    );
-    // El precio de la torta lo calcula el sistema con la tarifa de la cubierta.
-    const desglose =
-      tarifa && vista.precioBaseTorta !== null
-        ? desgloseDeTorta(vista.pesoTotalKg, tarifa)
-        : null;
-    const costos: CostosDeTorta | null = desglose
-      ? {
-          montoFijo: desglose.montoFijoCubiertaAplicado,
-          horasManoObra: desglose.horasManoObra,
-        }
-      : null;
-    const precios = calcularPresupuesto({
-      precioBaseTorta: vista.precioBaseTorta,
-      costos,
-      valorHora: config.costoManoObraHora,
-      subtotalMesaDulce: vista.subtotalMesaDulce,
-      porcentajeSena: config.porcentajeSenaDefecto,
-    });
+    const { vista, lineas, desglose, precios } =
+      await this.solicitudes.presupuesto(datos, config);
     return {
       presupuesto: {
         ...vista,
         totalEstimado: precios.total,
         senaEstimada: precios.sena,
+        saldoEstimado: precios.saldo,
         manoObra: precios.manoObra,
         subtotalEstimacion: precios.subtotalEstimacion,
         total: precios.total,

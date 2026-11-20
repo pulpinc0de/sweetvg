@@ -5,6 +5,7 @@ import { ClientesModule } from '../../clientes/clientes.module';
 import { StockVidrieraModule } from '../../inventario-catalogo/stock-vidriera/stock-vidriera.module';
 import { PedidosModule } from '../../pedidos-produccion/pedidos/pedidos.module';
 import { PagosModule } from '../../punto-venta/pagos/pagos.module';
+import { ConfiguracionModule } from '../../reportes-automatizaciones/configuracion/configuracion.module';
 import { VentasModule } from '../../punto-venta/ventas/ventas.module';
 import { EmpleadosModule } from '../../seguridad-acceso/empleados/empleados.module';
 import { CarritoModule } from '../carrito/carrito.module';
@@ -13,6 +14,7 @@ import { DesistirPedidoService } from './desistir-pedido.service';
 import { PagosOnlineController } from './pagos-online.controller';
 import { PagosOnlineService } from './pagos-online.service';
 import { PagosSenaService } from './pagos-sena.service';
+import { PedidosApartadosService } from './pedidos-apartados.service';
 import { SenaImpagaService } from './sena-impaga.service';
 
 @Module({
@@ -26,6 +28,7 @@ import { SenaImpagaService } from './sena-impaga.service';
     ClientesModule,
     PedidosModule,
     EmpleadosModule,
+    ConfiguracionModule,
   ],
   controllers: [PagosOnlineController],
   providers: [
@@ -34,7 +37,13 @@ import { SenaImpagaService } from './sena-impaga.service';
     PagosSenaService,
     SenaImpagaService,
     DesistirPedidoService,
+    PedidosApartadosService,
   ],
-  exports: [PagosOnlineService, SenaImpagaService, DesistirPedidoService],
+  exports: [
+    PagosOnlineService,
+    SenaImpagaService,
+    DesistirPedidoService,
+    PedidosApartadosService,
+  ],
 })
 export class PagosOnlineModule {}

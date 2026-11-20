@@ -7,6 +7,7 @@ import {
   TipoPago,
 } from '../../punto-venta/pagos/entities/pago.entity';
 import { PagosService } from '../../punto-venta/pagos/pagos.service';
+import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import { CarritoService } from '../carrito/carrito.service';
 import { PagosOnlineService } from './pagos-online.service';
 
@@ -28,6 +29,7 @@ export class PagosSenaService {
     private readonly pedidos: PedidosService,
     private readonly pagos: PagosService,
     private readonly pagosOnline: PagosOnlineService,
+    private readonly configuracion: ConfiguracionService,
   ) {}
 
   /**
@@ -37,6 +39,8 @@ export class PagosSenaService {
    */
   async iniciar(usuarioId: string, pedidoId: string): Promise<SenaIniciada> {
     const cliente = await this.carrito.clienteActivo(usuarioId);
+    const { minutosEsperaPago } = await this.configuracion.obtener();
+    const ahora = new Date();
 
     const { pedido, pago } = await this.dataSource.transaction(
       async (manager) => {
@@ -44,7 +48,13 @@ export class PagosSenaService {
           manager,
           pedidoId,
           cliente.id,
-          new Date(),
+          ahora,
+        );
+        // Si es un pedido que compró en la tienda, cada intento le da de nuevo toda la espera.
+        await this.pedidos.extenderApartado(
+          manager,
+          pedido.id,
+          new Date(ahora.getTime() + minutosEsperaPago * 60_000),
         );
         const pago = await this.pagos.prepararPagoSena(manager, pedido);
         return { pedido, pago };

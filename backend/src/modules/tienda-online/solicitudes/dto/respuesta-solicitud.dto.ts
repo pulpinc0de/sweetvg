@@ -92,6 +92,8 @@ export interface EstimacionVista {
   /** Null si todavía no se puede calcular (falta el precio de la cubierta). */
   totalEstimado: number | null;
   senaEstimada: number | null;
+  /** Lo que queda por pagar al retirar: total menos seña. */
+  saldoEstimado: number | null;
 }
 
 export interface PisoVista {

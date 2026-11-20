@@ -207,6 +207,19 @@ export class ReservasInsumoService {
       );
   }
 
+  /** Borra las reservas de un pedido que se descarta sin haberse tomado (nunca se pagó). */
+  async eliminarDelPedido(
+    manager: EntityManager,
+    pedidoId: string,
+  ): Promise<void> {
+    await manager
+      .getRepository(ReservaInsumo)
+      .createQueryBuilder()
+      .delete()
+      .where('"pedidoId" = :pedidoId', { pedidoId })
+      .execute();
+  }
+
   /**
    * El pedido entró en producción: descuenta de cada lote lo reservado, con un movimiento de
    * consumo por reserva. Si un lote ya no tiene el saldo (no debería pasar), descuenta lo que hay.

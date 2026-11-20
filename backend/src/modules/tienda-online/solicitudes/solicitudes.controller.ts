@@ -3,8 +3,6 @@ import {
   Controller,
   Get,
   HttpCode,
-  Param,
-  ParseUUIDPipe,
   Post,
   Query,
   UploadedFile,
@@ -16,24 +14,24 @@ import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorat
 import type { UsuarioAutenticado } from '../../../common/guards/usuario-autenticado';
 import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
 import { ConsultaHorariosDto } from './dto/consulta-horarios.dto';
-import { CrearSolicitudDto } from './dto/crear-solicitud.dto';
 import { EstimarSolicitudDto } from './dto/estimar-solicitud.dto';
 import {
   RevisarArmadoDto,
   type RevisionDeArmado,
 } from '../../pedidos-produccion/solicitudes-negocio/dto/revisar-armado.dto';
 import type {
-  BorradorDeReenvio,
   EstimacionVista,
   HorariosDeSolicitud,
   ImagenVista,
   OpcionesDeSolicitud,
-  SolicitudVista,
 } from './dto/respuesta-solicitud.dto';
 import type { ArchivoSubido } from '../../../common/utils/imagenes';
 import { SolicitudesService } from './solicitudes.service';
 
-/** Solicitudes de torta y mesa dulce: solo el cliente, y siempre las suyas. */
+/**
+ * Lo que necesita el formulario para armar una torta o una mesa dulce: opciones, fechas de
+ * retiro, precio e imágenes. Solo el cliente. La compra está en "Mis pedidos".
+ */
 @Controller('solicitudes')
 @Roles(NombreRol.Cliente)
 export class SolicitudesController {
@@ -80,47 +78,5 @@ export class SolicitudesController {
     @UploadedFile() archivo: ArchivoSubido | undefined,
   ): Promise<ImagenVista> {
     return this.solicitudes.subirImagen(usuario.id, archivo);
-  }
-
-  @Post()
-  crear(
-    @UsuarioActual() usuario: UsuarioAutenticado,
-    @Body() datos: CrearSolicitudDto,
-  ): Promise<SolicitudVista> {
-    return this.solicitudes.crear(usuario.id, datos);
-  }
-
-  @Get()
-  listar(
-    @UsuarioActual() usuario: UsuarioAutenticado,
-  ): Promise<SolicitudVista[]> {
-    return this.solicitudes.listarPropias(usuario.id);
-  }
-
-  /** Los datos de una solicitud vencida, para precargar el formulario de reenvío. */
-  @Get(':id/borrador-reenvio')
-  borradorDeReenvio(
-    @UsuarioActual() usuario: UsuarioAutenticado,
-    @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<BorradorDeReenvio> {
-    return this.solicitudes.borradorDeReenvio(usuario.id, id);
-  }
-
-  /** Envía de nuevo una solicitud vencida, con los datos que el cliente confirme o corrija. */
-  @Post(':id/reenviar')
-  reenviar(
-    @UsuarioActual() usuario: UsuarioAutenticado,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() datos: CrearSolicitudDto,
-  ): Promise<SolicitudVista> {
-    return this.solicitudes.reenviar(usuario.id, id, datos);
-  }
-
-  @Get(':id')
-  ver(
-    @UsuarioActual() usuario: UsuarioAutenticado,
-    @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<SolicitudVista> {
-    return this.solicitudes.verPropia(usuario.id, id);
   }
 }

@@ -1,10 +1,9 @@
-/** Lo que devuelve la API de solicitudes. Todo lo calcula y decide el servidor. */
+/** Lo que devuelve la API para armar y comprar un pedido personalizado. Todo lo calcula y decide el servidor. */
 
 import type { DiaDeRetiro } from "@/types/compras";
 
 export type TipoPedido = "Torta" | "MesaDulce" | "TortaConMesaDulce";
 export type Cubierta = "Crema" | "PastaDeAzucar";
-export type EstadoSolicitud = "Pendiente" | "Confirmada" | "Rechazada" | "Vencida";
 
 export interface OpcionDeLista {
   valor: string;
@@ -45,8 +44,12 @@ export interface OpcionesDeSolicitud {
     porcentajeSena: number;
   };
   textos: {
-    avisoTorta: string;
-    avisoMesaDulce: string;
+    /** Cómo se paga: la seña ahora, por billetera virtual, y el resto al retirar. */
+    avisoSena: string;
+    /** Que la seña no se devuelve. */
+    avisoNoReintegro: string;
+    /** Hasta cuándo se puede cancelar, según el tipo de pedido. */
+    plazoCancelacion: Record<TipoPedido, string>;
     terminosMesaDulce: string[];
   };
 }
@@ -82,6 +85,8 @@ export interface Estimacion {
   subtotalMesaDulce: number | null;
   totalEstimado: number | null;
   senaEstimada: number | null;
+  /** Lo que queda por pagar al retirar: total menos seña. */
+  saldoEstimado: number | null;
 }
 
 export interface ImagenSubida {
@@ -89,66 +94,7 @@ export interface ImagenSubida {
   url: string;
 }
 
-export interface PisoDeSolicitud {
-  numeroPiso: number;
-  forma: string;
-  pesoKg: number;
-  porciones: number;
-  sabor: string;
-  relleno: string;
-}
-
-export interface Solicitud {
-  id: string;
-  numeroSolicitud: number;
-  tipoPedido: TipoPedido;
-  tipoPedidoEtiqueta: string;
-  estado: EstadoSolicitud;
-  /** Momentos `ISO`. */
-  fechaSolicitud: string;
-  fechaRetiroSolicitada: string;
-  fechaLimiteRespuesta: string;
-  cubierta: string | null;
-  tematica: string | null;
-  dedicatoria: string | null;
-  cantidadImagenes: number;
-  imagenes: ImagenSubida[];
-  pisos: PisoDeSolicitud[];
-  estimacion: Estimacion;
-  motivoRechazo: string | null;
-  mensajeRechazo: string | null;
-  /** Una solicitud vencida que todavía no se reenvió se puede reenviar. */
-  puedeReenviar: boolean;
-  /** Si ya se reenvió, la solicitud nueva. */
-  reenviadaComo: { id: string; numero: number } | null;
-}
-
-/** Lo que se precarga en el formulario al reenviar una solicitud vencida. */
-export interface BorradorDeReenvio {
-  solicitudOriginalId: string;
-  tipoPedido: TipoPedido;
-  cubierta: string | null;
-  pisos: {
-    forma: string;
-    formaPersonalizada: string;
-    pesoKg: number | null;
-    sabor: string;
-    saborPersonalizado: string;
-    relleno: string;
-    rellenoPersonalizado: string;
-  }[];
-  items: { productoId: string; cantidad: number }[];
-  tematica: string | null;
-  dedicatoria: string | null;
-  imagenes: ImagenSubida[];
-  /** Null si el día o la hora de antes ya no se pueden elegir: hay que elegir de nuevo. */
-  fecha: string | null;
-  hora: string | null;
-  /** Lo que cambió respecto de la solicitud original. */
-  avisos: string[];
-}
-
-/** Lo que se manda para estimar o enviar una solicitud. */
+/** Lo que se manda para calcular el precio o comprar el pedido. */
 export interface DatosDePiso {
   forma: string;
   formaPersonalizada?: string;
@@ -166,16 +112,18 @@ export interface DatosDeEstimacion {
   items?: { productoId: string; cantidad: number }[];
 }
 
-export interface DatosDeSolicitud extends DatosDeEstimacion {
+export interface DatosDeCompra extends DatosDeEstimacion {
   fecha: string;
   hora: string;
   tematica?: string;
   dedicatoria?: string;
   imagenes?: string[];
   aceptaTerminos?: boolean;
+  /** La seña que el cliente vio en el resumen: si el precio cambió, el servidor no cobra y avisa. */
+  montoSenaInformado: number;
 }
 
-/** La seña de un pedido confirmado que todavía no se pagó, con lo que hace falta para pagarla. */
+/** La seña de un pedido que todavía no se acreditó, con lo que hace falta para pagarla. */
 export interface SenaPropia {
   monto: number;
   /** Momento `ISO`: pasado ese momento el pedido se cancela. */
@@ -201,29 +149,26 @@ export interface SenaIniciada {
   urlPago: string;
 }
 
-/** Una fila de "Mis Pedidos": una solicitud, un pedido confirmado o una compra, ya lista para mostrar. */
+/** Una fila de "Mis Pedidos": un pedido personalizado o una compra, ya lista para mostrar. */
 export interface PedidoPropio {
-  tipo: "Solicitud" | "Pedido" | "Compra";
+  tipo: "Pedido" | "Compra";
   id: string;
   numero: number;
   tipoEtiqueta: string;
-  /** Cuándo se hizo la solicitud, el pedido o la compra (momento `ISO`). */
+  /** Cuándo se hizo el pedido o la compra (momento `ISO`). */
   fechaCompra: string;
   /** Momento `ISO`. */
   fechaRetiro: string | null;
-  /** Null mientras el monto no está definido. */
-  montoTotal: number | null;
+  montoTotal: number;
   montoAbonado: number;
   estado: string;
   estadoEtiqueta: string;
   mensaje: string | null;
-  puedeReenviar: boolean;
-  reenviadaComo: { id: string; numero: number } | null;
-  /** Lo que falta pagar; solo en los pedidos confirmados. */
+  /** Lo que falta pagar; solo en los pedidos. */
   saldoPendiente: number | null;
   /** Momento `ISO` hasta el que se puede cancelar; nulo mientras no se acreditó la seña. */
   fechaLimiteCancelacion: string | null;
-  /** Solo en los pedidos confirmados que esperan la seña. */
+  /** Solo en los pedidos que esperan la seña. */
   sena: SenaPropia | null;
   /** Presente solo si el cliente puede cancelar el pedido ahora (sin pagar la seña o dentro del plazo). */
   cancelacion: CancelacionPropia | null;

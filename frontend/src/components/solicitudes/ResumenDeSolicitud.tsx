@@ -4,16 +4,17 @@ import { formatearPrecio } from "@/lib/formatos";
 import type { Estimacion } from "@/types/solicitudes";
 
 interface Props {
-  /** La estimación que calculó el servidor; sin ella todavía no hay nada para mostrar. */
+  /** El precio que calculó el servidor; sin él todavía no hay nada para mostrar. */
   estimacion?: Estimacion;
   calculando: boolean;
   /** Si el pedido incluye torta, se muestra su peso y sus porciones. */
   conTorta: boolean;
   cubiertaEtiqueta?: string;
+  /** Cómo se paga: la seña ahora y el resto al retirar. */
   aviso: string;
 }
 
-/** El precio estimado. Todo lo que se ve acá lo calculó el servidor: la pantalla no calcula nada. */
+/** El precio del pedido, la seña y el resto. Todo lo que se ve acá lo calculó el servidor: la pantalla no calcula nada. */
 export function ResumenDeSolicitud({
   estimacion,
   calculando,
@@ -33,8 +34,8 @@ export function ResumenDeSolicitud({
       {!estimacion ? (
         <p role="status" className="text-sm text-ink-soft">
           {calculando
-            ? "Calculando el precio estimado…"
-            : "Completá los datos del pedido para ver el precio estimado."}
+            ? "Calculando el precio…"
+            : "Completá los datos del pedido para ver el precio."}
         </p>
       ) : (
         <div aria-busy={calculando} className="flex flex-col gap-3">
@@ -98,16 +99,25 @@ export function ResumenDeSolicitud({
 
           {estimacion.totalEstimado !== null && (
             <div className="flex items-baseline justify-between gap-4 border-t-2 border-line-strong pt-3">
-              <span className="font-semibold">Precio estimado</span>
+              <span className="font-semibold">Total</span>
               <span className="font-serif text-2xl">
                 {formatearPrecio(estimacion.totalEstimado)}
               </span>
             </div>
           )}
           {estimacion.senaEstimada !== null && (
-            <p className="text-sm text-ink-soft">
-              Seña si se confirma: {formatearPrecio(estimacion.senaEstimada)}
-            </p>
+            <dl className="flex flex-col gap-1 text-sm">
+              <div className="flex justify-between gap-4">
+                <dt className="text-ink-soft">Seña que pagás al comprar</dt>
+                <dd className="font-semibold">{formatearPrecio(estimacion.senaEstimada)}</dd>
+              </div>
+              {estimacion.saldoEstimado !== null && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-ink-soft">Resto, al retirar</dt>
+                  <dd className="font-semibold">{formatearPrecio(estimacion.saldoEstimado)}</dd>
+                </div>
+              )}
+            </dl>
           )}
         </div>
       )}

@@ -32,6 +32,5 @@ export const config = {
     "/pedido/:path*",
     "/pedir-torta",
     "/pedir-mesa-dulce",
-    "/solicitud/:path*",
   ],
 };

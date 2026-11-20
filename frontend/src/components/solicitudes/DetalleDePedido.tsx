@@ -32,8 +32,8 @@ interface Props {
 }
 
 /**
- * Un pedido propio ya confirmado por el negocio: cómo va, cuánto se pagó y, si todavía falta,
- * el pago de la seña. Todo lo que se muestra lo calcula y decide el servidor.
+ * Un pedido propio: cómo va, cuánto se pagó y, si la seña todavía no se acreditó, su pago (a la
+ * vuelta de MercadoPago, mientras se confirma, o para reintentarlo). Todo lo calcula y decide el servidor.
  */
 export function DetalleDePedido({ id, alRedirigir = irA }: Props) {
   const consulta = usePedido(id);
@@ -89,7 +89,7 @@ function Contenido({
         <div>
           <dt className="text-sm text-ink-soft">Monto total</dt>
           <dd className="text-lg font-semibold">
-            {pedido.montoTotal === null ? "A confirmar" : formatearPrecio(pedido.montoTotal)}
+            {formatearPrecio(pedido.montoTotal)}
           </dd>
         </div>
         <div>
@@ -194,9 +194,7 @@ function PagoDeSena({
           <Boton onClick={() => setConfirmando(true)}>Pagar la seña</Boton>
         </div>
       ) : (
-        <Alerta tono="error">
-          El plazo para pagar la seña venció: el pedido se cancela automáticamente.
-        </Alerta>
+        <Alerta tono="error">El plazo para pagar la seña venció.</Alerta>
       )}
 
       {pedido.cancelacion && <CancelarPedido pedido={pedido} cancelacion={pedido.cancelacion} />}

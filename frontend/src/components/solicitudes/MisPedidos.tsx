@@ -12,31 +12,28 @@ import type { PedidoPropio } from "@/types/solicitudes";
 
 const ENLACE_PRIMARIO =
   "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold bg-terracotta text-white hover:bg-terracotta-dark";
-const ENLACE_SECUNDARIO =
-  "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold border border-line-strong bg-white text-ink hover:bg-paper";
 
 type Tono = "ok" | "apagado" | "aviso";
 
 const RUTA_DE_DETALLE: Record<PedidoPropio["tipo"], string> = {
-  Solicitud: "/solicitud",
   Pedido: "/pedido",
   Compra: "/compra",
 };
 
-/** A dónde lleva cada fila: la solicitud, el pedido o la compra tienen su propia pantalla de detalle. */
+/** A dónde lleva cada fila: el pedido y la compra tienen su propia pantalla de detalle. */
 function destinoDe(pedido: PedidoPropio): string {
   return `${RUTA_DE_DETALLE[pedido.tipo]}/${pedido.id}`;
 }
 
-/** El estado de un pedido confirmado: lo que espera el cliente se ve distinto de lo ya cancelado. */
+/** El estado de un pedido: lo que espera el cliente se ve distinto de lo ya cancelado. */
 function tonoDe(estado: string): Tono {
-  if (estado === "Pendiente" || estado === "PendienteDeSena") return "aviso";
-  if (estado === "Rechazada" || estado === "Vencida" || estado === "Cancelado") return "apagado";
+  if (estado === "PendienteDeSena") return "aviso";
+  if (estado === "Cancelado") return "apagado";
   return "ok";
 }
 
 /**
- * "Mis Pedidos": las solicitudes y las compras del cliente que siguen en curso, por fecha de
+ * "Mis Pedidos": los pedidos personalizados y las compras del cliente que siguen en curso, por fecha de
  * compra o de retiro (lo más reciente primero). El orden lo aplica el servidor.
  */
 export function MisPedidos() {
@@ -67,7 +64,7 @@ function ListaDeMisPedidos({ orden }: { orden: OrdenDeLista }) {
     return (
       <EstadoVacio
         titulo="No tenés pedidos ni compras activas en este momento."
-        texto="Cuando hagas una solicitud o una compra, la vas a ver acá."
+        texto="Cuando hagas un pedido o una compra, lo vas a ver acá."
         accion={
           <Link href="/" className={ENLACE_PRIMARIO}>
             Ver la tienda
@@ -94,7 +91,7 @@ function ListaDeMisPedidos({ orden }: { orden: OrdenDeLista }) {
 
             <dl className="grid gap-3 text-sm sm:grid-cols-3">
               <div>
-                <dt className="text-ink-soft">{pedido.tipo === "Solicitud" ? "Pedido el" : "Comprado el"}</dt>
+                <dt className="text-ink-soft">Comprado el</dt>
                 <dd className="font-semibold">{formatearMomento(pedido.fechaCompra)} hs</dd>
               </div>
               <div>
@@ -105,9 +102,7 @@ function ListaDeMisPedidos({ orden }: { orden: OrdenDeLista }) {
               </div>
               <div>
                 <dt className="text-ink-soft">Monto total</dt>
-                <dd className="font-semibold">
-                  {pedido.montoTotal === null ? "A confirmar" : formatearPrecio(pedido.montoTotal)}
-                </dd>
+                <dd className="font-semibold">{formatearPrecio(pedido.montoTotal)}</dd>
               </div>
               <div>
                 <dt className="text-ink-soft">Abonado</dt>
@@ -131,23 +126,11 @@ function ListaDeMisPedidos({ orden }: { orden: OrdenDeLista }) {
 
             {pedido.mensaje && <p className="text-sm text-ink-soft">{pedido.mensaje}</p>}
           </Link>
-          {(pedido.puedeReenviar || pedido.reenviadaComo || pedido.sena?.puedePagar) && (
+          {pedido.sena?.puedePagar && (
             <div className="flex flex-wrap gap-3 px-4 pb-4">
-              {pedido.sena?.puedePagar && (
-                <Link href={destinoDe(pedido)} className={ENLACE_PRIMARIO}>
-                  Pagar la seña · {formatearPrecio(pedido.sena.monto)}
-                </Link>
-              )}
-              {pedido.puedeReenviar && (
-                <Link href={`/solicitud/${pedido.id}/reenviar`} className={ENLACE_PRIMARIO}>
-                  Reenviar solicitud
-                </Link>
-              )}
-              {pedido.reenviadaComo && (
-                <Link href={`/solicitud/${pedido.reenviadaComo.id}`} className={ENLACE_SECUNDARIO}>
-                  Ver la solicitud N° {pedido.reenviadaComo.numero}
-                </Link>
-              )}
+              <Link href={destinoDe(pedido)} className={ENLACE_PRIMARIO}>
+                Pagar la seña · {formatearPrecio(pedido.sena.monto)}
+              </Link>
             </div>
           )}
         </li>

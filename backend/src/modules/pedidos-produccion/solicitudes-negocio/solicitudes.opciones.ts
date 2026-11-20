@@ -1,5 +1,10 @@
 import { FormaTorta } from '../pedidos/entities/piso-torta.entity';
 import {
+  plazoCancelacionHorasDe,
+  textoDePlazo,
+  type PlazosDeCancelacion,
+} from '../pedidos/pedidos.calculos';
+import {
   Cubierta,
   TipoPedido,
 } from './entities/solicitud-pedido-online.entity';
@@ -56,36 +61,36 @@ export const aOpciones = <T extends string>(etiquetas: Record<T, string>) =>
     etiqueta,
   }));
 
-const enDias = (dias: number) => `${dias} ${dias === 1 ? 'día' : 'días'}`;
-
 export interface TextosDeSolicitud {
-  /** Aviso del resumen de una torta (sola o con mesa dulce). */
-  avisoTorta: string;
-  /** Aviso del resumen de una mesa dulce sin torta. */
-  avisoMesaDulce: string;
-  /** Términos y condiciones que se aceptan para enviar una mesa dulce sin torta. */
+  /** Cómo se paga: la seña ahora, por billetera virtual, y el resto al retirar. */
+  avisoSena: string;
+  /** Que la seña no se devuelve. */
+  avisoNoReintegro: string;
+  /** Hasta cuándo se puede cancelar, según el tipo de pedido. */
+  plazoCancelacion: Record<TipoPedido, string>;
+  /** Términos y condiciones que se aceptan para comprar una mesa dulce sin torta. */
   terminosMesaDulce: string[];
 }
 
 /** Los avisos y términos que ve el cliente, con los plazos y porcentajes vigentes. */
 export function armarTextos(
-  plazoRespuestaDias: number,
   porcentajeSena: number,
-  plazoCancelacionMesaDulceDias: number,
+  plazos: PlazosDeCancelacion,
 ): TextosDeSolicitud {
-  const respuesta = `te responderá en aproximadamente ${enDias(plazoRespuestaDias)}. Si no recibís respuesta en ese tiempo, podrás reenviarla desde Mis Pedidos`;
-  const noReintegra = 'La seña no se reintegra en caso de cancelación.';
+  const cancelacion = (tipo: TipoPedido) =>
+    `Podés cancelar dentro de ${textoDePlazo(plazoCancelacionHorasDe(tipo, plazos))} desde que pagás la seña, mientras el pedido no haya entrado en producción.`;
   return {
-    avisoTorta:
-      `Este es un precio estimado. El negocio revisará tu solicitud, calculará el monto final ` +
-      `(diseño, insumos especiales y mano de obra) y ${respuesta}. ` +
-      `Recién entonces podrás abonar la seña del ${porcentajeSena}% para confirmar tu pedido. ${noReintegra}`,
-    avisoMesaDulce:
-      `El negocio revisará tu solicitud y ${respuesta}. ` +
-      `Si la acepta, deberás abonar una seña del ${porcentajeSena}% para confirmarla. ${noReintegra}`,
+    avisoSena: `Para confirmar tu pedido pagás ahora una seña del ${porcentajeSena}% con billetera virtual. El resto lo abonás al retirar.`,
+    avisoNoReintegro:
+      'La seña no se devuelve en ningún caso, ni siquiera si cancelás el pedido.',
+    plazoCancelacion: {
+      [TipoPedido.Torta]: cancelacion(TipoPedido.Torta),
+      [TipoPedido.MesaDulce]: cancelacion(TipoPedido.MesaDulce),
+      [TipoPedido.TortaConMesaDulce]: cancelacion(TipoPedido.TortaConMesaDulce),
+    },
     terminosMesaDulce: [
       `Abonás el ${porcentajeSena}% como seña para reservar tu fecha.`,
-      `Podés cancelar dentro de ${plazoCancelacionMesaDulceDias === 1 ? 'el día' : `los ${enDias(plazoCancelacionMesaDulceDias)}`} desde que se acredita tu seña, siempre que el pedido no haya entrado en producción.`,
+      cancelacion(TipoPedido.MesaDulce),
       'La seña NO se reintegra en ningún caso, ni siquiera si cancelás dentro del plazo.',
       'Una vez que tu pedido entre en producción no puede cancelarse bajo ningún concepto.',
     ],

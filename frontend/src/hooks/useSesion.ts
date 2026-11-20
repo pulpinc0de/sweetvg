@@ -32,7 +32,7 @@ export function useSesion() {
 /**
  * Guarda en memoria el perfil de quien acaba de iniciar sesión y descarta las pantallas que
  * Next.js tenía precargadas sin sesión: si no, un enlace precargado antes de ingresar (por
- * ejemplo "Solicitar torta personalizada") seguiría llevando a la pantalla de ingreso.
+ * ejemplo "Comprar torta personalizada") seguiría llevando a la pantalla de ingreso.
  */
 export function useGuardarSesion() {
   const clienteDeConsultas = useQueryClient();

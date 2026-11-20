@@ -197,7 +197,10 @@ describe('Seña de un pedido (e2e)', () => {
     return { usuarioId: usuario.id, token: body.token as string };
   }
 
-  /** Un pedido de torta que el negocio confirmó y espera la seña. */
+  /**
+   * Un pedido de torta que el cliente compró en la tienda y todavía está pagando la seña: queda
+   * apartado ("Pendiente de seña", sin solicitud) hasta que la seña se acredita.
+   */
   async function crearPedido(
     datos: {
       clienteId?: string;
@@ -395,13 +398,13 @@ describe('Seña de un pedido (e2e)', () => {
       expect(body.erroresGenerales[0]).toBe('No encontramos ese pedido.');
     });
 
-    it('con el plazo vencido no deja pagar', async () => {
+    it('pasado el tiempo para pagar no deja pagar', async () => {
       const pedido = await crearPedido({
         limiteSena: new Date(Date.now() - HORA),
       });
       const { status, body } = await pagarSena(pedido.id);
       expect(status).toBe(409);
-      expect(body.erroresGenerales[0]).toMatch(/plazo para pagar la seña/);
+      expect(body.erroresGenerales[0]).toMatch(/tiempo para pagar la seña/);
     });
 
     it('si el cliente reintenta, cancela la orden anterior y reabre el mismo pago', async () => {
@@ -414,6 +417,22 @@ describe('Seña de un pedido (e2e)', () => {
       expect(mercadoPago.canceladas).toContain(primera);
       expect(mercadoPago.ultimaOrden).not.toBe(primera);
       expect(await pagosDe(pedido.id)).toHaveLength(1);
+    });
+
+    it('al reintentar, el pedido sigue apartado por otra espera completa', async () => {
+      const pedido = await crearPedido({
+        limiteSena: new Date(Date.now() + 60_000),
+      });
+
+      await pagarSena(pedido.id).expect(200);
+
+      const [{ minutosEsperaPago }] = await dataSource.query(
+        `SELECT "minutosEsperaPago" FROM "configuracion_sistema"`,
+      );
+      const limite = (await verPedido(pedido.id)).fechaLimiteSena as Date;
+      expect(limite.getTime()).toBeGreaterThan(
+        Date.now() + (minutosEsperaPago - 1) * 60_000,
+      );
     });
   });
 
@@ -561,28 +580,24 @@ describe('Seña de un pedido (e2e)', () => {
     });
   });
 
-  describe('cancelación por seña impaga', () => {
+  describe('pedido sin pagar: se descarta', () => {
     const cancelarVencidos = () =>
       app.get(SenaImpagaService).cancelarPedidosConSenaVencida();
 
-    it('cancela el pedido cuyo plazo venció, sin usuario, y avisa al cliente', async () => {
+    const existe = async (pedidoId: string) =>
+      (await dataSource.getRepository(Pedido).findOneBy({ id: pedidoId })) !==
+      null;
+
+    it('si el tiempo para pagar pasó, el pedido se descarta sin dejar rastro ni avisar: no hubo compra', async () => {
       const pedido = await crearPedido({
         limiteSena: new Date(Date.now() - HORA),
       });
 
-      const cancelados = await cancelarVencidos();
+      await cancelarVencidos();
 
-      expect(cancelados).toBeGreaterThanOrEqual(1);
-      const actual = await verPedido(pedido.id);
-      expect(actual.estado.nombre).toBe(NombreEstadoPedido.Cancelado);
-      expect(actual.motivoCancelacion).toBe('No se pagó la seña a tiempo.');
-      const cambio = actual.cambios.find(
-        (c) => c.estado.nombre === NombreEstadoPedido.Cancelado,
-      );
-      expect(cambio?.usuario).toBeNull();
-      const aviso = correosPara(CORREO_A);
-      expect(aviso).toHaveLength(1);
-      expect(aviso[0].asunto).toContain('Cancelamos tu pedido');
+      expect(await existe(pedido.id)).toBe(false);
+      expect(await pagosDe(pedido.id)).toHaveLength(0);
+      expect(correos).toHaveLength(0);
     });
 
     it('no toca un pedido que todavía está en plazo', async () => {
@@ -596,7 +611,7 @@ describe('Seña de un pedido (e2e)', () => {
       expect(correos).toHaveLength(0);
     });
 
-    it('si el cliente había pagado y el aviso no llegó, queda señado en lugar de cancelarse', async () => {
+    it('si el cliente había pagado y el aviso no llegó, queda señado en lugar de descartarse', async () => {
       const pedido = await crearPedido();
       await pagarSena(pedido.id).expect(200);
       mercadoPagoInforma(pagada());
@@ -611,7 +626,7 @@ describe('Seña de un pedido (e2e)', () => {
       );
     });
 
-    it('cierra el cobro abierto: una orden sin pagar se cancela y ya no se puede pagar', async () => {
+    it('cierra el cobro abierto: la orden sin pagar se cancela, el pedido se descarta y ya no se puede pagar', async () => {
       const pedido = await crearPedido();
       await pagarSena(pedido.id).expect(200);
       mercadoPagoInforma({ ...pagada(0), estado: 'pendiente' });
@@ -622,9 +637,12 @@ describe('Seña de un pedido (e2e)', () => {
       await cancelarVencidos();
 
       expect(mercadoPago.canceladas).toContain(mercadoPago.ultimaOrden);
-      expect((await verPedido(pedido.id)).estado.nombre).toBe(
-        NombreEstadoPedido.Cancelado,
-      );
+      expect(await existe(pedido.id)).toBe(false);
+      expect(await pagosDe(pedido.id)).toHaveLength(0);
+      await pagarSena(pedido.id).expect(404);
+      // Un aviso tardío de esa orden no rompe nada ni revive el pedido.
+      await notificar(mercadoPago.ultimaOrden).expect(200);
+      expect(await existe(pedido.id)).toBe(false);
     });
 
     it('una seña que llega a un pedido ya cancelado no lo reactiva y alerta al Administrador', async () => {
@@ -652,7 +670,7 @@ describe('Seña de un pedido (e2e)', () => {
     });
   });
 
-  describe('desistir antes de pagar la seña', () => {
+  describe('cancelar antes de pagar la seña', () => {
     const desistir = (
       pedidoId: string,
       token = tokenA,
@@ -686,36 +704,16 @@ describe('Seña de un pedido (e2e)', () => {
       );
     });
 
-    it('cancela el pedido sin cargo, anota al cliente como quien lo hizo y devuelve el pedido', async () => {
+    it('lo que se está pagando no se cancela: si no paga la seña, se descarta solo', async () => {
       const pedido = await crearPedido();
 
-      const { body } = await desistir(pedido.id).expect(200);
+      const { body } = await desistir(pedido.id).expect(409);
 
-      expect(body).toMatchObject({
-        estado: 'Cancelado',
-        estadoEtiqueta: 'Cancelado',
-        montoAbonado: 0,
-        sena: null,
-        mensaje: 'El cliente canceló el pedido antes de pagar la seña.',
-      });
-      const actual = await verPedido(pedido.id);
-      expect(actual.estado.nombre).toBe(NombreEstadoPedido.Cancelado);
-      expect(actual.ordenDeProduccion).toBeNull();
-      const cambio = actual.cambios.find(
-        (c) => c.estado.nombre === NombreEstadoPedido.Cancelado,
+      expect(body.erroresGenerales[0]).toContain('se descarta solo');
+      expect((await verPedido(pedido.id)).estado.nombre).toBe(
+        NombreEstadoPedido.PendienteDeSena,
       );
-      expect(cambio?.usuario).not.toBeNull();
-      // No se cobró nada.
-      expect(await pagosDe(pedido.id)).toHaveLength(0);
-    });
-
-    it('después de cancelar, la seña ya no se puede pagar', async () => {
-      const pedido = await crearPedido();
-      await desistir(pedido.id).expect(200);
-
-      const { body } = await pagarSena(pedido.id).expect(409);
-
-      expect(body.erroresGenerales[0]).toContain('se canceló');
+      expect(correos).toHaveLength(0);
     });
 
     it('no deja cancelar el pedido de otro cliente', async () => {
@@ -726,74 +724,6 @@ describe('Seña de un pedido (e2e)', () => {
       expect((await verPedido(pedido.id)).estado.nombre).toBe(
         NombreEstadoPedido.PendienteDeSena,
       );
-    });
-
-    it('si había un cobro abierto, cierra la orden para que no se pueda pagar después', async () => {
-      const pedido = await crearPedido();
-      await pagarSena(pedido.id).expect(200);
-      mercadoPagoInforma({ ...pagada(0), estado: 'pendiente' });
-
-      await desistir(pedido.id).expect(200);
-
-      expect(mercadoPago.canceladas).toContain(mercadoPago.ultimaOrden);
-      expect((await verPedido(pedido.id)).estado.nombre).toBe(
-        NombreEstadoPedido.Cancelado,
-      );
-    });
-
-    it('si el cliente ya había pagado y el aviso no llegó, no cancela con el aviso "sin cargo": el pedido queda señado', async () => {
-      const pedido = await crearPedido();
-      await pagarSena(pedido.id).expect(200);
-      mercadoPagoInforma(pagada());
-
-      const { body } = await desistir(pedido.id).expect(409);
-
-      expect(body.erroresGenerales[0]).toContain('cambió mientras lo mirabas');
-      const actual = await verPedido(pedido.id);
-      expect(actual.estado.nombre).toBe(NombreEstadoPedido.Senado);
-      expect(actual.ordenDeProduccion).not.toBeNull();
-    });
-
-    it('le confirma al cliente que no se le cobró nada y avisa a los Administradores', async () => {
-      const pedido = await crearPedido();
-
-      await desistir(pedido.id).expect(200);
-
-      const alCliente = correosPara(CORREO_A);
-      expect(alCliente).toHaveLength(1);
-      expect(alCliente[0].asunto).toBe(
-        `Cancelaste tu pedido N° ${pedido.numeroPedido}`,
-      );
-      expect(alCliente[0].texto).toContain('no se te cobró nada');
-      expect(alCliente[0].texto).toContain('/mis-pedidos');
-      const alAdministrador = correosPara(CORREO_ADMIN);
-      expect(alAdministrador).toHaveLength(1);
-      expect(alAdministrador[0].asunto).toContain(
-        `canceló el pedido N° ${pedido.numeroPedido}`,
-      );
-      expect(alAdministrador[0].texto).toContain('sin cargo');
-      expect(alAdministrador[0].texto).toContain(`/panel/pedidos/${pedido.id}`);
-    });
-
-    it('si falla un correo, el pedido queda cancelado igual', async () => {
-      const pedido = await crearPedido();
-      correosQueFallan = [CORREO_A];
-
-      await desistir(pedido.id).expect(200);
-
-      expect((await verPedido(pedido.id)).estado.nombre).toBe(
-        NombreEstadoPedido.Cancelado,
-      );
-      expect(correosPara(CORREO_ADMIN)).toHaveLength(1);
-    });
-
-    it('un pedido ya cancelado avisa que ya está cancelado', async () => {
-      const pedido = await crearPedido();
-      await desistir(pedido.id).expect(200);
-
-      const { body } = await desistir(pedido.id).expect(409);
-
-      expect(body.erroresGenerales).toEqual(['Este pedido ya está cancelado.']);
     });
   });
 
@@ -865,17 +795,11 @@ describe('Seña de un pedido (e2e)', () => {
     it('el panel lista los pedidos que cancelaron los clientes, con la seña retenida', async () => {
       const senado = await crearPedidoSenado();
       await cancelar(senado.id).expect(200);
-      const sinSena = await crearPedido();
-      await http()
-        .post(`/api/mis-pedidos/pedidos/${sinSena.id}/cancelar`)
-        .set(como(tokenA))
-        .send({ estadoVisto: NombreEstadoPedido.PendienteDeSena })
-        .expect(200);
-      // Uno que canceló el sistema (seña impaga) no es una cancelación del cliente.
-      const impago = await crearPedido({
-        limiteSena: new Date(Date.now() - HORA),
-      });
-      await app.get(SenaImpagaService).cancelarPedidosConSenaVencida();
+      const otro = await crearPedidoSenado();
+      await cancelar(otro.id).expect(200);
+      // Uno que canceló el negocio no es una cancelación del cliente.
+      const delNegocio = await crearPedidoSenado();
+      await pasarA(delNegocio.id, NombreEstadoPedido.Cancelado);
 
       const { body } = await http()
         .get('/api/pedidos/cancelados-por-clientes')
@@ -891,26 +815,18 @@ describe('Seña de un pedido (e2e)', () => {
         conSena: true,
         montoRetenido: SENA,
       });
-      expect(
-        body.find((p: { id: string }) => p.id === sinSena.id),
-      ).toMatchObject({
-        conSena: false,
-        montoRetenido: 0,
-      });
-      expect(body.some((p: { id: string }) => p.id === impago.id)).toBe(false);
+      expect(body.some((p: { id: string }) => p.id === delNegocio.id)).toBe(
+        false,
+      );
       // Los más nuevos primero.
       const posicion = (id: string) =>
         body.findIndex((p: { id: string }) => p.id === id);
-      expect(posicion(sinSena.id)).toBeLessThan(posicion(senado.id));
+      expect(posicion(otro.id)).toBeLessThan(posicion(senado.id));
     });
 
     it('un pedido que el cliente canceló hace más de 7 días ya no figura en el aviso', async () => {
-      const pedido = await crearPedido();
-      await http()
-        .post(`/api/mis-pedidos/pedidos/${pedido.id}/cancelar`)
-        .set(como(tokenA))
-        .send({ estadoVisto: NombreEstadoPedido.PendienteDeSena })
-        .expect(200);
+      const pedido = await crearPedidoSenado();
+      await cancelar(pedido.id).expect(200);
       await dataSource.query(
         `UPDATE "cambio_estado_pedido" SET "fechaHora" = now() - interval '8 days' WHERE "pedidoId" = $1`,
         [pedido.id],
@@ -1016,32 +932,39 @@ describe('Seña de un pedido (e2e)', () => {
   });
 
   describe('Mis Pedidos', () => {
-    it('muestra el pedido pendiente de seña con lo necesario para pagarla', async () => {
+    it('mientras se paga la seña el pedido no figura en la lista, pero su detalle permite reintentar el pago', async () => {
       const pedido = await crearPedido();
 
-      const { body } = await http()
+      const lista = await http()
         .get('/api/mis-pedidos')
         .set(como(tokenA))
         .expect(200);
+      expect(lista.body.some((p: { id: string }) => p.id === pedido.id)).toBe(
+        false,
+      );
 
-      const fila = body.find((p: { id: string }) => p.id === pedido.id);
-      expect(fila).toMatchObject({
+      const { body } = await http()
+        .get(`/api/mis-pedidos/pedidos/${pedido.id}`)
+        .set(como(tokenA))
+        .expect(200);
+      expect(body).toMatchObject({
         tipo: 'Pedido',
         numero: pedido.numeroPedido,
         estado: 'PendienteDeSena',
-        estadoEtiqueta: 'Pendiente de seña',
+        estadoEtiqueta: 'Esperando el pago de la seña',
         montoTotal: SENA * 2,
         montoAbonado: 0,
-        saldoPendiente: SENA * 2,
         fechaLimiteCancelacion: null,
+        // Lo que todavía se está pagando no se cancela: si no se paga, se descarta solo.
+        cancelacion: null,
       });
-      expect(fila.sena).toMatchObject({
+      expect(body.mensaje).toContain('El pago de la seña no se completó');
+      expect(body.sena).toMatchObject({
         monto: SENA,
         puedePagar: true,
         esperandoConfirmacion: false,
         aviso: 'Si cancelás este pedido, la seña abonada no será reintegrada.',
       });
-      expect(fila.cancelacion.aviso).toContain('sin ningún cargo');
     });
 
     it('mientras el pago espera su confirmación no deja pagar de nuevo', async () => {
@@ -1057,6 +980,7 @@ describe('Seña de un pedido (e2e)', () => {
         puedePagar: false,
         esperandoConfirmacion: true,
       });
+      expect(body.mensaje).toContain('Estamos confirmando tu pago');
     });
 
     it('con la seña acreditada muestra lo abonado, el saldo y el plazo para cancelar', async () => {
@@ -1085,17 +1009,23 @@ describe('Seña de un pedido (e2e)', () => {
       expect(body.mensaje).toContain('no será reintegrada');
     });
 
-    it('un pedido confirmado se muestra una sola vez, no también como solicitud', async () => {
+    it('en cuanto la seña se acredita, el pedido aparece en la lista como Señado', async () => {
       const pedido = await crearPedido();
+      await pagarSena(pedido.id).expect(200);
+      mercadoPagoInforma(pagada());
+      await notificar(mercadoPago.ultimaOrden).expect(200);
 
       const { body } = await http()
         .get('/api/mis-pedidos')
         .set(como(tokenA))
         .expect(200);
 
-      expect(
-        body.filter((p: { id: string }) => p.id === pedido.id),
-      ).toHaveLength(1);
+      const filas = body.filter((p: { id: string }) => p.id === pedido.id);
+      expect(filas).toHaveLength(1);
+      expect(filas[0]).toMatchObject({
+        estado: 'Senado',
+        estadoEtiqueta: 'Señado',
+      });
     });
 
     it('un cliente no ve los pedidos de otro', async () => {

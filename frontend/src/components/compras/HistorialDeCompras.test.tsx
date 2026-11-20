@@ -5,16 +5,34 @@ import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/tes
 import { HistorialDeCompras } from "./HistorialDeCompras";
 
 const compra = (cambios = {}) => ({
+  origen: "Compra",
   id: "v1",
-  numeroVenta: 12,
+  numero: 12,
   fechaHora: "2026-11-02T13:00:00.000Z",
   fechaHoraRetiro: "2026-11-04T15:00:00.000Z",
   fechaHoraRetiroEfectivo: null,
   tipo: "Compra estándar",
   resumen: "2 × Chocotorta (Porción)",
   montoTotal: 6000,
+  pagos: [],
   ...cambios,
 });
+
+const pedidoEntregado = {
+  origen: "Pedido",
+  id: "p1",
+  numero: 4609,
+  fechaHora: "2026-11-20T16:15:00.000Z",
+  fechaHoraRetiro: "2026-11-25T15:00:00.000Z",
+  fechaHoraRetiroEfectivo: "2026-11-25T15:30:00.000Z",
+  tipo: "Torta personalizada",
+  resumen: "Torta de 1 piso, 2 kg",
+  montoTotal: 43000,
+  pagos: [
+    { concepto: "Seña", medio: "Billetera virtual", monto: 21500 },
+    { concepto: "Saldo", medio: "Efectivo", monto: 21500 },
+  ],
+};
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -24,7 +42,7 @@ describe("HistorialDeCompras", () => {
       status: 200,
       cuerpo: [
         compra(),
-        compra({ id: "v2", numeroVenta: 9, resumen: "1 × Tarta (Entera)", montoTotal: 24000 }),
+        compra({ id: "v2", numero: 9, resumen: "1 × Tarta (Entera)", montoTotal: 24000 }),
       ],
     });
     renderConProveedores(<HistorialDeCompras />);
@@ -38,6 +56,21 @@ describe("HistorialDeCompras", () => {
     expect(screen.getByText(/24\.000/)).toBeInTheDocument();
     // Cada compra lleva a su comprobante.
     expect(screen.getAllByRole("link")[0]).toHaveAttribute("href", "/compra/v1");
+  });
+
+  it("un pedido personalizado entregado figura con la seña y el saldo, cada uno con su medio, y lleva a su detalle", async () => {
+    simularRespuestas({ status: 200, cuerpo: [pedidoEntregado, compra()] });
+    renderConProveedores(<HistorialDeCompras />);
+
+    expect(await screen.findByText("Torta de 1 piso, 2 kg")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Torta personalizada · N° 4609 · Pedido el 20\/11\/2026 13:15 hs · Entregado el 25\/11\/2026 12:30 hs/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Seña: \$\s?21\.500 \(Billetera virtual\) · Saldo: \$\s?21\.500 \(Efectivo\)/),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("link")[0]).toHaveAttribute("href", "/pedido/p1");
+    expect(screen.getAllByRole("link")[1]).toHaveAttribute("href", "/compra/v1");
   });
 
   it("pide al servidor el orden elegido: por fecha de compra o por fecha de retiro", async () => {

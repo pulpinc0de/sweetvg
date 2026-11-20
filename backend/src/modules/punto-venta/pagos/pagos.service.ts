@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   And,
+  Brackets,
   EntityManager,
   In,
   IsNull,
@@ -11,10 +12,27 @@ import {
   Repository,
 } from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
+import {
+  escaparBusqueda,
+  registrosASaltear,
+} from '../../../common/utils/paginacion';
 import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.entity';
 import type { Venta } from '../ventas/entities/venta.entity';
 import { MedioPago, NombreMedioPago } from './entities/medio-pago.entity';
 import { EstadoPago, Pago, TipoPago } from './entities/pago.entity';
+
+/** Lo que se puede pedir al buscar cobros de pedidos. */
+export interface CriterioCobrosDePedidos {
+  numero?: number;
+  cliente?: string;
+  desde?: string;
+  hasta?: string;
+  concepto?: TipoPago;
+  pagina: number;
+  limite: number;
+}
+
+const DIA_LOCAL_DEL_PAGO = `(pago.fechaHora AT TIME ZONE 'America/Argentina/Buenos_Aires')::date`;
 
 @Injectable()
 export class PagosService {
@@ -229,6 +247,62 @@ export class PagosService {
           : LessThanOrEqual(hasta),
       },
     });
+  }
+
+  /**
+   * Los cobros acreditados de pedidos personalizados (señas y saldos, online o en el local), del
+   * más reciente al más antiguo, con su medio, su pedido y el cliente.
+   */
+  async buscarCobrosDePedidos(
+    criterio: CriterioCobrosDePedidos,
+  ): Promise<{ filas: Pago[]; total: number }> {
+    const consulta = this.pagos
+      .createQueryBuilder('pago')
+      .innerJoinAndSelect('pago.medioPago', 'medio')
+      .innerJoinAndSelect('pago.pedido', 'pedido')
+      .innerJoinAndSelect('pedido.cliente', 'cliente')
+      .innerJoinAndSelect('cliente.persona', 'persona')
+      .where('pago.estado = :completado', {
+        completado: EstadoPago.Completado,
+      });
+    if (criterio.numero !== undefined) {
+      consulta.andWhere('pedido.numeroPedido = :numero', {
+        numero: criterio.numero,
+      });
+    }
+    if (criterio.concepto) {
+      consulta.andWhere('pago.tipo = :concepto', {
+        concepto: criterio.concepto,
+      });
+    }
+    if (criterio.desde) {
+      consulta.andWhere(`${DIA_LOCAL_DEL_PAGO} >= :desde`, {
+        desde: criterio.desde,
+      });
+    }
+    if (criterio.hasta) {
+      consulta.andWhere(`${DIA_LOCAL_DEL_PAGO} <= :hasta`, {
+        hasta: criterio.hasta,
+      });
+    }
+    if (criterio.cliente) {
+      consulta.andWhere(
+        new Brackets((condiciones) =>
+          condiciones
+            .where('persona.nombre ILIKE :texto')
+            .orWhere('persona.apellido ILIKE :texto')
+            .orWhere("(persona.nombre || ' ' || persona.apellido) ILIKE :texto")
+            .orWhere('persona.telefono ILIKE :texto'),
+        ),
+        { texto: `%${escaparBusqueda(criterio.cliente)}%` },
+      );
+    }
+    const [filas, total] = await consulta
+      .orderBy('pago.fechaHora', 'DESC')
+      .skip(registrosASaltear(criterio.pagina, criterio.limite))
+      .take(criterio.limite)
+      .getManyAndCount();
+    return { filas, total };
   }
 
   /** Todos los pagos del pedido, con su medio, del más viejo al más nuevo. */

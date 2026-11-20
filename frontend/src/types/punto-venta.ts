@@ -111,6 +111,28 @@ export interface VentaResumen {
   canalOrigen: CanalVenta;
 }
 
+/** Un cobro de un pedido personalizado (seña o saldo), en Ventas. */
+export interface CobroDePedidoResumen {
+  id: string;
+  fechaHora: string;
+  pedidoId: string;
+  numeroPedido: number;
+  cliente: string;
+  concepto: "Sena" | "Saldo";
+  conceptoEtiqueta: string;
+  medioPago: string;
+  monto: number;
+}
+
+export interface FiltrosDeCobros {
+  numero: string;
+  cliente: string;
+  desde: string;
+  hasta: string;
+  concepto: "" | "Sena" | "Saldo";
+  pagina: number;
+}
+
 export interface FiltrosDeVentas {
   numero: string;
   cliente: string;

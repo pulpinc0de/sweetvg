@@ -29,6 +29,7 @@ import {
   type Consumo,
   type Faltante,
 } from '../../inventario-catalogo/stock-vidriera/stock-vidriera.service';
+import { ETIQUETAS_TIPO_PAGO } from '../../pedidos-produccion/pedidos/pedidos.opciones';
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
 import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import type { Persona } from '../../seguridad-acceso/empleados/entities/persona.entity';
@@ -48,12 +49,14 @@ import {
   descuentoDeLaVenta,
 } from '../ventas/ventas.calculos';
 import { VentasService } from '../ventas/ventas.service';
+import type { BuscarCobrosDePedidosDto } from './dto/buscar-cobros-de-pedidos.dto';
 import type { BuscarVentasDto } from './dto/buscar-ventas.dto';
 import type { CalcularVentaDto } from './dto/calcular-venta.dto';
 import type { DatosVentaDto } from './dto/datos-venta.dto';
 import type { RegistrarVentaDto } from './dto/registrar-venta.dto';
 import type {
   CatalogoDelMostrador,
+  CobroDePedidoResumen,
   ComprobanteDeVenta,
   LineaDeVenta,
   VentaCalculada,
@@ -277,6 +280,48 @@ export class VentasMostradorService {
         estado: venta.estado,
         canalOrigen: venta.canalOrigen,
       })),
+      total,
+      pagina,
+      limite,
+    };
+  }
+
+  /** Los cobros de los pedidos personalizados (señas y saldos), para verlos junto a las ventas. */
+  async buscarCobrosDePedidos(
+    filtros: BuscarCobrosDePedidosDto,
+  ): Promise<Pagina<CobroDePedidoResumen>> {
+    const pagina = filtros.pagina ?? 1;
+    const limite = filtros.limite ?? LIMITE_POR_DEFECTO;
+    if (filtros.desde && filtros.hasta && filtros.desde > filtros.hasta) {
+      throw new ErrorDeCampo(
+        'hasta',
+        'La fecha "hasta" no puede ser anterior a la fecha "desde".',
+      );
+    }
+    const { filas, total } = await this.pagos.buscarCobrosDePedidos({
+      numero: filtros.numero,
+      cliente: filtros.cliente || undefined,
+      desde: filtros.desde,
+      hasta: filtros.hasta,
+      concepto: filtros.concepto,
+      pagina,
+      limite,
+    });
+    return {
+      items: filas.map((pago) => {
+        const pedido = pago.pedido as NonNullable<typeof pago.pedido>;
+        return {
+          id: pago.id,
+          fechaHora: pago.fechaHora,
+          pedidoId: pedido.id,
+          numeroPedido: pedido.numeroPedido,
+          cliente: nombreDe(pedido.cliente.persona),
+          concepto: pago.tipo,
+          conceptoEtiqueta: ETIQUETAS_TIPO_PAGO[pago.tipo],
+          medioPago: pago.medioPago.nombre,
+          monto: pago.monto,
+        };
+      }),
       total,
       pagina,
       limite,

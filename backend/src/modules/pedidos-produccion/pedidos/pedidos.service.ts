@@ -621,6 +621,23 @@ export class PedidosService {
     return filas.map((f) => ({ ...f, unidades: Number(f.unidades) }));
   }
 
+  /** Los pedidos que el cliente ya retiró, con lo que se preparó, sus pagos y cuándo se entregaron. */
+  entregadosDelCliente(clienteId: string): Promise<Pedido[]> {
+    return this.pedidos.find({
+      where: {
+        cliente: { id: clienteId },
+        estado: { nombre: NombreEstadoPedido.Entregado },
+      },
+      relations: {
+        estado: true,
+        pisos: true,
+        detalles: true,
+        pagos: { medioPago: true },
+        cambios: { estado: true },
+      },
+    });
+  }
+
   /**
    * Todos los pedidos del cliente, del que se retira antes al que se retira después. No incluye
    * los que está comprando en la tienda (apartados hasta que se acredite la seña).

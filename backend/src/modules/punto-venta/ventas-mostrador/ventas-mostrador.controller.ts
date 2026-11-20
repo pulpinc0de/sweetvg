@@ -13,11 +13,13 @@ import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorat
 import type { UsuarioAutenticado } from '../../../common/guards/usuario-autenticado';
 import type { Pagina } from '../../../common/utils/paginacion';
 import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
+import { BuscarCobrosDePedidosDto } from './dto/buscar-cobros-de-pedidos.dto';
 import { BuscarVentasDto } from './dto/buscar-ventas.dto';
 import { CalcularVentaDto } from './dto/calcular-venta.dto';
 import { RegistrarVentaDto } from './dto/registrar-venta.dto';
 import type {
   CatalogoDelMostrador,
+  CobroDePedidoResumen,
   ComprobanteDeVenta,
   VentaCalculada,
   VentaResumen,
@@ -56,6 +58,14 @@ export class VentasMostradorController {
   @Get('ventas')
   buscar(@Query() filtros: BuscarVentasDto): Promise<Pagina<VentaResumen>> {
     return this.servicio.buscar(filtros);
+  }
+
+  /** Las señas y los saldos cobrados de los pedidos personalizados. */
+  @Get('cobros-de-pedidos')
+  buscarCobrosDePedidos(
+    @Query() filtros: BuscarCobrosDePedidosDto,
+  ): Promise<Pagina<CobroDePedidoResumen>> {
+    return this.servicio.buscarCobrosDePedidos(filtros);
   }
 
   @Get('ventas/:id')

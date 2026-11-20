@@ -57,9 +57,19 @@ export interface Compra {
 }
 
 /** Una compra ya retirada, en el listado del historial. */
+/** Un pago de un pedido ya entregado: la seña o el saldo, con su medio. */
+export interface PagoDelHistorial {
+  concepto: string;
+  medio: string;
+  monto: number;
+}
+
+/** Algo que el cliente ya retiró: una compra de vidriera o un pedido personalizado entregado. */
 export interface CompraDelHistorial {
+  origen: "Compra" | "Pedido";
   id: string;
-  numeroVenta: number;
+  /** El número de la compra o del pedido. */
+  numero: number;
   /** Cuándo se compró (momento `ISO`). */
   fechaHora: string;
   /** El día y la hora de retiro que eligió el cliente (momento `ISO`). */
@@ -70,6 +80,8 @@ export interface CompraDelHistorial {
   /** Qué se compró, en una línea. */
   resumen: string;
   montoTotal: number;
+  /** En un pedido, la seña y el saldo; en una compra, vacío (se pagó entera online). */
+  pagos: PagoDelHistorial[];
 }
 
 export interface DatosDeRetiro {

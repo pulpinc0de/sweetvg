@@ -6,6 +6,12 @@ import {
 } from '../../../common/errores/excepciones';
 import { fechaLocalISO, instanteLocal } from '../../../common/utils/fechas';
 import { multiplicarMonto } from '../../../common/utils/dinero';
+import { NombreEstadoPedido } from '../../pedidos-produccion/pedidos/entities/estado-pedido.entity';
+import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.entity';
+import { describirPreparacion } from '../../pedidos-produccion/pedidos/pedidos.calculos';
+import { ETIQUETAS_TIPO_PAGO } from '../../pedidos-produccion/pedidos/pedidos.opciones';
+import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
+import { ETIQUETAS_TIPO_PEDIDO } from '../../pedidos-produccion/solicitudes-negocio/solicitudes.opciones';
 import { EstadoPago } from '../../punto-venta/pagos/entities/pago.entity';
 import type { Venta } from '../../punto-venta/ventas/entities/venta.entity';
 import { PagosService } from '../../punto-venta/pagos/pagos.service';
@@ -46,6 +52,7 @@ export class ComprasService {
     private readonly pagos: PagosService,
     private readonly pagosOnline: PagosOnlineService,
     private readonly configuracion: ConfiguracionService,
+    private readonly pedidos: PedidosService,
   ) {}
 
   /** Los días y horas en que se puede retirar, según el horario de atención y los días no laborables. */
@@ -120,33 +127,76 @@ export class ComprasService {
    * Las compras que el cliente ya retiró, por fecha de compra (por defecto) o de retiro, de la
    * más reciente a la más antigua (por defecto) o al revés.
    */
+  /**
+   * Lo que el cliente ya retiró: sus compras de vidriera y sus pedidos personalizados entregados,
+   * juntos y ordenados por fecha de compra o de retiro.
+   */
   async historial(
     usuarioId: string,
     orden: OrdenPorFecha = OrdenPorFecha.Compra,
     sentido: SentidoDeOrden = SentidoDeOrden.Reciente,
   ): Promise<CompraDelHistorial[]> {
     const cliente = await this.carrito.clienteActivo(usuarioId);
-    const compras = await this.ventas.historialDelCliente(cliente.id);
-    // Por retiro cuenta cuándo la retiró de verdad; si ese dato no está, la hora que había elegido.
-    const fechaDe = (venta: (typeof compras)[number]) =>
+    const [compras, pedidos] = await Promise.all([
+      this.ventas.historialDelCliente(cliente.id),
+      this.pedidos.entregadosDelCliente(cliente.id),
+    ]);
+    const filas: CompraDelHistorial[] = [
+      ...compras.map((venta): CompraDelHistorial => ({
+        origen: 'Compra',
+        id: venta.id,
+        numero: venta.numeroVenta,
+        fechaHora: venta.fechaHora,
+        fechaHoraRetiro: venta.fechaHoraRetiro,
+        fechaHoraRetiroEfectivo: venta.fechaHoraRetiroEfectivo,
+        tipo: 'Compra estándar',
+        resumen: venta.detalles
+          .map(
+            (d) =>
+              `${d.cantidad} × ${d.producto.nombre} (${d.modalidad.nombre})`,
+          )
+          .join(', '),
+        montoTotal: venta.montoTotal,
+        pagos: [],
+      })),
+      ...pedidos.map((pedido) => this.dePedidoEntregado(pedido)),
+    ];
+    // Por retiro cuenta cuándo lo retiró de verdad; si ese dato no está, la hora que había elegido.
+    const fechaDe = (fila: CompraDelHistorial) =>
       orden === OrdenPorFecha.Retiro
-        ? (venta.fechaHoraRetiroEfectivo ?? venta.fechaHoraRetiro)
-        : venta.fechaHora;
-    compras.sort((a, b) => compararFechas(fechaDe(a), fechaDe(b), sentido));
-    return compras.map((venta) => ({
-      id: venta.id,
-      numeroVenta: venta.numeroVenta,
-      fechaHora: venta.fechaHora,
-      fechaHoraRetiro: venta.fechaHoraRetiro,
-      fechaHoraRetiroEfectivo: venta.fechaHoraRetiroEfectivo,
-      tipo: 'Compra estándar',
-      resumen: venta.detalles
-        .map(
-          (d) => `${d.cantidad} × ${d.producto.nombre} (${d.modalidad.nombre})`,
-        )
-        .join(', '),
-      montoTotal: venta.montoTotal,
-    }));
+        ? (fila.fechaHoraRetiroEfectivo ?? fila.fechaHoraRetiro)
+        : fila.fechaHora;
+    return filas.sort((a, b) =>
+      compararFechas(fechaDe(a), fechaDe(b), sentido),
+    );
+  }
+
+  /** Un pedido entregado en el historial: qué se preparó, cuándo se entregó y cómo se pagó. */
+  private dePedidoEntregado(pedido: Pedido): CompraDelHistorial {
+    const entregas = pedido.cambios
+      .filter((c) => c.estado.nombre === NombreEstadoPedido.Entregado)
+      .map((c) => c.fechaHora.getTime());
+    const tipo = ETIQUETAS_TIPO_PEDIDO[pedido.tipoPedido];
+    return {
+      origen: 'Pedido',
+      id: pedido.id,
+      numero: pedido.numeroPedido,
+      fechaHora: pedido.fechaPedido,
+      fechaHoraRetiro: pedido.fechaEntregaComprometida,
+      fechaHoraRetiroEfectivo:
+        entregas.length > 0 ? new Date(Math.max(...entregas)) : null,
+      tipo,
+      resumen: describirPreparacion(pedido) || tipo,
+      montoTotal: pedido.montoTotal,
+      pagos: pedido.pagos
+        .filter((pago) => pago.estado === EstadoPago.Completado)
+        .sort((a, b) => a.fechaHora.getTime() - b.fechaHora.getTime())
+        .map((pago) => ({
+          concepto: ETIQUETAS_TIPO_PAGO[pago.tipo],
+          medio: pago.medioPago.nombre,
+          monto: pago.monto,
+        })),
+    };
   }
 
   /** Cuando la confirmación del pago no llegó: consulta a la billetera virtual cómo quedó. */

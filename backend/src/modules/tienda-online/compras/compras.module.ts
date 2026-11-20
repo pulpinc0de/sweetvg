@@ -1,3 +1,4 @@
+import { PedidosModule } from '../../pedidos-produccion/pedidos/pedidos.module';
 import { Module } from '@nestjs/common';
 import { PagosModule } from '../../punto-venta/pagos/pagos.module';
 import { VentasModule } from '../../punto-venta/ventas/ventas.module';
@@ -14,6 +15,7 @@ import { ComprasService } from './compras.service';
     PagosModule,
     PagosOnlineModule,
     ConfiguracionModule,
+    PedidosModule,
   ],
   controllers: [ComprasController],
   providers: [ComprasService],

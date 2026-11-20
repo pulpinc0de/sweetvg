@@ -14,8 +14,6 @@ import type { CanalVenta, EstadoVenta, FiltrosDeVentas } from "@/types/punto-ven
 import { CANALES_DE_VENTA, ESTADOS_DE_VENTA } from "./estadoDeVenta";
 
 const ESPERA_AL_ESCRIBIR_MS = 300;
-const ENLACE =
-  "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold";
 
 /** Buscar Venta Histórica: por número, cliente, fechas, estado o canal (mostrador o tienda online). */
 export function BuscarVentas() {
@@ -48,22 +46,11 @@ export function BuscarVentas() {
   const hayFiltros = Object.entries(filtros).some(([clave, valor]) => clave !== "pagina" && valor !== "");
 
   return (
-    <section aria-labelledby="titulo-ventas" className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 id="titulo-ventas" className="font-serif text-3xl">
-            Ventas
-          </h1>
-          <p className="text-ink-soft">
-            Las del mostrador y las compras pagadas de la tienda online. Buscá una para ver su comprobante, anularla
-            o marcar como retirada una compra online.
-          </p>
-        </div>
-        <Link href="/panel/punto-venta" className={`${ENLACE} bg-terracotta text-white hover:bg-terracotta-dark`}>
-          Nueva venta
-        </Link>
-      </header>
-
+    <div className="flex flex-col gap-6">
+      <p className="text-ink-soft">
+        Las del mostrador y las compras pagadas de la tienda online. Buscá una para ver su comprobante, anularla o
+        marcar como retirada una compra online.
+      </p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <CampoTexto
           etiqueta="Número de venta"
@@ -124,7 +111,7 @@ export function BuscarVentas() {
         paginaPedida={filtros.pagina}
         alCambiarPagina={(pagina) => setFiltros({ ...filtros, pagina })}
       />
-    </section>
+    </div>
   );
 }
 

@@ -1,3 +1,4 @@
+import { RondaCotizacion } from './entities/ronda-cotizacion.entity';
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { InsumosModule } from '../insumos/insumos.module';
@@ -16,7 +17,12 @@ import { SolicitudesCotizacionService } from './solicitudes-cotizacion.service';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Proveedor, SolicitudCotizacion, DetalleSdc]),
+    TypeOrmModule.forFeature([
+      Proveedor,
+      SolicitudCotizacion,
+      DetalleSdc,
+      RondaCotizacion,
+    ]),
     forwardRef(() => InsumosModule),
   ],
   controllers: [ProveedoresController],

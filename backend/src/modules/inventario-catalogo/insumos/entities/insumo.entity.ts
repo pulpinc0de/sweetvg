@@ -2,6 +2,8 @@ import {
   Check,
   Column,
   Entity,
+  JoinTable,
+  ManyToMany,
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
@@ -56,6 +58,19 @@ export class Insumo {
   @ManyToOne(() => UnidadMedida, { nullable: false, onDelete: 'RESTRICT' })
   unidadMedida!: UnidadMedida;
 
+  /**
+   * Ya no se usa: lo reemplazó la lista de proveedores (decisión del 20/11/2026). Se quita en la
+   * migración final.
+   */
   @ManyToOne(() => Proveedor, { nullable: true, onDelete: 'RESTRICT' })
   proveedorPrincipal!: Proveedor | null;
+
+  /** Los proveedores que lo venden: a todos se les pide cotización cuando baja del mínimo. */
+  @ManyToMany(() => Proveedor)
+  @JoinTable({
+    name: 'insumo_proveedor',
+    joinColumn: { name: 'insumoId' },
+    inverseJoinColumn: { name: 'proveedorId' },
+  })
+  proveedores!: Proveedor[];
 }

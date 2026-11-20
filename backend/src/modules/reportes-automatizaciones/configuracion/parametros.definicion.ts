@@ -1,12 +1,12 @@
 import type { ConfiguracionSistema } from './entities/configuracion-sistema.entity';
 
 /**
- * Los parámetros numéricos que el Administrador puede ver y cambiar. El interruptor de la
- * cotización automática no es un número: se cambia por separado.
+ * Los parámetros numéricos que el Administrador puede ver y cambiar. Los interruptores de la
+ * cotización y del encargo automático no son números: se cambian por separado.
  */
 export type ClaveParametro = Exclude<
   keyof ConfiguracionSistema,
-  'id' | 'cotizacionAutomaticaActiva'
+  'id' | 'cotizacionAutomaticaActiva' | 'encargoAutomaticoActivo'
 >;
 
 export type GrupoParametro =
@@ -14,6 +14,7 @@ export type GrupoParametro =
   | 'Precios y producción'
   | 'Precio de la torta personalizada'
   | 'Capacidad y alertas'
+  | 'Proveedores'
   | 'Descuentos';
 
 export interface DefinicionParametro {
@@ -275,6 +276,17 @@ export const DEFINICIONES_PARAMETROS: DefinicionParametro[] = [
     entero: true,
     minimo: 1,
     maximo: 365,
+  },
+  {
+    clave: 'horasValidezCotizacion',
+    grupo: 'Proveedores',
+    etiqueta: 'Plazo para cotizar',
+    descripcion:
+      'Cuántas horas tiene cada proveedor para cargar sus precios con el enlace que recibe. Pasado ese plazo, la cotización se cierra con lo que respondieron.',
+    unidad: 'horas',
+    entero: true,
+    minimo: 1,
+    maximo: 168,
   },
   {
     clave: 'porcentajeDescuentoMaximoEmpleado',

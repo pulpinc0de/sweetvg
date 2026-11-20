@@ -147,4 +147,15 @@ export class ConfiguracionSistema {
    */
   @Column({ type: 'boolean', default: true })
   cotizacionAutomaticaActiva!: boolean;
+
+  /** Cuántas horas tiene el proveedor para cargar sus precios con el enlace (de 1 a 168). */
+  @Column({ type: 'integer', default: 48 })
+  horasValidezCotizacion!: number;
+
+  /**
+   * Si al cerrar una ronda se le encarga solo a los proveedores que ganaron. Apagado, el
+   * Administrador recibe la comparación y encarga desde el panel.
+   */
+  @Column({ type: 'boolean', default: false })
+  encargoAutomaticoActivo!: boolean;
 }

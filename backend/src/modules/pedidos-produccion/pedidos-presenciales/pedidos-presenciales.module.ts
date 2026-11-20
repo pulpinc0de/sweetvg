@@ -4,7 +4,6 @@ import { PagosModule } from '../../punto-venta/pagos/pagos.module';
 import { ConfiguracionModule } from '../../reportes-automatizaciones/configuracion/configuracion.module';
 import { SolicitudesModule } from '../../tienda-online/solicitudes/solicitudes.module';
 import { PedidosModule } from '../pedidos/pedidos.module';
-import { SolicitudesNegocioModule } from '../solicitudes-negocio/solicitudes-negocio.module';
 import { PedidosPresencialesController } from './pedidos-presenciales.controller';
 import { PedidosPresencialesService } from './pedidos-presenciales.service';
 
@@ -19,7 +18,6 @@ import { PedidosPresencialesService } from './pedidos-presenciales.service';
     PagosModule,
     PedidosModule,
     SolicitudesModule,
-    SolicitudesNegocioModule,
   ],
   controllers: [PedidosPresencialesController],
   providers: [PedidosPresencialesService],

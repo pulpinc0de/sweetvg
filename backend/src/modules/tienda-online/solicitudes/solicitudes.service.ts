@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { DataSource, EntityManager } from 'typeorm';
+import { Injectable } from '@nestjs/common';
 import {
   ErrorDeCampo,
   ErrorDeNegocio,
@@ -10,29 +8,17 @@ import {
   fechaLocalISO,
   formatearFecha,
   instanteLocal,
-  minutosDelDia,
   sumarDias,
 } from '../../../common/utils/fechas';
 import { AlmacenamientoService } from '../../../integraciones/almacenamiento/almacenamiento.service';
-import { CorreoService } from '../../../integraciones/correo/correo.service';
-import { plantillaNuevaSolicitud } from '../../../integraciones/correo/plantillas/avisos-pedidos-personalizados.plantilla';
-import type { Configuracion } from '../../../config/configuracion';
 import { ProductosService } from '../../inventario-catalogo/productos/productos.service';
 import { Cliente, EstadoCliente } from '../../clientes/entities/cliente.entity';
 import { ClientesService } from '../../clientes/clientes.service';
 import type { Producto } from '../../inventario-catalogo/productos/entities/producto.entity';
-import { FormaTorta } from '../../pedidos-produccion/pedidos/entities/piso-torta.entity';
-import type { PisoTorta } from '../../pedidos-produccion/pedidos/entities/piso-torta.entity';
 import {
-  EstadoSolicitud,
   TipoPedido,
   type Cubierta,
-  type SolicitudPedidoOnline,
 } from '../../pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
-import {
-  SolicitudesNegocioService,
-  type DatosDeSolicitud,
-} from '../../pedidos-produccion/solicitudes-negocio/solicitudes-negocio.service';
 import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import type { ConfiguracionSistema } from '../../reportes-automatizaciones/configuracion/entities/configuracion-sistema.entity';
 import { UsuariosService } from '../../seguridad-acceso/empleados/usuarios.service';
@@ -50,13 +36,11 @@ import type {
   ItemMesaDulceDto,
 } from './dto/estimar-solicitud.dto';
 import type {
-  BorradorDeReenvio,
   EstimacionVista,
   HorariosDeSolicitud,
   ImagenVista,
   ItemEstimado,
   OpcionesDeSolicitud,
-  SolicitudVista,
 } from './dto/respuesta-solicitud.dto';
 import {
   aOpciones,
@@ -75,11 +59,9 @@ import {
   calcularLineaDeMesaDulce,
   calcularSena,
   calcularTorta,
-  fechaLimiteDeRespuesta,
   incluyeMesaDulce,
   incluyeTorta,
   MULTIPLO_MESA_DULCE,
-  porcionesDePeso,
   PORCIONES_POR_KILO,
   precioPorUnidad,
   erroresDeArmado,
@@ -88,7 +70,6 @@ import {
   tarifaDeCubierta,
   type TarifaDeCubierta,
   validarAnticipacionMaxima,
-  validarArmadoDeTorta,
   calcularPresupuesto,
   desgloseDeTorta,
   type DesgloseDeTorta,
@@ -99,10 +80,7 @@ import {
   detectarImagen,
   type ArchivoSubido,
 } from '../../../common/utils/imagenes';
-import {
-  OPCION_OTRA,
-  TipoOpcionTorta,
-} from '../../reportes-automatizaciones/configuracion/entities/opcion-torta.entity';
+import { TipoOpcionTorta } from '../../reportes-automatizaciones/configuracion/entities/opcion-torta.entity';
 import { OpcionesTortaService } from '../../reportes-automatizaciones/configuracion/opciones-torta.service';
 
 /** Las opciones para el formulario: el nombre es el valor y la etiqueta. */
@@ -133,9 +111,6 @@ export function aclaracionDeFechas(
 }
 const MAXIMO_IMAGENES = 5;
 const TAMANO_MAXIMO_IMAGEN_BYTES = 5 * 1024 * 1024;
-
-const solicitudNoEncontrada = () =>
-  new ErrorDeNegocio('No encontramos esa solicitud.', 404, 'NO_ENCONTRADO');
 
 const precioNoDisponible = () =>
   new ErrorDeNegocio(
@@ -169,30 +144,20 @@ export interface Estimacion {
 }
 
 /**
- * Solicitud de torta, mesa dulce o ambas desde la tienda online. Valida todo, calcula el precio
- * estimado y guarda la solicitud en estado "Pendiente": todavía no es un pedido, el negocio la
- * revisa. Los cálculos que ve el cliente salen siempre de acá.
+ * El armado de una torta, una mesa dulce o ambas: opciones, fechas de retiro, validaciones,
+ * imágenes y precio. Lo usan la compra desde la tienda y el pedido que se toma en el local. Los
+ * cálculos que ve el cliente salen siempre de acá.
  */
 @Injectable()
 export class SolicitudesService {
-  private readonly logger = new Logger(SolicitudesService.name);
-
-  private readonly urlFrontend: string;
-
   constructor(
-    config: ConfigService<{ app: Configuracion }, true>,
-    private readonly dataSource: DataSource,
     private readonly usuarios: UsuariosService,
     private readonly clientes: ClientesService,
     private readonly productos: ProductosService,
     private readonly configuracion: ConfiguracionService,
-    private readonly negocio: SolicitudesNegocioService,
     private readonly almacenamiento: AlmacenamientoService,
     private readonly opcionesTorta: OpcionesTortaService,
-    private readonly correo: CorreoService,
-  ) {
-    this.urlFrontend = config.get('app', { infer: true }).urlFrontend;
-  }
+  ) {}
 
   /** Las opciones del formulario (cubiertas con su precio, formas, sabores, mesa dulce) y sus reglas. */
   async opciones(): Promise<OpcionesDeSolicitud> {
@@ -293,336 +258,6 @@ export class SolicitudesService {
     return (await this.calcular(datos, config, true)).vista;
   }
 
-  crear(usuarioId: string, datos: CrearSolicitudDto): Promise<SolicitudVista> {
-    return this.registrar(usuarioId, datos, null);
-  }
-
-  /** Envía de nuevo una solicitud vencida: queda vinculada a ella, que ya no se puede reenviar otra vez. */
-  reenviar(
-    usuarioId: string,
-    id: string,
-    datos: CrearSolicitudDto,
-  ): Promise<SolicitudVista> {
-    return this.registrar(usuarioId, datos, id);
-  }
-
-  private async registrar(
-    usuarioId: string,
-    datos: CrearSolicitudDto,
-    solicitudOriginalId: string | null,
-  ): Promise<SolicitudVista> {
-    const cliente = await this.clienteActivo(usuarioId);
-    if (solicitudOriginalId) {
-      await this.verificarReenviable(cliente.id, solicitudOriginalId);
-    }
-    this.validarCoherencia(datos);
-    if (datos.pisos?.length) {
-      validarArmadoDeTorta(datos.pisos);
-      datos.pisos = await this.opcionesTorta.normalizarPisos(datos.pisos);
-    }
-    if (datos.tipoPedido === TipoPedido.MesaDulce && !datos.aceptaTerminos) {
-      throw new ErrorDeCampo(
-        'aceptaTerminos',
-        'Tenés que aceptar los términos y condiciones para enviar la solicitud.',
-      );
-    }
-    const config = await this.configuracion.obtener();
-    const imagenes = this.validarImagenes(datos.imagenes ?? [], cliente.id);
-    const fechaRetiro = await this.validarRetiro(datos, config);
-    const estimacion = await this.calcular(datos, config, true);
-
-    const ahora = new Date();
-    const aTexto = (texto?: string) => (texto ? texto : null);
-    const registro: DatosDeSolicitud = {
-      clienteId: cliente.id,
-      tipoPedido: datos.tipoPedido,
-      cubierta: incluyeTorta(datos.tipoPedido)
-        ? (datos.cubierta ?? null)
-        : null,
-      tematica: aTexto(datos.tematica),
-      dedicatoria: incluyeTorta(datos.tipoPedido)
-        ? aTexto(datos.dedicatoria)
-        : null,
-      fechaSolicitud: ahora,
-      fechaRetiroSolicitada: fechaRetiro,
-      fechaLimiteRespuesta: fechaLimiteDeRespuesta(
-        ahora,
-        config.plazoRespuestaDias,
-      ),
-      imagenesReferencia: imagenes,
-      solicitudOriginalId,
-      pisos: (datos.pisos ?? []).map((piso, indice) => ({
-        numeroPiso: indice + 1,
-        forma: piso.forma,
-        formaPersonalizada:
-          piso.forma === FormaTorta.Otra
-            ? aTexto(piso.formaPersonalizada)
-            : null,
-        pesoKg: piso.pesoKg,
-        sabor: piso.sabor,
-        saborPersonalizado:
-          piso.sabor === OPCION_OTRA ? aTexto(piso.saborPersonalizado) : null,
-        relleno: piso.relleno,
-        rellenoPersonalizado:
-          piso.relleno === OPCION_OTRA
-            ? aTexto(piso.rellenoPersonalizado)
-            : null,
-      })),
-      items: estimacion.lineas.map((linea) => ({
-        productoId: linea.productoId,
-        modalidadId: linea.modalidadId,
-        cantidad: linea.cantidad,
-        precioUnitarioVigente: linea.precioUnitario,
-      })),
-    };
-
-    const guardada = await this.dataSource.transaction(async (manager) => {
-      await this.negocio.bloquearAlCliente(manager, cliente.id);
-      const activas = await this.negocio.contarActivasDelCliente(
-        manager,
-        cliente.id,
-      );
-      // Con el bloqueo tomado, dos reenvíos de la misma solicitud no pueden pasar a la vez.
-      if (solicitudOriginalId) {
-        await this.verificarReenviable(
-          cliente.id,
-          solicitudOriginalId,
-          manager,
-        );
-      }
-      if (activas >= config.limitePedidosPorCliente) {
-        throw new ErrorDeNegocio(
-          'Ya tenés un pedido personalizado en curso. Esperá a que se resuelva alguno de tus pedidos o solicitudes vigentes para enviar otra.',
-          409,
-        );
-      }
-      return this.negocio.registrar(manager, registro);
-    });
-    await this.avisarNuevaSolicitud(
-      guardada,
-      cliente.id,
-      solicitudOriginalId !== null,
-    );
-    return this.armarVista(
-      guardada,
-      estimacion.tarifa,
-      config.porcentajeSenaDefecto,
-      null,
-    );
-  }
-
-  /**
-   * Avisa por correo a los Administradores que llegó una solicitud para responder. Un correo
-   * que falla no deshace la solicitud: igual se ve en la bandeja del panel.
-   */
-  private async avisarNuevaSolicitud(
-    solicitud: SolicitudPedidoOnline,
-    clienteId: string,
-    esReenvio: boolean,
-  ): Promise<void> {
-    try {
-      const administradores =
-        await this.usuarios.listarAdministradoresActivos();
-      if (administradores.length === 0) {
-        this.logger.warn(
-          `Llegó la solicitud N° ${solicitud.numeroSolicitud} y no hay un Administrador con correo para avisarle.`,
-        );
-        return;
-      }
-      const cliente = await this.clientes.buscarConPersona(clienteId);
-      const persona = cliente?.persona;
-      for (const administrador of administradores) {
-        await this.correo
-          .enviar(
-            plantillaNuevaSolicitud({
-              para: administrador.email,
-              nombre: administrador.nombre,
-              numeroSolicitud: solicitud.numeroSolicitud,
-              esReenvio,
-              cliente: persona
-                ? `${persona.nombre} ${persona.apellido}`
-                : 'Un cliente',
-              telefono: persona?.telefono ?? null,
-              tipo: ETIQUETAS_TIPO_PEDIDO[solicitud.tipoPedido],
-              retiro: solicitud.fechaRetiroSolicitada,
-              limiteRespuesta: solicitud.fechaLimiteRespuesta,
-              enlace: `${this.urlFrontend}/panel/solicitudes/${solicitud.id}`,
-            }),
-          )
-          .catch(() => {
-            // CorreoService ya registró el motivo.
-          });
-      }
-    } catch (error) {
-      this.logger.warn(
-        `No se pudo avisar a los Administradores de la solicitud N° ${solicitud.numeroSolicitud}: ${String(error)}`,
-      );
-    }
-  }
-
-  /** La solicitud tiene que ser del cliente, estar vencida y no haberse reenviado ya. */
-  private async verificarReenviable(
-    clienteId: string,
-    id: string,
-    manager: EntityManager = this.dataSource.manager,
-  ): Promise<SolicitudPedidoOnline> {
-    const original = await this.negocio.buscarDelClienteEn(
-      manager,
-      id,
-      clienteId,
-    );
-    if (!original) throw solicitudNoEncontrada();
-    if (original.estado !== EstadoSolicitud.Vencida) {
-      throw new ErrorDeNegocio(
-        'Solo se puede reenviar una solicitud que venció sin respuesta.',
-        409,
-      );
-    }
-    if (await this.negocio.fueReenviada(manager, id)) {
-      throw new ErrorDeNegocio(
-        'Esta solicitud ya fue reenviada: encontrala en Mis Pedidos.',
-        409,
-      );
-    }
-    return original;
-  }
-
-  /**
-   * Los datos de una solicitud vencida, listos para precargar el formulario de reenvío. Lo que ya
-   * no sirve (una fecha que no cumple la anticipación, un producto que ya no se ofrece, una imagen
-   * que ya no está) se saca y se avisa; el cliente completa lo que falte.
-   */
-  async borradorDeReenvio(
-    usuarioId: string,
-    id: string,
-  ): Promise<BorradorDeReenvio> {
-    const cliente = await this.clienteActivo(usuarioId);
-    await this.verificarReenviable(cliente.id, id);
-    const solicitud = await this.negocio.buscarDelCliente(id, cliente.id);
-    if (!solicitud) throw solicitudNoEncontrada();
-    const config = await this.configuracion.obtener();
-    const avisos: string[] = [];
-
-    const pesosValidos = pesosPorPiso();
-    const pisos = [...solicitud.pisos]
-      .sort((a, b) => a.numeroPiso - b.numeroPiso)
-      .map((piso) => ({
-        forma: piso.forma,
-        formaPersonalizada: piso.formaPersonalizada ?? '',
-        // Una solicitud anterior pudo guardar un peso que hoy no está en la lista.
-        pesoKg: pesosValidos.includes(piso.pesoKg) ? piso.pesoKg : null,
-        sabor: piso.sabor,
-        saborPersonalizado: piso.saborPersonalizado ?? '',
-        relleno: piso.relleno,
-        rellenoPersonalizado: piso.rellenoPersonalizado ?? '',
-      }));
-    if (pisos.some((p) => p.pesoKg === null)) {
-      avisos.push('Elegí de nuevo el peso de los pisos.');
-    }
-
-    const ofrecidos = new Set(
-      (await this.productos.listarDeMesaDulce()).map((p) => p.id),
-    );
-    const items = solicitud.items.filter((item) =>
-      ofrecidos.has(item.producto.id),
-    );
-    for (const item of solicitud.items) {
-      if (!ofrecidos.has(item.producto.id)) {
-        avisos.push(
-          `Quitamos ${item.producto.nombre} porque ya no está disponible.`,
-        );
-      }
-    }
-
-    const imagenes = await this.firmarImagenes(solicitud.imagenesReferencia);
-    if (imagenes.length < solicitud.imagenesReferencia.length) {
-      avisos.push(
-        'Algunas imágenes de referencia ya no están disponibles. Podés volver a adjuntarlas.',
-      );
-    }
-
-    const { fecha, hora } = await this.retiroAnteriorVigente(solicitud, config);
-    if (!fecha) {
-      avisos.push(
-        'El día y la hora de retiro que habías elegido ya no están disponibles. Elegí una fecha nueva.',
-      );
-    }
-
-    return {
-      solicitudOriginalId: solicitud.id,
-      tipoPedido: solicitud.tipoPedido,
-      cubierta: solicitud.cubierta,
-      pisos,
-      items: items.map((item) => ({
-        productoId: item.producto.id,
-        cantidad: item.cantidad,
-      })),
-      tematica: solicitud.tematica,
-      dedicatoria: solicitud.dedicatoria,
-      imagenes,
-      fecha,
-      hora,
-      avisos,
-    };
-  }
-
-  /** El día y la hora que se habían pedido, solo si hoy todavía se pueden elegir. */
-  private async retiroAnteriorVigente(
-    solicitud: SolicitudPedidoOnline,
-    config: ConfiguracionSistema,
-  ): Promise<{ fecha: string | null; hora: string | null }> {
-    const fecha = fechaLocalISO(solicitud.fechaRetiroSolicitada);
-    const minutos = minutosDelDia(solicitud.fechaRetiroSolicitada);
-    const hora = `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
-    try {
-      await this.validarRetiro(
-        { tipoPedido: solicitud.tipoPedido, fecha, hora } as CrearSolicitudDto,
-        config,
-      );
-      return { fecha, hora };
-    } catch (error) {
-      if (error instanceof ErrorDeCampo) return { fecha: null, hora: null };
-      throw error;
-    }
-  }
-
-  /** Las solicitudes del cliente, de la más reciente a la más antigua. */
-  async listarPropias(usuarioId: string): Promise<SolicitudVista[]> {
-    const cliente = await this.clienteActivo(usuarioId);
-    const [solicitudes, config, reenvios] = await Promise.all([
-      this.negocio.listarDelCliente(cliente.id),
-      this.configuracion.obtener(),
-      this.negocio.reenviosDelCliente(cliente.id),
-    ]);
-    const tarifas = await this.tarifasVigentes(config);
-    return solicitudes.map((s) =>
-      this.armarVista(
-        s,
-        s.cubierta ? tarifas[s.cubierta] : null,
-        config.porcentajeSenaDefecto,
-        reenvios.get(s.id) ?? null,
-      ),
-    );
-  }
-
-  async verPropia(usuarioId: string, id: string): Promise<SolicitudVista> {
-    const cliente = await this.clienteActivo(usuarioId);
-    const solicitud = await this.negocio.buscarDelCliente(id, cliente.id);
-    if (!solicitud) throw solicitudNoEncontrada();
-    const config = await this.configuracion.obtener();
-    const reenvios = await this.negocio.reenviosDelCliente(cliente.id);
-    const vista = this.armarVista(
-      solicitud,
-      solicitud.cubierta ? await this.tarifa(solicitud.cubierta, config) : null,
-      config.porcentajeSenaDefecto,
-      reenvios.get(solicitud.id) ?? null,
-    );
-    return {
-      ...vista,
-      imagenes: await this.firmarImagenes(solicitud.imagenesReferencia),
-    };
-  }
-
   /**
    * Guarda una imagen de referencia (de a una, para que si una falla no se frene el resto del
    * formulario) y devuelve su ruta, que después se adjunta a la solicitud, y una dirección para
@@ -655,22 +290,6 @@ export class SolicitudesService {
     return { ruta, url: await this.almacenamiento.urlFirmada(ruta) };
   }
 
-  /** Las direcciones para ver las imágenes. Si el almacenamiento falla, la solicitud se muestra igual, sin imágenes. */
-  private async firmarImagenes(rutas: string[]): Promise<ImagenVista[]> {
-    const firmadas = await Promise.allSettled(
-      rutas.map(async (ruta) => ({
-        ruta,
-        url: await this.almacenamiento.urlFirmada(ruta),
-      })),
-    );
-    const imagenes: ImagenVista[] = [];
-    for (const firmada of firmadas) {
-      if (firmada.status === 'fulfilled') imagenes.push(firmada.value);
-      else this.logger.warn('No se pudo firmar una imagen de referencia.');
-    }
-    return imagenes;
-  }
-
   private async clienteActivo(usuarioId: string): Promise<Cliente> {
     const usuario = await this.usuarios.buscarPorId(usuarioId);
     const cliente = usuario
@@ -678,7 +297,7 @@ export class SolicitudesService {
       : null;
     if (!usuario || !cliente) {
       throw new ErrorDeNegocio(
-        'Solo los clientes pueden hacer solicitudes.',
+        'Solo los clientes pueden hacer pedidos.',
         403,
         'SIN_PERMISO',
       );
@@ -963,81 +582,5 @@ export class SolicitudesService {
   ): Promise<TarifaDeCubierta | null> {
     const precio = await this.precioPorKilo(cubierta);
     return precio === null ? null : tarifaDeCubierta(cubierta, precio, config);
-  }
-
-  private async tarifasVigentes(
-    config: ConfiguracionSistema,
-  ): Promise<Record<Cubierta, TarifaDeCubierta | null>> {
-    const [Crema, PastaDeAzucar] = await Promise.all([
-      this.tarifa('Crema', config),
-      this.tarifa('PastaDeAzucar', config),
-    ]);
-    return { Crema, PastaDeAzucar };
-  }
-
-  private armarVista(
-    solicitud: SolicitudPedidoOnline,
-    tarifa: TarifaDeCubierta | null,
-    porcentajeSena: number,
-    reenviadaComo: { id: string; numero: number } | null,
-  ): SolicitudVista {
-    const pisos = [...solicitud.pisos].sort(
-      (a, b) => a.numeroPiso - b.numeroPiso,
-    );
-    const estimacion = this.armarEstimacion(
-      pisos.map((p) => p.pesoKg),
-      tarifa,
-      solicitud.items.map((item) => ({
-        productoId: item.producto.id,
-        nombre: item.producto.nombre,
-        ...calcularLineaDeMesaDulce(item.cantidad, item.precioUnitarioVigente),
-      })),
-      incluyeTorta(solicitud.tipoPedido),
-      porcentajeSena,
-    );
-    return {
-      id: solicitud.id,
-      numeroSolicitud: solicitud.numeroSolicitud,
-      tipoPedido: solicitud.tipoPedido,
-      tipoPedidoEtiqueta: ETIQUETAS_TIPO_PEDIDO[solicitud.tipoPedido],
-      estado: solicitud.estado,
-      fechaSolicitud: solicitud.fechaSolicitud,
-      fechaRetiroSolicitada: solicitud.fechaRetiroSolicitada,
-      fechaLimiteRespuesta: solicitud.fechaLimiteRespuesta,
-      cubierta: solicitud.cubierta
-        ? ETIQUETAS_CUBIERTA[solicitud.cubierta]
-        : null,
-      tematica: solicitud.tematica,
-      dedicatoria: solicitud.dedicatoria,
-      cantidadImagenes: solicitud.imagenesReferencia.length,
-      imagenes: [],
-      pisos: pisos.map((piso) => this.armarPiso(piso)),
-      estimacion,
-      motivoRechazo: solicitud.motivoRechazo,
-      mensajeRechazo: solicitud.mensajeRechazo,
-      puedeReenviar:
-        solicitud.estado === EstadoSolicitud.Vencida && reenviadaComo === null,
-      reenviadaComo,
-    };
-  }
-
-  private armarPiso(piso: PisoTorta) {
-    return {
-      numeroPiso: piso.numeroPiso,
-      forma:
-        piso.forma === FormaTorta.Otra && piso.formaPersonalizada
-          ? piso.formaPersonalizada
-          : ETIQUETAS_FORMA[piso.forma],
-      pesoKg: piso.pesoKg,
-      porciones: porcionesDePeso(piso.pesoKg),
-      sabor:
-        piso.sabor === OPCION_OTRA && piso.saborPersonalizado
-          ? piso.saborPersonalizado
-          : piso.sabor,
-      relleno:
-        piso.relleno === OPCION_OTRA && piso.rellenoPersonalizado
-          ? piso.rellenoPersonalizado
-          : piso.relleno,
-    };
   }
 }

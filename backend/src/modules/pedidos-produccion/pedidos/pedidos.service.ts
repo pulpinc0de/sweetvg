@@ -23,7 +23,6 @@ import type { OrdenDeProduccion } from '../produccion/entities/orden-de-producci
 import { ProduccionService } from '../produccion/produccion.service';
 import type {
   Cubierta,
-  SolicitudPedidoOnline,
   TipoPedido,
 } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
 import { CambioEstadoPedido } from './entities/cambio-estado-pedido.entity';
@@ -45,24 +44,6 @@ import { InsumosDelPedidoService } from './insumos-del-pedido.service';
 
 /** El desglose del precio de la torta que calculó el sistema, con los valores vigentes. */
 export type DatosDeEstimacion = DesgloseDeTorta;
-
-/** Lo que hace falta para crear el pedido de una solicitud que el negocio confirmó. */
-export interface DatosNuevoPedido {
-  /** La solicitud, con su cliente, sus productos de mesa dulce y sus pisos. */
-  solicitud: SolicitudPedidoOnline;
-  montoTotal: number;
-  montoSena: number;
-  porcentajeSena: number;
-  /** El plazo de cancelación vigente para su tipo. */
-  plazoCancelacionHoras: number;
-  fechaLimiteSena: Date;
-  notaParaCliente: string | null;
-  /** Solo si el pedido incluye una torta. */
-  estimacion: DatosDeEstimacion | null;
-  /** Quién confirmó la solicitud. */
-  usuarioId: string;
-  ahora: Date;
-}
 
 /** Un piso de la torta tal como lo cargó el operador. */
 export interface DatosDePiso {
@@ -170,88 +151,6 @@ export class PedidosService {
   ) {}
 
   /**
-   * Crea el pedido "Pendiente de Seña" de una solicitud confirmada, con los datos de la solicitud
-   * sin cambios (pisos, mesa dulce, imágenes), la estimación y el registro del primer estado.
-   */
-  async crearDesdeSolicitud(
-    manager: EntityManager,
-    datos: DatosNuevoPedido,
-  ): Promise<Pedido> {
-    const { solicitud, ahora } = datos;
-    const estado = await this.estado(
-      manager,
-      NombreEstadoPedido.PendienteDeSena,
-    );
-    const repositorio = manager.getRepository(Pedido);
-
-    const pedido = repositorio.create({
-      fechaPedido: ahora,
-      fechaEntregaComprometida: solicitud.fechaRetiroSolicitada,
-      canalOrigen: CanalOrigenPedido.Online,
-      tipoPedido: solicitud.tipoPedido,
-      cubierta: solicitud.cubierta,
-      tematica: solicitud.tematica,
-      dedicatoria: solicitud.dedicatoria,
-      notasProduccion: null,
-      imagenesReferencia: solicitud.imagenesReferencia,
-      montoTotal: datos.montoTotal,
-      porcentajeSena: datos.porcentajeSena,
-      plazoCancelacionHoras: datos.plazoCancelacionHoras,
-      montoSena: datos.montoSena,
-      fechaLimiteSena: datos.fechaLimiteSena,
-      fechaAcreditacionSena: null,
-      notaParaCliente: datos.notaParaCliente,
-      motivoCancelacion: null,
-      cliente: { id: solicitud.cliente.id } as Cliente,
-      estado,
-      solicitud: { id: solicitud.id } as SolicitudPedidoOnline,
-      detalles: solicitud.items.map((item) =>
-        manager.getRepository(DetallePedido).create({
-          cantidad: item.cantidad,
-          precioUnitario: item.precioUnitarioVigente,
-          producto: { id: item.producto.id } as Producto,
-          modalidad: { id: item.modalidad.id } as ModalidadProducto,
-        }),
-      ),
-      pisos: solicitud.pisos.map((piso) =>
-        manager.getRepository(PisoTorta).create({
-          numeroPiso: piso.numeroPiso,
-          forma: piso.forma,
-          formaPersonalizada: piso.formaPersonalizada,
-          pesoKg: piso.pesoKg,
-          sabor: piso.sabor,
-          saborPersonalizado: piso.saborPersonalizado,
-          relleno: piso.relleno,
-          rellenoPersonalizado: piso.rellenoPersonalizado,
-        }),
-      ),
-    });
-    const guardado = await repositorio.save(pedido);
-
-    if (datos.estimacion) {
-      await manager.getRepository(EstimacionCostoTorta).save(
-        manager.getRepository(EstimacionCostoTorta).create({
-          ...datos.estimacion,
-          fechaHora: ahora,
-          pedido: { id: guardado.id } as Pedido,
-          // La calcula el sistema: no la carga nadie.
-          usuario: null,
-        }),
-      );
-    }
-    // Sin insumos suficientes, el pedido no se toma (se deshace todo).
-    await this.insumosDelPedido.reservarAlCrear(manager, guardado.id);
-    await this.registrarCambioDeEstado(
-      manager,
-      guardado.id,
-      estado,
-      datos.usuarioId,
-      ahora,
-    );
-    return guardado;
-  }
-
-  /**
    * Guarda un pedido tomado en el local: como la seña se cobra en el mismo acto, nace "Señado",
    * con su estimación, el registro del estado (con quien lo tomó) y su orden de producción.
    * El cobro de la seña lo registra quien llama, dentro de la misma transacción.
@@ -293,6 +192,19 @@ export class PedidosService {
       fechaAcreditacionSena: null,
     });
     return this.cargarCompleto(manager, guardado.id);
+  }
+
+  /**
+   * Frena a quien quiera tomarle otro pedido personalizado al mismo cliente al mismo tiempo, hasta
+   * que termine la transacción: así dos pedidos simultáneos no pasan el límite por cliente.
+   */
+  async bloquearAlCliente(
+    manager: EntityManager,
+    clienteId: string,
+  ): Promise<void> {
+    await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+      `pedido-personalizado:${clienteId}`,
+    ]);
   }
 
   /** Si el pedido está apartado: el cliente lo compró en la tienda y todavía no se acreditó la seña. */

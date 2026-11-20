@@ -31,7 +31,6 @@ import {
   type DesgloseDeTorta,
   validarArmadoDeTorta,
 } from '../solicitudes-negocio/solicitudes.calculos';
-import { SolicitudesNegocioService } from '../solicitudes-negocio/solicitudes-negocio.service';
 import type { PresupuestoPresencialDto } from './dto/presupuesto-presencial.dto';
 import type { RegistrarPedidoPresencialDto } from './dto/registrar-pedido-presencial.dto';
 import type {
@@ -75,7 +74,6 @@ export class PedidosPresencialesService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly solicitudes: SolicitudesService,
-    private readonly negocio: SolicitudesNegocioService,
     private readonly pedidos: PedidosService,
     private readonly pagos: PagosService,
     private readonly clientes: ClientesService,
@@ -172,14 +170,14 @@ export class PedidosPresencialesService {
 
     return this.dataSource.transaction(async (manager) => {
       // De a un pedido por cliente a la vez: así el límite no se pasa con dos cargas simultáneas.
-      await this.negocio.bloquearAlCliente(manager, datos.clienteId);
-      const activos = await this.negocio.contarActivasDelCliente(
+      await this.pedidos.bloquearAlCliente(manager, datos.clienteId);
+      const activos = await this.pedidos.contarActivosDelCliente(
         manager,
         datos.clienteId,
       );
       if (activos >= config.limitePedidosPorCliente) {
         throw new ErrorDeNegocio(
-          `El cliente ya tiene ${activos} ${activos === 1 ? 'pedido personalizado' : 'pedidos personalizados'} en curso (contando sus solicitudes online) y el límite es de ${config.limitePedidosPorCliente}. El Administrador puede cambiar el límite en "Parámetros".`,
+          `El cliente ya tiene ${activos} ${activos === 1 ? 'pedido personalizado' : 'pedidos personalizados'} en curso y el límite es de ${config.limitePedidosPorCliente}. El Administrador puede cambiar el límite en "Parámetros".`,
           409,
         );
       }

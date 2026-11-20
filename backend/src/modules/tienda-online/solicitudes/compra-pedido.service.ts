@@ -12,7 +12,6 @@ import {
   incluyeTorta,
   validarArmadoDeTorta,
 } from '../../pedidos-produccion/solicitudes-negocio/solicitudes.calculos';
-import { SolicitudesNegocioService } from '../../pedidos-produccion/solicitudes-negocio/solicitudes-negocio.service';
 import { PagosService } from '../../punto-venta/pagos/pagos.service';
 import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import { OpcionesTortaService } from '../../reportes-automatizaciones/configuracion/opciones-torta.service';
@@ -35,7 +34,6 @@ export class CompraPedidoService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly solicitudes: SolicitudesService,
-    private readonly negocio: SolicitudesNegocioService,
     private readonly pedidos: PedidosService,
     private readonly pagos: PagosService,
     private readonly pagosOnline: PagosOnlineService,
@@ -86,8 +84,8 @@ export class CompraPedidoService {
     const { pedido, pago } = await this.dataSource.transaction(
       async (manager) => {
         // De a un pedido por cliente a la vez: así el límite no se pasa con dos compras simultáneas.
-        await this.negocio.bloquearAlCliente(manager, cliente.id);
-        const activos = await this.negocio.contarActivasDelCliente(
+        await this.pedidos.bloquearAlCliente(manager, cliente.id);
+        const activos = await this.pedidos.contarActivosDelCliente(
           manager,
           cliente.id,
         );

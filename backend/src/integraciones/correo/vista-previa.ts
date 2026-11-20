@@ -14,11 +14,6 @@ import { plantillaContrasenaProvisoria } from './plantillas/contrasena-provisori
 import { plantillaCuentaReactivada } from './plantillas/cuenta-reactivada.plantilla';
 import { plantillaRecuperarContrasena } from './plantillas/recuperar-contrasena.plantilla';
 import {
-  plantillaClienteSinAviso,
-  plantillaSolicitudConfirmada,
-  plantillaSolicitudRechazada,
-} from './plantillas/respuesta-solicitud.plantilla';
-import {
   plantillaPedidoCanceladoPorSenaImpaga,
   plantillaPedidoSenadoParaAdministrador,
   plantillaSenaAcreditada,
@@ -28,10 +23,6 @@ import {
   plantillaCotizacionesParaAdministrador,
   plantillaSolicitudCotizacion,
 } from './plantillas/solicitud-cotizacion.plantilla';
-import {
-  plantillaSolicitudesVencidasParaAdministrador,
-  plantillaSolicitudVencida,
-} from './plantillas/solicitud-vencida.plantilla';
 import { plantillaVerificarCorreo } from './plantillas/verificar-correo.plantilla';
 
 const PARA = 'ejemplo@sweetvg.test';
@@ -88,52 +79,6 @@ const correos: Record<string, MensajeCorreo> = {
     nombre: 'Ema',
     contrasena: 'Provisoria2026',
   }),
-  'solicitud-confirmada': plantillaSolicitudConfirmada({
-    para: PARA,
-    nombre: 'Ana',
-    numeroSolicitud: 7,
-    numeroPedido: 15,
-    total: 48000,
-    montoSena: 24000,
-    fechaLimiteSena: MANANA,
-    retiro: EN_UNA_SEMANA,
-    nota: 'La torta lleva flores de pasta de azúcar en tonos lila.',
-    enlace: ENLACE,
-  }),
-  'solicitud-rechazada': plantillaSolicitudRechazada({
-    para: PARA,
-    nombre: 'Ana',
-    numeroSolicitud: 8,
-    motivo: 'Sin capacidad para esa fecha',
-    mensaje: 'Si podés cambiar la fecha, con gusto la hacemos.',
-    enlace: ENLACE,
-  }),
-  'cliente-sin-aviso': plantillaClienteSinAviso({
-    para: PARA,
-    nombre: 'Vanesa',
-    que: 'la confirmación de la solicitud N° 7',
-    cliente: 'Ana Pérez',
-    telefono: '3751 400000',
-  }),
-  'solicitud-vencida': plantillaSolicitudVencida({
-    para: PARA,
-    nombre: 'Ana',
-    numeroSolicitud: 9,
-    enlace: ENLACE,
-  }),
-  'solicitudes-vencidas-administrador':
-    plantillaSolicitudesVencidasParaAdministrador({
-      para: PARA,
-      nombre: 'Vanesa',
-      solicitudes: [
-        {
-          numeroSolicitud: 9,
-          cliente: 'Ana Pérez',
-          tipo: 'Torta personalizada',
-          fechaRetiro: EN_UNA_SEMANA,
-        },
-      ],
-    }),
   'sena-acreditada': plantillaSenaAcreditada({
     para: PARA,
     nombre: 'Ana',

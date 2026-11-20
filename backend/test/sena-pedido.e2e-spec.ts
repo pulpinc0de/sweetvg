@@ -1377,6 +1377,18 @@ describe('Seña de un pedido (e2e)', () => {
         ],
       });
       expect(fila.fechaHoraRetiroEfectivo).not.toBeNull();
+      // Ya entregado no hay nada que cancelar ni que pagar.
+      const detalle = await http()
+        .get(`/api/mis-pedidos/pedidos/${pedido.id}`)
+        .set(como(tokenA))
+        .expect(200);
+      expect(detalle.body).toMatchObject({
+        estado: 'Entregado',
+        fechaLimiteCancelacion: null,
+        cancelacion: null,
+        saldoPendiente: 0,
+        saldo: null,
+      });
     });
 
     it('un cliente no ve los pedidos de otro', async () => {

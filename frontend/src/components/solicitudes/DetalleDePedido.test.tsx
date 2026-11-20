@@ -264,6 +264,32 @@ describe("DetalleDePedido", () => {
     });
   });
 
+  it("un pedido entregado muestra qué se pidió y no ofrece cancelar, pagar ni un saldo en cero", async () => {
+    simularRespuestas(
+      respuesta(
+        senado({
+          estado: "Entregado",
+          estadoEtiqueta: "Entregado",
+          descripcion: "Torta de crema, 2,5 kg, vainilla con frutos rojos · sin mesa dulce",
+          montoAbonado: 40000,
+          saldoPendiente: 0,
+          fechaLimiteCancelacion: null,
+          cancelacion: null,
+          mensaje: null,
+        }),
+      ),
+    );
+    renderConProveedores(<DetalleDePedido id="p1" />);
+
+    expect(
+      await screen.findByText("Torta de crema, 2,5 kg, vainilla con frutos rojos · sin mesa dulce"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Podés cancelar hasta")).toBeNull();
+    expect(screen.queryByText("Saldo a pagar al retirar")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancelar pedido" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Pagar/ })).toBeNull();
+  });
+
   it("un pedido cancelado muestra el motivo y no ofrece pagar ni cancelar", async () => {
     simularRespuestas(
       respuesta(

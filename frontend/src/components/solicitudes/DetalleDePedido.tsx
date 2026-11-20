@@ -82,6 +82,7 @@ function Contenido({
           </Insignia>
         </div>
         <p className="text-sm text-ink-soft">{pedido.tipoEtiqueta}</p>
+        {pedido.descripcion && <p className="font-semibold">{pedido.descripcion}</p>}
         {pedido.mensaje && <Alerta tono={cancelado ? "error" : "info"}>{pedido.mensaje}</Alerta>}
       </div>
 
@@ -102,7 +103,7 @@ function Contenido({
           <dt className="text-sm text-ink-soft">Abonado</dt>
           <dd className="text-lg font-semibold">{formatearPrecio(pedido.montoAbonado)}</dd>
         </div>
-        {pedido.saldoPendiente !== null && !cancelado && (
+        {pedido.saldoPendiente !== null && pedido.saldoPendiente > 0 && !cancelado && (
           <div>
             <dt className="text-sm text-ink-soft">Saldo a pagar al retirar</dt>
             <dd className="text-lg font-semibold">{formatearPrecio(pedido.saldoPendiente)}</dd>

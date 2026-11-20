@@ -172,6 +172,8 @@ export interface PedidoPropio {
   id: string;
   numero: number;
   tipoEtiqueta: string;
+  /** Qué se pidió, en una línea; solo en el detalle de un pedido. */
+  descripcion?: string | null;
   /** Cuándo se hizo el pedido o la compra (momento `ISO`). */
   fechaCompra: string;
   /** Momento `ISO`. */

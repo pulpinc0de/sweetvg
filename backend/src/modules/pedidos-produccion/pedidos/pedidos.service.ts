@@ -556,7 +556,13 @@ export class PedidosService {
   ): Promise<Pedido | null> {
     return this.pedidos.findOne({
       where: { id: pedidoId, cliente: { id: clienteId } },
-      relations: { estado: true, solicitud: true, pagos: { medioPago: true } },
+      relations: {
+        estado: true,
+        solicitud: true,
+        pagos: { medioPago: true },
+        pisos: true,
+        detalles: { producto: true },
+      },
     });
   }
 
@@ -631,7 +637,7 @@ export class PedidosService {
       relations: {
         estado: true,
         pisos: true,
-        detalles: true,
+        detalles: { producto: true },
         pagos: { medioPago: true },
         cambios: { estado: true },
       },

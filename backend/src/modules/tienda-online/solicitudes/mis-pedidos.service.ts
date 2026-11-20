@@ -12,6 +12,7 @@ import {
   textoDePlazo,
 } from '../../pedidos-produccion/pedidos/pedidos.calculos';
 import { ETIQUETAS_ESTADO_PEDIDO } from '../../pedidos-produccion/pedidos/pedidos.opciones';
+import { describirPedido } from '../../pedidos-produccion/pedidos/descripcion-pedido';
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
 import { ETIQUETAS_TIPO_PEDIDO } from '../../pedidos-produccion/solicitudes-negocio/solicitudes.opciones';
 import {
@@ -62,6 +63,8 @@ export interface PedidoPropio {
   numero: number;
   /** Por ejemplo "Torta personalizada" o "Compra estándar". */
   tipoEtiqueta: string;
+  /** Qué se pidió, en una línea (cubierta, peso, sabores y rellenos, mesa dulce); solo en el detalle de un pedido. */
+  descripcion: string | null;
   /** Cuándo se hizo el pedido o la compra. */
   fechaCompra: Date;
   fechaRetiro: Date | null;
@@ -133,6 +136,7 @@ export class MisPedidosService {
         id: c.id,
         numero: c.numeroVenta,
         tipoEtiqueta: 'Compra estándar',
+        descripcion: null,
         fechaCompra: c.fechaHora,
         fechaRetiro: c.fechaHoraRetiro,
         montoTotal: c.montoTotal,
@@ -218,6 +222,11 @@ export class MisPedidosService {
       id: pedido.id,
       numero: pedido.numeroPedido,
       tipoEtiqueta: ETIQUETAS_TIPO_PEDIDO[pedido.tipoPedido],
+      // En el listado no se cargan los pisos ni la mesa dulce: la descripción va en el detalle.
+      descripcion:
+        pedido.pisos && pedido.detalles
+          ? describirPedido(pedido) || null
+          : null,
       fechaCompra: pedido.fechaPedido,
       fechaRetiro: pedido.fechaEntregaComprometida,
       montoTotal: pedido.montoTotal,
@@ -236,7 +245,14 @@ export class MisPedidosService {
             esperandoSaldo,
           ),
       saldoPendiente,
-      fechaLimiteCancelacion,
+      // Solo mientras todavía se puede cancelar: señado y dentro del plazo. Uno en producción,
+      // listo o entregado ya no se cancela.
+      fechaLimiteCancelacion:
+        estado === NombreEstadoPedido.Senado &&
+        fechaLimiteCancelacion !== null &&
+        ahora < fechaLimiteCancelacion
+          ? fechaLimiteCancelacion
+          : null,
       sena:
         estado === NombreEstadoPedido.PendienteDeSena
           ? {

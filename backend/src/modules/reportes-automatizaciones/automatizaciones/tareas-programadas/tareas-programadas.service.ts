@@ -1,3 +1,4 @@
+import { RondasCotizacionService } from '../cotizaciones-automaticas/rondas-cotizacion.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { CampanaReactivacionService } from '../campana-reactivacion/campana-reactivacion.service';
@@ -17,13 +18,37 @@ export class TareasProgramadasService {
   private venciendoLotes = false;
   private revisandoCampana = false;
   private cerrandoSeguimientos = false;
+  private cerrandoCotizaciones = false;
 
   constructor(
     private readonly compras: ComprasService,
     private readonly senaImpaga: SenaImpagaService,
     private readonly vencimientosDeLotes: VencimientosService,
     private readonly campana: CampanaReactivacionService,
+    private readonly cotizaciones: RondasCotizacionService,
   ) {}
+
+  /** Cotizaciones a proveedores cuyo plazo para responder venció (ver `RondasCotizacionService`). */
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  async cerrarCotizacionesVencidas(): Promise<void> {
+    if (this.cerrandoCotizaciones) return;
+    this.cerrandoCotizaciones = true;
+    try {
+      const cerradas = await this.cotizaciones.cerrarVencidas();
+      if (cerradas > 0) {
+        this.logger.log(
+          `Cotizaciones cerradas por plazo vencido: ${cerradas}.`,
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        'No se pudieron cerrar las cotizaciones vencidas.',
+        error instanceof Error ? error.stack : undefined,
+      );
+    } finally {
+      this.cerrandoCotizaciones = false;
+    }
+  }
 
   /** Cobros online que el cliente dejó sin terminar (ver `ComprasService.cerrarComprasAbandonadas`). */
   @Cron(CronExpression.EVERY_5_MINUTES)

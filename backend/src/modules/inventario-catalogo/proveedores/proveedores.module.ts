@@ -1,3 +1,4 @@
+import { RondasCotizacionDatosService } from './rondas-cotizacion-datos.service';
 import { RondaCotizacion } from './entities/ronda-cotizacion.entity';
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -30,7 +31,12 @@ import { SolicitudesCotizacionService } from './solicitudes-cotizacion.service';
     ProveedoresService,
     GestionProveedoresService,
     SolicitudesCotizacionService,
+    RondasCotizacionDatosService,
   ],
-  exports: [ProveedoresService, SolicitudesCotizacionService],
+  exports: [
+    ProveedoresService,
+    SolicitudesCotizacionService,
+    RondasCotizacionDatosService,
+  ],
 })
 export class ProveedoresModule {}

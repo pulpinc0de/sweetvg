@@ -1,3 +1,4 @@
+import { CotizacionesAutomaticasModule } from '../cotizaciones-automaticas/cotizaciones-automaticas.module';
 import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { InsumosModule } from '../../../inventario-catalogo/insumos/insumos.module';
@@ -13,6 +14,7 @@ import { TareasProgramadasService } from './tareas-programadas.service';
     PagosOnlineModule,
     InsumosModule,
     CampanaReactivacionModule,
+    CotizacionesAutomaticasModule,
   ],
   providers: [TareasProgramadasService],
 })

@@ -1,3 +1,4 @@
+import type { RondasCotizacionDatosService } from './rondas-cotizacion-datos.service';
 import type { DataSource, EntityManager } from 'typeorm';
 import {
   ErrorDeCampo,
@@ -65,6 +66,9 @@ describe('GestionProveedoresService', () => {
       dataSource,
       proveedores as unknown as ProveedoresService,
       insumos as unknown as InsumosService,
+      {
+        calificaciones: jest.fn().mockResolvedValue([]),
+      } as unknown as RondasCotizacionDatosService,
     );
   });
 

@@ -1,3 +1,5 @@
+import { promediarCalificaciones } from './calificaciones.calculos';
+import { RondasCotizacionDatosService } from './rondas-cotizacion-datos.service';
 import type { Insumo } from '../insumos/entities/insumo.entity';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
@@ -60,6 +62,7 @@ export class GestionProveedoresService {
     private readonly dataSource: DataSource,
     private readonly proveedores: ProveedoresService,
     private readonly insumos: InsumosService,
+    private readonly rondas: RondasCotizacionDatosService,
   ) {}
 
   async registrar(datos: RegistrarProveedorDto): Promise<ProveedorFicha> {
@@ -88,7 +91,10 @@ export class GestionProveedoresService {
 
   async ficha(id: string): Promise<ProveedorFicha> {
     const proveedor = await this.cargar(id);
-    const insumos = await this.insumos.listarDeProveedor(id);
+    const [insumos, calificaciones] = await Promise.all([
+      this.insumos.listarDeProveedor(id),
+      this.rondas.calificaciones([id]),
+    ]);
     const sinOtro = insumosQueSeQuedanSinProveedor(insumos, id);
     return {
       ...aResumen(proveedor),
@@ -98,6 +104,7 @@ export class GestionProveedoresService {
         nombre: i.nombre,
         activo: i.activo,
       })),
+      calificacion: promediarCalificaciones(calificaciones),
       restricciones: {
         modificar: proveedor.activo ? null : MENSAJE_INACTIVO_NO_SE_MODIFICA,
         darDeBaja: !proveedor.activo

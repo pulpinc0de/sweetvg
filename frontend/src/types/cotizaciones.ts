@@ -2,7 +2,6 @@
 
 import type { PromedioDeCalificaciones } from "./inventario";
 
-export type NivelCalificacion = "Bajo" | "Medio" | "Alto";
 export type EstadoRonda = "Abierta" | "Cerrada" | "Encargada";
 
 /** Lo que ve el proveedor en la página de su enlace. */
@@ -75,7 +74,8 @@ export interface SolicitudDeLaRonda {
   fechaRespuesta: string | null;
   fechaEncargo: string | null;
   totalEncargado: number | null;
-  calificacion: { despacho: NivelCalificacion; precio: NivelCalificacion; calidad: NivelCalificacion } | null;
+  /** De 1 a 5 estrellas cada criterio. */
+  calificacion: { despacho: number; precio: number; calidad: number } | null;
   promedioProveedor: PromedioDeCalificaciones | null;
   puedeReenviarEnlace: boolean;
   puedeCalificar: boolean;

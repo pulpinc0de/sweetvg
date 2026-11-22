@@ -176,17 +176,17 @@ describe('adjudicar', () => {
 });
 
 describe('promediarCalificaciones', () => {
-  it('promedia cada criterio y el general, de 1 a 3', () => {
+  it('promedia cada criterio y el general, de 1 a 5 estrellas', () => {
     expect(
       promediarCalificaciones([
-        { despacho: 'Alto', precio: 'Medio', calidad: 'Alto' },
-        { despacho: 'Medio', precio: 'Bajo', calidad: 'Alto' },
+        { despacho: 5, precio: 3, calidad: 5 },
+        { despacho: 4, precio: 1, calidad: 4 },
       ]),
     ).toEqual({
-      despacho: 2.5,
-      precio: 1.5,
-      calidad: 3,
-      general: 2.33,
+      despacho: 4.5,
+      precio: 2,
+      calidad: 4.5,
+      general: 3.67,
       cantidad: 2,
     });
   });

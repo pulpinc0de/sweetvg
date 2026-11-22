@@ -8,7 +8,6 @@ import {
 } from './entities/ronda-cotizacion.entity';
 import {
   EstadoSolicitudCotizacion,
-  type NivelCalificacion,
   SolicitudCotizacion,
 } from './entities/solicitud-cotizacion.entity';
 
@@ -22,9 +21,9 @@ export interface RespuestaDeDetalle {
 /** Las calificaciones de los encargos de un proveedor. */
 export interface CalificacionGuardada {
   proveedorId: string;
-  despacho: NivelCalificacion;
-  precio: NivelCalificacion;
-  calidad: NivelCalificacion;
+  despacho: number;
+  precio: number;
+  calidad: number;
 }
 
 /**
@@ -258,9 +257,9 @@ export class RondasCotizacionDatosService {
     });
     return filas.map((s) => ({
       proveedorId: s.proveedor.id,
-      despacho: s.calificacionDespacho as NivelCalificacion,
-      precio: s.calificacionPrecio as NivelCalificacion,
-      calidad: s.calificacionCalidad as NivelCalificacion,
+      despacho: s.calificacionDespacho!,
+      precio: s.calificacionPrecio!,
+      calidad: s.calificacionCalidad!,
     }));
   }
 }

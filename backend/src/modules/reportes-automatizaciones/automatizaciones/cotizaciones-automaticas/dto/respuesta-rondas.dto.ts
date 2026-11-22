@@ -1,5 +1,4 @@
 import type { PromedioDeCalificaciones } from '../../../../inventario-catalogo/proveedores/calificaciones.calculos';
-import type { NivelCalificacion } from '../../../../inventario-catalogo/proveedores/entities/solicitud-cotizacion.entity';
 
 /** Lo que ve el proveedor en la página del enlace. */
 export interface CotizacionParaProveedor {
@@ -73,10 +72,11 @@ export interface SolicitudDeLaRonda {
   fechaEncargo: Date | null;
   /** Lo que se le encargó, a los precios que cotizó. */
   totalEncargado: number | null;
+  /** De 1 a 5 estrellas cada criterio. */
   calificacion: {
-    despacho: NivelCalificacion;
-    precio: NivelCalificacion;
-    calidad: NivelCalificacion;
+    despacho: number;
+    precio: number;
+    calidad: number;
   } | null;
   /** El promedio del proveedor en todos sus encargos calificados. */
   promedioProveedor: PromedioDeCalificaciones | null;

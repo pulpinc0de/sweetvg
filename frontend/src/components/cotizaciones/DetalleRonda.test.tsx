@@ -46,7 +46,7 @@ const ronda = (cambios = {}) => ({
           respondio: true,
           precioUnitario: 1000,
           cantidadOfrecida: 30,
-          calificacion: 2.67,
+          calificacion: 4.33,
           cantidadEncargada: 30,
         },
         {
@@ -73,7 +73,7 @@ const ronda = (cambios = {}) => ({
           respondio: true,
           precioUnitario: null,
           cantidadOfrecida: 0,
-          calificacion: 2.67,
+          calificacion: 4.33,
           cantidadEncargada: null,
         },
       ],
@@ -99,7 +99,7 @@ describe("DetalleRonda", () => {
     expect(await screen.findByRole("heading", { name: "Cotización N° 4" })).toBeInTheDocument();
     const harina = screen.getByRole("region", { name: "Harina" });
     const filas = within(harina).getAllByRole("row");
-    expect(filas[1]).toHaveTextContent(/El Molino.*1\.000.*30 kg.*2,67 de 3.*30 kg/);
+    expect(filas[1]).toHaveTextContent(/El Molino.*1\.000.*30 kg.*4,33 de 5 estrellas.*30 kg/);
     expect(filas[2]).toHaveTextContent(/Norte.*1\.200.*100 kg.*Sin calificar.*20 kg/);
     const azucar = screen.getByRole("region", { name: "Azúcar" });
     expect(within(azucar).getByText("No lo tiene")).toBeInTheDocument();
@@ -128,7 +128,7 @@ describe("DetalleRonda", () => {
     expect(opciones.method).toBe("POST");
   });
 
-  it("califica un encargo con despacho, precio y calidad", async () => {
+  it("califica un encargo con estrellas: despacho, precio y calidad", async () => {
     const simulado = simularRespuestas(
       {
         status: 200,
@@ -144,14 +144,16 @@ describe("DetalleRonda", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Calificar el encargo" }));
     const dialogo = screen.getByRole("dialog", { name: "Calificar a El Molino" });
-    await userEvent.selectOptions(within(dialogo).getByLabelText("Velocidad de despacho"), "Alto");
-    await userEvent.selectOptions(within(dialogo).getByLabelText("Calidad"), "Bajo");
+    const criterio = (nombre: string) => within(within(dialogo).getByRole("group", { name: nombre }));
+    await userEvent.click(criterio("Velocidad de despacho").getByRole("radio", { name: "5 de 5 estrellas" }));
+    await userEvent.click(criterio("Precio").getByRole("radio", { name: "3 de 5 estrellas" }));
+    await userEvent.click(criterio("Calidad").getByRole("radio", { name: "1 de 5 estrellas" }));
     await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar calificación" }));
 
     await vi.waitFor(() => expect(simulado).toHaveBeenCalledTimes(2));
     const [ruta, opciones] = simulado.mock.calls[1] as [string, RequestInit];
     expect(ruta).toBe("/api/cotizaciones/solicitudes/s1/calificar");
-    expect(JSON.parse(opciones.body as string)).toEqual({ despacho: "Alto", precio: "Medio", calidad: "Bajo" });
+    expect(JSON.parse(opciones.body as string)).toEqual({ despacho: 5, precio: 3, calidad: 1 });
   });
 
   it("abierta, deja cerrarla antes y reenviar el enlace a quien no respondió", async () => {

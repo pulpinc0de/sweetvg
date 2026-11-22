@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   Entity,
   Generated,
@@ -23,20 +24,14 @@ export const EstadoSolicitudCotizacion = {
 export type EstadoSolicitudCotizacion =
   (typeof EstadoSolicitudCotizacion)[keyof typeof EstadoSolicitudCotizacion];
 
-/** Cómo calificó el Administrador al proveedor en un encargo: Bajo, Medio o Alto (valen 1, 2 y 3). */
-export const NivelCalificacion = {
-  Bajo: 'Bajo',
-  Medio: 'Medio',
-  Alto: 'Alto',
-} as const;
-export type NivelCalificacion =
-  (typeof NivelCalificacion)[keyof typeof NivelCalificacion];
-
 /**
  * Solicitud de cotización (SdC) que el sistema envía a cada proveedor de los insumos que quedan
  * por debajo del stock mínimo (MI-02). El proveedor responde con un enlace propio, sin usuario.
  */
 @Entity('solicitud_cotizacion')
+@Check('CHK_sdc_calificacionDespacho', '"calificacionDespacho" BETWEEN 1 AND 5')
+@Check('CHK_sdc_calificacionPrecio', '"calificacionPrecio" BETWEEN 1 AND 5')
+@Check('CHK_sdc_calificacionCalidad', '"calificacionCalidad" BETWEEN 1 AND 5')
 export class SolicitudCotizacion {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -80,15 +75,15 @@ export class SolicitudCotizacion {
   @Column({ type: 'timestamptz', nullable: true })
   fechaEncargo!: Date | null;
 
-  /** La calificación del encargo: velocidad de despacho, precio y calidad. */
-  @Column({ type: 'varchar', length: 10, nullable: true })
-  calificacionDespacho!: NivelCalificacion | null;
+  /** La calificación del encargo: velocidad de despacho, precio y calidad, de 1 a 5 estrellas. */
+  @Column({ type: 'smallint', nullable: true })
+  calificacionDespacho!: number | null;
 
-  @Column({ type: 'varchar', length: 10, nullable: true })
-  calificacionPrecio!: NivelCalificacion | null;
+  @Column({ type: 'smallint', nullable: true })
+  calificacionPrecio!: number | null;
 
-  @Column({ type: 'varchar', length: 10, nullable: true })
-  calificacionCalidad!: NivelCalificacion | null;
+  @Column({ type: 'smallint', nullable: true })
+  calificacionCalidad!: number | null;
 
   @Column({ type: 'timestamptz', nullable: true })
   fechaCalificacion!: Date | null;

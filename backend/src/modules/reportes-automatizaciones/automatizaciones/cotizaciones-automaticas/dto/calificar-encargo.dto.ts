@@ -1,17 +1,28 @@
-import { IsIn } from 'class-validator';
-import { NivelCalificacion } from '../../../../inventario-catalogo/proveedores/entities/solicitud-cotizacion.entity';
+import { IsInt, Max, Min } from 'class-validator';
+import {
+  ESTRELLAS_MAXIMAS,
+  ESTRELLAS_MINIMAS,
+} from '../../../../inventario-catalogo/proveedores/calificaciones.calculos';
 
-const NIVELES = Object.values(NivelCalificacion);
-const MENSAJE = 'Elegí Bajo, Medio o Alto.';
+const MENSAJE = `Elegí de ${ESTRELLAS_MINIMAS} a ${ESTRELLAS_MAXIMAS} estrellas.`;
 
-/** La calificación del Administrador a un encargo: velocidad de despacho, precio y calidad. */
+/**
+ * La calificación del Administrador a un encargo: velocidad de despacho, precio y calidad, de 1
+ * a 5 estrellas cada uno.
+ */
 export class CalificarEncargoDto {
-  @IsIn(NIVELES, { message: MENSAJE })
-  despacho!: NivelCalificacion;
+  @IsInt({ message: MENSAJE })
+  @Min(ESTRELLAS_MINIMAS, { message: MENSAJE })
+  @Max(ESTRELLAS_MAXIMAS, { message: MENSAJE })
+  despacho!: number;
 
-  @IsIn(NIVELES, { message: MENSAJE })
-  precio!: NivelCalificacion;
+  @IsInt({ message: MENSAJE })
+  @Min(ESTRELLAS_MINIMAS, { message: MENSAJE })
+  @Max(ESTRELLAS_MAXIMAS, { message: MENSAJE })
+  precio!: number;
 
-  @IsIn(NIVELES, { message: MENSAJE })
-  calidad!: NivelCalificacion;
+  @IsInt({ message: MENSAJE })
+  @Min(ESTRELLAS_MINIMAS, { message: MENSAJE })
+  @Max(ESTRELLAS_MAXIMAS, { message: MENSAJE })
+  calidad!: number;
 }

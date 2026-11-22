@@ -153,9 +153,10 @@ export class ConfiguracionSistema {
   horasValidezCotizacion!: number;
 
   /**
-   * Si al cerrar una ronda se le encarga solo a los proveedores que ganaron. Apagado, el
-   * Administrador recibe la comparación y encarga desde el panel.
+   * Si al cerrar una ronda se le encarga solo a los proveedores que ganaron (activo por defecto,
+   * decisión del 22/11/2026). Apagado, el Administrador recibe la comparación y encarga desde el
+   * panel.
    */
-  @Column({ type: 'boolean', default: false })
+  @Column({ type: 'boolean', default: true })
   encargoAutomaticoActivo!: boolean;
 }

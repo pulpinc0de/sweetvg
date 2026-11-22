@@ -642,35 +642,39 @@ describe('Cotizaciones a proveedores (e2e)', () => {
 
       const sinEncargo = await accion(
         `solicitudes/${solicitudDe('Norte')}/calificar`,
-        { despacho: 'Alto', precio: 'Alto', calidad: 'Alto' },
+        { despacho: 5, precio: 5, calidad: 5 },
       ).expect(409);
       expect(sinEncargo.body.erroresGenerales[0]).toContain(
         'Solo se califica un encargo',
       );
-      await accion(`solicitudes/${solicitudDe('Molino')}/calificar`, {
-        despacho: 'Regular',
-      }).expect(400);
+      for (const despacho of [0, 6, 3.5, 'Alto']) {
+        const { body: rechazo } = await accion(
+          `solicitudes/${solicitudDe('Molino')}/calificar`,
+          { despacho, precio: 3, calidad: 3 },
+        ).expect(400);
+        expect(rechazo.errores.despacho).toEqual(['Elegí de 1 a 5 estrellas.']);
+      }
       const { body: calificada } = await accion(
         `solicitudes/${solicitudDe('Molino')}/calificar`,
-        { despacho: 'Alto', precio: 'Medio', calidad: 'Alto' },
+        { despacho: 5, precio: 3, calidad: 4 },
       ).expect(200);
       expect(
         calificada.solicitudes.find(
           (s: { proveedor: string }) => s.proveedor === `${PREFIJO} Molino`,
         ),
       ).toMatchObject({
-        calificacion: { despacho: 'Alto', precio: 'Medio', calidad: 'Alto' },
-        promedioProveedor: { general: 2.67, cantidad: 1 },
+        calificacion: { despacho: 5, precio: 3, calidad: 4 },
+        promedioProveedor: { general: 4, cantidad: 1 },
       });
       const { body: ficha } = await http()
         .get(`/api/proveedores/${p1}`)
         .set(como(tokenAdmin))
         .expect(200);
       expect(ficha.calificacion).toEqual({
-        despacho: 3,
-        precio: 2,
-        calidad: 3,
-        general: 2.67,
+        despacho: 5,
+        precio: 3,
+        calidad: 4,
+        general: 4,
         cantidad: 1,
       });
 
@@ -703,7 +707,7 @@ describe('Cotizaciones a proveedores (e2e)', () => {
       );
       expect(ganador).toMatchObject({
         proveedor: `${PREFIJO} Molino`,
-        calificacion: 2.67,
+        calificacion: 4,
         cantidadEncargada: 50,
       });
     });

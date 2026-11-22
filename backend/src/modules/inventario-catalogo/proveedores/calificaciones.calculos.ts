@@ -1,15 +1,17 @@
-/** La calificación de los encargos a un proveedor: despacho, precio y calidad (decisión del 20/11/2026). */
-
-/** Bajo, Medio y Alto valen 1, 2 y 3. */
-export const VALOR_CALIFICACION = { Bajo: 1, Medio: 2, Alto: 3 } as const;
+/**
+ * La calificación de los encargos a un proveedor: despacho, precio y calidad, cada uno de 1 a 5
+ * estrellas (decisiones del 20/11 y del 22/11/2026).
+ */
+export const ESTRELLAS_MINIMAS = 1;
+export const ESTRELLAS_MAXIMAS = 5;
 
 export interface CalificacionDeEncargo {
-  despacho: keyof typeof VALOR_CALIFICACION;
-  precio: keyof typeof VALOR_CALIFICACION;
-  calidad: keyof typeof VALOR_CALIFICACION;
+  despacho: number;
+  precio: number;
+  calidad: number;
 }
 
-/** El promedio de cada criterio y el general, de 1 a 3 y con dos decimales. */
+/** El promedio de cada criterio y el general, de 1 a 5 estrellas y con dos decimales. */
 export interface PromedioDeCalificaciones {
   despacho: number;
   precio: number;
@@ -27,10 +29,8 @@ export function promediarCalificaciones(
 ): PromedioDeCalificaciones | null {
   if (calificaciones.length === 0) return null;
   const promedio = (criterio: keyof CalificacionDeEncargo) =>
-    calificaciones.reduce(
-      (total, c) => total + VALOR_CALIFICACION[c[criterio]],
-      0,
-    ) / calificaciones.length;
+    calificaciones.reduce((total, c) => total + c[criterio], 0) /
+    calificaciones.length;
   const despacho = promedio('despacho');
   const precio = promedio('precio');
   const calidad = promedio('calidad');

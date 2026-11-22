@@ -67,15 +67,15 @@ describe("FichaProveedor", () => {
   it("muestra el promedio de sus calificaciones, general y por criterio", async () => {
     simularApi({
       datos: ficha({
-        calificacion: { despacho: 3, precio: 2, calidad: 3, general: 2.67, cantidad: 1 },
+        calificacion: { despacho: 5, precio: 3, calidad: 5, general: 4.33, cantidad: 1 },
       }),
     });
     renderConProveedores(<FichaProveedor id="p1" />);
 
     const seccion = await screen.findByRole("region", { name: "Calificación" });
-    expect(seccion).toHaveTextContent("Promedio general: Alto (2,67 de 3), de 1 encargo calificado.");
-    expect(within(seccion).getByText("Velocidad de despacho").nextSibling).toHaveTextContent("Alto (3)");
-    expect(within(seccion).getByText("Precio").nextSibling).toHaveTextContent("Medio (2)");
+    expect(seccion).toHaveTextContent(/Promedio general:.*4,33 de 5 estrellas.*de 1 encargo calificado\./);
+    expect(within(seccion).getByText("Velocidad de despacho").nextSibling).toHaveTextContent("5 de 5 estrellas");
+    expect(within(seccion).getByText("Precio").nextSibling).toHaveTextContent("3 de 5 estrellas");
   });
 
   it("explica por qué no se puede dar de baja y deshabilita el botón", async () => {

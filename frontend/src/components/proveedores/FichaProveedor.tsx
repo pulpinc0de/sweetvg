@@ -7,6 +7,7 @@ import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
+import { Estrellas } from "@/components/ui/Estrellas";
 import { Insignia } from "@/components/ui/Insignia";
 import { useDarDeBajaProveedor, useProveedor, useReactivarProveedor } from "@/hooks/useProveedores";
 import { useSesion } from "@/hooks/useSesion";
@@ -219,15 +220,6 @@ function Acciones({
   );
 }
 
-/** Un promedio de 1 a 3 en palabras: más cerca de Bajo, Medio o Alto. */
-function nivelDe(promedio: number): string {
-  if (promedio < 1.5) return "Bajo";
-  if (promedio < 2.5) return "Medio";
-  return "Alto";
-}
-
-const conComa = (numero: number) => numero.toLocaleString("es-AR", { maximumFractionDigits: 2 });
-
 /** El promedio de las calificaciones de sus encargos: despacho, precio y calidad, y el general. */
 function CalificacionDelProveedor({ ficha }: { ficha: ProveedorFicha }) {
   const calificacion = ficha.calificacion;
@@ -242,9 +234,14 @@ function CalificacionDelProveedor({ ficha }: { ficha: ProveedorFicha }) {
         </p>
       ) : (
         <div className="flex flex-col gap-3">
-          <p>
-            Promedio general: <strong>{nivelDe(calificacion.general)}</strong> ({conComa(calificacion.general)} de 3),
-            de {calificacion.cantidad} {calificacion.cantidad === 1 ? "encargo calificado" : "encargos calificados"}.
+          <p className="flex flex-wrap items-center gap-x-2">
+            Promedio general:{" "}
+            <strong>
+              <Estrellas valor={calificacion.general} />
+            </strong>
+            <span>
+              de {calificacion.cantidad} {calificacion.cantidad === 1 ? "encargo calificado" : "encargos calificados"}.
+            </span>
           </p>
           <dl className="grid max-w-md grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
             {(
@@ -257,7 +254,7 @@ function CalificacionDelProveedor({ ficha }: { ficha: ProveedorFicha }) {
               <div key={criterio} className="contents">
                 <dt className="text-ink-soft">{criterio}</dt>
                 <dd>
-                  {nivelDe(valor)} ({conComa(valor)})
+                  <Estrellas valor={valor} />
                 </dd>
               </div>
             ))}

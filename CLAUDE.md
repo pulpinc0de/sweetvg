@@ -202,7 +202,7 @@ El panel interno (empleados y administrador) y la tienda online tienen accesos s
 | Tope de descuento del Empleado | A definir por el Administrador |
 | Cotización automática a proveedores (MI-02) | Activa (se puede apagar) |
 | Plazo del proveedor para cotizar con su enlace | 48 horas (de 1 a 168) |
-| Encargo automático al proveedor que gana | Desactivado (se puede prender) |
+| Encargo automático al proveedor que gana | Activo (se puede apagar) |
 
 Fijos (no configurables): el aviso de días no laborables aparece en la tienda 15 días antes del período; el horario de atención se guarda en `HorarioAtencion`.
 
@@ -234,8 +234,8 @@ Fijos (no configurables): el aviso de días no laborables aparece en la tienda 1
 - **MI-01, ingreso con Google (OAuth 2.0):** un cliente nuevo desde la tienda web se da de alta automáticamente. Empleados y administradores solo ingresan por Google si el Administrador ya registró su correo.
 - **MI-02, solicitudes de cotización automáticas:** cuando el stock calculado de un insumo cae por debajo de su mínimo, el sistema calcula la cantidad a reponer (máximo menos stock actual) y arma una **ronda de cotización**: una solicitud por cada proveedor activo de esos insumos (un insumo tiene varios proveedores), con su PDF y un **enlace** que vence (48 h, configurable) para que el proveedor cargue, sin usuario, el precio unitario y la cantidad que puede entregar de cada insumo, o que no lo tiene; puede corregir mientras siga abierta. Se dispara de inmediato, solo cuando el stock **cruza** el mínimo hacia abajo, y se puede apagar desde Parámetros.
   - La ronda se cierra cuando responden todos o vence el plazo (proceso automático cada 10 minutos), o antes si lo decide el Administrador. Cada insumo se reparte: primero el **menor precio**; si empatan, la **mejor calificación** del proveedor y después quien respondió antes. Si el elegido no cubre todo, el resto pasa al siguiente. Si nadie respondió, se cierra sin nada para encargar y se avisa.
-  - Con el **encargo automático** prendido, al cerrarse se les encarga por correo a los que ganaron; si no, el Administrador recibe la comparación y encarga desde el panel. Puede reenviar el enlace a un proveedor (el anterior deja de servir).
-  - El Administrador **califica cada encargo**: velocidad de despacho, precio y calidad (Bajo, Medio o Alto = 1, 2 y 3). El promedio general del proveedor se ve en su ficha.
+  - Con el **encargo automático** prendido (lo está por defecto), al cerrarse se les encarga por correo a los que ganaron; si no, el Administrador recibe la comparación y encarga desde el panel. Puede reenviar el enlace a un proveedor (el anterior deja de servir).
+  - El Administrador **califica cada encargo**: velocidad de despacho, precio y calidad, de 1 a 5 estrellas cada uno. El promedio del proveedor (por criterio y general) se ve en su ficha y en la comparación, y solo desempata a igual precio.
   - El precio del insumo se actualiza al comprar (el del último lote ingresado), no al cotizar.
 - **MI-03, campaña de reactivación:** un proceso programado (por defecto, lunes 09:00) detecta clientes inactivos (umbral configurable, mínimo 7 días, por defecto 60) y les envía un correo personalizado. Hay dos mensajes: uno para quienes se registraron y nunca compraron y otro para quienes hace tiempo no compran. **No genera código de descuento.** Un cliente cuenta como reactivado si compra dentro de los días de seguimiento (`diasSeguimiento`, por defecto 30). Tiene su reporte de efectividad.
 - Procesos automáticos que no son módulos inteligentes pero deben existir: descarte de las compras online cuya seña no se pagó dentro de la espera (si el pago llegó y el aviso no, se acredita en lugar de descartar), y paso de lotes a vencidos.
@@ -309,7 +309,7 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - **HistorialPrecioInsumo:** precioUnitario, fechaDesde, fechaHasta, origen
 - **Proveedor:** nombre, contacto, email, telefono, observaciones, activo
 - **RondaCotizacion:** numero, fechaCreacion, fechaCierre, estado (Abierta, Cerrada o Encargada)
-- **SolicitudCotizacion:** numeroSdc, fechaEnvio, emailDestino, estado (Enviada, Error de envío, Respondida o Vencida), rutaPdf, tokenAcceso (guardado cifrado), fechaVencimiento, fechaRespuesta, fechaEncargo, calificacionDespacho, calificacionPrecio, calificacionCalidad (Bajo, Medio o Alto), fechaCalificacion
+- **SolicitudCotizacion:** numeroSdc, fechaEnvio, emailDestino, estado (Enviada, Error de envío, Respondida o Vencida), rutaPdf, tokenAcceso (guardado cifrado), fechaVencimiento, fechaRespuesta, fechaEncargo, calificacionDespacho, calificacionPrecio, calificacionCalidad (de 1 a 5 estrellas), fechaCalificacion
 - **DetalleSdc:** cantidadSolicitada, precioUnitarioCotizado, cantidadOfrecida, cantidadEncargada
 
 **Configuración, campañas y auditoría**

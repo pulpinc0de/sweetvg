@@ -4,7 +4,6 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { api } from "@/lib/api";
 import type {
   CotizacionParaProveedor,
-  NivelCalificacion,
   RespuestaDeInsumo,
   RondaDetalle,
   RondaResumen,
@@ -58,9 +57,9 @@ export const useReenviarEnlace = (rondaId: string) =>
 
 export interface Calificacion {
   solicitudId: string;
-  despacho: NivelCalificacion;
-  precio: NivelCalificacion;
-  calidad: NivelCalificacion;
+  despacho: number | null;
+  precio: number | null;
+  calidad: number | null;
 }
 
 export const useCalificarEncargo = (rondaId: string) =>

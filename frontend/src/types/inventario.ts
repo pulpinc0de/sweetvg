@@ -1,4 +1,4 @@
-/** El promedio de las calificaciones de un proveedor: de 1 (Bajo) a 3 (Alto), con dos decimales. */
+/** El promedio de las calificaciones de un proveedor: de 1 a 5 estrellas, con dos decimales. */
 export interface PromedioDeCalificaciones {
   despacho: number;
   precio: number;

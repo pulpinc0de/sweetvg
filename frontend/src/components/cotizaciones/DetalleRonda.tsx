@@ -6,9 +6,9 @@ import { type FormEvent, useState } from "react";
 import { formatearCantidad } from "@/components/insumos/cantidades";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
-import { CampoSeleccion } from "@/components/ui/Campo";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
+import { Estrellas, SelectorDeEstrellas } from "@/components/ui/Estrellas";
 import { Insignia } from "@/components/ui/Insignia";
 import {
   useCalificarEncargo,
@@ -19,13 +19,11 @@ import {
 } from "@/hooks/useCotizaciones";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearMomento, formatearPrecio } from "@/lib/formatos";
-import type { NivelCalificacion, RondaDetalle, SolicitudDeLaRonda } from "@/types/cotizaciones";
+import type { RondaDetalle, SolicitudDeLaRonda } from "@/types/cotizaciones";
 import { TONO_RONDA } from "./ListadoRondas";
 
 const ENLACE =
   "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold border border-line-strong bg-white text-ink hover:bg-paper";
-
-const conComa = (numero: number) => numero.toLocaleString("es-AR", { maximumFractionDigits: 2 });
 
 export function DetalleRondaPorRuta() {
   const { id } = useParams<{ id: string }>();
@@ -104,7 +102,7 @@ function Contenido({ ronda }: { ronda: RondaDetalle }) {
                       {oferta.precioUnitario === null ? "—" : formatearCantidad(oferta.cantidadOfrecida, insumo.unidad)}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {oferta.calificacion === null ? "Sin calificar" : `${conComa(oferta.calificacion)} de 3`}
+                      {oferta.calificacion === null ? "Sin calificar" : <Estrellas valor={oferta.calificacion} />}
                     </td>
                     <td className="px-4 py-3 text-right font-semibold">
                       {oferta.cantidadEncargada ? formatearCantidad(oferta.cantidadEncargada, insumo.unidad) : "—"}
@@ -205,24 +203,23 @@ function Acciones({ ronda }: { ronda: RondaDetalle }) {
   );
 }
 
-const NIVELES: NivelCalificacion[] = ["Bajo", "Medio", "Alto"];
-
 /** Un proveedor de la ronda: cómo va su solicitud, lo que se le encargó, y enlace nuevo o calificación. */
 function Solicitud({ rondaId, solicitud }: { rondaId: string; solicitud: SolicitudDeLaRonda }) {
   const reenviar = useReenviarEnlace(rondaId);
   const calificar = useCalificarEncargo(rondaId);
   const [dialogo, setDialogo] = useState<"reenviar" | "calificar" | null>(null);
-  const [niveles, setNiveles] = useState({
-    despacho: solicitud.calificacion?.despacho ?? "Medio",
-    precio: solicitud.calificacion?.precio ?? "Medio",
-    calidad: solicitud.calificacion?.calidad ?? "Medio",
+  // Sin calificación previa no se elige nada de antemano: el Administrador marca cada criterio.
+  const [estrellas, setEstrellas] = useState<Record<"despacho" | "precio" | "calidad", number | null>>({
+    despacho: solicitud.calificacion?.despacho ?? null,
+    precio: solicitud.calificacion?.precio ?? null,
+    calidad: solicitud.calificacion?.calidad ?? null,
   });
   const accion = dialogo === "reenviar" ? reenviar : calificar;
   const error = accion.error ? comoErrorDeApi(accion.error) : null;
 
   function guardarCalificacion(e: FormEvent) {
     e.preventDefault();
-    calificar.mutate({ solicitudId: solicitud.id, ...niveles }, { onSuccess: () => setDialogo(null) });
+    calificar.mutate({ solicitudId: solicitud.id, ...estrellas }, { onSuccess: () => setDialogo(null) });
   }
 
   return (
@@ -250,10 +247,22 @@ function Solicitud({ rondaId, solicitud }: { rondaId: string; solicitud: Solicit
         )}
       </p>
       {solicitud.calificacion && (
-        <p className="text-sm">
-          Calificación de este encargo: despacho {solicitud.calificacion.despacho}, precio{" "}
-          {solicitud.calificacion.precio}, calidad {solicitud.calificacion.calidad}.
-        </p>
+        <dl aria-label="Calificación de este encargo" className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+          {(
+            [
+              ["Despacho", solicitud.calificacion.despacho],
+              ["Precio", solicitud.calificacion.precio],
+              ["Calidad", solicitud.calificacion.calidad],
+            ] as const
+          ).map(([criterio, valor]) => (
+            <div key={criterio} className="flex items-center gap-2">
+              <dt className="text-ink-soft">{criterio}</dt>
+              <dd>
+                <Estrellas valor={valor} />
+              </dd>
+            </div>
+          ))}
+        </dl>
       )}
       {(solicitud.puedeReenviarEnlace || solicitud.puedeCalificar) && (
         <div className="flex flex-wrap gap-3">
@@ -307,19 +316,14 @@ function Solicitud({ rondaId, solicitud }: { rondaId: string; solicitud: Solicit
                 ["calidad", "Calidad"],
               ] as const
             ).map(([criterio, etiqueta]) => (
-              <CampoSeleccion
+              <SelectorDeEstrellas
                 key={criterio}
                 etiqueta={etiqueta}
-                value={niveles[criterio]}
+                valor={estrellas[criterio]}
                 error={error?.errores[criterio]?.[0]}
-                onChange={(e) => setNiveles({ ...niveles, [criterio]: e.target.value as NivelCalificacion })}
-              >
-                {NIVELES.map((nivel) => (
-                  <option key={nivel} value={nivel}>
-                    {nivel}
-                  </option>
-                ))}
-              </CampoSeleccion>
+                deshabilitado={calificar.isPending}
+                alCambiar={(valor) => setEstrellas({ ...estrellas, [criterio]: valor })}
+              />
             ))}
             <Alerta tono="error" mensajes={error?.erroresGenerales ?? []} />
             <div className="flex flex-wrap justify-end gap-3">

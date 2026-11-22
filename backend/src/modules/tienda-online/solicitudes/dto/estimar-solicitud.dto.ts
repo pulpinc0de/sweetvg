@@ -43,7 +43,9 @@ export class PisoTortaDto {
   // Se evalúan de abajo hacia arriba: primero el mínimo, así con 0,5 se avisa "mínimo 1 kg".
   @IsNumber({}, { message: 'Elegí el peso del piso.' })
   @EsMultiploDe(PASO_DE_PESO_KG, { message: 'Elegí un peso de la lista.' })
-  @Max(PESO_MAXIMO_POR_PISO_KG, { message: 'Elegí un peso de la lista.' })
+  @Max(PESO_MAXIMO_POR_PISO_KG, {
+    message: `El peso máximo por piso es de ${PESO_MAXIMO_POR_PISO_KG} kg.`,
+  })
   @Min(PESO_MINIMO_POR_PISO_KG, {
     message: 'El peso mínimo por piso es de 1 kg.',
   })

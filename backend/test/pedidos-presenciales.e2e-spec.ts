@@ -640,14 +640,17 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
     const delInsumo = (cuerpo: {
       insumos: { insumos: { insumo: string }[] } | null;
     }) => cuerpo.insumos?.insumos.find((i) => i.insumo === INSUMO);
-    /** Toma un pedido con el precio que calcula el servidor (la seña informada tiene que coincidir). */
+    /**
+     * Toma un pedido con el precio que calcula el servidor (la seña informada tiene que coincidir).
+     * Por defecto, una torta de un piso de 2 kg.
+     */
     const tomarPedido = async (
       telefono: string,
       esperado: number,
-      pesoKg = 2,
+      pesosKg = [2],
     ) => {
       const clienteId = await crearCliente('Rocío', telefono);
-      const datos = { ...tortaBase, pisos: [pisoDePrueba(pesoKg)] };
+      const datos = { ...tortaBase, pisos: pesosKg.map(pisoDePrueba) };
       const { body: precio } = await presupuesto(datos).expect(200);
       return registrar({
         ...datos,
@@ -760,7 +763,8 @@ describe('Pedido presencial y cobros en el local (e2e)', () => {
     });
 
     it('si no alcanzan los insumos, el pedido no se toma y se dice qué falta', async () => {
-      const { body } = await tomarPedido('3758100002', 409, 10);
+      // Dos pisos de 5 kg (el máximo por piso): 10 kg necesitan 2 kg del insumo.
+      const { body } = await tomarPedido('3758100002', 409, [5, 5]);
 
       expect(body.erroresGenerales[0]).toBe(
         `No hay insumos suficientes para tomar este pedido. Faltan: 1 kg de ${INSUMO}.`,

@@ -41,9 +41,9 @@ export const ETIQUETAS_FORMA: Record<FormaTorta, string> = {
   [FormaTorta.Otra]: 'Otra',
 };
 
-/** El peso de cada piso se elige de una lista: de 1 kg a 10 kg, de medio en medio. */
+/** El peso de cada piso se elige de una lista: de 1 kg a 5 kg, de medio en medio. */
 export const PESO_MINIMO_POR_PISO_KG = 1;
-export const PESO_MAXIMO_POR_PISO_KG = 10;
+export const PESO_MAXIMO_POR_PISO_KG = 5;
 export const PASO_DE_PESO_KG = 0.5;
 
 export function pesosPorPiso(): number[] {

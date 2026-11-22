@@ -447,14 +447,13 @@ describe('Comprar una torta o una mesa dulce (e2e)', () => {
       ).not.toContain('Otro');
       // El tamaño ya no se pide: el precio y las porciones salen del peso.
       expect(body).not.toHaveProperty('tamanos');
-      // Los pesos se eligen de una lista: de 1 a 10 kg, de medio en medio.
-      expect(body.pesosPorPiso).toHaveLength(19);
-      expect(body.pesosPorPiso.slice(0, 3)).toEqual([1, 1.5, 2]);
-      expect(body.pesosPorPiso.at(-1)).toBe(10);
+      // Los pesos se eligen de una lista: de 1 a 5 kg, de medio en medio.
+      expect(body.pesosPorPiso).toEqual([1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]);
       expect(body.mesaDulce.length).toBeGreaterThanOrEqual(6);
       expect(body.reglas).toMatchObject({
         maximoPisos: 5,
         pesoMinimoPorPisoKg: 1,
+        pesoMaximoPorPisoKg: 5,
         multiploMesaDulce: 6,
         maximoImagenes: 5,
       });
@@ -627,8 +626,8 @@ describe('Comprar una torta o una mesa dulce (e2e)', () => {
 
     it.each([
       [1.3, 'Elegí un peso de la lista.'],
-      [10.5, 'Elegí un peso de la lista.'],
-      [11, 'Elegí un peso de la lista.'],
+      [5.5, 'El peso máximo por piso es de 5 kg.'],
+      [11, 'El peso máximo por piso es de 5 kg.'],
       [0.5, 'El peso mínimo por piso es de 1 kg.'],
     ])(
       'un peso de %s kg que no está en la lista se rechaza',

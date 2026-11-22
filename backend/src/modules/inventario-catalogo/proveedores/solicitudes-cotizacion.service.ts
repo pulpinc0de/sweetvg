@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import type { Insumo } from '../insumos/entities/insumo.entity';
 import { DetalleSdc } from './entities/detalle-sdc.entity';
 import type { Proveedor } from './entities/proveedor.entity';
+import type { RondaCotizacion } from './entities/ronda-cotizacion.entity';
 import {
   EstadoSolicitudCotizacion,
   SolicitudCotizacion,
@@ -14,6 +15,11 @@ export interface NuevaSolicitudCotizacion {
   emailDestino: string;
   fechaEnvio: Date;
   items: { insumo: Insumo; cantidadSolicitada: number }[];
+  /** La ronda con la que se comparan los precios. */
+  ronda: RondaCotizacion;
+  /** El enlace con el que responde el proveedor, ya cifrado. */
+  tokenCifrado: string;
+  fechaVencimiento: Date;
 }
 
 export interface FiltrosSolicitudesCotizacion {
@@ -44,6 +50,9 @@ export class SolicitudesCotizacionService {
         fechaEnvio: datos.fechaEnvio,
         estado: EstadoSolicitudCotizacion.ErrorEnvio,
         rutaPdf: null,
+        ronda: datos.ronda,
+        tokenAcceso: datos.tokenCifrado,
+        fechaVencimiento: datos.fechaVencimiento,
         detalles: datos.items.map(
           (item) =>
             ({

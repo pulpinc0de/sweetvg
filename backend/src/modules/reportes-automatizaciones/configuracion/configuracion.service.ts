@@ -1,3 +1,4 @@
+import type { EstadoCotizacionAutomatica } from './dto/cambiar-cotizacion-automatica.dto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
@@ -82,12 +83,31 @@ export class ConfiguracionService {
     if (Object.keys(errores).length > 0) throw new ErrorDeCampos(errores);
   }
 
-  /** Prende o apaga la cotización automática a proveedores (MI-02). */
-  async cambiarCotizacionAutomatica(activa: boolean): Promise<boolean> {
-    await this.configuracion.update(ID_CONFIGURACION, {
-      cotizacionAutomaticaActiva: activa,
-    });
-    return (await this.obtener()).cotizacionAutomaticaActiva;
+  /** Si están prendidos la cotización automática (MI-02) y el encargo automático al que gana. */
+  async estadoCotizacionAutomatica(): Promise<EstadoCotizacionAutomatica> {
+    const config = await this.obtener();
+    return {
+      activa: config.cotizacionAutomaticaActiva,
+      encargoAutomatico: config.encargoAutomaticoActivo,
+    };
+  }
+
+  /** Prende o apaga la cotización automática a proveedores (MI-02) y el encargo automático. */
+  async cambiarCotizacionAutomatica(cambios: {
+    activa?: boolean;
+    encargoAutomatico?: boolean;
+  }): Promise<EstadoCotizacionAutomatica> {
+    const datos: Partial<ConfiguracionSistema> = {};
+    if (cambios.activa !== undefined) {
+      datos.cotizacionAutomaticaActiva = cambios.activa;
+    }
+    if (cambios.encargoAutomatico !== undefined) {
+      datos.encargoAutomaticoActivo = cambios.encargoAutomatico;
+    }
+    if (Object.keys(datos).length > 0) {
+      await this.configuracion.update(ID_CONFIGURACION, datos);
+    }
+    return this.estadoCotizacionAutomatica();
   }
 
   /** Los tramos de atención, por día de la semana y hora. */

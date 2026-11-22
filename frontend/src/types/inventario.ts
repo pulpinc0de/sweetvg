@@ -1,3 +1,13 @@
+/** El promedio de las calificaciones de un proveedor: de 1 (Bajo) a 3 (Alto), con dos decimales. */
+export interface PromedioDeCalificaciones {
+  despacho: number;
+  precio: number;
+  calidad: number;
+  general: number;
+  /** De cuántos encargos sale. */
+  cantidad: number;
+}
+
 export type EstadoRegistro = "Activo" | "Inactivo";
 
 // ---------- Proveedores ----------
@@ -17,7 +27,10 @@ export interface ProveedorResumen {
  */
 export interface ProveedorFicha extends ProveedorResumen {
   observaciones: string | null;
-  insumosPrincipales: { id: string; nombre: string; activo: boolean }[];
+  /** Los insumos que vende este proveedor. */
+  insumos: { id: string; nombre: string; activo: boolean }[];
+  /** El promedio de las calificaciones de sus encargos (de 1 a 3); null si todavía no tiene. */
+  calificacion: PromedioDeCalificaciones | null;
   restricciones: {
     modificar: string | null;
     darDeBaja: string | null;
@@ -58,7 +71,8 @@ export interface InsumoResumen {
   stockMaximo: number | null;
   /** Lo calcula el servidor: rojo bajo el mínimo, amarillo cerca del mínimo. */
   semaforo: Semaforo;
-  proveedorPrincipal: { id: string; nombre: string } | null;
+  /** Los proveedores que lo venden; los dados de baja no reciben cotizaciones. */
+  proveedores: { id: string; nombre: string; activo: boolean }[];
   activo: boolean;
 }
 
@@ -117,7 +131,7 @@ export interface DatosInsumo {
   unidadMedidaId: string;
   esPerecedero: boolean;
   /** `null` le quita el proveedor principal. */
-  proveedorPrincipalId: string | null;
+  proveedorIds: string[];
   /** Solo en el alta; en la ficha se configuran aparte. */
   stockMinimo?: number;
   stockMaximo?: number;

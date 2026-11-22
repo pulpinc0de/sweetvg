@@ -1,3 +1,4 @@
+import type { PromedioDeCalificaciones } from '../calificaciones.calculos';
 /** Lo que se muestra de cada proveedor en el listado. */
 export interface ProveedorResumen {
   id: string;
@@ -14,8 +15,10 @@ export interface ProveedorResumen {
  */
 export interface ProveedorFicha extends ProveedorResumen {
   observaciones: string | null;
-  /** Insumos que tienen a este proveedor como principal. */
-  insumosPrincipales: { id: string; nombre: string; activo: boolean }[];
+  /** Los insumos que vende este proveedor. */
+  insumos: { id: string; nombre: string; activo: boolean }[];
+  /** El promedio de las calificaciones de sus encargos (de 1 a 3); null si todavía no tiene. */
+  calificacion: PromedioDeCalificaciones | null;
   restricciones: {
     modificar: string | null;
     darDeBaja: string | null;

@@ -14,7 +14,10 @@ describe('Definición de los parámetros del sistema', () => {
       .columns.filter((c) => c.target === ConfiguracionSistema)
       .map((c) => c.propertyName)
       .filter(
-        (nombre) => nombre !== 'id' && nombre !== 'cotizacionAutomaticaActiva',
+        (nombre) =>
+          nombre !== 'id' &&
+          nombre !== 'cotizacionAutomaticaActiva' &&
+          nombre !== 'encargoAutomaticoActivo',
       );
 
     expect(DEFINICIONES_PARAMETROS.map((d) => d.clave).sort()).toEqual(

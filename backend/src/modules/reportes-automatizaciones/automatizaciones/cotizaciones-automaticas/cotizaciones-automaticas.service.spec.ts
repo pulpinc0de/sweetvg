@@ -8,6 +8,8 @@ import type { AvisosDeStockBajo } from '../../../inventario-catalogo/insumos/avi
 import type { Insumo } from '../../../inventario-catalogo/insumos/entities/insumo.entity';
 import type { InsumosService } from '../../../inventario-catalogo/insumos/insumos.service';
 import type { LotesService } from '../../../inventario-catalogo/insumos/lotes.service';
+import type { ConfigService } from '@nestjs/config';
+import type { RondasCotizacionDatosService } from '../../../inventario-catalogo/proveedores/rondas-cotizacion-datos.service';
 import type { SolicitudesCotizacionService } from '../../../inventario-catalogo/proveedores/solicitudes-cotizacion.service';
 import type { UsuariosService } from '../../../seguridad-acceso/empleados/usuarios.service';
 import type { ConfiguracionService } from '../../configuracion/configuracion.service';
@@ -28,7 +30,7 @@ const harina = {
   nombre: 'Harina',
   stockMinimo: 20,
   stockMaximo: 100,
-  proveedorPrincipal: molino,
+  proveedores: [molino],
   unidadMedida: { sigla: 'kg' },
 } as unknown as Insumo;
 
@@ -38,6 +40,7 @@ describe('CotizacionesAutomaticasService', () => {
   let almacenamiento: { guardar: jest.Mock };
   let solicitudes: { crear: jest.Mock; actualizar: jest.Mock };
   let configuracion: { obtener: jest.Mock };
+  let rondas: { crearRonda: jest.Mock };
   let suscripto: ((ids: string[]) => Promise<string[]>) | undefined;
   let servicio: CotizacionesAutomaticasService;
 
@@ -55,16 +58,21 @@ describe('CotizacionesAutomaticasService', () => {
       actualizar: jest.fn().mockResolvedValue(undefined),
     };
     configuracion = {
-      obtener: jest
-        .fn()
-        .mockResolvedValue({ cotizacionAutomaticaActiva: true }),
+      obtener: jest.fn().mockResolvedValue({
+        cotizacionAutomaticaActiva: true,
+        horasValidezCotizacion: 48,
+      }),
     };
+    rondas = { crearRonda: jest.fn().mockResolvedValue({ id: 'r1' }) };
     const avisos = {
       suscribir: (oyente: (ids: string[]) => Promise<string[]>) => {
         suscripto = oyente;
       },
     };
     servicio = new CotizacionesAutomaticasService(
+      {
+        get: () => ({ urlFrontend: 'https://tienda.test' }),
+      } as unknown as ConfigService<never, true>,
       avisos as unknown as AvisosDeStockBajo,
       {
         listarConProveedor: jest.fn().mockResolvedValue([harina]),
@@ -73,6 +81,7 @@ describe('CotizacionesAutomaticasService', () => {
         stockPorInsumo: jest.fn().mockResolvedValue(new Map([['h', 15]])),
       } as unknown as LotesService,
       solicitudes as unknown as SolicitudesCotizacionService,
+      rondas as unknown as RondasCotizacionDatosService,
       configuracion as unknown as ConfiguracionService,
       {
         solicitudCotizacion: jest.fn().mockResolvedValue(Buffer.from('%PDF-')),
@@ -99,15 +108,28 @@ describe('CotizacionesAutomaticasService', () => {
   it('envía al proveedor el PDF adjunto, guarda la solicitud como enviada y avisa a los administradores', async () => {
     const avisos = await servicio.pedirCotizaciones(['h']);
 
-    expect(solicitudes.crear).toHaveBeenCalledWith(
-      expect.objectContaining({
-        emailDestino: 'ventas@molino.test',
-        items: [{ insumo: harina, cantidadSolicitada: 85 }],
-      }),
+    expect(rondas.crearRonda).toHaveBeenCalledTimes(1);
+    const [creada] = solicitudes.crear.mock.calls[0] as [
+      { tokenCifrado: string; fechaVencimiento: Date },
+    ];
+    expect(creada).toMatchObject({
+      emailDestino: 'ventas@molino.test',
+      items: [{ insumo: harina, cantidadSolicitada: 85 }],
+      ronda: { id: 'r1' },
+    });
+    // El enlace vence a las 48 horas y se guarda cifrado: el original solo va en el correo.
+    expect(creada.fechaVencimiento.getTime() - Date.now()).toBeGreaterThan(
+      47.9 * 3_600_000,
     );
+    expect(creada.tokenCifrado).toMatch(/^[0-9a-f]{64}$/);
     const [alProveedor, alAdministrador] = correos;
     expect(alProveedor.para).toBe('ventas@molino.test');
     expect(alProveedor.asunto).toContain('N° 7');
+    const enlace = /https:\/\/tienda\.test\/cotizacion\/([\w-]+)/.exec(
+      alProveedor.texto,
+    );
+    expect(enlace).not.toBeNull();
+    expect(enlace![1]).not.toBe(creada.tokenCifrado);
     expect(alProveedor.adjuntos?.[0].nombre).toBe('solicitud-cotizacion-7.pdf');
     expect(alAdministrador.para).toBe('admin@sweetvg.test');
     expect(alAdministrador.texto).toContain('N° 7 a El Molino: Harina 85 kg');

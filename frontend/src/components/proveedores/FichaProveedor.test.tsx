@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
 afterEach(() => vi.unstubAllGlobals());
 
 const MENSAJE_PRINCIPAL =
-  "Es el proveedor principal de Harina. Asigná otro proveedor a esos insumos desde su ficha antes de darlo de baja.";
+  "Es el único proveedor activo de Harina. Agregale otro proveedor a esos insumos desde su ficha antes de darlo de baja.";
 
 const ficha = (cambios: Record<string, unknown> = {}) => ({
   id: "p1",
@@ -23,7 +23,8 @@ const ficha = (cambios: Record<string, unknown> = {}) => ({
   telefono: "3751000001",
   observaciones: null,
   activo: true,
-  insumosPrincipales: [],
+  insumos: [],
+  calificacion: null,
   restricciones: { modificar: null, darDeBaja: null },
   ...cambios,
 });
@@ -49,10 +50,10 @@ function simularApi({ rol = "Administrador", datos = ficha() }: { rol?: string; 
 }
 
 describe("FichaProveedor", () => {
-  it("muestra los datos y los insumos que provee", async () => {
+  it("muestra los datos, los insumos que provee y que todavía no tiene calificación", async () => {
     simularApi({
       datos: ficha({
-        insumosPrincipales: [{ id: "i1", nombre: "Harina", activo: true }],
+        insumos: [{ id: "i1", nombre: "Harina", activo: true }],
       }),
     });
     renderConProveedores(<FichaProveedor id="p1" />);
@@ -60,6 +61,21 @@ describe("FichaProveedor", () => {
     expect(await screen.findByRole("heading", { name: "El Molino" })).toBeInTheDocument();
     expect(screen.getByText("ventas@molino.com")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Harina" })).toHaveAttribute("href", "/panel/insumos/i1");
+    expect(screen.getByText(/Todavía no tiene encargos calificados/)).toBeInTheDocument();
+  });
+
+  it("muestra el promedio de sus calificaciones, general y por criterio", async () => {
+    simularApi({
+      datos: ficha({
+        calificacion: { despacho: 3, precio: 2, calidad: 3, general: 2.67, cantidad: 1 },
+      }),
+    });
+    renderConProveedores(<FichaProveedor id="p1" />);
+
+    const seccion = await screen.findByRole("region", { name: "Calificación" });
+    expect(seccion).toHaveTextContent("Promedio general: Alto (2,67 de 3), de 1 encargo calificado.");
+    expect(within(seccion).getByText("Velocidad de despacho").nextSibling).toHaveTextContent("Alto (3)");
+    expect(within(seccion).getByText("Precio").nextSibling).toHaveTextContent("Medio (2)");
   });
 
   it("explica por qué no se puede dar de baja y deshabilita el botón", async () => {

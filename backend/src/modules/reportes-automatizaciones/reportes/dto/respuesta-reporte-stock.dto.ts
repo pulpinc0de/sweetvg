@@ -1,3 +1,4 @@
+import type { EstadoSolicitudCotizacion } from '../../../inventario-catalogo/proveedores/entities/solicitud-cotizacion.entity';
 /** Estado del stock de un insumo en el reporte. */
 export const EstadoStockReporte = {
   Normal: 'Normal',
@@ -35,9 +36,11 @@ export interface ReporteStock {
   insumos: InsumoDelReporte[];
 }
 
-export const ETIQUETAS_ESTADO_SDC: Record<string, string> = {
+export const ETIQUETAS_ESTADO_SDC: Record<EstadoSolicitudCotizacion, string> = {
   Enviada: 'Enviada',
   ErrorEnvio: 'Error de envío',
+  Respondida: 'Respondida',
+  Vencida: 'Vencida sin respuesta',
 };
 
 export interface SolicitudDelHistorial {

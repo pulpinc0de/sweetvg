@@ -97,7 +97,8 @@ export function FichaProveedor({ id }: { id: string }) {
         </>
       )}
 
-      <InsumosPrincipales ficha={ficha} />
+      <InsumosQueProvee ficha={ficha} />
+      <CalificacionDelProveedor ficha={ficha} />
     </section>
   );
 }
@@ -218,17 +219,66 @@ function Acciones({
   );
 }
 
-function InsumosPrincipales({ ficha }: { ficha: ProveedorFicha }) {
+/** Un promedio de 1 a 3 en palabras: más cerca de Bajo, Medio o Alto. */
+function nivelDe(promedio: number): string {
+  if (promedio < 1.5) return "Bajo";
+  if (promedio < 2.5) return "Medio";
+  return "Alto";
+}
+
+const conComa = (numero: number) => numero.toLocaleString("es-AR", { maximumFractionDigits: 2 });
+
+/** El promedio de las calificaciones de sus encargos: despacho, precio y calidad, y el general. */
+function CalificacionDelProveedor({ ficha }: { ficha: ProveedorFicha }) {
+  const calificacion = ficha.calificacion;
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="titulo-calificacion">
+      <h2 id="titulo-calificacion" className="font-serif text-2xl">
+        Calificación
+      </h2>
+      {!calificacion ? (
+        <p className="text-ink-soft">
+          Todavía no tiene encargos calificados. Se califica cada encargo desde Cotizaciones.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <p>
+            Promedio general: <strong>{nivelDe(calificacion.general)}</strong> ({conComa(calificacion.general)} de 3),
+            de {calificacion.cantidad} {calificacion.cantidad === 1 ? "encargo calificado" : "encargos calificados"}.
+          </p>
+          <dl className="grid max-w-md grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
+            {(
+              [
+                ["Velocidad de despacho", calificacion.despacho],
+                ["Precio", calificacion.precio],
+                ["Calidad", calificacion.calidad],
+              ] as const
+            ).map(([criterio, valor]) => (
+              <div key={criterio} className="contents">
+                <dt className="text-ink-soft">{criterio}</dt>
+                <dd>
+                  {nivelDe(valor)} ({conComa(valor)})
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function InsumosQueProvee({ ficha }: { ficha: ProveedorFicha }) {
   return (
     <section className="flex flex-col gap-3" aria-labelledby="titulo-insumos">
       <h2 id="titulo-insumos" className="font-serif text-2xl">
         Insumos que provee
       </h2>
-      {ficha.insumosPrincipales.length === 0 ? (
-        <p className="text-ink-soft">Todavía no es el proveedor principal de ningún insumo.</p>
+      {ficha.insumos.length === 0 ? (
+        <p className="text-ink-soft">Todavía no se lo eligió como proveedor de ningún insumo.</p>
       ) : (
         <ul className="flex flex-col gap-2">
-          {ficha.insumosPrincipales.map((insumo) => (
+          {ficha.insumos.map((insumo) => (
             <li key={insumo.id} className="flex flex-wrap items-center gap-3">
               <Link
                 href={`/panel/insumos/${insumo.id}`}

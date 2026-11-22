@@ -95,7 +95,9 @@ export class ReporteStockService {
       fechaLocalISO(),
     );
     const lista = filas
-      .filter((i) => !proveedor || i.proveedorPrincipal?.id === proveedor.id)
+      .filter(
+        (i) => !proveedor || i.proveedores.some((p) => p.id === proveedor.id),
+      )
       .map((insumo): InsumoDelReporte => {
         const stockActual = stock.get(insumo.id) ?? 0;
         const estado = estadoDelStock(stockActual, insumo.stockMinimo);
@@ -106,7 +108,13 @@ export class ReporteStockService {
           stockActual,
           stockMinimo: insumo.stockMinimo,
           stockMaximo: insumo.stockMaximo,
-          proveedor: insumo.proveedorPrincipal?.nombre ?? null,
+          proveedor:
+            insumo.proveedores.length > 0
+              ? insumo.proveedores
+                  .map((p) => p.nombre)
+                  .sort((a, b) => a.localeCompare(b, 'es'))
+                  .join(', ')
+              : null,
           estado,
           estadoEtiqueta: ETIQUETAS_ESTADO_STOCK[estado],
         };

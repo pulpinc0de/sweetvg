@@ -28,6 +28,14 @@ const CLAVE_COTIZACION = ["parametros", "cotizacion-automatica"] as const;
 
 interface EstadoCotizacionAutomatica {
   activa: boolean;
+  /** Si al cerrar una cotización se les encarga solo a los proveedores que ganaron. */
+  encargoAutomatico: boolean;
+}
+
+/** Lo que se cambia: uno de los dos interruptores, o los dos. */
+export interface CambiosCotizacionAutomatica {
+  activa?: boolean;
+  encargoAutomatico?: boolean;
 }
 
 /** Si el sistema pide cotización solo a los proveedores cuando un insumo baja de su mínimo (MI-02). */
@@ -41,10 +49,10 @@ export function useCotizacionAutomatica() {
 export function useCambiarCotizacionAutomatica() {
   const clienteDeConsultas = useQueryClient();
   return useMutation({
-    mutationFn: (activa: boolean) =>
+    mutationFn: (cambios: CambiosCotizacionAutomatica) =>
       api<EstadoCotizacionAutomatica>("configuracion/cotizacion-automatica", {
         metodo: "PATCH",
-        cuerpo: { activa },
+        cuerpo: cambios,
       }),
     onSuccess: (estado) => clienteDeConsultas.setQueryData(CLAVE_COTIZACION, estado),
   });

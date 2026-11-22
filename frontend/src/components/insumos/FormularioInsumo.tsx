@@ -19,7 +19,7 @@ interface Valores {
   descripcion: string;
   unidadMedidaId: string;
   esPerecedero: boolean;
-  proveedorPrincipalId: string;
+  proveedorIds: string[];
   stockMinimo: string;
   stockMaximo: string;
 }
@@ -29,7 +29,7 @@ const CAMPOS = [
   "descripcion",
   "unidadMedidaId",
   "esPerecedero",
-  "proveedorPrincipalId",
+  "proveedorIds",
   "stockMinimo",
   "stockMaximo",
 ] as const;
@@ -41,7 +41,7 @@ interface Props {
   alCancelar: () => void;
 }
 
-/** Alta o edición de un insumo. Las reglas (nombre único, umbrales, proveedor activo) las valida el servidor. */
+/** Alta o edición de un insumo. Las reglas (nombre único, umbrales, proveedores activos) las valida el servidor. */
 export function FormularioInsumo({ ficha, alGuardar, alCancelar }: Props) {
   const unidades = useUnidadesDeMedida();
   const proveedores = useProveedoresActivos();
@@ -52,7 +52,7 @@ export function FormularioInsumo({ ficha, alGuardar, alCancelar }: Props) {
       descripcion: ficha?.descripcion ?? "",
       unidadMedidaId: ficha?.unidad.id ?? "",
       esPerecedero: ficha?.esPerecedero ?? false,
-      proveedorPrincipalId: ficha?.proveedorPrincipal?.id ?? "",
+      proveedorIds: ficha?.proveedores.map((p) => p.id) ?? [],
       stockMinimo: "",
       stockMaximo: "",
     },
@@ -80,16 +80,12 @@ export function FormularioInsumo({ ficha, alGuardar, alCancelar }: Props) {
     );
   }
 
-  // El proveedor actual sigue en la lista aunque se haya dado de baja, para no perderlo al editar.
+  // Los proveedores que ya tiene siguen en la lista aunque se hayan dado de baja, para no perderlos al editar.
   const opcionesProveedor = [...proveedores.data];
-  if (ficha?.proveedorPrincipal && !opcionesProveedor.some((p) => p.id === ficha.proveedorPrincipal?.id)) {
-    opcionesProveedor.unshift({
-      ...ficha.proveedorPrincipal,
-      contacto: null,
-      email: "",
-      telefono: "",
-      activo: false,
-    });
+  for (const propio of ficha?.proveedores ?? []) {
+    if (!opcionesProveedor.some((p) => p.id === propio.id)) {
+      opcionesProveedor.push({ ...propio, contacto: null, email: "", telefono: "" });
+    }
   }
 
   function guardar(datos: DatosInsumo) {
@@ -111,7 +107,13 @@ export function FormularioInsumo({ ficha, alGuardar, alCancelar }: Props) {
     const unidad = unidades.data.find((u) => u.id === id);
     return unidad ? `${unidad.nombre} (${unidad.sigla})` : "";
   };
-  const proveedorDe = (id: string) => opcionesProveedor.find((p) => p.id === id)?.nombre ?? "Sin proveedor principal";
+  const proveedoresDe = (ids: string[]) =>
+    ids.length === 0
+      ? "Sin proveedores"
+      : opcionesProveedor
+          .filter((p) => ids.includes(p.id))
+          .map((p) => p.nombre)
+          .join(", ");
   const siONo = (valor: boolean) => (valor ? "Sí" : "No");
 
   return (
@@ -125,7 +127,7 @@ export function FormularioInsumo({ ficha, alGuardar, alCancelar }: Props) {
           descripcion: valores.descripcion,
           unidadMedidaId: valores.unidadMedidaId,
           esPerecedero: valores.esPerecedero,
-          proveedorPrincipalId: valores.proveedorPrincipalId || null,
+          proveedorIds: valores.proveedorIds,
         };
         if (!ficha) {
           datos.stockMinimo = leerCantidad(valores.stockMinimo);
@@ -166,21 +168,35 @@ export function FormularioInsumo({ ficha, alGuardar, alCancelar }: Props) {
             </option>
           ))}
         </CampoSeleccion>
-        <CampoSeleccion
-          etiqueta="Proveedor principal (opcional)"
-          ayuda="A este proveedor se le pide cotización cuando falta stock."
-          error={errors.proveedorPrincipalId?.message}
-          {...register("proveedorPrincipalId")}
-        >
-          <option value="">Sin proveedor principal</option>
-          {opcionesProveedor.map((proveedor) => (
-            <option key={proveedor.id} value={proveedor.id}>
-              {proveedor.nombre}
-              {proveedor.activo ? "" : " (dado de baja)"}
-            </option>
-          ))}
-        </CampoSeleccion>
       </div>
+      <fieldset
+        className="flex flex-col gap-2 rounded-xl border border-line p-4"
+        aria-describedby="ayuda-proveedores"
+      >
+        <legend className="px-1 text-sm font-semibold">Proveedores (opcional)</legend>
+        <p id="ayuda-proveedores" className="text-sm text-ink-soft">
+          Cuando falta stock se le pide cotización a todos y se compara el precio.
+        </p>
+        {opcionesProveedor.length === 0 ? (
+          <p className="text-sm text-ink-soft">Todavía no hay proveedores registrados.</p>
+        ) : (
+          <div className="grid gap-1 sm:grid-cols-2">
+            {opcionesProveedor.map((proveedor) => (
+              <CampoCasilla
+                key={proveedor.id}
+                etiqueta={`${proveedor.nombre}${proveedor.activo ? "" : " (dado de baja)"}`}
+                value={proveedor.id}
+                {...register("proveedorIds")}
+              />
+            ))}
+          </div>
+        )}
+        {errors.proveedorIds?.message && (
+          <p role="alert" className="text-sm font-medium text-error">
+            {errors.proveedorIds.message}
+          </p>
+        )}
+      </fieldset>
       <CampoCasilla
         etiqueta="Es perecedero: cada lote que ingresa necesita fecha de vencimiento."
         error={errors.esPerecedero?.message}
@@ -237,9 +253,9 @@ export function FormularioInsumo({ ficha, alGuardar, alCancelar }: Props) {
                 ["Descripción", ficha.descripcion ?? "", porGuardar.valores.descripcion.trim()],
                 ["Unidad", unidadDe(ficha.unidad.id), unidadDe(porGuardar.valores.unidadMedidaId)],
                 [
-                  "Proveedor principal",
-                  proveedorDe(ficha.proveedorPrincipal?.id ?? ""),
-                  proveedorDe(porGuardar.valores.proveedorPrincipalId),
+                  "Proveedores",
+                  proveedoresDe(ficha.proveedores.map((p) => p.id)),
+                  proveedoresDe(porGuardar.valores.proveedorIds),
                 ],
                 ["Perecedero", siONo(ficha.esPerecedero), siONo(porGuardar.valores.esPerecedero)],
               ]}
@@ -250,7 +266,7 @@ export function FormularioInsumo({ ficha, alGuardar, alCancelar }: Props) {
                 ["Nombre", porGuardar.valores.nombre.trim()],
                 ["Descripción", porGuardar.valores.descripcion.trim()],
                 ["Unidad", unidadDe(porGuardar.valores.unidadMedidaId)],
-                ["Proveedor principal", proveedorDe(porGuardar.valores.proveedorPrincipalId)],
+                ["Proveedores", proveedoresDe(porGuardar.valores.proveedorIds)],
                 ["Perecedero", siONo(porGuardar.valores.esPerecedero)],
                 ["Stock mínimo", porGuardar.valores.stockMinimo.trim()],
                 ["Stock máximo", porGuardar.valores.stockMaximo.trim()],

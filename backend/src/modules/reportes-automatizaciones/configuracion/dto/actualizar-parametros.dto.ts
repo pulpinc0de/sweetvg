@@ -92,6 +92,9 @@ export class ActualizarParametrosDto {
   @Parametro('diasAlertaVencimiento')
   diasAlertaVencimiento?: number;
 
+  @Parametro('horasValidezCotizacion')
+  horasValidezCotizacion?: number;
+
   @Parametro('porcentajeDescuentoMaximoEmpleado')
   porcentajeDescuentoMaximoEmpleado?: number;
 }

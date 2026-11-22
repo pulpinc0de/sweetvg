@@ -32,21 +32,16 @@ export class ConfiguracionController {
     return aVistaDeParametros(await this.configuracion.actualizar(datos));
   }
 
-  /** Si la cotización automática a proveedores (MI-02) está prendida. */
+  /** Si la cotización automática a proveedores (MI-02) y el encargo automático están prendidos. */
   @Get('cotizacion-automatica')
-  async verCotizacionAutomatica(): Promise<EstadoCotizacionAutomatica> {
-    const { cotizacionAutomaticaActiva } = await this.configuracion.obtener();
-    return { activa: cotizacionAutomaticaActiva };
+  verCotizacionAutomatica(): Promise<EstadoCotizacionAutomatica> {
+    return this.configuracion.estadoCotizacionAutomatica();
   }
 
   @Patch('cotizacion-automatica')
-  async cambiarCotizacionAutomatica(
+  cambiarCotizacionAutomatica(
     @Body() datos: CambiarCotizacionAutomaticaDto,
   ): Promise<EstadoCotizacionAutomatica> {
-    return {
-      activa: await this.configuracion.cambiarCotizacionAutomatica(
-        datos.activa,
-      ),
-    };
+    return this.configuracion.cambiarCotizacionAutomatica(datos);
   }
 }

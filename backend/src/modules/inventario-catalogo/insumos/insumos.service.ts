@@ -1,3 +1,4 @@
+import type { Proveedor } from '../proveedores/entities/proveedor.entity';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, type EntityManager, In, Repository } from 'typeorm';
@@ -33,12 +34,20 @@ export class InsumosService {
     await this.insumos.update(id, datos);
   }
 
-  /** El insumo con su unidad y su proveedor principal. */
+  /** El insumo con su unidad y sus proveedores. */
   buscarPorId(id: string): Promise<Insumo | null> {
     return this.insumos.findOne({
       where: { id },
-      relations: { unidadMedida: true, proveedorPrincipal: true },
+      relations: { unidadMedida: true, proveedores: true },
     });
+  }
+
+  /** Reemplaza la lista de proveedores del insumo. */
+  async cambiarProveedores(
+    id: string,
+    proveedores: Proveedor[],
+  ): Promise<void> {
+    await this.insumos.save({ id, proveedores });
   }
 
   /** Los insumos dados, con su unidad. */
@@ -50,12 +59,12 @@ export class InsumosService {
     });
   }
 
-  /** Con su unidad y su proveedor principal: lo que hace falta para pedir cotización (MI-02). */
+  /** Con su unidad y sus proveedores: lo que hace falta para pedir cotización (MI-02). */
   listarConProveedor(ids: string[]): Promise<Insumo[]> {
     if (ids.length === 0) return Promise.resolve([]);
     return this.insumos.find({
       where: { id: In(ids) },
-      relations: { unidadMedida: true, proveedorPrincipal: true },
+      relations: { unidadMedida: true, proveedores: true },
       order: { nombre: 'ASC' },
     });
   }
@@ -74,7 +83,7 @@ export class InsumosService {
     const consulta = this.insumos
       .createQueryBuilder('insumo')
       .innerJoinAndSelect('insumo.unidadMedida', 'unidad')
-      .leftJoinAndSelect('insumo.proveedorPrincipal', 'proveedor');
+      .leftJoinAndSelect('insumo.proveedores', 'proveedor');
     if (criterio.activo !== undefined) {
       consulta.andWhere('insumo.activo = :activo', { activo: criterio.activo });
     }
@@ -96,10 +105,24 @@ export class InsumosService {
     return { filas, total };
   }
 
-  /** Los insumos (activos o no) que tienen a este proveedor como principal, por nombre. */
-  listarDeProveedorPrincipal(proveedorId: string): Promise<Insumo[]> {
+  /** Los insumos (activos o no) que vende este proveedor, por nombre, con todos sus proveedores. */
+  async listarDeProveedor(proveedorId: string): Promise<Insumo[]> {
+    const ids = await this.insumos
+      .createQueryBuilder('insumo')
+      .innerJoin(
+        'insumo.proveedores',
+        'proveedor',
+        'proveedor.id = :proveedorId',
+        {
+          proveedorId,
+        },
+      )
+      .select('insumo.id', 'id')
+      .getRawMany<{ id: string }>();
+    if (ids.length === 0) return [];
     return this.insumos.find({
-      where: { proveedorPrincipal: { id: proveedorId } },
+      where: { id: In(ids.map((fila) => fila.id)) },
+      relations: { proveedores: true },
       order: { nombre: 'ASC' },
     });
   }
@@ -120,15 +143,6 @@ export class InsumosService {
     manager: EntityManager,
   ): Promise<void> {
     await manager.getRepository(Insumo).update(id, { activo });
-  }
-
-  async quitarProveedorPrincipal(
-    id: string,
-    manager: EntityManager,
-  ): Promise<void> {
-    await manager
-      .getRepository(Insumo)
-      .update(id, { proveedorPrincipal: null });
   }
 
   listarUnidades(): Promise<UnidadMedida[]> {

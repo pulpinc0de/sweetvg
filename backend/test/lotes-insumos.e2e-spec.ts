@@ -53,6 +53,10 @@ describe('Lotes y movimientos de insumos (e2e)', () => {
     await dataSource.query(
       `DELETE FROM "solicitud_cotizacion" WHERE "proveedorId" IN (SELECT "id" FROM "proveedor" WHERE "nombre" LIKE '${PREFIJO}%')`,
     );
+    // Las rondas que quedaron sin solicitudes eran de esta prueba.
+    await dataSource.query(
+      `DELETE FROM "ronda_cotizacion" r WHERE NOT EXISTS (SELECT 1 FROM "solicitud_cotizacion" s WHERE s."rondaId" = r."id")`,
+    );
     const lotes = `SELECT "id" FROM "lote_insumo" WHERE "insumoId" IN (${deLaPrueba})`;
     await dataSource.query(
       `DELETE FROM "movimiento_insumo" WHERE "loteId" IN (${lotes})`,
@@ -404,7 +408,7 @@ describe('Lotes y movimientos de insumos (e2e)', () => {
       }).expect(201);
       expect(primera.avisos).toEqual([
         expect.stringContaining('por debajo de su stock mínimo'),
-        `No se pudo pedir cotización de ${PREFIJO} Harina: no tiene proveedor principal.`,
+        `No se pudo pedir cotización de ${PREFIJO} Harina: no tiene proveedores.`,
       ]);
 
       const { body: segunda } = await salida(id, {
@@ -579,7 +583,7 @@ describe('Lotes y movimientos de insumos (e2e)', () => {
         esPerecedero: false,
         stockMinimo: 20,
         stockMaximo: 100,
-        proveedorPrincipalId: proveedor.id,
+        proveedorIds: [proveedor.id],
         ...datos,
       });
     }
@@ -625,7 +629,7 @@ describe('Lotes y movimientos de insumos (e2e)', () => {
         .patch('/api/configuracion/cotizacion-automatica')
         .set(como(tokenAdmin))
         .send({ activa: false })
-        .expect(200, { activa: false });
+        .expect(200);
       try {
         const id = await insumoConProveedor();
         await entrada(id, { cantidad: 25, precioUnitario: 10 }).expect(201);

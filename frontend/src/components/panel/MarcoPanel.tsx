@@ -108,6 +108,11 @@ function Menu({ perfil, ruta }: { perfil: PerfilUsuario; ruta: string }) {
           Proveedores
         </Enlace>
         {esAdministrador && (
+          <Enlace href="/panel/cotizaciones" actual={ruta}>
+            Cotizaciones
+          </Enlace>
+        )}
+        {esAdministrador && (
           <Enlace href="/panel/historico-precios" actual={ruta}>
             Histórico de precios
           </Enlace>

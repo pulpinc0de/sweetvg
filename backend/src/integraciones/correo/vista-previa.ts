@@ -21,6 +21,8 @@ import {
 } from './plantillas/sena-pedido.plantilla';
 import {
   plantillaCotizacionesParaAdministrador,
+  plantillaEncargoAProveedor,
+  plantillaRondaCerradaParaAdministrador,
   plantillaSolicitudCotizacion,
 } from './plantillas/solicitud-cotizacion.plantilla';
 import { plantillaVerificarCorreo } from './plantillas/verificar-correo.plantilla';
@@ -118,6 +120,26 @@ const correos: Record<string, MensajeCorreo> = {
     contacto: 'Carlos',
     numeroSdc: 3,
     items,
+    enlace: ENLACE,
+    vence: 'domingo, 22 de noviembre de 2026, 10:00 hs',
+  }),
+  'encargo-proveedor': plantillaEncargoAProveedor({
+    para: PARA,
+    contacto: 'Carlos',
+    numeroSdc: 3,
+    items: items.map((i) => ({ ...i, precioUnitario: 1250 })),
+  }),
+  'cotizacion-cerrada-administrador': plantillaRondaCerradaParaAdministrador({
+    para: PARA,
+    nombre: 'Vanesa',
+    numeroRonda: 4,
+    lineas: [
+      'Harina 0000: 30 kg a El Molino ($ 1.200,00 c/u) y 20 kg a Distribuidora Norte ($ 1.350,00 c/u)',
+      'Azúcar: nadie la cotizó',
+    ],
+    encargado: false,
+    problemas: [],
+    enlace: ENLACE,
   }),
   'cotizaciones-administrador': plantillaCotizacionesParaAdministrador({
     para: PARA,

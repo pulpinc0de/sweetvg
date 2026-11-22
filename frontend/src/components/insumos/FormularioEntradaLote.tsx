@@ -42,8 +42,11 @@ export function FormularioEntradaLote({
     defaultValues: {
       cantidad: "",
       precioUnitario: "",
-      // Por defecto, el proveedor principal del insumo.
-      proveedorId: ficha.proveedorPrincipal?.id ?? "",
+      // Si el insumo tiene un solo proveedor activo, ese; si tiene varios, se elige.
+      proveedorId:
+        ficha.proveedores.filter((p) => p.activo).length === 1
+          ? (ficha.proveedores.find((p) => p.activo)?.id ?? "")
+          : "",
       fechaVencimiento: "",
     },
   });

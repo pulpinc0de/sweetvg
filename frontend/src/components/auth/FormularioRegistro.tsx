@@ -2,13 +2,12 @@
 
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoCasilla, CampoContrasena, CampoTexto } from "@/components/ui/Campo";
-import { useGuardarSesion } from "@/hooks/useSesion";
+import { entrarConSesion } from "@/hooks/useSesion";
 import { api } from "@/lib/api";
 import { aplicarErroresDelServidor } from "@/lib/formularios";
 import { RUTAS } from "@/lib/rutas";
@@ -38,8 +37,6 @@ const FORMATO_DE_CORREO = /^\S+@\S+\.\S+$/;
 
 /** Alta de un cliente desde la tienda online. Todas las reglas las valida el servidor. */
 export function FormularioRegistro() {
-  const router = useRouter();
-  const guardarSesion = useGuardarSesion();
   const [generales, setGenerales] = useState<string[]>([]);
   const [pendiente, setPendiente] = useState<{ email: string; mensaje?: string } | null>(null);
   const {
@@ -61,8 +58,7 @@ export function FormularioRegistro() {
         setPendiente({ email: valores.email, mensaje: respuesta.mensaje });
         return;
       }
-      guardarSesion(respuesta.sesion.usuario);
-      router.replace(RUTAS.tienda.inicio);
+      entrarConSesion(RUTAS.tienda.inicio);
     },
     onError: (error) => setGenerales(aplicarErroresDelServidor(error, setError, CAMPOS)),
   });

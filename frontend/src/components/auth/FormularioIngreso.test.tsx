@@ -1,15 +1,14 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { recargarEn } from "@/lib/navegacion";
 import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
 import { FormularioIngreso } from "./FormularioIngreso";
 
-const reemplazar = vi.fn();
-const refrescar = vi.fn();
 let parametros = new URLSearchParams();
 
+vi.mock("@/lib/navegacion", () => ({ recargarEn: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: reemplazar, refresh: refrescar }),
   useSearchParams: () => parametros,
 }));
 
@@ -30,7 +29,7 @@ async function completarYEnviar(correo = "ana@correo.com", contrasena = "Clave20
 }
 
 beforeEach(() => {
-  reemplazar.mockReset();
+  vi.mocked(recargarEn).mockClear();
   parametros = new URLSearchParams();
 });
 
@@ -68,7 +67,7 @@ describe("FormularioIngreso", () => {
 
     expect(await screen.findByText("El servidor no acepta este correo.")).toBeInTheDocument();
     expect(screen.getByLabelText(/Correo electrónico/)).toHaveAttribute("aria-invalid", "true");
-    expect(reemplazar).not.toHaveBeenCalled();
+    expect(recargarEn).not.toHaveBeenCalled();
   });
 
   it("muestra el mensaje general cuando las credenciales son incorrectas", async () => {
@@ -95,9 +94,7 @@ describe("FormularioIngreso", () => {
 
     await completarYEnviar();
 
-    await waitFor(() => expect(reemplazar).toHaveBeenCalledWith("/cuenta/cambiar-contrasena"));
-    // Descarta las pantallas precargadas sin sesión (si no, un enlace seguiría llevando al ingreso).
-    expect(refrescar).toHaveBeenCalled();
+    await waitFor(() => expect(recargarEn).toHaveBeenCalledWith("/cuenta/cambiar-contrasena"));
     const [url, opciones] = fetchSimulado.mock.calls[0];
     expect(url).toBe("/api/auth/tienda/login");
     expect(JSON.parse(opciones.body)).toEqual({ email: "ana@correo.com", contrasena: "Clave2026" });
@@ -113,7 +110,7 @@ describe("FormularioIngreso", () => {
 
     await completarYEnviar();
 
-    await waitFor(() => expect(reemplazar).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(recargarEn).toHaveBeenCalledWith("/"));
   });
 
   it("el personal con contraseña provisoria va directo a cambiarla", async () => {
@@ -128,7 +125,7 @@ describe("FormularioIngreso", () => {
 
     await completarYEnviar();
 
-    await waitFor(() => expect(reemplazar).toHaveBeenCalledWith("/panel/cambiar-contrasena"));
+    await waitFor(() => expect(recargarEn).toHaveBeenCalledWith("/panel/cambiar-contrasena"));
     expect(fetchSimulado.mock.calls[0][0]).toBe("/api/auth/panel/login");
   });
 
@@ -139,7 +136,7 @@ describe("FormularioIngreso", () => {
     });
     renderConProveedores(<FormularioIngreso superficie="panel" />);
     await completarYEnviar();
-    await waitFor(() => expect(reemplazar).toHaveBeenCalledWith("/panel"));
+    await waitFor(() => expect(recargarEn).toHaveBeenCalledWith("/panel"));
   });
 
   it("el panel no ofrece crear una cuenta; la tienda sí", () => {

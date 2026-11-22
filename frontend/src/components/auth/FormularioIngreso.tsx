@@ -2,13 +2,13 @@
 
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoContrasena, CampoTexto } from "@/components/ui/Campo";
-import { useGuardarSesion } from "@/hooks/useSesion";
+import { entrarConSesion } from "@/hooks/useSesion";
 import { api } from "@/lib/api";
 import { aplicarErroresDelServidor } from "@/lib/formularios";
 import { RUTAS, rutaInternaSegura } from "@/lib/rutas";
@@ -25,9 +25,7 @@ const FORMATO_DE_CORREO = /^\S+@\S+\.\S+$/;
 
 /** Ingreso con correo y contraseña (o con Google), para la tienda o para el panel interno. */
 export function FormularioIngreso({ superficie }: { superficie: "tienda" | "panel" }) {
-  const router = useRouter();
   const siguiente = useSearchParams().get("siguiente");
-  const guardarSesion = useGuardarSesion();
   const [generales, setGenerales] = useState<string[]>([]);
   const {
     register,
@@ -38,21 +36,18 @@ export function FormularioIngreso({ superficie }: { superficie: "tienda" | "pane
 
   function irAlDestino(sesion: RespuestaSesion) {
     if (superficie === "panel") {
-      router.replace(
+      entrarConSesion(
         sesion.usuario.cambioObligatorio ? RUTAS.panel.cambiarContrasena : RUTAS.panel.inicio,
       );
     } else {
-      router.replace(rutaInternaSegura(siguiente, RUTAS.tienda.inicio));
+      entrarConSesion(rutaInternaSegura(siguiente, RUTAS.tienda.inicio));
     }
   }
 
   const ingresar = useMutation({
     mutationFn: (valores: Valores) =>
       api<RespuestaSesion>(`auth/${superficie}/login`, { metodo: "POST", cuerpo: valores }),
-    onSuccess: (sesion) => {
-      guardarSesion(sesion.usuario);
-      irAlDestino(sesion);
-    },
+    onSuccess: irAlDestino,
     onError: (error) => setGenerales(aplicarErroresDelServidor(error, setError, CAMPOS)),
   });
 

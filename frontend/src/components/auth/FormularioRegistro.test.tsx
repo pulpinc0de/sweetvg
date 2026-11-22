@@ -1,14 +1,11 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { recargarEn } from "@/lib/navegacion";
 import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
 import { FormularioRegistro } from "./FormularioRegistro";
 
-const reemplazar = vi.fn();
-const refrescar = vi.fn();
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: reemplazar, refresh: refrescar }),
-}));
+vi.mock("@/lib/navegacion", () => ({ recargarEn: vi.fn() }));
 
 const perfil = {
   id: "u1",
@@ -31,7 +28,7 @@ async function completar({ contrasena = "Clave2026", confirmacion = "Clave2026" 
 
 const confirmar = () => userEvent.click(screen.getByRole("button", { name: "Confirmar registro" }));
 
-beforeEach(() => reemplazar.mockReset());
+beforeEach(() => vi.mocked(recargarEn).mockClear());
 afterEach(() => vi.unstubAllGlobals());
 
 describe("FormularioRegistro", () => {
@@ -70,7 +67,7 @@ describe("FormularioRegistro", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("La contraseña debe tener al menos 8 caracteres.")).toBeInTheDocument();
     expect(screen.getByLabelText(/^Teléfono/)).toHaveAttribute("aria-invalid", "true");
-    expect(reemplazar).not.toHaveBeenCalled();
+    expect(recargarEn).not.toHaveBeenCalled();
   });
 
   it("un cliente nuevo queda con la sesión iniciada y va a la tienda", async () => {
@@ -85,7 +82,7 @@ describe("FormularioRegistro", () => {
     await completar();
     await confirmar();
 
-    await waitFor(() => expect(reemplazar).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(recargarEn).toHaveBeenCalledWith("/"));
     const [url, opciones] = fetchSimulado.mock.calls[0];
     expect(url).toBe("/api/auth/tienda/registro");
     expect(JSON.parse(opciones.body)).toMatchObject({
@@ -109,7 +106,7 @@ describe("FormularioRegistro", () => {
 
     expect(await screen.findByRole("heading", { name: "Revisá tu correo" })).toBeInTheDocument();
     expect(screen.getByText("ana@correo.com")).toBeInTheDocument();
-    expect(reemplazar).not.toHaveBeenCalled();
+    expect(recargarEn).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole("button", { name: "Enviarme un enlace nuevo" }));
     expect(await screen.findByText(/te enviamos un enlace nuevo/)).toBeInTheDocument();

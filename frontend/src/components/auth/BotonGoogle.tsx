@@ -4,7 +4,6 @@ import { GoogleLogin, GoogleOAuthProvider } from "@react-oauth/google";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Alerta } from "@/components/ui/Alerta";
-import { useGuardarSesion } from "@/hooks/useSesion";
 import { api } from "@/lib/api";
 import { comoErrorDeApi } from "@/lib/errores";
 import type { RespuestaSesion } from "@/types/auth";
@@ -22,7 +21,6 @@ interface Props {
  * Sin ID de cliente configurado, el botón no se muestra.
  */
 export function BotonGoogle({ superficie, alExito }: Props) {
-  const guardarSesion = useGuardarSesion();
   const [mensajes, setMensajes] = useState<string[]>([]);
 
   const ingresar = useMutation({
@@ -31,10 +29,7 @@ export function BotonGoogle({ superficie, alExito }: Props) {
         metodo: "POST",
         cuerpo: { credencial },
       }),
-    onSuccess: (sesion) => {
-      guardarSesion(sesion.usuario);
-      alExito(sesion);
-    },
+    onSuccess: alExito,
     onError: (error) => setMensajes(comoErrorDeApi(error).mensajes),
   });
 

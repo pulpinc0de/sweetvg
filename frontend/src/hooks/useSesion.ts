@@ -1,7 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { ErrorDeApi } from "@/lib/errores";
 import { recargarEn } from "@/lib/navegacion";
@@ -30,17 +29,13 @@ export function useSesion() {
 }
 
 /**
- * Guarda en memoria el perfil de quien acaba de iniciar sesión y descarta las pantallas que
- * Next.js tenía precargadas sin sesión: si no, un enlace precargado antes de ingresar (por
- * ejemplo "Comprar torta personalizada") seguiría llevando a la pantalla de ingreso.
+ * Después de iniciar sesión se va al destino con una carga completa de la página (como al cerrar
+ * sesión): así se descartan las pantallas que Next.js había precargado sin sesión. Con una
+ * navegación interna, un enlace precargado antes de ingresar (por ejemplo "Comprar torta
+ * personalizada") seguía llevando a la pantalla de ingreso.
  */
-export function useGuardarSesion() {
-  const clienteDeConsultas = useQueryClient();
-  const router = useRouter();
-  return (perfil: PerfilUsuario) => {
-    clienteDeConsultas.setQueryData<PerfilUsuario | null>(CLAVE_SESION, perfil);
-    router.refresh();
-  };
+export function entrarConSesion(destino: string) {
+  recargarEn(destino);
 }
 
 /**

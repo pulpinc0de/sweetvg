@@ -1,11 +1,11 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Alerta } from "@/components/ui/Alerta";
 import { Cargando } from "@/components/ui/Estados";
-import { useGuardarSesion } from "@/hooks/useSesion";
+import { entrarConSesion } from "@/hooks/useSesion";
 import { api } from "@/lib/api";
 import { comoErrorDeApi } from "@/lib/errores";
 import { RUTAS } from "@/lib/rutas";
@@ -18,9 +18,7 @@ import { ReenviarVerificacion } from "./ReenviarVerificacion";
  * apenas se abre la pantalla (y una sola vez, aunque React la dibuje dos veces en desarrollo).
  */
 export function VerificarCorreo() {
-  const router = useRouter();
   const token = useSearchParams().get("token") ?? "";
-  const guardarSesion = useGuardarSesion();
   const yaSeUso = useRef(false);
 
   const verificar = useMutation({
@@ -29,10 +27,7 @@ export function VerificarCorreo() {
         metodo: "POST",
         cuerpo: { token },
       }),
-    onSuccess: (sesion) => {
-      guardarSesion(sesion.usuario);
-      router.replace(RUTAS.tienda.inicio);
-    },
+    onSuccess: () => entrarConSesion(RUTAS.tienda.inicio),
   });
   const { mutate } = verificar;
 

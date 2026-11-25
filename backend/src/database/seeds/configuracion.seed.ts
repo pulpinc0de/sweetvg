@@ -4,6 +4,10 @@ import {
   PLANTILLA_INACTIVOS,
   PLANTILLA_SIN_COMPRAS,
 } from '../../modules/reportes-automatizaciones/automatizaciones/campana-reactivacion/entities/campana-reactivacion.entity';
+import {
+  REGLAS_POR_DEFECTO,
+  ReglaCupon,
+} from '../../modules/reportes-automatizaciones/automatizaciones/campana-reactivacion/entities/regla-cupon.entity';
 import { ConfiguracionSistema } from '../../modules/reportes-automatizaciones/configuracion/entities/configuracion-sistema.entity';
 import { HorarioAtencion } from '../../modules/reportes-automatizaciones/configuracion/entities/horario-atencion.entity';
 import { Seed } from './seed.interface';
@@ -37,6 +41,14 @@ export const configuracionSeed: Seed = {
         plantillaCorreo: PLANTILLA_INACTIVOS,
         plantillaCorreoSinCompras: PLANTILLA_SIN_COMPRAS,
       });
+    }
+    // El descuento del cupón de cada grupo de clientes, con los porcentajes por defecto.
+    const reglas = dataSource.getRepository(ReglaCupon);
+    if ((await reglas.count()) === 0) {
+      const { id } = await campana.findOneOrFail({ where: {} });
+      await reglas.insert(
+        REGLAS_POR_DEFECTO.map((regla) => ({ ...regla, campana: { id } })),
+      );
     }
 
     const horarios = dataSource.getRepository(HorarioAtencion);

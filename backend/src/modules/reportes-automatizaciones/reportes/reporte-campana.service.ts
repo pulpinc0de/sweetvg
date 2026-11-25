@@ -13,7 +13,10 @@ import {
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
 import { VentasService } from '../../punto-venta/ventas/ventas.service';
 import { CampanaReactivacionService } from '../automatizaciones/campana-reactivacion/campana-reactivacion.service';
-import { TipoMensajeCampana } from '../automatizaciones/campana-reactivacion/entities/cliente-campana.entity';
+import {
+  TipoMensajeCampana,
+  tipoMensajeDe,
+} from '../automatizaciones/campana-reactivacion/campana.calculos';
 import type { ConsultarReporteCampanaDto } from './dto/consultar-reporte-campana.dto';
 import type {
   EfectividadCampana,
@@ -91,7 +94,7 @@ export class ReporteCampanaService {
         etiqueta: ETIQUETAS_TIPO_MENSAJE[tipo],
         efectividad: efectividad(
           medidos
-            .filter((m) => m.contacto.tipoMensaje === tipo)
+            .filter((m) => tipoMensajeDe(m.contacto.segmento) === tipo)
             .map((m) => m.medida),
         ),
       }))
@@ -114,8 +117,9 @@ export class ReporteCampanaService {
       porTipo,
       contactos: medidos.map(({ contacto, medida }) => ({
         cliente: `${contacto.cliente.persona.nombre} ${contacto.cliente.persona.apellido}`,
-        tipoMensaje: contacto.tipoMensaje,
-        tipoMensajeEtiqueta: ETIQUETAS_TIPO_DESTINATARIO[contacto.tipoMensaje],
+        tipoMensaje: tipoMensajeDe(contacto.segmento),
+        tipoMensajeEtiqueta:
+          ETIQUETAS_TIPO_DESTINATARIO[tipoMensajeDe(contacto.segmento)],
         fechaContacto: contacto.fechaContacto.toISOString(),
         estado: contacto.estado,
         estadoEtiqueta: ETIQUETAS_ESTADO_CAMPANA[contacto.estado],

@@ -1,4 +1,12 @@
-import { Check, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Check,
+  Column,
+  Entity,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  type Relation,
+} from 'typeorm';
+import { ReglaCupon } from './regla-cupon.entity';
 
 /** Mensaje para quien hace tiempo no compra. Variables: {nombre_cliente} y {categoria_favorita}. */
 export const PLANTILLA_INACTIVOS =
@@ -23,6 +31,10 @@ export const PLANTILLA_SIN_COMPRAS =
 @Check('"umbralInactividadDias" >= 7')
 @Check('"diaEjecucion" BETWEEN 1 AND 7')
 @Check('"diasSeguimiento" >= 1')
+@Check('"comprasClienteFrecuente" >= 2')
+@Check(
+  '"diasRecordatorioCupon" >= 1 AND "diasRecordatorioCupon" < "diasSeguimiento"',
+)
 export class CampanaReactivacion {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -47,10 +59,22 @@ export class CampanaReactivacion {
   @Column({ type: 'time', default: '09:00:00' })
   horaEjecucion!: string;
 
-  /** Plazo, desde el contacto, para contar una compra como reactivación. */
+  /** Plazo, desde el contacto, para contar una compra como reactivación. También es lo que dura el cupón. */
   @Column({ type: 'integer', default: 30 })
   diasSeguimiento!: number;
 
+  /** Desde cuántas compras un cliente es "frecuente" (y recibe el cupón de ese grupo). */
+  @Column({ type: 'integer', default: 3 })
+  comprasClienteFrecuente!: number;
+
+  /** Cuántos días antes de que venza el cupón sin usar se le recuerda al cliente. */
+  @Column({ type: 'integer', default: 5 })
+  diasRecordatorioCupon!: number;
+
   @Column({ type: 'boolean', default: false })
   activa!: boolean;
+
+  /** El descuento del cupón de cada grupo de clientes (una regla por grupo). */
+  @OneToMany(() => ReglaCupon, (regla) => regla.campana)
+  reglas!: Relation<ReglaCupon>[];
 }

@@ -1,17 +1,54 @@
+import { randomInt } from 'node:crypto';
 import {
   diaDeLaSemana,
+  fechaLocalISO,
+  formatearFecha,
   instanteLocal,
   sumarDias,
 } from '../../../../common/utils/fechas';
-import { TipoMensajeCampana } from './entities/cliente-campana.entity';
+import { LARGO_CODIGO_CUPON } from './entities/cliente-campana.entity';
+import {
+  type ReglaCupon,
+  SegmentoCampana,
+} from './entities/regla-cupon.entity';
+
+/** Qué mensaje recibe el cliente: hay una plantilla para cada uno. Sale de su grupo; no se guarda. */
+export const TipoMensajeCampana = {
+  /** Se registró y nunca compró: invitación a la primera compra. */
+  SinCompras: 'SinCompras',
+  /** Hace tiempo que no compra: invitación a volver. */
+  Inactivo: 'Inactivo',
+} as const;
+export type TipoMensajeCampana =
+  (typeof TipoMensajeCampana)[keyof typeof TipoMensajeCampana];
+
+export function tipoMensajeDe(segmento: SegmentoCampana): TipoMensajeCampana {
+  return segmento === SegmentoCampana.SinCompras
+    ? TipoMensajeCampana.SinCompras
+    : TipoMensajeCampana.Inactivo;
+}
 
 export const MS_POR_DIA = 24 * 60 * 60 * 1000;
 
 /** Lo que reemplaza a {categoria_favorita} cuando el cliente no tiene compras con categoría (E4). */
 export const CATEGORIA_POR_DEFECTO = 'nuestros productos';
 
-export const VARIABLES_INACTIVOS = ['nombre_cliente', 'categoria_favorita'];
-export const VARIABLES_SIN_COMPRAS = ['nombre_cliente'];
+/** Las variables del cupón, que acepta cualquiera de los dos mensajes. */
+const VARIABLES_CUPON = [
+  'codigo_cupon',
+  'porcentaje_cupon',
+  'categoria_cupon',
+  'fecha_vencimiento_codigo',
+];
+export const VARIABLES_INACTIVOS = [
+  'nombre_cliente',
+  'categoria_favorita',
+  ...VARIABLES_CUPON,
+];
+export const VARIABLES_SIN_COMPRAS = ['nombre_cliente', ...VARIABLES_CUPON];
+
+/** Lo que reemplaza a {categoria_cupon} cuando el cupón vale para toda la vidriera. */
+export const CUPON_TODA_LA_VIDRIERA = 'toda la vidriera';
 
 export const ASUNTOS: Record<TipoMensajeCampana, (nombre: string) => string> = {
   [TipoMensajeCampana.Inactivo]: (nombre) => `¡Te extrañamos, ${nombre}!`,
@@ -37,10 +74,10 @@ export function diasEntre(desde: string, hasta: string): number {
 }
 
 /**
- * A quién se le escribe hoy y con qué mensaje. Los que compraron alguna vez: si su última compra
- * fue hace `umbral` días o más (mensaje para inactivos). Los que nunca compraron: si se
- * registraron hace `umbral` días o más (mensaje de primera compra). A quien ya se le escribió en
- * los últimos `umbral` días no se le vuelve a escribir.
+ * A quién se le escribe hoy y a qué grupo pertenece. Los que compraron alguna vez: si su última
+ * compra fue hace `umbral` días o más; son frecuentes si compraron `comprasFrecuente` veces o más, y
+ * ocasionales si no. Los que nunca compraron: si se registraron hace `umbral` días o más. A quien ya
+ * se le escribió en los últimos `umbral` días no se le vuelve a escribir.
  */
 export function elegirDestinatarios<T extends ClienteParaCampana>(
   clientes: T[],
@@ -48,7 +85,9 @@ export function elegirDestinatarios<T extends ClienteParaCampana>(
   umbral: number,
   ultimoContacto: Map<string, Date>,
   ahora: Date,
-): { cliente: T; tipo: TipoMensajeCampana }[] {
+  compras: Map<string, number>,
+  comprasFrecuente: number,
+): { cliente: T; segmento: SegmentoCampana }[] {
   return clientes.flatMap((cliente) => {
     const referencia = cliente.fechaUltimaCompra ?? cliente.fechaRegistro;
     if (diasEntre(referencia, hoy) < umbral) return [];
@@ -59,39 +98,132 @@ export function elegirDestinatarios<T extends ClienteParaCampana>(
     ) {
       return [];
     }
-    return [
-      {
-        cliente,
-        tipo: cliente.fechaUltimaCompra
-          ? TipoMensajeCampana.Inactivo
-          : TipoMensajeCampana.SinCompras,
-      },
-    ];
+    let segmento: SegmentoCampana = SegmentoCampana.SinCompras;
+    if (cliente.fechaUltimaCompra) {
+      segmento =
+        (compras.get(cliente.id) ?? 0) >= comprasFrecuente
+          ? SegmentoCampana.Frecuente
+          : SegmentoCampana.Ocasional;
+    }
+    return [{ cliente, segmento }];
   });
+}
+
+/** Una categoría de producto: la favorita de un cliente o aquella en la que vale su cupón. */
+export interface CategoriaElegida {
+  id: string;
+  nombre: string;
 }
 
 /** La categoría con más unidades compradas de cada cliente (a igualdad, la primera por nombre). */
 export function categoriasFavoritas(
-  filas: { clienteId: string; categoria: string; unidades: number }[],
-): Map<string, string> {
-  const totales = new Map<string, Map<string, number>>();
+  filas: {
+    clienteId: string;
+    categoriaId: string;
+    categoria: string;
+    unidades: number;
+  }[],
+): Map<string, CategoriaElegida> {
+  const totales = new Map<
+    string,
+    Map<string, CategoriaElegida & { unidades: number }>
+  >();
   for (const fila of filas) {
-    const delCliente = totales.get(fila.clienteId) ?? new Map<string, number>();
-    delCliente.set(
-      fila.categoria,
-      (delCliente.get(fila.categoria) ?? 0) + fila.unidades,
-    );
+    const delCliente =
+      totales.get(fila.clienteId) ??
+      new Map<string, CategoriaElegida & { unidades: number }>();
+    const actual = delCliente.get(fila.categoriaId) ?? {
+      id: fila.categoriaId,
+      nombre: fila.categoria,
+      unidades: 0,
+    };
+    actual.unidades += fila.unidades;
+    delCliente.set(fila.categoriaId, actual);
     totales.set(fila.clienteId, delCliente);
   }
-  const favoritas = new Map<string, string>();
+  const favoritas = new Map<string, CategoriaElegida>();
   for (const [clienteId, categorias] of totales) {
-    const [favorita] = [...categorias.entries()].sort(
-      ([a, unidadesA], [b, unidadesB]) =>
-        unidadesB - unidadesA || a.localeCompare(b, 'es'),
+    const [favorita] = [...categorias.values()].sort(
+      (a, b) =>
+        b.unidades - a.unidades || a.nombre.localeCompare(b.nombre, 'es'),
     );
-    favoritas.set(clienteId, favorita[0].toLowerCase());
+    favoritas.set(clienteId, { id: favorita.id, nombre: favorita.nombre });
   }
   return favoritas;
+}
+
+/** Letras y números del código del cupón, sin los que se confunden al dictarlo (0/O, 1/I/L). */
+const CARACTERES_CODIGO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+/** Un código de cupón al azar, por ejemplo `K7Q2MX9P`. */
+export function generarCodigoCupon(
+  aleatorio: (maximo: number) => number = randomInt,
+): string {
+  let codigo = '';
+  for (let i = 0; i < LARGO_CODIGO_CUPON; i++) {
+    codigo += CARACTERES_CODIGO[aleatorio(CARACTERES_CODIGO.length)];
+  }
+  return codigo;
+}
+
+/** Normaliza un código que escribió una persona: sin espacios ni guiones, en mayúsculas. */
+export function normalizarCodigoCupon(codigo: string): string {
+  return codigo.replace(/[\s-]/g, '').toUpperCase();
+}
+
+/**
+ * Qué porcentaje le toca al próximo cliente del grupo: el principal o el de prueba, el que se haya
+ * entregado menos veces hasta ahora (a igualdad, el principal). Así los dos se prueban parejo,
+ * también entre una ejecución y otra.
+ */
+export function elegirPorcentaje(
+  regla: Pick<ReglaCupon, 'porcentajePrincipal' | 'porcentajePrueba'>,
+  entregados: Map<number, number>,
+): number {
+  const { porcentajePrincipal: principal, porcentajePrueba: prueba } = regla;
+  if (principal === prueba) return principal;
+  return (entregados.get(prueba) ?? 0) < (entregados.get(principal) ?? 0)
+    ? prueba
+    : principal;
+}
+
+/**
+ * Hasta cuándo vale un cupón: hasta el final del día (hora de Argentina) en que termina el
+ * seguimiento.
+ */
+export function vencimientoDelCupon(
+  contacto: Date,
+  diasSeguimiento: number,
+): Date {
+  const dia = sumarDias(fechaLocalISO(contacto), diasSeguimiento);
+  return new Date(instanteLocal(dia, '23:59').getTime() + 59_999);
+}
+
+/** Lo que el correo dice del cupón. */
+export interface CuponDelCorreo {
+  codigo: string;
+  porcentaje: number;
+  /** La categoría en la que vale; nula = toda la vidriera. */
+  categoria: string | null;
+  vence: Date;
+}
+
+export const textoPorcentaje = (porcentaje: number) =>
+  `${porcentaje.toLocaleString('es-AR', { maximumFractionDigits: 2 })}%`;
+
+export const textoVencimiento = (vence: Date) =>
+  formatearFecha(fechaLocalISO(vence));
+
+export const textoCategoriaCupon = (categoria: string | null) =>
+  categoria ? categoria.toLowerCase() : CUPON_TODA_LA_VIDRIERA;
+
+/** El párrafo del cupón, que va en todos los correos aunque la plantilla no use sus variables. */
+export function parrafoDelCupon(cupon: CuponDelCorreo): string {
+  return (
+    `Tu cupón: ${cupon.codigo}. Te da un ${textoPorcentaje(cupon.porcentaje)} de descuento en ` +
+    `${textoCategoriaCupon(cupon.categoria)}, en una compra, hasta el ${textoVencimiento(cupon.vence)}. ` +
+    'Usalo en la tienda online al pagar o decí el código en el local.'
+  );
 }
 
 /** Las variables de una plantilla que no están permitidas, por ejemplo `{codigo}`. */
@@ -119,15 +251,24 @@ export function armarCorreo(datos: {
   tipo: TipoMensajeCampana;
   nombre: string;
   categoriaFavorita: string | null;
+  cupon: CuponDelCorreo;
   urlTienda: string;
 }): { asunto: string; texto: string; html: string } {
-  const cuerpo = datos.plantilla
+  const plantilla = datos.plantilla
     .replace(/\{nombre_cliente\}/g, datos.nombre)
     .replace(
       /\{categoria_favorita\}/g,
-      datos.categoriaFavorita ?? CATEGORIA_POR_DEFECTO,
+      datos.categoriaFavorita?.toLowerCase() ?? CATEGORIA_POR_DEFECTO,
+    )
+    .replace(/\{codigo_cupon\}/g, datos.cupon.codigo)
+    .replace(/\{porcentaje_cupon\}/g, textoPorcentaje(datos.cupon.porcentaje))
+    .replace(/\{categoria_cupon\}/g, textoCategoriaCupon(datos.cupon.categoria))
+    .replace(
+      /\{fecha_vencimiento_codigo\}/g,
+      textoVencimiento(datos.cupon.vence),
     )
     .trim();
+  const cuerpo = `${plantilla}\n\n${parrafoDelCupon(datos.cupon)}`;
   const parrafos = cuerpo
     .split(/\n\s*\n/)
     .map((p) => p.trim())
@@ -181,3 +322,17 @@ export function proximaEjecucion(
   }
   return instanteLocal(sumarDias(hoy, 7), hora.slice(0, 5));
 }
+
+/** Cómo se muestra cada grupo de clientes. */
+export const ETIQUETAS_SEGMENTO: Record<SegmentoCampana, string> = {
+  [SegmentoCampana.SinCompras]: 'Nunca compró',
+  [SegmentoCampana.Ocasional]: 'Ocasional',
+  [SegmentoCampana.Frecuente]: 'Frecuente',
+};
+
+/** Los grupos en el orden en que se muestran. */
+export const ORDEN_SEGMENTOS: SegmentoCampana[] = [
+  SegmentoCampana.SinCompras,
+  SegmentoCampana.Ocasional,
+  SegmentoCampana.Frecuente,
+];

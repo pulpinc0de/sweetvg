@@ -1,8 +1,6 @@
 import { sumarMontos } from '../../../common/utils/dinero';
-import {
-  EstadoClienteCampana,
-  TipoMensajeCampana,
-} from '../automatizaciones/campana-reactivacion/entities/cliente-campana.entity';
+import { TipoMensajeCampana } from '../automatizaciones/campana-reactivacion/campana.calculos';
+import { EstadoClienteCampana } from '../automatizaciones/campana-reactivacion/entities/cliente-campana.entity';
 import type { EfectividadCampana } from './dto/respuesta-reporte-campana.dto';
 
 const MS_POR_DIA = 24 * 60 * 60 * 1000;

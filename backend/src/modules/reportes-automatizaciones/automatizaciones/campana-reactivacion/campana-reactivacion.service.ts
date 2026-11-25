@@ -1,7 +1,14 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, type EntityManager, In, Repository } from 'typeorm';
+import {
+  Between,
+  DataSource,
+  type EntityManager,
+  In,
+  IsNull,
+  Repository,
+} from 'typeorm';
 import {
   ErrorDeCampos,
   ErrorDeNegocio,
@@ -20,15 +27,24 @@ import { PedidosService } from '../../../pedidos-produccion/pedidos/pedidos.serv
 import { VentasService } from '../../../punto-venta/ventas/ventas.service';
 import {
   armarCorreo,
+  type CategoriaElegida,
   categoriasFavoritas,
   elegirDestinatarios,
+  elegirPorcentaje,
+  ETIQUETAS_SEGMENTO,
+  generarCodigoCupon,
   leTocaCorrer,
   MS_POR_DIA,
+  ORDEN_SEGMENTOS,
   proximaEjecucion,
+  TipoMensajeCampana,
+  tipoMensajeDe,
   VARIABLES_INACTIVOS,
   VARIABLES_SIN_COMPRAS,
   variablesDesconocidas,
+  vencimientoDelCupon,
 } from './campana.calculos';
+import { armarRecordatorio } from './cupon.calculos';
 import type {
   GuardarCampanaDto,
   VistaPreviaCampanaDto,
@@ -45,20 +61,24 @@ import { CampanaReactivacion } from './entities/campana-reactivacion.entity';
 import {
   ClienteCampana,
   EstadoClienteCampana,
-  TipoMensajeCampana,
 } from './entities/cliente-campana.entity';
 import { EjecucionCampana } from './entities/ejecucion-campana.entity';
+import { ReglaCupon, SegmentoCampana } from './entities/regla-cupon.entity';
 
 /** Cuántas ejecuciones se listan en la pantalla de configuración. */
 const ULTIMAS_EJECUCIONES = 10;
+
+/** Cuántas veces se intenta un código nuevo si el sorteado ya existe (casi imposible). */
+const INTENTOS_CODIGO = 5;
 
 const nombreDe = (cliente: Cliente) =>
   `${cliente.persona.nombre} ${cliente.persona.apellido}`;
 
 /**
  * MI-03, campaña de reactivación: la configuración, la ejecución (programada o a mano) que les
- * escribe a los clientes inactivos o que nunca compraron, y el seguimiento de quién volvió a comprar.
- * Las acciones automáticas no tienen usuario.
+ * escribe a los clientes inactivos o que nunca compraron con un cupón pensado para cada uno, el
+ * recordatorio del cupón y el seguimiento de quién volvió a comprar. Las acciones automáticas no
+ * tienen usuario.
  */
 @Injectable()
 export class CampanaReactivacionService implements OnModuleInit {
@@ -73,6 +93,9 @@ export class CampanaReactivacionService implements OnModuleInit {
     private readonly ejecuciones: Repository<EjecucionCampana>,
     @InjectRepository(ClienteCampana)
     private readonly contactos: Repository<ClienteCampana>,
+    @InjectRepository(ReglaCupon)
+    private readonly reglas: Repository<ReglaCupon>,
+    private readonly dataSource: DataSource,
     private readonly clientes: ClientesService,
     private readonly ventas: VentasService,
     private readonly pedidos: PedidosService,
@@ -91,12 +114,13 @@ export class CampanaReactivacionService implements OnModuleInit {
 
   async obtener(): Promise<ConfiguracionCampana> {
     const campana = await this.campana();
-    const [ultima, recientes] = await Promise.all([
+    const [ultima, recientes, reglas] = await Promise.all([
       this.ultimaEjecucion(),
       this.ejecuciones.find({
         order: { fechaEjecucion: 'DESC' },
         take: ULTIMAS_EJECUCIONES,
       }),
+      this.reglasDe(campana.id),
     ]);
     const ahora = new Date();
     return {
@@ -106,6 +130,21 @@ export class CampanaReactivacionService implements OnModuleInit {
       horaEjecucion: campana.horaEjecucion.slice(0, 5),
       plantillaCorreo: campana.plantillaCorreo,
       plantillaCorreoSinCompras: campana.plantillaCorreoSinCompras,
+      comprasClienteFrecuente: campana.comprasClienteFrecuente,
+      diasRecordatorioCupon: campana.diasRecordatorioCupon,
+      reglas: ORDEN_SEGMENTOS.flatMap((segmento) => {
+        const regla = reglas.get(segmento);
+        return regla
+          ? [
+              {
+                segmento,
+                etiqueta: ETIQUETAS_SEGMENTO[segmento],
+                porcentajePrincipal: regla.porcentajePrincipal,
+                porcentajePrueba: regla.porcentajePrueba,
+              },
+            ]
+          : [];
+      }),
       activa: campana.activa,
       proximaEjecucion: campana.activa
         ? proximaEjecucion(
@@ -141,23 +180,39 @@ export class CampanaReactivacionService implements OnModuleInit {
       if (desconocidas.length > 0) {
         errores[campo] = [
           `${desconocidas.map((v) => `{${v}}`).join(', ')} no se puede usar. ` +
-            `Podés usar ${permitidas.map((v) => `{${v}}`).join(' y ')}.`,
+            `Podés usar ${permitidas.map((v) => `{${v}}`).join(', ')}.`,
         ];
       }
     };
     revisar('plantillaCorreo', VARIABLES_INACTIVOS);
     revisar('plantillaCorreoSinCompras', VARIABLES_SIN_COMPRAS);
+    if (datos.diasRecordatorioCupon >= datos.diasSeguimiento) {
+      errores.diasRecordatorioCupon = [
+        `El recordatorio tiene que salir antes de que venza el cupón: menos de ${datos.diasSeguimiento} días antes.`,
+      ];
+    }
+    const segmentos = new Set(datos.reglas.map((r) => r.segmento));
+    if (segmentos.size !== ORDEN_SEGMENTOS.length) {
+      errores.reglas = [
+        'Indicá el descuento de cada grupo de clientes una sola vez.',
+      ];
+    }
     if (Object.keys(errores).length > 0) throw new ErrorDeCampos(errores);
 
     const campana = await this.campana();
-    await this.campanas.update(campana.id, {
-      umbralInactividadDias: datos.umbralInactividadDias,
-      diasSeguimiento: datos.diasSeguimiento,
-      diaEjecucion: datos.diaEjecucion,
-      horaEjecucion: `${datos.horaEjecucion}:00`,
-      plantillaCorreo: datos.plantillaCorreo.trim(),
-      plantillaCorreoSinCompras: datos.plantillaCorreoSinCompras.trim(),
-      activa: datos.activa,
+    await this.dataSource.transaction(async (manager) => {
+      await manager.getRepository(CampanaReactivacion).update(campana.id, {
+        umbralInactividadDias: datos.umbralInactividadDias,
+        diasSeguimiento: datos.diasSeguimiento,
+        diaEjecucion: datos.diaEjecucion,
+        horaEjecucion: `${datos.horaEjecucion}:00`,
+        plantillaCorreo: datos.plantillaCorreo.trim(),
+        plantillaCorreoSinCompras: datos.plantillaCorreoSinCompras.trim(),
+        comprasClienteFrecuente: datos.comprasClienteFrecuente,
+        diasRecordatorioCupon: datos.diasRecordatorioCupon,
+        activa: datos.activa,
+      });
+      await this.guardarReglas(manager, campana.id, datos.reglas);
     });
     const configuracion = await this.obtener();
     return {
@@ -168,14 +223,49 @@ export class CampanaReactivacionService implements OnModuleInit {
     };
   }
 
+  /**
+   * Cambia los porcentajes de un grupo (el Administrador acepta la recomendación del reporte):
+   * el recomendado pasa a ser el principal.
+   */
+  async usarPorcentajeRecomendado(
+    segmento: SegmentoCampana,
+    porcentaje: number,
+  ): Promise<void> {
+    const campana = await this.campana();
+    const regla = (await this.reglasDe(campana.id)).get(segmento);
+    if (!regla) {
+      throw new ErrorDeNegocio('No se encontró la regla de ese grupo.', 404);
+    }
+    if (
+      porcentaje !== regla.porcentajePrincipal &&
+      porcentaje !== regla.porcentajePrueba
+    ) {
+      throw new ErrorDeNegocio(
+        'Ese porcentaje ya no es uno de los que se están probando. Revisá la configuración de la campaña.',
+        409,
+      );
+    }
+    if (porcentaje === regla.porcentajePrincipal) return;
+    await this.reglas.update(regla.id, {
+      porcentajePrincipal: regla.porcentajePrueba,
+      porcentajePrueba: regla.porcentajePrincipal,
+    });
+  }
+
   /** El correo tal como llegaría, con datos de ejemplo. */
   vistaPrevia(datos: VistaPreviaCampanaDto): VistaPreviaCorreo {
+    const inactivo = datos.tipo === TipoMensajeCampana.Inactivo;
     const correo = armarCorreo({
       plantilla: datos.plantilla,
       tipo: datos.tipo,
       nombre: 'María',
-      categoriaFavorita:
-        datos.tipo === TipoMensajeCampana.Inactivo ? 'tortas' : null,
+      categoriaFavorita: inactivo ? 'Tortas' : null,
+      cupon: {
+        codigo: 'K7Q2MX9P',
+        porcentaje: inactivo ? 15 : 10,
+        categoria: inactivo ? 'Tortas' : null,
+        vence: new Date(Date.now() + 30 * MS_POR_DIA),
+      },
       urlTienda: this.urlTienda,
     });
     return {
@@ -187,16 +277,16 @@ export class CampanaReactivacionService implements OnModuleInit {
   /** A cuántos clientes se les escribiría si la campaña corriera ahora. */
   async destinatarios(): Promise<Destinatarios> {
     const campana = await this.campana();
-    const elegidos = await this.elegir(
-      campana.umbralInactividadDias,
-      new Date(),
-    );
-    const sinCompras = elegidos.filter(
-      (e) => e.tipo === TipoMensajeCampana.SinCompras,
-    ).length;
+    const elegidos = await this.elegir(campana, new Date());
+    const cuantos = (segmento: SegmentoCampana) =>
+      elegidos.filter((e) => e.segmento === segmento).length;
+    const ocasionales = cuantos(SegmentoCampana.Ocasional);
+    const frecuentes = cuantos(SegmentoCampana.Frecuente);
     return {
-      sinCompras,
-      inactivos: elegidos.length - sinCompras,
+      sinCompras: cuantos(SegmentoCampana.SinCompras),
+      ocasionales,
+      frecuentes,
+      inactivos: ocasionales + frecuentes,
       total: elegidos.length,
     };
   }
@@ -247,6 +337,51 @@ export class CampanaReactivacionService implements OnModuleInit {
     return resultado.affected ?? 0;
   }
 
+  /**
+   * Les recuerda el cupón, una sola vez, a los clientes que todavía no volvieron a comprar y lo
+   * tienen sin usar cuando faltan `diasRecordatorioCupon` días o menos para que venza. Funciona
+   * aunque la campaña esté desactivada: el cupón ya se entregó. Devuelve a cuántos les escribió.
+   */
+  async enviarRecordatorios(ahora = new Date()): Promise<number> {
+    const { diasRecordatorioCupon } = await this.campana();
+    const hasta = new Date(
+      ahora.getTime() + diasRecordatorioCupon * MS_POR_DIA,
+    );
+    const pendientes = await this.contactos.find({
+      where: {
+        estado: EstadoClienteCampana.Contactado,
+        fechaRecordatorio: IsNull(),
+        ventaCupon: IsNull(),
+        fechaVencimientoCodigo: Between(ahora, hasta),
+      },
+      relations: { cliente: { persona: true }, categoriaCupon: true },
+    });
+    let enviados = 0;
+    for (const contacto of pendientes) {
+      const email = contacto.cliente.persona.email;
+      if (!email) continue;
+      const correo = armarRecordatorio({
+        nombre: contacto.cliente.persona.nombre,
+        cupon: {
+          codigo: contacto.codigoCupon!,
+          porcentaje: contacto.porcentajeCupon!,
+          categoria: contacto.categoriaCupon?.nombre ?? null,
+          vence: contacto.fechaVencimientoCodigo!,
+        },
+        urlTienda: this.urlTienda,
+      });
+      try {
+        await this.correo.enviar({ para: email, ...correo });
+      } catch {
+        // Se reintenta en la próxima corrida, mientras el cupón no venza.
+        continue;
+      }
+      await this.contactos.update(contacto.id, { fechaRecordatorio: ahora });
+      enviados++;
+    }
+    return enviados;
+  }
+
   // ---------- Para el reporte de efectividad ----------
 
   /** Si la campaña corrió alguna vez. */
@@ -262,18 +397,28 @@ export class CampanaReactivacionService implements OnModuleInit {
     });
   }
 
-  /** Los contactos de las ejecuciones dadas, con su cliente y su ejecución. */
+  /** Los contactos de las ejecuciones dadas, con su cliente, su ejecución y su cupón. */
   contactosDe(ejecucionIds: string[]): Promise<ClienteCampana[]> {
     if (ejecucionIds.length === 0) return Promise.resolve([]);
     return this.contactos.find({
       where: { ejecucion: { id: In(ejecucionIds) } },
-      relations: { cliente: { persona: true }, ejecucion: true },
+      relations: {
+        cliente: { persona: true },
+        ejecucion: true,
+        categoriaCupon: true,
+        ventaCupon: true,
+      },
       order: { fechaContacto: 'ASC' },
     });
   }
 
   async diasDeSeguimiento(): Promise<number> {
     return (await this.campana()).diasSeguimiento;
+  }
+
+  /** Los porcentajes vigentes de cada grupo, para la recomendación del reporte. */
+  async reglasVigentes(): Promise<Map<SegmentoCampana, ReglaCupon>> {
+    return this.reglasDe((await this.campana()).id);
   }
 
   // ---------- Auxiliares ----------
@@ -289,15 +434,14 @@ export class CampanaReactivacionService implements OnModuleInit {
     this.ejecutando = true;
     try {
       const inicio = new Date();
-      const elegidos = await this.elegir(campana.umbralInactividadDias, inicio);
+      const elegidos = await this.elegir(campana, inicio);
+      const ids = elegidos.map((e) => e.cliente.id);
       const favoritas = categoriasFavoritas([
-        ...(await this.ventas.unidadesPorCategoriaDeClientes(
-          elegidos.map((e) => e.cliente.id),
-        )),
-        ...(await this.pedidos.unidadesPorCategoriaDeClientes(
-          elegidos.map((e) => e.cliente.id),
-        )),
+        ...(await this.ventas.unidadesPorCategoriaDeClientes(ids)),
+        ...(await this.pedidos.unidadesPorCategoriaDeClientes(ids)),
       ]);
+      const reglas = await this.reglasDe(campana.id);
+      const entregados = await this.porcentajesEntregados();
       const ejecucion = await this.ejecuciones.save(
         this.ejecuciones.create({
           fechaEjecucion: inicio,
@@ -307,8 +451,24 @@ export class CampanaReactivacionService implements OnModuleInit {
       );
 
       const fallidos: string[] = [];
-      let sinCompras = 0;
-      for (const { cliente, tipo } of elegidos) {
+      const contactados = new Map<SegmentoCampana, number>();
+      for (const { cliente, segmento } of elegidos) {
+        const regla = reglas.get(segmento);
+        if (!regla) continue;
+        const delGrupo = entregados.get(segmento) ?? new Map<number, number>();
+        const porcentaje = elegirPorcentaje(regla, delGrupo);
+        // A quien nunca compró, el cupón le vale para toda la vidriera.
+        const categoria: CategoriaElegida | null =
+          segmento === SegmentoCampana.SinCompras
+            ? null
+            : (favoritas.get(cliente.id) ?? null);
+        const fechaContacto = new Date();
+        const vence = vencimientoDelCupon(
+          fechaContacto,
+          campana.diasSeguimiento,
+        );
+        const codigo = await this.codigoNuevo();
+        const tipo = tipoMensajeDe(segmento);
         const correo = armarCorreo({
           plantilla:
             tipo === TipoMensajeCampana.SinCompras
@@ -316,13 +476,19 @@ export class CampanaReactivacionService implements OnModuleInit {
               : campana.plantillaCorreo,
           tipo,
           nombre: cliente.persona.nombre,
-          categoriaFavorita: favoritas.get(cliente.id) ?? null,
+          categoriaFavorita: favoritas.get(cliente.id)?.nombre ?? null,
+          cupon: {
+            codigo,
+            porcentaje,
+            categoria: categoria?.nombre ?? null,
+            vence,
+          },
           urlTienda: this.urlTienda,
         });
         try {
           await this.correo.enviar({ para: cliente.persona.email!, ...correo });
         } catch {
-          // Si el correo no salió, el cliente no queda como contactado.
+          // Si el correo no salió, el cliente no queda como contactado ni tiene cupón.
           fallidos.push(nombreDe(cliente));
           continue;
         }
@@ -330,30 +496,43 @@ export class CampanaReactivacionService implements OnModuleInit {
           this.contactos.create({
             ejecucion: { id: ejecucion.id },
             cliente: { id: cliente.id },
-            fechaContacto: new Date(),
+            fechaContacto,
             fechaReactivacion: null,
             estado: EstadoClienteCampana.Contactado,
-            tipoMensaje: tipo,
+            segmento,
+            codigoCupon: codigo,
+            porcentajeCupon: porcentaje,
+            fechaVencimientoCodigo: vence,
+            fechaRecordatorio: null,
+            categoriaCupon: categoria ? { id: categoria.id } : null,
+            ventaCupon: null,
           }),
         );
-        if (tipo === TipoMensajeCampana.SinCompras) sinCompras++;
+        delGrupo.set(porcentaje, (delGrupo.get(porcentaje) ?? 0) + 1);
+        entregados.set(segmento, delGrupo);
+        contactados.set(segmento, (contactados.get(segmento) ?? 0) + 1);
       }
 
-      const contactados = elegidos.length - fallidos.length;
+      const total = elegidos.length - fallidos.length;
+      const sinCompras = contactados.get(SegmentoCampana.SinCompras) ?? 0;
+      const ocasionales = contactados.get(SegmentoCampana.Ocasional) ?? 0;
+      const frecuentes = contactados.get(SegmentoCampana.Frecuente) ?? 0;
       this.logger.log(
-        `Campaña de reactivación: ${contactados} clientes contactados, ${fallidos.length} sin enviar.`,
+        `Campaña de reactivación: ${total} clientes contactados, ${fallidos.length} sin enviar.`,
       );
       return {
         ejecucionId: ejecucion.id,
         fechaEjecucion: inicio.toISOString(),
-        contactados,
+        contactados: total,
         sinCompras,
-        inactivos: contactados - sinCompras,
+        ocasionales,
+        frecuentes,
+        inactivos: ocasionales + frecuentes,
         fallidos,
         mensaje:
-          contactados === 0 && fallidos.length === 0
+          total === 0 && fallidos.length === 0
             ? 'La campaña se ejecutó: ningún cliente cumple hoy las condiciones para recibir el correo.'
-            : `La campaña se ejecutó: se les escribió a ${contactados} ${contactados === 1 ? 'cliente' : 'clientes'}` +
+            : `La campaña se ejecutó: se les escribió a ${total} ${total === 1 ? 'cliente' : 'clientes'}, cada uno con su cupón` +
               (fallidos.length > 0
                 ? `. No se pudo enviar el correo a: ${fallidos.join(', ')}.`
                 : '.'),
@@ -363,7 +542,7 @@ export class CampanaReactivacionService implements OnModuleInit {
     }
   }
 
-  private async elegir(umbral: number, ahora: Date) {
+  private async elegir(campana: CampanaReactivacion, ahora: Date) {
     const clientes = await this.clientes.activosConCorreo();
     const ultimos = await this.contactos
       .createQueryBuilder('contacto')
@@ -371,13 +550,106 @@ export class CampanaReactivacionService implements OnModuleInit {
       .addSelect('MAX(contacto.fechaContacto)', 'ultimo')
       .groupBy('contacto.clienteId')
       .getRawMany<{ clienteId: string; ultimo: Date }>();
+    const ids = clientes.map((c) => c.id);
+    const [enVentas, enPedidos] = await Promise.all([
+      this.ventas.comprasPorCliente(ids),
+      this.pedidos.comprasPorCliente(ids),
+    ]);
+    const compras = new Map(
+      ids.map((id) => [id, (enVentas.get(id) ?? 0) + (enPedidos.get(id) ?? 0)]),
+    );
     return elegirDestinatarios(
       clientes,
       fechaLocalISO(ahora),
-      umbral,
+      campana.umbralInactividadDias,
       new Map(ultimos.map((u) => [u.clienteId, new Date(u.ultimo)])),
       ahora,
+      compras,
+      campana.comprasClienteFrecuente,
     );
+  }
+
+  /** Cuántos cupones de cada porcentaje se entregaron en cada grupo, para alternarlos parejo. */
+  private async porcentajesEntregados(): Promise<
+    Map<SegmentoCampana, Map<number, number>>
+  > {
+    const filas = await this.contactos
+      .createQueryBuilder('contacto')
+      .select('contacto.segmento', 'segmento')
+      .addSelect('contacto.porcentajeCupon', 'porcentaje')
+      .addSelect('COUNT(*)', 'cantidad')
+      .where('contacto.porcentajeCupon IS NOT NULL')
+      .groupBy('contacto.segmento')
+      .addGroupBy('contacto.porcentajeCupon')
+      .getRawMany<{
+        segmento: SegmentoCampana;
+        porcentaje: string;
+        cantidad: string;
+      }>();
+    const entregados = new Map<SegmentoCampana, Map<number, number>>();
+    for (const fila of filas) {
+      const delGrupo =
+        entregados.get(fila.segmento) ?? new Map<number, number>();
+      delGrupo.set(Number(fila.porcentaje), Number(fila.cantidad));
+      entregados.set(fila.segmento, delGrupo);
+    }
+    return entregados;
+  }
+
+  /** Un código que no tenga ningún otro cupón. */
+  private async codigoNuevo(): Promise<string> {
+    for (let intento = 0; intento < INTENTOS_CODIGO; intento++) {
+      const codigo = generarCodigoCupon();
+      if (!(await this.contactos.exists({ where: { codigoCupon: codigo } }))) {
+        return codigo;
+      }
+    }
+    throw new ErrorDeNegocio(
+      'No se pudo generar el código del cupón. Volvé a intentar.',
+      500,
+      'ERROR_INTERNO',
+    );
+  }
+
+  private async reglasDe(
+    campanaId: string,
+  ): Promise<Map<SegmentoCampana, ReglaCupon>> {
+    const reglas = await this.reglas.find({
+      where: { campana: { id: campanaId } },
+    });
+    return new Map(reglas.map((r) => [r.segmento, r]));
+  }
+
+  private async guardarReglas(
+    manager: EntityManager,
+    campanaId: string,
+    reglas: GuardarCampanaDto['reglas'],
+  ): Promise<void> {
+    const repositorio = manager.getRepository(ReglaCupon);
+    for (const regla of reglas) {
+      const existente = await repositorio.findOne({
+        where: { campana: { id: campanaId }, segmento: regla.segmento },
+      });
+      const datos = {
+        porcentajePrincipal: regla.porcentajePrincipal,
+        porcentajePrueba: regla.porcentajePrueba,
+      };
+      if (existente) {
+        // Solo se escribe si cambió, para que la auditoría no registre cambios vacíos.
+        if (
+          existente.porcentajePrincipal !== datos.porcentajePrincipal ||
+          existente.porcentajePrueba !== datos.porcentajePrueba
+        ) {
+          await repositorio.update(existente.id, datos);
+        }
+      } else {
+        await repositorio.insert({
+          ...datos,
+          segmento: regla.segmento,
+          campana: { id: campanaId },
+        });
+      }
+    }
   }
 
   /**

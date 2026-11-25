@@ -77,6 +77,7 @@ export interface CompraDeCliente {
 
 export interface UnidadesPorCategoria {
   clienteId: string;
+  categoriaId: string;
   categoria: string;
   unidades: number;
 }
@@ -470,14 +471,35 @@ export class VentasService {
       .innerJoin('detalle.producto', 'producto')
       .innerJoin('producto.categoria', 'categoria')
       .select('venta.clienteId', 'clienteId')
+      .addSelect('categoria.id', 'categoriaId')
       .addSelect('categoria.nombre', 'categoria')
       .addSelect('SUM(detalle.cantidad)', 'unidades')
       .where('venta.clienteId IN (:...clienteIds)', { clienteIds })
       .andWhere(COMPRAS_VALIDAS)
       .groupBy('venta.clienteId')
+      .addGroupBy('categoria.id')
       .addGroupBy('categoria.nombre')
-      .getRawMany<{ clienteId: string; categoria: string; unidades: string }>();
+      .getRawMany<{
+        clienteId: string;
+        categoriaId: string;
+        categoria: string;
+        unidades: string;
+      }>();
     return filas.map((f) => ({ ...f, unidades: Number(f.unidades) }));
+  }
+
+  /** Cuántas compras válidas (ventas del mostrador y compras online pagadas) hizo cada cliente. */
+  async comprasPorCliente(clienteIds: string[]): Promise<Map<string, number>> {
+    if (clienteIds.length === 0) return new Map();
+    const filas = await this.ventas
+      .createQueryBuilder('venta')
+      .select('venta.clienteId', 'clienteId')
+      .addSelect('COUNT(*)', 'compras')
+      .where('venta.clienteId IN (:...clienteIds)', { clienteIds })
+      .andWhere(COMPRAS_VALIDAS)
+      .groupBy('venta.clienteId')
+      .getRawMany<{ clienteId: string; compras: string }>();
+    return new Map(filas.map((f) => [f.clienteId, Number(f.compras)]));
   }
 
   /** Las ventas dadas con sus líneas, para calcular cuánto se descontó en cada una. */

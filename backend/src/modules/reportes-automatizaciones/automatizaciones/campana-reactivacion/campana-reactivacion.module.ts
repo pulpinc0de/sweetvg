@@ -9,6 +9,7 @@ import { CampanaReactivacionService } from './campana-reactivacion.service';
 import { CampanaReactivacion } from './entities/campana-reactivacion.entity';
 import { ClienteCampana } from './entities/cliente-campana.entity';
 import { EjecucionCampana } from './entities/ejecucion-campana.entity';
+import { ReglaCupon } from './entities/regla-cupon.entity';
 
 /** MI-03: campaña de reactivación de clientes inactivos o que nunca compraron. */
 @Module({
@@ -17,6 +18,7 @@ import { EjecucionCampana } from './entities/ejecucion-campana.entity';
       CampanaReactivacion,
       EjecucionCampana,
       ClienteCampana,
+      ReglaCupon,
     ]),
     ClientesModule,
     VentasModule,

@@ -617,14 +617,35 @@ export class PedidosService {
       .innerJoin('detalle.producto', 'producto')
       .innerJoin('producto.categoria', 'categoria')
       .select('pedido.clienteId', 'clienteId')
+      .addSelect('categoria.id', 'categoriaId')
       .addSelect('categoria.nombre', 'categoria')
       .addSelect('SUM(detalle.cantidad)', 'unidades')
       .where('pedido.clienteId IN (:...clienteIds)', { clienteIds })
       .andWhere('pedido.fechaAcreditacionSena IS NOT NULL')
       .groupBy('pedido.clienteId')
+      .addGroupBy('categoria.id')
       .addGroupBy('categoria.nombre')
-      .getRawMany<{ clienteId: string; categoria: string; unidades: string }>();
+      .getRawMany<{
+        clienteId: string;
+        categoriaId: string;
+        categoria: string;
+        unidades: string;
+      }>();
     return filas.map((f) => ({ ...f, unidades: Number(f.unidades) }));
+  }
+
+  /** Cuántos pedidos con la seña acreditada hizo cada cliente (cada uno cuenta como una compra). */
+  async comprasPorCliente(clienteIds: string[]): Promise<Map<string, number>> {
+    if (clienteIds.length === 0) return new Map();
+    const filas = await this.pedidos
+      .createQueryBuilder('pedido')
+      .select('pedido.clienteId', 'clienteId')
+      .addSelect('COUNT(*)', 'compras')
+      .where('pedido.clienteId IN (:...clienteIds)', { clienteIds })
+      .andWhere('pedido.fechaAcreditacionSena IS NOT NULL')
+      .groupBy('pedido.clienteId')
+      .getRawMany<{ clienteId: string; compras: string }>();
+    return new Map(filas.map((f) => [f.clienteId, Number(f.compras)]));
   }
 
   /** Los pedidos que el cliente ya retiró, con lo que se preparó, sus pagos y cuándo se entregaron. */

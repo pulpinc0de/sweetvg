@@ -31,6 +31,12 @@ import {
 } from '../../inventario-catalogo/stock-vidriera/stock-vidriera.service';
 import { ETIQUETAS_TIPO_PAGO } from '../../pedidos-produccion/pedidos/pedidos.opciones';
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
+import {
+  aplicado,
+  type CuponAplicado,
+  CuponesService,
+  type CuponVigente,
+} from '../../reportes-automatizaciones/automatizaciones/campana-reactivacion/cupones.service';
 import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import type { Persona } from '../../seguridad-acceso/empleados/entities/persona.entity';
 import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
@@ -71,6 +77,9 @@ const SIN_DESCUENTO_EMPLEADO =
 const VENTA_ONLINE_NO_ANULABLE =
   'Las compras de la tienda online no se anulan desde el mostrador: el cliente ya las pagó por billetera virtual.';
 
+const CUPON_Y_DESCUENTO =
+  'El cupón no se suma al descuento del mostrador: usá uno de los dos.';
+
 const VENTA_EN_CIERRE =
   'Esta venta pertenece a un cierre de caja ya realizado: no se puede anular.';
 
@@ -92,6 +101,8 @@ interface VentaPreparada {
   subtotal: number;
   descuento: { porcentaje: number; motivo: string } | null;
   montoDescuento: number;
+  /** El cupón de la campaña y cuánto descuenta; nulo si no se usa. */
+  cupon: { vigente: CuponVigente; monto: number } | null;
   total: number;
   cliente: Cliente | null;
 }
@@ -112,6 +123,7 @@ export class VentasMostradorService {
     private readonly pedidos: PedidosService,
     private readonly configuracion: ConfiguracionService,
     private readonly usuarios: UsuariosService,
+    private readonly cupones: CuponesService,
   ) {}
 
   /** Los productos de vidriera que se pueden vender hoy, con sus presentaciones y su stock. */
@@ -170,6 +182,9 @@ export class VentasMostradorService {
       subtotal: venta.subtotal,
       porcentajeDescuento: venta.descuento?.porcentaje ?? null,
       montoDescuento: venta.montoDescuento,
+      cupon: venta.cupon
+        ? aplicado(venta.cupon.vigente, venta.cupon.monto)
+        : null,
       total: venta.total,
       cliente: venta.cliente
         ? { id: venta.cliente.id, nombre: nombreDe(venta.cliente.persona) }
@@ -221,6 +236,7 @@ export class VentasMostradorService {
         descuento: venta.descuento
           ? { ...venta.descuento, operadorId: usuario.id }
           : null,
+        montoDescuentoCupon: venta.cupon?.monto ?? null,
         lineas: venta.lineas.map((l) => ({
           productoId: l.modalidad.producto.id,
           modalidadId: l.modalidad.id,
@@ -228,6 +244,14 @@ export class VentasMostradorService {
           precioUnitario: l.modalidad.precioVenta,
         })),
       });
+      if (venta.cupon) {
+        await this.cupones.vincular(
+          manager,
+          venta.cupon.vigente.id,
+          registrada.id,
+          ahora,
+        );
+      }
       await this.pagos.registrarPagoDeVenta(manager, {
         ventaId: registrada.id,
         monto: venta.total,
@@ -355,6 +379,8 @@ export class VentasMostradorService {
       if (pago?.cierreCaja) throw new ErrorDeNegocio(VENTA_EN_CIERRE, 409);
 
       await this.ventas.marcarAnulada(manager, id);
+      // Si se usó un cupón de la campaña, vuelve a estar disponible mientras no venza.
+      await this.cupones.liberar(manager, id);
       await this.stock.reponer(
         manager,
         venta.detalles.map((d) => ({
@@ -411,9 +437,14 @@ export class VentasMostradorService {
       throw new ErrorDeCampos(noDisponibles);
     }
 
-    const cliente = datos.clienteId
-      ? await this.clienteActivo(datos.clienteId)
+    const codigoCupon = datos.codigoCupon?.trim() || null;
+    if (codigoCupon && datos.porcentajeDescuento != null) {
+      throw new ErrorDeCampo('codigoCupon', CUPON_Y_DESCUENTO);
+    }
+    const vigente = codigoCupon
+      ? await this.cupones.porCodigo(codigoCupon)
       : null;
+    const cliente = await this.clienteDeLaVenta(datos.clienteId, vigente);
     const descuento = await this.descuentoPermitido(usuario, datos);
 
     const resueltas = [...lineas.values()];
@@ -424,14 +455,57 @@ export class VentasMostradorService {
       })),
     );
     const montoDescuento = calcularDescuento(subtotal, descuento?.porcentaje);
+    const cupon = vigente
+      ? {
+          vigente,
+          monto: (
+            await this.cupones.exigirDescuento(
+              vigente,
+              resueltas.map((l) => ({
+                modalidadId: l.modalidad.id,
+                categoriaId: l.modalidad.producto.categoria.id,
+                cantidad: l.cantidad,
+                precioUnitario: l.modalidad.precioVenta,
+              })),
+              'codigoCupon',
+            )
+          ).total,
+        }
+      : null;
     return {
       lineas: resueltas,
       subtotal,
       descuento,
       montoDescuento,
-      total: sumarMontos([subtotal, -montoDescuento]),
+      cupon,
+      total: sumarMontos([subtotal, -montoDescuento, -(cupon?.monto ?? 0)]),
       cliente,
     };
+  }
+
+  /**
+   * El cliente de la venta. Con cupón, es el dueño del cupón: si el operador eligió a otro, se
+   * avisa; si no eligió a nadie, la venta queda a nombre del dueño del cupón.
+   */
+  private async clienteDeLaVenta(
+    clienteId: string | undefined,
+    cupon: CuponVigente | null,
+  ): Promise<Cliente | null> {
+    if (!cupon) return clienteId ? this.clienteActivo(clienteId) : null;
+    if (clienteId && clienteId !== cupon.clienteId) {
+      throw new ErrorDeCampo(
+        'codigoCupon',
+        `Este cupón es de ${cupon.cliente}: elegí a ese cliente o quitá el cupón.`,
+      );
+    }
+    const cliente = await this.clientes.buscarConPersona(cupon.clienteId);
+    if (!cliente || cliente.estado !== EstadoCliente.Activo) {
+      throw new ErrorDeCampo(
+        'codigoCupon',
+        `El cliente de este cupón (${cupon.cliente}) está dado de baja: no se puede usar.`,
+      );
+    }
+    return cliente;
   }
 
   private async clienteActivo(id: string): Promise<Cliente> {
@@ -527,7 +601,12 @@ export class VentasMostradorService {
   ): Promise<ComprobanteDeVenta> {
     const venta = await this.ventas.detalleMostrador(id, manager);
     if (!venta) throw ventaNoEncontrada();
-    return armarComprobante(venta);
+    const cupon = await this.cupones.deLaVenta(
+      venta.id,
+      venta.montoDescuentoCupon,
+      manager,
+    );
+    return armarComprobante(venta, cupon);
   }
 }
 
@@ -559,7 +638,10 @@ function aLineaDeVenta(linea: LineaResuelta): LineaDeVenta {
   };
 }
 
-function armarComprobante(venta: Venta): ComprobanteDeVenta {
+function armarComprobante(
+  venta: Venta,
+  cupon: CuponAplicado | null,
+): ComprobanteDeVenta {
   const pago = venta.pago;
   const anulada = venta.estado === EstadoVenta.Anulada;
   const enCierre = Boolean(pago?.cierreCaja);
@@ -587,7 +669,12 @@ function armarComprobante(venta: Venta): ComprobanteDeVenta {
     })),
     subtotal: calcularSubtotal(venta.detalles),
     porcentajeDescuento: venta.porcentajeDescuento,
-    montoDescuento: descuentoDeLaVenta(venta),
+    // Lo que descontó el mostrador: el cupón se informa aparte (no se suman).
+    montoDescuento: sumarMontos([
+      descuentoDeLaVenta(venta),
+      -(venta.montoDescuentoCupon ?? 0),
+    ]),
+    cupon,
     motivoDescuento: venta.motivoDescuento,
     autorizoDescuento: venta.operadorDescuento
       ? nombreDe(venta.operadorDescuento.persona)

@@ -1,4 +1,4 @@
-import { Matches } from 'class-validator';
+import { IsBoolean, IsOptional, Matches } from 'class-validator';
 
 export class IniciarCompraDto {
   /** Día de retiro, `AAAA-MM-DD`. */
@@ -12,4 +12,9 @@ export class IniciarCompraDto {
     message: 'Elegí la hora en que vas a retirar.',
   })
   hora!: string;
+
+  /** Si el cliente usa su cupón de la campaña de reactivación. */
+  @IsOptional()
+  @IsBoolean({ message: 'Indicá si querés usar tu cupón.' })
+  usarCupon?: boolean;
 }

@@ -1,3 +1,4 @@
+import type { CuponAplicado } from '../../../reportes-automatizaciones/automatizaciones/campana-reactivacion/cupones.service';
 /** Una presentación tal como se ofrece en el mostrador. */
 export interface PresentacionDelMostrador {
   id: string;
@@ -37,6 +38,8 @@ export interface VentaCalculada {
   subtotal: number;
   porcentajeDescuento: number | null;
   montoDescuento: number;
+  /** El cupón de la campaña usado en la venta (no se suma al descuento del mostrador). */
+  cupon: CuponAplicado | null;
   total: number;
   cliente: { id: string; nombre: string } | null;
   /** Solo si se indicó lo que entregó el cliente en efectivo. */
@@ -67,6 +70,8 @@ export interface ComprobanteDeVenta {
   subtotal: number;
   porcentajeDescuento: number | null;
   montoDescuento: number;
+  /** El cupón de la campaña usado en la venta (no se suma al descuento del mostrador). */
+  cupon: CuponAplicado | null;
   motivoDescuento: string | null;
   autorizoDescuento: string | null;
   total: number;

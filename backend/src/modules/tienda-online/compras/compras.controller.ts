@@ -17,6 +17,7 @@ import { IniciarCompraDto } from './dto/iniciar-compra.dto';
 import type {
   CompraDelHistorial,
   CompraIniciada,
+  CuponDeLaCompra,
   CompraVista,
   HorariosDeRetiro,
 } from './dto/respuesta-compra.dto';
@@ -31,6 +32,14 @@ export class ComprasController {
   @Get('horarios-retiro')
   horariosDeRetiro(): Promise<HorariosDeRetiro> {
     return this.compras.horariosDeRetiro();
+  }
+
+  /** El cupón de la campaña que el cliente puede usar, con lo que descontaría en su carrito. */
+  @Get('cupon')
+  cupon(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<CuponDeLaCompra> {
+    return this.compras.cupon(usuario.id);
   }
 
   @Post()

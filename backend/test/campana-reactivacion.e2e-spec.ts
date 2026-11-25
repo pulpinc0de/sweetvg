@@ -168,15 +168,31 @@ describe('Campaña de reactivación, MI-03 (e2e)', () => {
   afterAll(async () => {
     // Deja la campaña como estaba antes de la prueba.
     const original = configuracionOriginal as Record<string, unknown>;
-    await http().patch('/api/campana-reactivacion').set(como(tokenAdmin)).send({
-      umbralInactividadDias: original.umbralInactividadDias,
-      diasSeguimiento: original.diasSeguimiento,
-      diaEjecucion: original.diaEjecucion,
-      horaEjecucion: original.horaEjecucion,
-      plantillaCorreo: original.plantillaCorreo,
-      plantillaCorreoSinCompras: original.plantillaCorreoSinCompras,
-      activa: original.activa,
-    });
+    await http()
+      .patch('/api/campana-reactivacion')
+      .set(como(tokenAdmin))
+      .send({
+        umbralInactividadDias: original.umbralInactividadDias,
+        diasSeguimiento: original.diasSeguimiento,
+        diaEjecucion: original.diaEjecucion,
+        horaEjecucion: original.horaEjecucion,
+        plantillaCorreo: original.plantillaCorreo,
+        plantillaCorreoSinCompras: original.plantillaCorreoSinCompras,
+        comprasClienteFrecuente: original.comprasClienteFrecuente,
+        diasRecordatorioCupon: original.diasRecordatorioCupon,
+        reglas: (
+          original.reglas as {
+            segmento: string;
+            porcentajePrincipal: number;
+            porcentajePrueba: number;
+          }[]
+        ).map(({ segmento, porcentajePrincipal, porcentajePrueba }) => ({
+          segmento,
+          porcentajePrincipal,
+          porcentajePrueba,
+        })),
+        activa: original.activa,
+      });
     await limpiarTodo();
     await app.close();
   });
@@ -189,6 +205,13 @@ describe('Campaña de reactivación, MI-03 (e2e)', () => {
     plantillaCorreo: 'Hola {nombre_cliente}, volvé por {categoria_favorita}.',
     plantillaCorreoSinCompras:
       'Hola {nombre_cliente}, animate a tu primera compra.',
+    comprasClienteFrecuente: 3,
+    diasRecordatorioCupon: 5,
+    reglas: [
+      { segmento: 'SinCompras', porcentajePrincipal: 10, porcentajePrueba: 15 },
+      { segmento: 'Ocasional', porcentajePrincipal: 10, porcentajePrueba: 15 },
+      { segmento: 'Frecuente', porcentajePrincipal: 15, porcentajePrueba: 20 },
+    ],
     activa: true,
     ...cambios,
   });
@@ -223,6 +246,38 @@ describe('Campaña de reactivación, MI-03 (e2e)', () => {
     expect(variable.errores.plantillaCorreoSinCompras[0]).toContain('{codigo}');
   });
 
+  it('valida los porcentajes del cupón y que el recordatorio salga antes del vencimiento', async () => {
+    const { body: porcentaje } = await guardar({
+      reglas: [
+        {
+          segmento: 'SinCompras',
+          porcentajePrincipal: 60,
+          porcentajePrueba: 15,
+        },
+        {
+          segmento: 'Ocasional',
+          porcentajePrincipal: 10,
+          porcentajePrueba: 15,
+        },
+        {
+          segmento: 'Frecuente',
+          porcentajePrincipal: 15,
+          porcentajePrueba: 20,
+        },
+      ],
+    }).expect(400);
+    expect(porcentaje.errores['reglas.0.porcentajePrincipal']).toEqual([
+      'Escribí un porcentaje de 1 a 50.',
+    ]);
+    const { body: recordatorio } = await guardar({
+      diasSeguimiento: 10,
+      diasRecordatorioCupon: 10,
+    }).expect(422);
+    expect(recordatorio.errores.diasRecordatorioCupon[0]).toMatch(
+      /menos de 10 días antes/,
+    );
+  });
+
   it('desactivada no se puede ejecutar', async () => {
     await guardar({ activa: false }).expect(200);
     await ejecutar().expect(409);
@@ -254,6 +309,28 @@ describe('Campaña de reactivación, MI-03 (e2e)', () => {
     expect(correoPara('A')[0].texto).toContain('volvé por nuestros productos');
     expect(correoPara('E')).toHaveLength(1);
     expect(correoPara('E')[0].texto).toContain('animate a tu primera compra');
+    // Cada uno con su cupón: Ana nunca compró desde que se contó (ocasional), Eli nunca compró.
+    for (const clave of ['A', 'E'] as const) {
+      expect(correoPara(clave)[0].texto).toMatch(
+        /Tu cupón: [A-Z0-9]{8}\. Te da un 10% de descuento en toda la vidriera/,
+      );
+    }
+    const contactos = await dataSource.query(
+      `SELECT "clienteId", "segmento", "porcentajeCupon", "codigoCupon", "fechaVencimientoCodigo"
+         FROM "cliente_campana" WHERE "ejecucionId" = $1 AND "clienteId" = ANY($2)`,
+      [body.ejecucionId, [ids.A, ids.E]],
+    );
+    const porCliente = new Map(
+      contactos.map((c: { clienteId: string }) => [c.clienteId, c]),
+    );
+    expect(porCliente.get(ids.A)).toMatchObject({ segmento: 'Ocasional' });
+    expect(porCliente.get(ids.E)).toMatchObject({ segmento: 'SinCompras' });
+    for (const c of contactos) {
+      expect(c.codigoCupon).toMatch(/^[A-Z0-9]{8}$/);
+      expect(new Date(c.fechaVencimientoCodigo).getTime()).toBeGreaterThan(
+        Date.now() + 29 * 24 * 60 * 60 * 1000,
+      );
+    }
     expect(correoPara('B')).toHaveLength(0);
     expect(correoPara('C')).toHaveLength(0);
     expect(correoPara('D')).toHaveLength(0);

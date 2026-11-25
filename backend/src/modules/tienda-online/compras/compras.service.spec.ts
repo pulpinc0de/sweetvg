@@ -3,6 +3,7 @@ import type { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.se
 import type { Pago } from '../../punto-venta/pagos/entities/pago.entity';
 import type { PagosService } from '../../punto-venta/pagos/pagos.service';
 import type { VentasService } from '../../punto-venta/ventas/ventas.service';
+import type { CuponesService } from '../../reportes-automatizaciones/automatizaciones/campana-reactivacion/cupones.service';
 import type { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import type { CarritoService } from '../carrito/carrito.service';
 import type { PagosOnlineService } from '../pagos-online/pagos-online.service';
@@ -33,6 +34,7 @@ describe('ComprasService.cerrarComprasAbandonadas', () => {
       pagosOnline as unknown as PagosOnlineService,
       configuracion as unknown as ConfiguracionService,
       {} as PedidosService,
+      {} as CuponesService,
     );
   });
 

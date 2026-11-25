@@ -31,15 +31,20 @@ import { ItemCarrito } from './entities/item-carrito.entity';
 export interface CarritoParaComprar {
   cliente: Cliente;
   carrito: CarritoOnline;
-  lineas: {
-    productoId: string;
-    modalidadId: string;
-    /** Producto y presentación, para mostrar en el cobro (por ejemplo, "Chocotorta (Porción)"). */
-    titulo: string;
-    cantidad: number;
-    precioUnitario: number;
-  }[];
+  lineas: LineaDelCarrito[];
   total: number;
+}
+
+/** Un producto del carrito, tal como se va a cobrar. */
+export interface LineaDelCarrito {
+  productoId: string;
+  modalidadId: string;
+  /** La categoría del producto (para el cupón de la campaña). */
+  categoriaId: string;
+  /** Producto y presentación, para mostrar en el cobro (por ejemplo, "Chocotorta (Porción)"). */
+  titulo: string;
+  cantidad: number;
+  precioUnitario: number;
 }
 
 const noDisponible = () =>
@@ -148,16 +153,7 @@ export class CarritoService {
     const carrito = await this.carritos.findOne({
       where: { cliente: { id: cliente.id }, estado: EstadoCarrito.Activo },
     });
-    const items = carrito
-      ? await this.items.find({
-          where: { carrito: { id: carrito.id } },
-          relations: { producto: true, modalidad: true },
-          order: {
-            producto: { nombre: 'ASC' },
-            modalidad: { unidadesBase: 'ASC' },
-          },
-        })
-      : [];
+    const items = carrito ? await this.itemsDe(carrito.id) : [];
     if (!carrito || items.length === 0) {
       throw new ErrorDeNegocio('Tu carrito está vacío.', 409);
     }
@@ -193,17 +189,43 @@ export class CarritoService {
     return {
       cliente,
       carrito,
-      lineas: items.map((i) => ({
-        productoId: i.producto.id,
-        modalidadId: i.modalidad.id,
-        titulo: `${i.producto.nombre} (${i.modalidad.nombre})`,
-        cantidad: i.cantidad,
-        precioUnitario: i.precioUnitarioVigente,
-      })),
+      lineas: items.map(aLinea),
       total: sumarMontos(
         items.map((i) => multiplicarMonto(i.precioUnitarioVigente, i.cantidad)),
       ),
     };
+  }
+
+  /**
+   * Lo que hay hoy en el carrito del cliente, sin revisar stock ni precios (para mostrar cuánto
+   * descontaría su cupón). Sin carrito, la lista está vacía.
+   */
+  async lineasActuales(usuarioId: string): Promise<{
+    cliente: Cliente;
+    carritoId: string | null;
+    lineas: LineaDelCarrito[];
+  }> {
+    const cliente = await this.clienteActivo(usuarioId);
+    const carrito = await this.carritos.findOne({
+      where: { cliente: { id: cliente.id }, estado: EstadoCarrito.Activo },
+    });
+    const items = carrito ? await this.itemsDe(carrito.id) : [];
+    return {
+      cliente,
+      carritoId: carrito?.id ?? null,
+      lineas: items.map(aLinea),
+    };
+  }
+
+  private itemsDe(carritoId: string): Promise<ItemCarrito[]> {
+    return this.items.find({
+      where: { carrito: { id: carritoId } },
+      relations: { producto: { categoria: true }, modalidad: true },
+      order: {
+        producto: { nombre: 'ASC' },
+        modalidad: { unidadesBase: 'ASC' },
+      },
+    });
   }
 
   /** El carrito pasó a ser una compra paga: deja de ser el activo del cliente. */
@@ -467,4 +489,15 @@ export class CarritoService {
     );
     return avisoDeStock(maximo, item.cantidad);
   }
+}
+
+function aLinea(item: ItemCarrito): LineaDelCarrito {
+  return {
+    productoId: item.producto.id,
+    modalidadId: item.modalidad.id,
+    categoriaId: item.producto.categoria.id,
+    titulo: `${item.producto.nombre} (${item.modalidad.nombre})`,
+    cantidad: item.cantidad,
+    precioUnitario: item.precioUnitarioVigente,
+  };
 }

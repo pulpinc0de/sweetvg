@@ -367,10 +367,44 @@ describe('Campaña de reactivación, MI-03 (e2e)', () => {
       [`Eli ${APELLIDO}`, 'En seguimiento'],
     ]);
     expect(body.hayEjecuciones).toBe(true);
-    expect(body.porTipo.map((g: { etiqueta: string }) => g.etiqueta)).toEqual([
-      'Primera compra',
-      'Volvió a comprar',
-    ]);
+    expect(
+      body.porSegmento.map((g: { etiqueta: string }) => g.etiqueta),
+    ).toEqual(['Nunca compró', 'Ocasional']);
+    // Cada grupo con su porcentaje; con tan pocos contactados todavía no hay recomendación.
+    expect(
+      body.cupones.map((g: { segmento: string; aviso: string | null }) => [
+        g.segmento,
+        g.aviso !== null,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['SinCompras', true],
+        ['Ocasional', true],
+      ]),
+    );
+    expect(body.minimoParaRecomendar).toBe(10);
+  });
+
+  it('aceptar la recomendación pasa el porcentaje de prueba a principal', async () => {
+    const { body } = await http()
+      .post('/api/campana-reactivacion/usar-recomendado')
+      .set(como(tokenAdmin))
+      .send({ segmento: 'Ocasional', porcentaje: 15 })
+      .expect(200);
+    expect(
+      body.reglas.find((r: { segmento: string }) => r.segmento === 'Ocasional'),
+    ).toMatchObject({ porcentajePrincipal: 15, porcentajePrueba: 10 });
+    // Un porcentaje que no se está probando no se acepta.
+    await http()
+      .post('/api/campana-reactivacion/usar-recomendado')
+      .set(como(tokenAdmin))
+      .send({ segmento: 'Ocasional', porcentaje: 33 })
+      .expect(409);
+    await http()
+      .post('/api/campana-reactivacion/usar-recomendado')
+      .set(como(tokenEmpleado))
+      .send({ segmento: 'Ocasional', porcentaje: 10 })
+      .expect(403);
   });
 
   it('el reporte valida la ejecución y descarga PDF y Excel', async () => {

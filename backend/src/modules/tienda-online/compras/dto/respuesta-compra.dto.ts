@@ -50,6 +50,8 @@ export interface CompraVista {
   /** `PendienteDePago` o `PagadoPendienteDeRetiro`, entre otros. */
   estado: string;
   montoTotal: number;
+  /** Lo que descontó el cupón de la campaña (`montoTotal` ya lo tiene descontado); nulo sin cupón. */
+  descuentoCupon: number | null;
   fechaHora: Date;
   fechaHoraRetiro: Date | null;
   /** Cuándo la retiró de verdad; null si todavía no (o si se retiró antes de guardarse este dato). */

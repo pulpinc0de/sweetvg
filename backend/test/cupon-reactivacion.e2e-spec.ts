@@ -541,4 +541,60 @@ describe('Cupón de la campaña de reactivación (e2e)', () => {
       );
     });
   });
+
+  describe('en el reporte de efectividad', () => {
+    it('mide quién usó el cupón, cuánto se vendió y descontó, y la ganancia del porcentaje', async () => {
+      await dataSource.getRepository(ClienteCampana).update(cuponAnaId, {
+        fechaVencimientoCodigo: new Date(Date.now() + 10 * DIA),
+      });
+      const { body: registrada } = await registrar({
+        items: venta(),
+        codigoCupon: CODIGO_ANA,
+        totalInformado: 30400,
+        cobro: { medioPago: 'Efectivo', montoRecibido: 30400 },
+      }).expect(201);
+
+      const hoy = new Date().toISOString().slice(0, 10);
+      const hace5 = new Date(Date.now() - 5 * DIA).toISOString().slice(0, 10);
+      const { body } = await http()
+        .get('/api/reportes/campana-reactivacion')
+        .query({ desde: hace5, hasta: hoy, ejecucionId })
+        .set(como(tokenAdmin))
+        .expect(200);
+      expect(body.resumen).toMatchObject({
+        contactados: 2,
+        usaronCupon: 1,
+        ventasConCupon: 30400,
+        descuentoOtorgado: 1600,
+      });
+      const ana = body.contactos.find((c: { cliente: string }) =>
+        c.cliente.startsWith('Ana'),
+      );
+      expect(ana).toMatchObject({
+        segmentoEtiqueta: 'Ocasional',
+        cupon: {
+          codigo: CODIGO_ANA,
+          porcentaje: 10,
+          numeroVenta: registrada.numeroVenta,
+          descuento: 1600,
+        },
+      });
+      const ocasional = body.cupones.find(
+        (g: { segmento: string }) => g.segmento === 'Ocasional',
+      );
+      // Costo: 2 porciones (1.000) + entera (23.000) + tarta (500) = 25.500.
+      expect(ocasional.porcentajes).toEqual([
+        expect.objectContaining({
+          porcentaje: 10,
+          contactados: 1,
+          usaronCupon: 1,
+          ventasConCupon: 30400,
+          costoVendido: 25500,
+          ganancia: 4900,
+          gananciaPorContactado: 4900,
+        }),
+      ]);
+      expect(ocasional.recomendacion).toBeNull();
+    });
+  });
 });

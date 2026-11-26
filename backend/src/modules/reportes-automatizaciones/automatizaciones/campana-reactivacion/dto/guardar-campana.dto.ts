@@ -103,6 +103,19 @@ export class GuardarCampanaDto {
   activa!: boolean;
 }
 
+/** El Administrador acepta la recomendación del reporte: ese porcentaje pasa a ser el principal. */
+export class UsarRecomendadoDto {
+  @IsIn(Object.values(SegmentoCampana), {
+    message: 'Elegí un grupo de clientes.',
+  })
+  segmento!: SegmentoCampana;
+
+  @IsNumber({ maxDecimalPlaces: 2 }, { message: MENSAJE_PORCENTAJE })
+  @Min(PORCENTAJE_CUPON_MINIMO, { message: MENSAJE_PORCENTAJE })
+  @Max(PORCENTAJE_CUPON_MAXIMO, { message: MENSAJE_PORCENTAJE })
+  porcentaje!: number;
+}
+
 /** Previsualizar un mensaje con datos de ejemplo, antes de guardarlo. */
 export class VistaPreviaCampanaDto {
   @IsIn(Object.values(TipoMensajeCampana), {

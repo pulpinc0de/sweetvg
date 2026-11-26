@@ -538,6 +538,22 @@ export class VentasService {
     };
   }
 
+  /**
+   * Para el reporte de la campaña: de las ventas dadas, las que son compras válidas (no anuladas
+   * ni pendientes de pago), con sus renglones, para saber cuánto se vendió con cada cupón y a qué
+   * costo.
+   */
+  comprasValidasConDetalles(ids: string[]): Promise<Venta[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return this.ventas
+      .createQueryBuilder('venta')
+      .leftJoinAndSelect('venta.detalles', 'detalle')
+      .leftJoinAndSelect('detalle.modalidad', 'modalidad')
+      .where('venta.id IN (:...ids)', { ids })
+      .andWhere(COMPRAS_VALIDAS)
+      .getMany();
+  }
+
   /** Cuántas compras válidas (ventas del mostrador y compras online pagadas) hizo cada cliente. */
   async comprasPorCliente(clienteIds: string[]): Promise<Map<string, number>> {
     if (clienteIds.length === 0) return new Map();

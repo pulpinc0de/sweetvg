@@ -18,6 +18,8 @@ interface DatosCompraConfirmada {
   nombre: string;
   numeroVenta: number;
   lineas: LineaDeCompra[];
+  /** Lo que descontó el cupón de la campaña; nulo sin cupón. */
+  descuentoCupon?: number | null;
   total: number;
   retiro: Date;
   enlace: string;
@@ -28,6 +30,9 @@ export function plantillaCompraConfirmada(
   datos: DatosCompraConfirmada,
 ): MensajeCorreo {
   const { para, nombre, numeroVenta, lineas, total, retiro, enlace } = datos;
+  const cupon = datos.descuentoCupon
+    ? `Descuento de tu cupón: −${dinero(datos.descuentoCupon)}`
+    : null;
   const cuando = formatearFechaHora(retiro);
   const queMostrar = `Al retirar, mostrá este correo o decí tu número de compra: N° ${numeroVenta}.`;
 
@@ -52,7 +57,7 @@ export function plantillaCompraConfirmada(
     texto:
       `Hola ${nombre}!\n\n` +
       `Recibimos tu pago. Esta es tu compra N° ${numeroVenta}:\n\n` +
-      `${detalleTexto}\n\nTotal pagado: ${dinero(total)}\n\n` +
+      `${detalleTexto}\n\n${cupon ? `${cupon}\n` : ''}Total pagado: ${dinero(total)}\n\n` +
       `Retiro: ${cuando}\n${DIRECCION_DEL_LOCAL}\n${queMostrar}\n\n` +
       `Podés ver el detalle de tu compra acá: ${enlace}\n\nGracias por elegirnos!`,
     html:
@@ -61,6 +66,7 @@ export function plantillaCompraConfirmada(
       `<table cellpadding="4" style="border-collapse:collapse">` +
       `<tr><th style="text-align:left">Producto</th><th>Precio</th><th>Subtotal</th></tr>` +
       `${detalleHtml}</table>` +
+      (cupon ? `<p>${escaparHtml(cupon)}</p>` : '') +
       `<p><strong>Total pagado: ${dinero(total)}</strong></p>` +
       `<p><strong>Retiro:</strong> ${escaparHtml(cuando)}<br>${escaparHtml(DIRECCION_DEL_LOCAL)}</p>` +
       `<p><strong>${escaparHtml(queMostrar)}</strong></p>` +

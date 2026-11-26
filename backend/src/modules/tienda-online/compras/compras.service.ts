@@ -373,6 +373,7 @@ export class ComprasService {
       numeroVenta: venta.numeroVenta,
       estado: venta.estado,
       montoTotal: venta.montoTotal,
+      descuentoCupon: venta.montoDescuentoCupon,
       fechaHora: venta.fechaHora,
       fechaHoraRetiro: venta.fechaHoraRetiro,
       fechaHoraRetiroEfectivo: venta.fechaHoraRetiroEfectivo,

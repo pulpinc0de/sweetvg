@@ -88,6 +88,16 @@ function Comprobante({ compra }: { compra: Compra }) {
             ))}
           </tbody>
           <tfoot>
+            {compra.descuentoCupon ? (
+              <tr className="border-t border-line">
+                <th scope="row" colSpan={3} className="px-4 py-3 text-right font-semibold">
+                  Descuento del cupón
+                </th>
+                <td className="px-4 py-3 text-right whitespace-nowrap">
+                  − {formatearPrecio(compra.descuentoCupon)}
+                </td>
+              </tr>
+            ) : null}
             <tr className="border-t-2 border-line-strong bg-paper">
               <th scope="row" colSpan={3} className="px-4 py-4 text-right text-base font-semibold">
                 Total pagado

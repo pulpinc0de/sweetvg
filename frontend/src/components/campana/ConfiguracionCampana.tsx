@@ -23,10 +23,18 @@ import type {
   ConfiguracionCampana as Configuracion,
   DatosCampana,
   ResultadoEjecucion,
+  SegmentoCampana,
   TipoMensajeCampana,
 } from "@/types/campana";
 
 const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+
+interface ValoresRegla {
+  segmento: SegmentoCampana;
+  etiqueta: string;
+  porcentajePrincipal: string;
+  porcentajePrueba: string;
+}
 
 interface Valores {
   umbralInactividadDias: string;
@@ -35,18 +43,25 @@ interface Valores {
   horaEjecucion: string;
   plantillaCorreo: string;
   plantillaCorreoSinCompras: string;
+  comprasClienteFrecuente: string;
+  diasRecordatorioCupon: string;
+  reglas: ValoresRegla[];
   activa: boolean;
 }
 
-const CAMPOS: (keyof Valores)[] = [
+/** Los campos que pueden traer un error del servidor (los de las reglas van con su posición). */
+const CAMPOS = [
   "umbralInactividadDias",
   "diasSeguimiento",
   "diaEjecucion",
   "horaEjecucion",
   "plantillaCorreo",
   "plantillaCorreoSinCompras",
+  "comprasClienteFrecuente",
+  "diasRecordatorioCupon",
   "activa",
-];
+  ...[0, 1, 2].flatMap((i) => [`reglas.${i}.porcentajePrincipal`, `reglas.${i}.porcentajePrueba`]),
+] as unknown as (keyof Valores)[];
 
 const valoresDe = (c: Configuracion): Valores => ({
   umbralInactividadDias: String(c.umbralInactividadDias),
@@ -55,10 +70,29 @@ const valoresDe = (c: Configuracion): Valores => ({
   horaEjecucion: c.horaEjecucion,
   plantillaCorreo: c.plantillaCorreo,
   plantillaCorreoSinCompras: c.plantillaCorreoSinCompras,
+  comprasClienteFrecuente: String(c.comprasClienteFrecuente),
+  diasRecordatorioCupon: String(c.diasRecordatorioCupon),
+  reglas: c.reglas.map((r) => ({
+    segmento: r.segmento,
+    etiqueta: r.etiqueta,
+    porcentajePrincipal: String(r.porcentajePrincipal),
+    porcentajePrueba: String(r.porcentajePrueba),
+  })),
   activa: c.activa,
 });
 
 const ENTERO = /^\d+$/;
+/** Un porcentaje con hasta 2 decimales, con punto o coma. */
+const PORCENTAJE = /^\d+([.,]\d{1,2})?$/;
+const numero = (texto: string) => Number(texto.trim().replace(",", "."));
+const porcentaje = (texto: string) => `${texto.trim().replace(".", ",")}%`;
+
+/** Cómo se explica cada grupo en la pantalla. */
+const AYUDA_GRUPO: Record<SegmentoCampana, string> = {
+  SinCompras: "Se registró y todavía no compró: el cupón vale para toda la vidriera.",
+  Ocasional: "Compró menos veces que un cliente frecuente: el cupón vale para su categoría favorita.",
+  Frecuente: "Un buen cliente que dejó de venir: el cupón vale para su categoría favorita.",
+};
 
 /** Configurar Campaña de Reactivación de Clientes (MI-03). */
 export function ConfiguracionCampana() {
@@ -82,7 +116,9 @@ function Pantalla({ configuracion }: { configuracion: Configuracion }) {
         <h1 className="font-serif text-3xl">Campaña de reactivación</h1>
         <p className="text-ink-soft">
           Cada semana, el sistema les escribe a los clientes que hace tiempo no compran y a los que se
-          registraron y todavía no hicieron su primera compra. Después mide quién volvió.
+          registraron y todavía no hicieron su primera compra. Cada uno recibe un cupón personal, de un solo
+          uso, con un descuento según su grupo. Después mide quién volvió, quién usó el cupón y qué porcentaje
+          dejó más ganancia.
         </p>
       </header>
       <EstadoDeLaCampana configuracion={configuracion} />
@@ -137,6 +173,13 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
       horaEjecucion: valores.horaEjecucion,
       plantillaCorreo: valores.plantillaCorreo,
       plantillaCorreoSinCompras: valores.plantillaCorreoSinCompras,
+      comprasClienteFrecuente: Number(valores.comprasClienteFrecuente),
+      diasRecordatorioCupon: Number(valores.diasRecordatorioCupon),
+      reglas: valores.reglas.map((r) => ({
+        segmento: r.segmento,
+        porcentajePrincipal: numero(r.porcentajePrincipal),
+        porcentajePrueba: numero(r.porcentajePrueba),
+      })),
       activa: valores.activa,
     };
     setPorGuardar({ valores, datos });
@@ -168,7 +211,16 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
   }
 
   const entero = (texto: string) => ENTERO.test(texto.trim()) || "Escribí una cantidad entera de días.";
-  const variables = (lista: string[]) => `Podés usar ${lista.map((v) => `{${v}}`).join(" y ")}.`;
+  const comoPorcentaje = (texto: string) =>
+    PORCENTAJE.test(texto.trim()) || "Escribí un porcentaje, por ejemplo 10 o 12,5.";
+  const variables = (lista: string[]) => {
+    const nombres = lista.map((v) => `{${v}}`);
+    return `Podés usar ${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}.`;
+  };
+  const cupon = (r: ValoresRegla) =>
+    r.porcentajePrincipal.trim() === r.porcentajePrueba.trim()
+      ? `${porcentaje(r.porcentajePrincipal)}, sin prueba`
+      : `${porcentaje(r.porcentajePrincipal)} (prueba ${porcentaje(r.porcentajePrueba)})`;
 
   return (
     <form noValidate onSubmit={handleSubmit(alEnviar)} className="flex max-w-3xl flex-col gap-6">
@@ -192,7 +244,7 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
           <CampoTexto
             etiqueta="Plazo de seguimiento (días)"
             inputMode="numeric"
-            ayuda="Si compra dentro de este plazo después del correo, cuenta como reactivado."
+            ayuda="Si compra dentro de este plazo después del correo, cuenta como reactivado. El cupón vale lo mismo."
             error={errors.diasSeguimiento?.message}
             {...register("diasSeguimiento", { required: "Escribí la cantidad de días.", validate: entero })}
           />
@@ -214,6 +266,63 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
             {...register("horaEjecucion", { required: "Elegí una hora." })}
           />
         </div>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-4 rounded-xl border border-line p-5">
+        <legend className="px-2 font-serif text-xl">Cupón de descuento</legend>
+        <p className="text-sm text-ink-soft">
+          Cada grupo recibe su porcentaje. A la mitad de los clientes de cada grupo se le da el porcentaje
+          principal y a la otra mitad el de prueba; el reporte de efectividad compara cuál dejó más ganancia y lo
+          recomienda. Para no probar, poné el mismo porcentaje en los dos. El descuento nunca deja un producto por
+          debajo de su costo y no se suma al descuento del mostrador.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <CampoTexto
+            etiqueta="Cliente frecuente desde (compras)"
+            inputMode="numeric"
+            ayuda="Con esta cantidad de compras o más, el cliente está en el grupo de frecuentes."
+            error={errors.comprasClienteFrecuente?.message}
+            {...register("comprasClienteFrecuente", {
+              required: "Escribí la cantidad de compras.",
+              validate: (texto) => ENTERO.test(texto.trim()) || "Escribí una cantidad entera de compras.",
+            })}
+          />
+          <CampoTexto
+            etiqueta="Recordatorio del cupón (días antes de que venza)"
+            inputMode="numeric"
+            ayuda="Si todavía no lo usó, se le recuerda una sola vez."
+            error={errors.diasRecordatorioCupon?.message}
+            {...register("diasRecordatorioCupon", { required: "Escribí la cantidad de días.", validate: entero })}
+          />
+        </div>
+        {configuracion.reglas.map((regla, i) => (
+          <div key={regla.segmento} className="flex flex-col gap-2 rounded-lg bg-paper p-4">
+            <p className="font-semibold">{regla.etiqueta}</p>
+            <p className="text-sm text-ink-soft">{AYUDA_GRUPO[regla.segmento]}</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <CampoTexto
+                etiqueta={`Porcentaje principal (${regla.etiqueta.toLowerCase()})`}
+                inputMode="decimal"
+                ayuda="De 1 a 50."
+                error={errors.reglas?.[i]?.porcentajePrincipal?.message}
+                {...register(`reglas.${i}.porcentajePrincipal`, {
+                  required: "Escribí el porcentaje.",
+                  validate: comoPorcentaje,
+                })}
+              />
+              <CampoTexto
+                etiqueta={`Porcentaje de prueba (${regla.etiqueta.toLowerCase()})`}
+                inputMode="decimal"
+                ayuda="De 1 a 50."
+                error={errors.reglas?.[i]?.porcentajePrueba?.message}
+                {...register(`reglas.${i}.porcentajePrueba`, {
+                  required: "Escribí el porcentaje.",
+                  validate: comoPorcentaje,
+                })}
+              />
+            </div>
+          </div>
+        ))}
       </fieldset>
 
       <fieldset className="flex flex-col gap-4 rounded-xl border border-line p-5">
@@ -247,8 +356,8 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
           </div>
         </div>
         <p className="text-sm text-ink-soft">
-          Dejá una línea en blanco para separar párrafos. Al final del correo se agrega solo un enlace a la
-          tienda.
+          Dejá una línea en blanco para separar párrafos. Al final del correo se agregan solos el cupón del
+          cliente (código, descuento, para qué vale y hasta cuándo) y un enlace a la tienda.
         </p>
       </fieldset>
 
@@ -278,6 +387,23 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
               ["Días sin compras", dias(anteriores.umbralInactividadDias), dias(porGuardar.valores.umbralInactividadDias)],
               ["Seguimiento", dias(anteriores.diasSeguimiento), dias(porGuardar.valores.diasSeguimiento)],
               ["Ejecución", momento(anteriores), momento(porGuardar.valores)],
+              [
+                "Cliente frecuente desde",
+                `${anteriores.comprasClienteFrecuente} compras`,
+                `${porGuardar.valores.comprasClienteFrecuente.trim()} compras`,
+              ],
+              [
+                "Recordatorio del cupón",
+                `${dias(anteriores.diasRecordatorioCupon)} antes`,
+                `${dias(porGuardar.valores.diasRecordatorioCupon)} antes`,
+              ],
+              ...anteriores.reglas.map(
+                (r, i): [string, string, string] => [
+                  `Cupón: ${r.etiqueta.toLowerCase()}`,
+                  cupon(r),
+                  cupon(porGuardar.valores.reglas[i]),
+                ],
+              ),
               [
                 "Mensaje a inactivos",
                 "Sin cambios",
@@ -348,8 +474,9 @@ function EjecutarAhora({ activa }: { activa: boolean }) {
         Ejecutar ahora
       </h2>
       <p className="text-sm text-ink-soft">
-        Corre la campaña en este momento, sin esperar el día programado. A quien ya recibió un correo no se le
-        vuelve a escribir hasta que pase la cantidad de días configurada.
+        Corre la campaña en este momento, sin esperar el día programado: cada cliente recibe su correo con su
+        cupón. A quien ya recibió un correo no se le vuelve a escribir hasta que pase la cantidad de días
+        configurada.
       </p>
       {!activa && (
         <p className="text-sm text-amber-text">Activá la campaña y guardá para poder ejecutarla.</p>
@@ -387,10 +514,11 @@ function EjecutarAhora({ activa }: { activa: boolean }) {
           </p>
         ) : (
           <p>
-            Se les va a enviar un correo a <strong>{destinatarios.data.total}</strong>{" "}
-            {destinatarios.data.total === 1 ? "cliente" : "clientes"}: {destinatarios.data.inactivos} que hace
-            tiempo no compran y {destinatarios.data.sinCompras} que nunca compraron. Los correos salen en el
-            momento y no se pueden deshacer.
+            Se les va a enviar un correo con su cupón a <strong>{destinatarios.data.total}</strong>{" "}
+            {destinatarios.data.total === 1 ? "cliente" : "clientes"}: {destinatarios.data.frecuentes}{" "}
+            frecuentes y {destinatarios.data.ocasionales} ocasionales que hace tiempo no compran, y{" "}
+            {destinatarios.data.sinCompras} que nunca compraron. Los correos salen en el momento y no se pueden
+            deshacer.
           </p>
         )}
         <div className="flex flex-wrap gap-3">

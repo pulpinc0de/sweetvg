@@ -43,6 +43,47 @@ const carrito = {
   total: 7000,
 };
 
+const SIN_CUPON = { cupon: null, total: 7000, montoDescuento: 0, totalConCupon: 7000, aviso: null };
+
+const CON_CUPON = {
+  cupon: {
+    codigo: "K7Q2MX9P",
+    porcentaje: 10,
+    vale: "tortas",
+    vence: "2026-12-15T02:59:59.999Z",
+    descripcion: "10% de descuento en tortas, hasta el lunes, 14 de diciembre de 2026",
+  },
+  total: 7000,
+  montoDescuento: 700,
+  totalConCupon: 6300,
+  aviso: null,
+};
+
+/** Lo que contesta el servidor sobre el cupón del cliente (por defecto, que no tiene). */
+let cuponDelCliente: unknown = SIN_CUPON;
+
+/**
+ * Las respuestas del servidor en orden, salvo la del cupón, que se contesta aparte: así las
+ * llamadas que se revisan en cada prueba son las mismas que antes de que existiera el cupón.
+ */
+function simular(...respuestas: Parameters<typeof simularRespuestas>) {
+  const cola = simularRespuestas(...respuestas);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((ruta: string, opciones?: RequestInit) =>
+      String(ruta).includes("compras/cupon")
+        ? Promise.resolve(
+            new Response(JSON.stringify(cuponDelCliente), {
+              status: 200,
+              headers: { "content-type": "application/json" },
+            }),
+          )
+        : cola(ruta, opciones),
+    ),
+  );
+  return cola;
+}
+
 function dibujar(hayAvisos = false) {
   const alRedirigir = vi.fn();
   renderConProveedores(<RetiroYPago carrito={carrito} hayAvisos={hayAvisos} alRedirigir={alRedirigir} />);
@@ -83,7 +124,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("RetiroYPago", () => {
   it("muestra la carga y después un calendario donde solo se pueden elegir los días que ofrece el servidor", async () => {
-    simularRespuestas(horarios);
+    simular(horarios);
     dibujar();
 
     expect(screen.getByRole("status")).toHaveTextContent("Cargando los horarios");
@@ -100,7 +141,7 @@ describe("RetiroYPago", () => {
   });
 
   it("hoy se marca y se puede elegir mientras queden horas, sin tacharlo", async () => {
-    simularRespuestas(horarios);
+    simular(horarios);
     dibujar();
     await screen.findByRole("group", { name: "Día de retiro" });
 
@@ -111,7 +152,7 @@ describe("RetiroYPago", () => {
   });
 
   it("si hoy ya cerró, hoy sigue marcado (no tachado) pero no se puede elegir", async () => {
-    simularRespuestas({
+    simular({
       status: 200,
       cuerpo: {
         hoy: "2026-11-02",
@@ -131,7 +172,7 @@ describe("RetiroYPago", () => {
   });
 
   it("el calendario empieza el lunes y ubica el día 1 en su columna", async () => {
-    simularRespuestas(horarios);
+    simular(horarios);
     dibujar();
     await screen.findByRole("group", { name: "Día de retiro" });
 
@@ -144,7 +185,7 @@ describe("RetiroYPago", () => {
   });
 
   it("elegir un día lo marca y lo muestra escrito", async () => {
-    simularRespuestas(horarios);
+    simular(horarios);
     dibujar();
 
     await elegirDia(3);
@@ -155,7 +196,7 @@ describe("RetiroYPago", () => {
   });
 
   it("la hora se elige después del día, y muestra las horas de ese día", async () => {
-    simularRespuestas(horarios);
+    simular(horarios);
     dibujar();
     await screen.findByRole("group", { name: "Día de retiro" });
     expect(screen.getByText("Primero elegí un día.")).toBeInTheDocument();
@@ -175,7 +216,7 @@ describe("RetiroYPago", () => {
   });
 
   it("las horas de hoy que ya pasaron se ven, pero bloqueadas y tachadas", async () => {
-    simularRespuestas(horarios);
+    simular(horarios);
     dibujar();
     await elegirDia(2);
 
@@ -190,7 +231,7 @@ describe("RetiroYPago", () => {
   });
 
   it('"Proceder al pago" espera a que se elijan el día y la hora', async () => {
-    simularRespuestas(horarios);
+    simular(horarios);
     dibujar();
     const boton = await screen.findByRole("button", {
       name: "Proceder al pago",
@@ -205,7 +246,7 @@ describe("RetiroYPago", () => {
   });
 
   it("envía el retiro elegido y lleva al cliente al checkout que indica el servidor", async () => {
-    const simulado = simularRespuestas(horarios, compraIniciada);
+    const simulado = simular(horarios, compraIniciada);
     const alRedirigir = dibujar();
     await elegir(2, "08:30");
 
@@ -220,6 +261,7 @@ describe("RetiroYPago", () => {
     expect(JSON.parse(opciones.body)).toEqual({
       fecha: "2026-11-02",
       hora: "08:30",
+      usarCupon: false,
     });
     // Mientras va a MercadoPago no se puede tocar nada más.
     expect(within(dialogo).getByRole("button", { name: "Yendo a MercadoPago…" })).toBeDisabled();
@@ -229,7 +271,7 @@ describe("RetiroYPago", () => {
   });
 
   it("antes de pagar muestra el resumen de la compra y, si el cliente vuelve, no la inicia", async () => {
-    const simulado = simularRespuestas(horarios, compraIniciada);
+    const simulado = simular(horarios, compraIniciada);
     const alRedirigir = dibujar();
     await elegir(3, "09:00");
 
@@ -248,7 +290,7 @@ describe("RetiroYPago", () => {
   });
 
   it("muestra el error del servidor sobre el día junto al calendario", async () => {
-    simularRespuestas(
+    simular(
       horarios,
       errorDelServidor(422, {
         errores: { fecha: ["Elegí un día en el que atendamos."] },
@@ -263,7 +305,7 @@ describe("RetiroYPago", () => {
   });
 
   it("muestra los errores del servidor junto a cada campo", async () => {
-    simularRespuestas(
+    simular(
       horarios,
       errorDelServidor(422, {
         errores: {
@@ -285,7 +327,7 @@ describe("RetiroYPago", () => {
   });
 
   it("muestra el error general del servidor (por ejemplo, un cambio de precio) y refresca el carrito", async () => {
-    simularRespuestas(
+    simular(
       horarios,
       errorDelServidor(409, {
         erroresGenerales: [
@@ -303,7 +345,7 @@ describe("RetiroYPago", () => {
   });
 
   it("si hay productos con problemas en el carrito, no deja pagar y lo explica", async () => {
-    simularRespuestas(horarios);
+    simular(horarios);
     dibujar(true);
     await elegir(2, "08:30");
 
@@ -312,7 +354,7 @@ describe("RetiroYPago", () => {
   });
 
   it("si no hay días para retirar, lo explica", async () => {
-    simularRespuestas({ status: 200, cuerpo: { hoy: "2026-11-02", dias: [] } });
+    simular({ status: 200, cuerpo: { hoy: "2026-11-02", dias: [] } });
     dibujar();
 
     expect(await screen.findByText("Por ahora no hay horarios de retiro")).toBeInTheDocument();
@@ -320,7 +362,7 @@ describe("RetiroYPago", () => {
   });
 
   it("si falla la carga de horarios, muestra el motivo y permite reintentar", async () => {
-    const simulado = simularRespuestas(
+    const simulado = simular(
       errorDelServidor(503, {
         codigo: "SERVICIO_NO_DISPONIBLE",
         erroresGenerales: ["No pudimos conectarnos."],
@@ -334,5 +376,76 @@ describe("RetiroYPago", () => {
 
     expect(await screen.findByRole("group", { name: "Día de retiro" })).toBeInTheDocument();
     expect(simulado).toHaveBeenCalledTimes(2);
+  });
+
+  describe("con un cupón de la campaña", () => {
+    afterEach(() => {
+      cuponDelCliente = SIN_CUPON;
+    });
+
+    it("lo ofrece con el descuento que calcula el servidor y lo usa al pagar", async () => {
+      cuponDelCliente = CON_CUPON;
+      const simulado = simular(horarios, compraIniciada);
+      const alRedirigir = dibujar();
+
+      expect(await screen.findByText("Tenés un cupón: K7Q2MX9P")).toBeInTheDocument();
+      expect(screen.getByLabelText(/Usar mi cupón en esta compra \(−\$\s700\)/)).toBeChecked();
+      expect(screen.getByText(/Total con el cupón:/)).toHaveTextContent("$ 6.300");
+
+      await elegir(2, "08:30");
+      await userEvent.click(screen.getByRole("button", { name: "Proceder al pago" }));
+      const dialogo = await screen.findByRole("dialog", { name: "¿Confirmar compra?" });
+      expect(within(dialogo).getByText("Cupón K7Q2MX9P")).toBeInTheDocument();
+      expect(within(dialogo).getByText(/^\$\s6\.300$/)).toBeInTheDocument();
+      await userEvent.click(within(dialogo).getByRole("button", { name: "Confirmar e ir a pagar" }));
+
+      await waitFor(() => expect(alRedirigir).toHaveBeenCalled());
+      const [, opciones] = simulado.mock.calls[1];
+      expect(JSON.parse(opciones.body)).toMatchObject({ usarCupon: true });
+    });
+
+    it("si el cliente no lo quiere usar, paga el total sin descuento", async () => {
+      cuponDelCliente = CON_CUPON;
+      const simulado = simular(horarios, compraIniciada);
+      dibujar();
+
+      await userEvent.click(await screen.findByLabelText(/Usar mi cupón en esta compra/));
+      await elegir(2, "08:30");
+      await confirmarPago();
+
+      await waitFor(() => expect(simulado).toHaveBeenCalledTimes(2));
+      const [, opciones] = simulado.mock.calls[1];
+      expect(JSON.parse(opciones.body)).toMatchObject({ usarCupon: false });
+    });
+
+    it("si no descuenta nada en este carrito, explica por qué y no lo ofrece", async () => {
+      cuponDelCliente = {
+        ...CON_CUPON,
+        montoDescuento: 0,
+        totalConCupon: 7000,
+        aviso: "Tu cupón vale para tortas: agregá algún producto de esa categoría para usarlo.",
+      };
+      simular(horarios);
+      dibujar();
+
+      expect(await screen.findByText(/Tu cupón vale para tortas/)).toBeInTheDocument();
+      expect(screen.queryByLabelText(/Usar mi cupón/)).not.toBeInTheDocument();
+    });
+
+    it("muestra junto al cupón el error que devuelve el servidor", async () => {
+      cuponDelCliente = CON_CUPON;
+      simular(
+        horarios,
+        errorDelServidor(422, {
+          errores: { usarCupon: ["Ya no tenés un cupón disponible: vas a pagar sin el descuento."] },
+        }),
+      );
+      dibujar();
+      await screen.findByText("Tenés un cupón: K7Q2MX9P");
+      await elegir(2, "08:30");
+      await confirmarPago();
+
+      expect(await screen.findByText(/Ya no tenés un cupón disponible/)).toBeInTheDocument();
+    });
   });
 });

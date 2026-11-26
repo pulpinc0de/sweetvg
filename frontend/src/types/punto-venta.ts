@@ -34,6 +34,17 @@ export interface DatosDeVenta {
   clienteId?: string;
   porcentajeDescuento?: number;
   motivoDescuento?: string;
+  /** El código del cupón de la campaña de reactivación que trae el cliente. */
+  codigoCupon?: string;
+}
+
+/** El cupón de la campaña usado en una venta (no se suma al descuento del mostrador). */
+export interface CuponAplicado {
+  codigo: string;
+  porcentaje: number;
+  /** "tortas" o "toda la vidriera". */
+  vale: string;
+  monto: number;
 }
 
 export interface LineaDeVenta {
@@ -50,6 +61,7 @@ export interface VentaCalculada {
   subtotal: number;
   porcentajeDescuento: number | null;
   montoDescuento: number;
+  cupon: CuponAplicado | null;
   total: number;
   cliente: { id: string; nombre: string } | null;
   montoRecibido: number | null;
@@ -87,6 +99,7 @@ export interface ComprobanteDeVenta {
   subtotal: number;
   porcentajeDescuento: number | null;
   montoDescuento: number;
+  cupon: CuponAplicado | null;
   motivoDescuento: string | null;
   autorizoDescuento: string | null;
   total: number;

@@ -1,6 +1,6 @@
 import { Insignia } from "@/components/ui/Insignia";
 import { formatearMomento, formatearPrecio } from "@/lib/formatos";
-import type { ComprobanteDeVenta as Comprobante } from "@/types/punto-venta";
+import type { ComprobanteDeVenta as Comprobante, CuponAplicado } from "@/types/punto-venta";
 import { CANALES_DE_VENTA, ESTADOS_DE_VENTA } from "./estadoDeVenta";
 
 /** El comprobante digital de una venta del mostrador o de una compra online. Todos los montos los calculó el servidor. */
@@ -85,6 +85,7 @@ export function ComprobanteDeVenta({ venta }: { venta: Comprobante }) {
             <dd className="text-right">− {formatearPrecio(venta.montoDescuento)}</dd>
           </>
         )}
+        {venta.cupon && <LineaDeCupon cupon={venta.cupon} />}
         <dt className="text-lg font-semibold">Total</dt>
         <dd className="text-right text-lg font-semibold">{formatearPrecio(venta.total)}</dd>
         {pago && (
@@ -109,5 +110,17 @@ export function ComprobanteDeVenta({ venta }: { venta: Comprobante }) {
         )}
       </dl>
     </article>
+  );
+}
+
+/** El descuento del cupón de la campaña, tal como lo calculó el servidor. */
+export function LineaDeCupon({ cupon }: { cupon: CuponAplicado }) {
+  return (
+    <>
+      <dt className="text-ink-soft">
+        Cupón {cupon.codigo} ({cupon.porcentaje.toLocaleString("es-AR")}% en {cupon.vale})
+      </dt>
+      <dd className="text-right">− {formatearPrecio(cupon.monto)}</dd>
+    </>
   );
 }

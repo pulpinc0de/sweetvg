@@ -8,6 +8,7 @@ import type {
   Compra,
   CompraDelHistorial,
   CompraIniciada,
+  CuponDeLaCompra,
   DatosDeRetiro,
   HorariosDeRetiro,
 } from "@/types/compras";
@@ -35,6 +36,18 @@ export function useHistorialDeCompras(orden: OrdenDeLista) {
     queryFn: ({ signal }) =>
       api<CompraDelHistorial[]>(`compras/historial?${consultaDeOrden(orden)}`, { signal }),
     placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * El cupón de la campaña que el cliente tiene para usar y cuánto le descontaría en el carrito de
+ * hoy (lo calcula el servidor). La clave lleva el contenido del carrito: si cambia, se recalcula.
+ */
+export function useCuponDeLaCompra(contenido: string) {
+  return useQuery({
+    queryKey: ["compras", "cupon", contenido] as const,
+    queryFn: ({ signal }) => api<CuponDeLaCompra>("compras/cupon", { signal }),
+    staleTime: 0,
   });
 }
 

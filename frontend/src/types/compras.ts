@@ -44,6 +44,8 @@ export interface Compra {
   numeroVenta: number;
   estado: EstadoVenta;
   montoTotal: number;
+  /** Lo que descontó el cupón de la campaña (el total ya lo tiene descontado); nulo sin cupón. */
+  descuentoCupon: number | null;
   /** Momento `ISO`. */
   fechaHora: string;
   fechaHoraRetiro: string | null;
@@ -85,6 +87,27 @@ export interface CompraDelHistorial {
 }
 
 export interface DatosDeRetiro {
+  /** Si el cliente usa su cupón de la campaña. */
+  usarCupon?: boolean;
   fecha: string;
   hora: string;
+}
+
+/** El cupón de la campaña que el cliente puede usar en su compra, con lo que le descontaría hoy. */
+export interface CuponDeLaCompra {
+  cupon: {
+    codigo: string;
+    porcentaje: number;
+    /** "tortas" o "toda la vidriera". */
+    vale: string;
+    /** Momento `ISO`. */
+    vence: string;
+    /** Por ejemplo, "15% de descuento en tortas, hasta el lunes, 14 de diciembre de 2026". */
+    descripcion: string;
+  } | null;
+  total: number;
+  montoDescuento: number;
+  totalConCupon: number;
+  /** Por qué el cupón no descuenta nada en este carrito; nulo si descuenta. */
+  aviso: string | null;
 }

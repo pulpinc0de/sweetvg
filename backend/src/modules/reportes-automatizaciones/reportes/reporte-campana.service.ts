@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { ErrorDeCampo } from '../../../common/errores/excepciones';
-import { formatearMonto } from '../../../common/utils/dinero';
+import {
+  formatearMonto,
+  multiplicarMonto,
+  sumarMontos,
+} from '../../../common/utils/dinero';
 import { instanteLocal, sumarDias } from '../../../common/utils/fechas';
 import {
   ExcelService,
@@ -10,23 +14,32 @@ import {
   type GrupoPdf,
   PdfService,
 } from '../../../integraciones/pdf/pdf.service';
+import { PreciosService } from '../../inventario-catalogo/precios/precios.service';
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
+import type { Venta } from '../../punto-venta/ventas/entities/venta.entity';
 import { VentasService } from '../../punto-venta/ventas/ventas.service';
 import { CampanaReactivacionService } from '../automatizaciones/campana-reactivacion/campana-reactivacion.service';
-import { TipoMensajeCampana } from '../automatizaciones/campana-reactivacion/entities/cliente-campana.entity';
+import {
+  ETIQUETAS_SEGMENTO,
+  ORDEN_SEGMENTOS,
+  textoPorcentaje,
+} from '../automatizaciones/campana-reactivacion/campana.calculos';
 import type { ConsultarReporteCampanaDto } from './dto/consultar-reporte-campana.dto';
 import type {
+  ComparacionDeGrupo,
   EfectividadCampana,
   ReporteCampana,
 } from './dto/respuesta-reporte-campana.dto';
 import {
   type Compra,
+  compararPorcentajes,
   efectividad,
   ETIQUETAS_ESTADO_CAMPANA,
-  ETIQUETAS_TIPO_DESTINATARIO,
-  ETIQUETAS_TIPO_MENSAJE,
   medirContacto,
+  MINIMO_PARA_RECOMENDAR,
+  type UsoDeCupon,
 } from './reporte-campana.calculos';
+import { costoEnElMomento } from './reporte-rentabilidad.calculos';
 import { completarPeriodo } from './reporte-ventas.service';
 import { fechaCorta, fechaHoraCorta, plural } from './reportes.formato';
 
@@ -42,6 +55,7 @@ export class ReporteCampanaService {
     private readonly campana: CampanaReactivacionService,
     private readonly ventas: VentasService,
     private readonly pedidos: PedidosService,
+    private readonly precios: PreciosService,
     private readonly pdf: PdfService,
     private readonly excel: ExcelService,
   ) {}
@@ -55,11 +69,13 @@ export class ReporteCampanaService {
     const fin = new Date(
       instanteLocal(sumarDias(hasta, 1), '00:00').getTime() - 1,
     );
-    const [hayEjecuciones, ejecucionesDelPeriodo, dias] = await Promise.all([
-      this.campana.hayEjecuciones(),
-      this.campana.ejecucionesEntre(inicio, fin),
-      this.campana.diasDeSeguimiento(),
-    ]);
+    const [hayEjecuciones, ejecucionesDelPeriodo, dias, reglas] =
+      await Promise.all([
+        this.campana.hayEjecuciones(),
+        this.campana.ejecucionesEntre(inicio, fin),
+        this.campana.diasDeSeguimiento(),
+        this.campana.reglasVigentes(),
+      ]);
     const elegida = datos.ejecucionId
       ? ejecucionesDelPeriodo.find((e) => e.id === datos.ejecucionId)
       : undefined;
@@ -74,28 +90,38 @@ export class ReporteCampanaService {
       ejecuciones.map((e) => e.id),
     );
 
-    const compras = await this.comprasDe(
-      contactos.map((c) => ({
-        clienteId: c.cliente.id,
-        desde: c.fechaContacto,
-      })),
-      dias,
-    );
-    const medidos = contactos.map((c) => ({
-      contacto: c,
-      medida: medirContacto(c, compras.get(c.cliente.id) ?? [], dias),
-    }));
-    const porTipo = [TipoMensajeCampana.SinCompras, TipoMensajeCampana.Inactivo]
-      .map((tipo) => ({
-        tipo,
-        etiqueta: ETIQUETAS_TIPO_MENSAJE[tipo],
-        efectividad: efectividad(
-          medidos
-            .filter((m) => m.contacto.tipoMensaje === tipo)
-            .map((m) => m.medida),
-        ),
-      }))
-      .filter((grupo) => grupo.efectividad.contactados > 0);
+    const [compras, usos] = await Promise.all([
+      this.comprasDe(
+        contactos.map((c) => ({
+          clienteId: c.cliente.id,
+          desde: c.fechaContacto,
+        })),
+        dias,
+      ),
+      this.usosDeCupon(
+        contactos.flatMap((c) => (c.ventaCupon ? [c.ventaCupon.id] : [])),
+      ),
+    ]);
+    const medidos = contactos.map((c) => {
+      const venta = c.ventaCupon ? usos.get(c.ventaCupon.id) : undefined;
+      return {
+        contacto: c,
+        venta: venta ?? null,
+        medida: {
+          ...medirContacto(c, compras.get(c.cliente.id) ?? [], dias),
+          usoCupon: venta?.uso ?? null,
+        },
+      };
+    });
+    const porSegmento = ORDEN_SEGMENTOS.map((segmento) => ({
+      segmento,
+      etiqueta: ETIQUETAS_SEGMENTO[segmento],
+      efectividad: efectividad(
+        medidos
+          .filter((m) => m.contacto.segmento === segmento)
+          .map((m) => m.medida),
+      ),
+    })).filter((grupo) => grupo.efectividad.contactados > 0);
 
     return {
       filtros: {
@@ -111,16 +137,40 @@ export class ReporteCampanaService {
       })),
       diasSeguimiento: dias,
       resumen: efectividad(medidos.map((m) => m.medida)),
-      porTipo,
-      contactos: medidos.map(({ contacto, medida }) => ({
+      porSegmento,
+      cupones: compararPorcentajes(
+        medidos.flatMap(({ contacto, medida }) =>
+          contacto.porcentajeCupon === null
+            ? []
+            : [
+                {
+                  segmento: contacto.segmento,
+                  porcentaje: contacto.porcentajeCupon,
+                  uso: medida.usoCupon,
+                },
+              ],
+        ),
+        reglas,
+      ),
+      minimoParaRecomendar: MINIMO_PARA_RECOMENDAR,
+      contactos: medidos.map(({ contacto, medida, venta }) => ({
         cliente: `${contacto.cliente.persona.nombre} ${contacto.cliente.persona.apellido}`,
-        tipoMensaje: contacto.tipoMensaje,
-        tipoMensajeEtiqueta: ETIQUETAS_TIPO_DESTINATARIO[contacto.tipoMensaje],
+        segmento: contacto.segmento,
+        segmentoEtiqueta: ETIQUETAS_SEGMENTO[contacto.segmento],
         fechaContacto: contacto.fechaContacto.toISOString(),
         estado: contacto.estado,
         estadoEtiqueta: ETIQUETAS_ESTADO_CAMPANA[contacto.estado],
         fechaReactivacion: contacto.fechaReactivacion?.toISOString() ?? null,
         montoReactivacion: medida.montoReactivacion,
+        cupon:
+          contacto.codigoCupon && contacto.porcentajeCupon !== null
+            ? {
+                codigo: contacto.codigoCupon,
+                porcentaje: contacto.porcentajeCupon,
+                numeroVenta: venta?.numeroVenta ?? null,
+                descuento: venta?.uso.descuento ?? null,
+              }
+            : null,
       })),
     };
   }
@@ -135,30 +185,42 @@ export class ReporteCampanaService {
       filtros: [
         `Período: ${fechaCorta(filtros.desde)} al ${fechaCorta(filtros.hasta)}`,
         `Ejecución: ${filtros.ejecucion}`,
-        `Plazo de seguimiento: ${plural(reporte.diasSeguimiento, 'día', 'días')}`,
+        `Plazo de seguimiento y del cupón: ${plural(reporte.diasSeguimiento, 'día', 'días')}`,
       ],
       indicadores: indicadores(resumen),
-      secciones: reporte.porTipo.map((grupo) => ({
-        titulo: grupo.etiqueta,
-        filas: indicadores(grupo.efectividad).map((i) => ({
-          etiqueta: i.etiqueta,
-          valor: i.valor,
+      secciones: [
+        ...reporte.porSegmento.map((grupo) => ({
+          titulo: grupo.etiqueta,
+          filas: indicadores(grupo.efectividad),
         })),
-      })),
-      columnasDetalle: ['Cliente', 'Contactado', 'Estado', 'Reactivación'],
-      proporcionesDetalle: [0.3, 0.18, 0.16, 0.18],
-      detalle: reporte.porTipo.map((grupo): GrupoPdf => ({
-        titulo: `${ETIQUETAS_TIPO_DESTINATARIO[grupo.tipo]} (${grupo.etiqueta.toLowerCase()})`,
+        ...reporte.cupones.map((grupo) => ({
+          titulo: `Cupones · ${grupo.etiqueta}`,
+          filas: [
+            ...grupo.porcentajes.map((p) => ({
+              etiqueta: `${textoPorcentaje(p.porcentaje)}${p.papel ? ` (${p.papel})` : ''}`,
+              valor:
+                `${plural(p.contactados, 'contactado', 'contactados')} · ${p.usaronCupon} lo usaron · ` +
+                `ganancia por contactado ${p.gananciaPorContactado === null ? '—' : formatearMonto(p.gananciaPorContactado)}`,
+            })),
+            {
+              etiqueta: 'Recomendación',
+              valor: grupo.recomendacion?.mensaje ?? grupo.aviso ?? '—',
+            },
+          ],
+        })),
+      ],
+      columnasDetalle: ['Cliente', 'Contactado', 'Estado', 'Cupón'],
+      proporcionesDetalle: [0.28, 0.18, 0.16, 0.2],
+      detalle: reporte.porSegmento.map((grupo): GrupoPdf => ({
+        titulo: grupo.etiqueta,
         filas: reporte.contactos
-          .filter((c) => c.tipoMensaje === grupo.tipo)
+          .filter((c) => c.segmento === grupo.segmento)
           .map((c) => ({
             columnas: [
               c.cliente,
               fechaHoraCorta(new Date(c.fechaContacto)),
               c.estadoEtiqueta,
-              c.fechaReactivacion
-                ? fechaHoraCorta(new Date(c.fechaReactivacion))
-                : '—',
+              textoCupon(c.cupon),
             ],
             monto: c.montoReactivacion ?? undefined,
           })),
@@ -193,38 +255,82 @@ export class ReporteCampanaService {
         { titulo: 'En seguimiento', ancho: 15, formato: 'numero' },
         { titulo: 'Tasa (%)', ancho: 10, formato: 'numero' },
         { titulo: 'Ventas atribuidas', ancho: 18, formato: 'moneda' },
+        { titulo: 'Usaron el cupón', ancho: 15, formato: 'numero' },
+        { titulo: 'Ventas con cupón', ancho: 18, formato: 'moneda' },
+        { titulo: 'Descuento otorgado', ancho: 18, formato: 'moneda' },
       ],
       filas: [
-        ...reporte.porTipo.map((g) =>
+        ...reporte.porSegmento.map((g) =>
           filaDeEfectividad(g.etiqueta, g.efectividad),
         ),
         filaDeEfectividad('Total', reporte.resumen),
       ],
     };
+    const cupones: HojaExcel = {
+      nombre: 'Cupones',
+      columnas: [
+        { titulo: 'Grupo', ancho: 16 },
+        { titulo: 'Porcentaje', ancho: 11, formato: 'numero' },
+        { titulo: 'Papel', ancho: 12 },
+        { titulo: 'Contactados', ancho: 12, formato: 'numero' },
+        { titulo: 'Usaron el cupón', ancho: 15, formato: 'numero' },
+        { titulo: 'Tasa de uso (%)', ancho: 15, formato: 'numero' },
+        { titulo: 'Ventas con cupón', ancho: 18, formato: 'moneda' },
+        { titulo: 'Descuento', ancho: 15, formato: 'moneda' },
+        { titulo: 'Costo vendido', ancho: 15, formato: 'moneda' },
+        { titulo: 'Ganancia', ancho: 15, formato: 'moneda' },
+        { titulo: 'Ganancia por contactado', ancho: 22, formato: 'moneda' },
+        { titulo: 'Recomendación', ancho: 60 },
+      ],
+      filas: reporte.cupones.flatMap((grupo: ComparacionDeGrupo) =>
+        grupo.porcentajes.map((p, i) => [
+          grupo.etiqueta,
+          p.porcentaje,
+          p.papel ?? '',
+          p.contactados,
+          p.usaronCupon,
+          p.tasaUso ?? '',
+          p.ventasConCupon,
+          p.descuentoOtorgado,
+          p.costoVendido,
+          p.ganancia,
+          p.gananciaPorContactado ?? '',
+          i === 0 ? (grupo.recomendacion?.mensaje ?? grupo.aviso ?? '') : '',
+        ]),
+      ),
+    };
     const detalle: HojaExcel = {
       nombre: 'Clientes',
       columnas: [
         { titulo: 'Cliente', ancho: 28 },
-        { titulo: 'Tipo', ancho: 22 },
+        { titulo: 'Grupo', ancho: 16 },
         { titulo: 'Contactado', ancho: 18 },
         { titulo: 'Estado', ancho: 16 },
         { titulo: 'Reactivación', ancho: 18 },
         { titulo: 'Compra de reactivación', ancho: 20, formato: 'moneda' },
+        { titulo: 'Cupón', ancho: 14 },
+        { titulo: 'Porcentaje', ancho: 11, formato: 'numero' },
+        { titulo: 'Venta con cupón', ancho: 15 },
+        { titulo: 'Descuento', ancho: 14, formato: 'moneda' },
       ],
       filas: reporte.contactos.map((c) => [
         c.cliente,
-        c.tipoMensajeEtiqueta,
+        c.segmentoEtiqueta,
         fechaHoraCorta(new Date(c.fechaContacto)),
         c.estadoEtiqueta,
         c.fechaReactivacion
           ? fechaHoraCorta(new Date(c.fechaReactivacion))
           : '',
         c.montoReactivacion ?? '',
+        c.cupon?.codigo ?? '',
+        c.cupon?.porcentaje ?? '',
+        c.cupon?.numeroVenta ? `N° ${c.cupon.numeroVenta}` : '',
+        c.cupon?.descuento ?? '',
       ]),
       conFiltros: true,
     };
     return {
-      archivo: await this.excel.generar([resumen, detalle]),
+      archivo: await this.excel.generar([resumen, cupones, detalle]),
       nombre: `reporte-campana-${reporte.filtros.desde}-a-${reporte.filtros.hasta}.xlsx`,
     };
   }
@@ -255,6 +361,50 @@ export class ReporteCampanaService {
     }
     return porCliente;
   }
+
+  /**
+   * Las compras hechas con cupón (solo las válidas: no anuladas ni pendientes de pago), con lo
+   * que se cobró, lo que se descontó y el costo de lo vendido el día de la venta.
+   */
+  private async usosDeCupon(
+    ventaIds: string[],
+  ): Promise<Map<string, { numeroVenta: number; uso: UsoDeCupon }>> {
+    const ventas = await this.ventas.comprasValidasConDetalles(ventaIds);
+    const historial = await this.precios.historialDePresentaciones([
+      ...new Set(ventas.flatMap((v) => v.detalles.map((d) => d.modalidad.id))),
+    ]);
+    return new Map(
+      ventas.map((venta: Venta) => {
+        const costos = venta.detalles.map((d) => {
+          const unitario = costoEnElMomento(
+            historial.get(d.modalidad.id),
+            venta.fechaHora,
+          );
+          return unitario === null
+            ? null
+            : multiplicarMonto(unitario, d.cantidad);
+        });
+        return [
+          venta.id,
+          {
+            numeroVenta: venta.numeroVenta,
+            uso: {
+              monto: venta.montoTotal,
+              descuento: venta.montoDescuentoCupon ?? 0,
+              costo: sumarMontos(costos.map((c) => c ?? 0)),
+              costoIncompleto: costos.some((c) => c === null),
+            },
+          },
+        ];
+      }),
+    );
+  }
+}
+
+function textoCupon(cupon: ReporteCampana['contactos'][number]['cupon']) {
+  if (!cupon) return '—';
+  const base = `${cupon.codigo} (${textoPorcentaje(cupon.porcentaje)})`;
+  return cupon.numeroVenta ? `${base}, usado` : base;
 }
 
 function indicadores(e: EfectividadCampana) {
@@ -274,6 +424,12 @@ function indicadores(e: EfectividadCampana) {
       etiqueta: 'Ventas atribuidas',
       valor: formatearMonto(e.ventasAtribuidas),
     },
+    { etiqueta: 'Usaron el cupón', valor: String(e.usaronCupon) },
+    { etiqueta: 'Ventas con cupón', valor: formatearMonto(e.ventasConCupon) },
+    {
+      etiqueta: 'Descuento otorgado',
+      valor: formatearMonto(e.descuentoOtorgado),
+    },
   ];
 }
 
@@ -286,5 +442,8 @@ function filaDeEfectividad(nombre: string, e: EfectividadCampana) {
     e.enSeguimiento,
     e.tasaReactivacion ?? '',
     e.ventasAtribuidas,
+    e.usaronCupon,
+    e.ventasConCupon,
+    e.descuentoOtorgado,
   ];
 }

@@ -4,6 +4,7 @@ import { NombreRol } from '../../../seguridad-acceso/empleados/entities/rol.enti
 import { CampanaReactivacionService } from './campana-reactivacion.service';
 import {
   GuardarCampanaDto,
+  UsarRecomendadoDto,
   VistaPreviaCampanaDto,
 } from './dto/guardar-campana.dto';
 import type {
@@ -46,5 +47,21 @@ export class CampanaReactivacionController {
   @HttpCode(200)
   ejecutar(): Promise<ResultadoEjecucion> {
     return this.campana.ejecutarAhora();
+  }
+
+  /**
+   * Acepta la recomendación del reporte de efectividad: el porcentaje elegido (uno de los dos que
+   * se están probando en ese grupo) pasa a ser el principal, y el otro queda como de prueba.
+   */
+  @Post('usar-recomendado')
+  @HttpCode(200)
+  async usarRecomendado(
+    @Body() datos: UsarRecomendadoDto,
+  ): Promise<ConfiguracionCampana> {
+    await this.campana.usarPorcentajeRecomendado(
+      datos.segmento,
+      datos.porcentaje,
+    );
+    return this.campana.obtener();
   }
 }

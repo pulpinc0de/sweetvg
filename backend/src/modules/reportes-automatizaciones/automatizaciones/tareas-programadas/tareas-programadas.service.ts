@@ -17,6 +17,7 @@ export class TareasProgramadasService {
   private cancelandoPedidos = false;
   private venciendoLotes = false;
   private revisandoCampana = false;
+  private recordandoCupones = false;
   private cerrandoSeguimientos = false;
   private cerrandoCotizaciones = false;
 
@@ -153,6 +154,31 @@ export class TareasProgramadasService {
       );
     } finally {
       this.cerrandoSeguimientos = false;
+    }
+  }
+
+  /**
+   * MI-03: cada hora les recuerda el cupón a los clientes que todavía no lo usaron y a los que les
+   * faltan pocos días para que venza (una sola vez por cupón).
+   */
+  @Cron(CronExpression.EVERY_HOUR)
+  async recordarCuponesDeCampana(): Promise<void> {
+    if (this.recordandoCupones) return;
+    this.recordandoCupones = true;
+    try {
+      const enviados = await this.campana.enviarRecordatorios();
+      if (enviados > 0) {
+        this.logger.log(
+          `Campaña de reactivación: ${enviados} recordatorios de cupón enviados.`,
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        'No se pudieron enviar los recordatorios de los cupones.',
+        error instanceof Error ? error.stack : undefined,
+      );
+    } finally {
+      this.recordandoCupones = false;
     }
   }
 }

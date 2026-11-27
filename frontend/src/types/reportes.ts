@@ -246,6 +246,33 @@ export interface EfectividadCampana {
   enSeguimiento: number;
   tasaReactivacion: number | null;
   ventasAtribuidas: number;
+  usaronCupon: number;
+  ventasConCupon: number;
+  descuentoOtorgado: number;
+}
+
+/** Cómo le fue a un porcentaje del cupón dentro de un grupo (lo calcula el servidor). */
+export interface ComparacionDePorcentaje {
+  porcentaje: number;
+  /** "principal", "de prueba" o nulo si ya no se usa. */
+  papel: string | null;
+  contactados: number;
+  usaronCupon: number;
+  tasaUso: number | null;
+  ventasConCupon: number;
+  descuentoOtorgado: number;
+  costoVendido: number;
+  costoIncompleto: boolean;
+  ganancia: number;
+  gananciaPorContactado: number | null;
+}
+
+export interface ComparacionDeGrupo {
+  segmento: "SinCompras" | "Ocasional" | "Frecuente";
+  etiqueta: string;
+  porcentajes: ComparacionDePorcentaje[];
+  recomendacion: { porcentaje: number; cambiaElPrincipal: boolean; mensaje: string } | null;
+  aviso: string | null;
 }
 
 export interface ReporteCampana {
@@ -254,16 +281,25 @@ export interface ReporteCampana {
   ejecuciones: { id: string; fechaEjecucion: string; umbralAplicadoDias: number }[];
   diasSeguimiento: number;
   resumen: EfectividadCampana;
-  porTipo: { tipo: string; etiqueta: string; efectividad: EfectividadCampana }[];
+  porSegmento: { segmento: string; etiqueta: string; efectividad: EfectividadCampana }[];
+  cupones: ComparacionDeGrupo[];
+  minimoParaRecomendar: number;
   contactos: {
     cliente: string;
-    tipoMensaje: string;
-    tipoMensajeEtiqueta: string;
+    segmento: string;
+    segmentoEtiqueta: string;
     fechaContacto: string;
     estado: string;
     estadoEtiqueta: string;
     fechaReactivacion: string | null;
     montoReactivacion: number | null;
+    /** Nulo en los contactos anteriores al cupón. */
+    cupon: {
+      codigo: string;
+      porcentaje: number;
+      numeroVenta: number | null;
+      descuento: number | null;
+    } | null;
   }[];
 }
 

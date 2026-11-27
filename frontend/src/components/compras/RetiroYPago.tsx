@@ -4,10 +4,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
+import { CampoCasilla } from "@/components/ui/Campo";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
+import { useAlVolverALaPagina } from "@/hooks/useAlVolverALaPagina";
 import { CLAVE_CARRITO } from "@/hooks/useCarrito";
-import { useHorariosDeRetiro, useIniciarCompra } from "@/hooks/useCompras";
+import { useCuponDeLaCompra, useHorariosDeRetiro, useIniciarCompra } from "@/hooks/useCompras";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearFechaLarga, formatearPrecio } from "@/lib/formatos";
 import type { Carrito } from "@/types/carrito";
@@ -33,6 +35,19 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
   const [fecha, setFecha] = useState("");
   const [hora, setHora] = useState("");
   const [confirmando, setConfirmando] = useState(false);
+  const [usarCupon, setUsarCupon] = useState(true);
+  const cupon = useCuponDeLaCompra(
+    carrito.items.map((item) => `${item.id}:${item.cantidad}:${item.subtotal}`).join("|"),
+  );
+
+  // Si vuelve de MercadoPago con "atrás" sin pagar, la pantalla queda como antes de confirmar
+  // (con el día y la hora elegidos) y se vuelven a pedir el carrito y el cupón al servidor.
+  useAlVolverALaPagina(() => {
+    iniciar.reset();
+    setConfirmando(false);
+    void clienteDeConsultas.invalidateQueries({ queryKey: CLAVE_CARRITO });
+    void cupon.refetch();
+  });
 
   if (horarios.isPending) return <Cargando texto="Cargando los horarios de retiro…" />;
 
@@ -58,10 +73,13 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
   const diaElegido = dias.find((dia) => dia.fecha === fecha);
   const error = iniciar.error ? comoErrorDeApi(iniciar.error) : null;
   const yendoAPagar = iniciar.isPending || iniciar.isSuccess;
+  // El cupón se ofrece solo si el servidor dice que descuenta algo en este carrito.
+  const datosCupon = cupon.data?.cupon ? cupon.data : null;
+  const conCupon = usarCupon && datosCupon !== null && datosCupon.montoDescuento > 0;
 
   function pagar() {
     iniciar.mutate(
-      { fecha, hora },
+      { fecha, hora, usarCupon: conCupon },
       {
         onSuccess: (compra) => alRedirigir(compra.urlPago),
         // Si el carrito cambió (precio o stock), el servidor ya lo ajustó: se cierra la
@@ -120,6 +138,38 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
         />
       </div>
 
+      {datosCupon && datosCupon.cupon && (
+        <div className="flex flex-col gap-2 rounded-lg border border-line bg-white p-4">
+          <p className="font-semibold">Tenés un cupón: {datosCupon.cupon.codigo}</p>
+          <p className="text-sm text-ink-soft">{datosCupon.cupon.descripcion}. Se usa en una sola compra.</p>
+          {datosCupon.montoDescuento > 0 ? (
+            <>
+              <CampoCasilla
+                etiqueta={`Usar mi cupón en esta compra (−${formatearPrecio(datosCupon.montoDescuento)})`}
+                checked={usarCupon}
+                disabled={yendoAPagar}
+                onChange={(e) => {
+                  iniciar.reset();
+                  setUsarCupon(e.target.checked);
+                }}
+              />
+              {conCupon && (
+                <p className="text-sm">
+                  Total con el cupón: <strong>{formatearPrecio(datosCupon.totalConCupon)}</strong>
+                </p>
+              )}
+            </>
+          ) : (
+            datosCupon.aviso && <p className="text-sm">{datosCupon.aviso}</p>
+          )}
+          {error?.errores.usarCupon && (
+            <p role="alert" className="text-sm font-medium text-error">
+              {error.errores.usarCupon[0]}
+            </p>
+          )}
+        </div>
+      )}
+
       <Alerta tono="error" mensajes={error?.erroresGenerales ?? []} />
       {hayAvisos && (
         <p className="text-sm font-medium text-error">
@@ -159,9 +209,15 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
             </li>
           ))}
         </ul>
+        {conCupon && datosCupon && (
+          <p className="flex justify-between border-t border-line pt-3">
+            <span>Cupón {datosCupon.cupon?.codigo}</span>
+            <span className="whitespace-nowrap">− {formatearPrecio(datosCupon.montoDescuento)}</span>
+          </p>
+        )}
         <p className="flex justify-between border-t border-line pt-3 text-xl font-semibold">
           <span>Total a pagar</span>
-          <span>{formatearPrecio(carrito.total)}</span>
+          <span>{formatearPrecio(conCupon && datosCupon ? datosCupon.totalConCupon : carrito.total)}</span>
         </p>
         <p>
           Retirás en el local el <strong>{formatearFechaLarga(fecha)}</strong> a las <strong>{hora} hs</strong>. No

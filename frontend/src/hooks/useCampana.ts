@@ -8,6 +8,7 @@ import type {
   DatosCampana,
   Destinatarios,
   ResultadoEjecucion,
+  SegmentoCampana,
   TipoMensajeCampana,
   VistaPreviaCorreo,
 } from "@/types/campana";
@@ -53,6 +54,19 @@ export function useEjecutarCampana() {
     mutationFn: () => api<ResultadoEjecucion>("campana-reactivacion/ejecutar", { metodo: "POST" }),
     onSuccess: () => {
       void clienteDeConsultas.invalidateQueries({ queryKey: CLAVE_CAMPANA });
+      void clienteDeConsultas.invalidateQueries({ queryKey: ["reportes"] });
+    },
+  });
+}
+
+/** Acepta la recomendación del reporte: ese porcentaje pasa a ser el principal del grupo. */
+export function useUsarPorcentajeRecomendado() {
+  const clienteDeConsultas = useQueryClient();
+  return useMutation({
+    mutationFn: (datos: { segmento: SegmentoCampana; porcentaje: number }) =>
+      api<ConfiguracionCampana>("campana-reactivacion/usar-recomendado", { metodo: "POST", cuerpo: datos }),
+    onSuccess: (configuracion) => {
+      clienteDeConsultas.setQueryData(CLAVE_CAMPANA, configuracion);
       void clienteDeConsultas.invalidateQueries({ queryKey: ["reportes"] });
     },
   });

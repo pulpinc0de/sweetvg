@@ -3,14 +3,22 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Funnel, FunnelChart, LabelList, ResponsiveContainer, Tooltip } from "recharts";
+import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { ConfirmarAccion } from "@/components/ui/ConfirmarAccion";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
+import { useUsarPorcentajeRecomendado } from "@/hooks/useCampana";
 import { rutaDeArchivo, useReporteCampana } from "@/hooks/useReportes";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearFecha, formatearMomento, formatearPrecio } from "@/lib/formatos";
-import type { EfectividadCampana, FiltrosReporteCampana, ReporteCampana as Reporte } from "@/types/reportes";
+import type {
+  ComparacionDeGrupo,
+  EfectividadCampana,
+  FiltrosReporteCampana,
+  ReporteCampana as Reporte,
+} from "@/types/reportes";
 import { ENLACE_DESCARGA, Indicador, mesEnCurso } from "./comunes";
 
 const TONO_ESTADO: Record<string, "ok" | "aviso" | "apagado"> = {
@@ -22,6 +30,14 @@ const TONO_ESTADO: Record<string, "ok" | "aviso" | "apagado"> = {
 const COLORES_EMBUDO = ["var(--color-terracotta)", "var(--color-ok)", "var(--color-line-strong)"];
 
 const tasa = (valor: number | null) => (valor === null ? "—" : `${valor.toLocaleString("es-AR")} %`);
+const porcentaje = (valor: number) => `${valor.toLocaleString("es-AR")}%`;
+
+/** Qué se le escribe a cada grupo. */
+const DESCRIPCION_GRUPO: Record<string, string> = {
+  SinCompras: "Clientes registrados que nunca habían comprado.",
+  Ocasional: "Clientes que compraron pocas veces y hacía tiempo no volvían.",
+  Frecuente: "Buenos clientes que hacía tiempo no volvían.",
+};
 
 /** Reporte de Efectividad de Campaña de Reactivación (MI-03). */
 export function ReporteCampana() {
@@ -41,7 +57,7 @@ export function ReporteCampana() {
         <h1 className="font-serif text-3xl">Efectividad de la campaña de reactivación</h1>
         <p className="text-ink-soft">
           A cuántos clientes les escribió la campaña, cuántos volvieron a comprar dentro del plazo de
-          seguimiento y cuánto compraron.
+          seguimiento, quiénes usaron su cupón y qué porcentaje de descuento dejó más ganancia.
         </p>
       </header>
 
@@ -164,34 +180,41 @@ function ContenidoDelReporte({ reporte }: { reporte: Reporte }) {
           <Indicador etiqueta="No respondieron" valor={String(resumen.noRespondieron)} />
           <Indicador etiqueta="Todavía en seguimiento" valor={String(resumen.enSeguimiento)} />
           <Indicador etiqueta="Ventas atribuidas" valor={formatearPrecio(resumen.ventasAtribuidas)} />
+          <Indicador etiqueta="Usaron el cupón" valor={String(resumen.usaronCupon)} />
+          <Indicador etiqueta="Ventas con cupón" valor={formatearPrecio(resumen.ventasConCupon)} />
+          <Indicador etiqueta="Descuento otorgado" valor={formatearPrecio(resumen.descuentoOtorgado)} />
         </dl>
       </section>
 
       {resumen.contactados > 0 && <Embudo efectividad={resumen} />}
 
-      {reporte.porTipo.length > 0 && (
-        <section aria-labelledby="titulo-por-tipo" className="flex flex-col gap-3">
-          <h2 id="titulo-por-tipo" className="font-serif text-2xl">
-            Por mensaje
+      {reporte.porSegmento.length > 0 && (
+        <section aria-labelledby="titulo-por-grupo" className="flex flex-col gap-3">
+          <h2 id="titulo-por-grupo" className="font-serif text-2xl">
+            Por grupo de clientes
           </h2>
-          <ul className="grid gap-4 md:grid-cols-2">
-            {reporte.porTipo.map((grupo) => (
-              <li key={grupo.tipo} className="flex flex-col gap-2 rounded-xl border border-line p-5">
+          <ul className="grid gap-4 md:grid-cols-3">
+            {reporte.porSegmento.map((grupo) => (
+              <li key={grupo.segmento} className="flex flex-col gap-2 rounded-xl border border-line p-5">
                 <p className="font-serif text-xl">{grupo.etiqueta}</p>
-                <p className="text-sm text-ink-soft">
-                  {grupo.tipo === "SinCompras"
-                    ? "Clientes registrados que nunca habían comprado."
-                    : "Clientes que hacía tiempo no compraban."}
-                </p>
+                <p className="text-sm text-ink-soft">{DESCRIPCION_GRUPO[grupo.segmento]}</p>
                 <p>
-                  {grupo.efectividad.reactivados} de {grupo.efectividad.contactados} ·{" "}
+                  {grupo.efectividad.reactivados} de {grupo.efectividad.contactados} volvieron ·{" "}
                   <strong>{tasa(grupo.efectividad.tasaReactivacion)}</strong> ·{" "}
                   {formatearPrecio(grupo.efectividad.ventasAtribuidas)} en ventas
+                </p>
+                <p className="text-sm">
+                  {grupo.efectividad.usaronCupon} usaron el cupón ·{" "}
+                  {formatearPrecio(grupo.efectividad.descuentoOtorgado)} de descuento
                 </p>
               </li>
             ))}
           </ul>
         </section>
+      )}
+
+      {reporte.cupones.length > 0 && (
+        <ComparacionDeCupones grupos={reporte.cupones} minimo={reporte.minimoParaRecomendar} />
       )}
 
       <TablaDeClientes contactos={reporte.contactos} />
@@ -241,18 +264,19 @@ function TablaDeClientes({ contactos }: { contactos: Reporte["contactos"] }) {
             <thead className="bg-paper text-ink-soft">
               <tr>
                 <th className="px-4 py-3 font-semibold">Cliente</th>
-                <th className="px-4 py-3 font-semibold">Mensaje</th>
+                <th className="px-4 py-3 font-semibold">Grupo</th>
                 <th className="px-4 py-3 font-semibold">Contactado</th>
                 <th className="px-4 py-3 font-semibold">Estado</th>
                 <th className="px-4 py-3 font-semibold">Reactivación</th>
                 <th className="px-4 py-3 text-right font-semibold">Compra de reactivación</th>
+                <th className="px-4 py-3 font-semibold">Cupón</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {contactos.map((c) => (
                 <tr key={`${c.cliente}-${c.fechaContacto}`}>
                   <td className="px-4 py-3 font-semibold">{c.cliente}</td>
-                  <td className="px-4 py-3">{c.tipoMensajeEtiqueta}</td>
+                  <td className="px-4 py-3">{c.segmentoEtiqueta}</td>
                   <td className="px-4 py-3">{formatearMomento(c.fechaContacto)}</td>
                   <td className="px-4 py-3">
                     <Insignia tono={TONO_ESTADO[c.estado] ?? "apagado"}>{c.estadoEtiqueta}</Insignia>
@@ -261,12 +285,154 @@ function TablaDeClientes({ contactos }: { contactos: Reporte["contactos"] }) {
                   <td className="px-4 py-3 text-right">
                     {c.montoReactivacion === null ? "—" : formatearPrecio(c.montoReactivacion)}
                   </td>
+                  <td className="px-4 py-3">
+                    {c.cupon ? (
+                      <>
+                        <span className="font-mono">{c.cupon.codigo}</span> ({porcentaje(c.cupon.porcentaje)})
+                        <br />
+                        <span className="text-ink-soft">
+                          {c.cupon.numeroVenta
+                            ? `Usado en la venta N° ${c.cupon.numeroVenta} (−${formatearPrecio(c.cupon.descuento ?? 0)})`
+                            : "Sin usar"}
+                        </span>
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+    </section>
+  );
+}
+
+/**
+ * Los porcentajes del cupón de cada grupo, comparados por la ganancia que dejó cada uno por cliente
+ * contactado. La recomendación la calcula el servidor; el Administrador decide si la usa.
+ */
+function ComparacionDeCupones({ grupos, minimo }: { grupos: ComparacionDeGrupo[]; minimo: number }) {
+  const usar = useUsarPorcentajeRecomendado();
+  const [porUsar, setPorUsar] = useState<{ grupo: ComparacionDeGrupo; porcentaje: number } | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  return (
+    <section aria-labelledby="titulo-cupones" className="flex flex-col gap-3">
+      <h2 id="titulo-cupones" className="font-serif text-2xl">
+        ¿Qué descuento conviene?
+      </h2>
+      <p className="text-sm text-ink-soft">
+        En cada grupo, la campaña reparte dos porcentajes: el principal y uno de prueba. Acá se compara cuánta
+        ganancia dejó cada uno por cliente contactado (lo vendido con el cupón menos su costo, dividido por los
+        contactados). Para recomendar, cada porcentaje tiene que llegar a {minimo} clientes contactados.
+      </p>
+      {aviso && <Alerta tono="exito">{aviso}</Alerta>}
+      {usar.isError && <Alerta tono="error" mensajes={comoErrorDeApi(usar.error).mensajes} />}
+      {grupos.map((grupo) => (
+        <div key={grupo.segmento} className="flex flex-col gap-3 rounded-xl border border-line p-5">
+          <p className="font-serif text-xl">{grupo.etiqueta}</p>
+          <div className="overflow-x-auto rounded-lg border border-line">
+            <table className="w-full text-left text-sm">
+              <caption className="sr-only">Porcentajes del cupón para {grupo.etiqueta.toLowerCase()}</caption>
+              <thead className="bg-paper text-ink-soft">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Cupón</th>
+                  <th className="px-4 py-3 text-right font-semibold">Contactados</th>
+                  <th className="px-4 py-3 text-right font-semibold">Lo usaron</th>
+                  <th className="px-4 py-3 text-right font-semibold">Ventas con cupón</th>
+                  <th className="px-4 py-3 text-right font-semibold">Descuento</th>
+                  <th className="px-4 py-3 text-right font-semibold">Ganancia</th>
+                  <th className="px-4 py-3 text-right font-semibold">Ganancia por contactado</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {grupo.porcentajes.map((p) => (
+                  <tr key={p.porcentaje}>
+                    <td className="px-4 py-3 font-semibold">
+                      {porcentaje(p.porcentaje)}
+                      {p.papel && <span className="font-normal text-ink-soft"> ({p.papel})</span>}
+                    </td>
+                    <td className="px-4 py-3 text-right">{p.contactados}</td>
+                    <td className="px-4 py-3 text-right">
+                      {p.usaronCupon} ({tasa(p.tasaUso)})
+                    </td>
+                    <td className="px-4 py-3 text-right">{formatearPrecio(p.ventasConCupon)}</td>
+                    <td className="px-4 py-3 text-right">{formatearPrecio(p.descuentoOtorgado)}</td>
+                    <td className="px-4 py-3 text-right">
+                      {formatearPrecio(p.ganancia)}
+                      {p.costoIncompleto && " *"}
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold">
+                      {p.gananciaPorContactado === null ? "—" : formatearPrecio(p.gananciaPorContactado)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {grupo.porcentajes.some((p) => p.costoIncompleto) && (
+            <p className="text-xs text-ink-soft">
+              * Algún producto vendido no tenía costo calculado: la ganancia real puede ser menor.
+            </p>
+          )}
+          {grupo.recomendacion ? (
+            <div className="flex flex-col gap-2 rounded-lg bg-paper p-4">
+              <p>
+                <strong>Recomendación:</strong> {grupo.recomendacion.mensaje}
+              </p>
+              {grupo.recomendacion.cambiaElPrincipal && (
+                <div>
+                  <Boton
+                    onClick={() => {
+                      setAviso(null);
+                      usar.reset();
+                      setPorUsar({ grupo, porcentaje: grupo.recomendacion!.porcentaje });
+                    }}
+                  >
+                    Usar el {porcentaje(grupo.recomendacion.porcentaje)} como principal
+                  </Boton>
+                </div>
+              )}
+            </div>
+          ) : (
+            grupo.aviso && <p className="text-sm text-ink-soft">{grupo.aviso}</p>
+          )}
+        </div>
+      ))}
+
+      <ConfirmarAccion
+        abierto={porUsar !== null}
+        titulo="¿Cambiar el porcentaje principal?"
+        textoConfirmar="Sí, usarlo como principal"
+        cargando={usar.isPending}
+        alConfirmar={() =>
+          porUsar &&
+          usar.mutate(
+            { segmento: porUsar.grupo.segmento, porcentaje: porUsar.porcentaje },
+            {
+              onSuccess: () => {
+                setAviso(
+                  `Listo: desde la próxima ejecución, el cupón principal para ${porUsar.grupo.etiqueta.toLowerCase()} es del ${porcentaje(porUsar.porcentaje)}.`,
+                );
+                setPorUsar(null);
+              },
+              onError: () => setPorUsar(null),
+            },
+          )
+        }
+        alCancelar={() => setPorUsar(null)}
+      >
+        {porUsar && (
+          <p>
+            Desde la próxima ejecución, la mayoría de los clientes del grupo{" "}
+            {porUsar.grupo.etiqueta.toLowerCase()} van a recibir el {porcentaje(porUsar.porcentaje)}, y el
+            porcentaje que hoy es principal pasa a ser el de prueba. Los cupones ya enviados no cambian.
+          </p>
+        )}
+      </ConfirmarAccion>
     </section>
   );
 }

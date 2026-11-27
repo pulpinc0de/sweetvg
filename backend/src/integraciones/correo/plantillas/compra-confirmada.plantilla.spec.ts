@@ -54,4 +54,16 @@ describe('plantillaCompraConfirmada', () => {
     expect(m.html).toContain('&lt;b&gt;Ana&lt;/b&gt;');
     expect(m.html).toContain('&lt;i&gt;Torta&lt;/i&gt;');
   });
+
+  it('con cupón, muestra el descuento antes del total pagado', () => {
+    const m = plantillaCompraConfirmada({
+      ...datos,
+      descuentoCupon: 600,
+      total: 5400,
+    });
+    expect(m.texto).toMatch(
+      /Descuento de tu cupón: −\$\s?600,00\nTotal pagado: \$\s?5\.400,00/,
+    );
+    expect(m.html).toContain('Descuento de tu cupón');
+  });
 });

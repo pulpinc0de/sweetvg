@@ -76,7 +76,9 @@ export class ProductosService {
         activo: true,
         producto: { activo: true, vendeEnVidriera: true },
       },
-      relations: { producto: { componentes: { componente: true } } },
+      relations: {
+        producto: { categoria: true, componentes: { componente: true } },
+      },
     });
   }
 

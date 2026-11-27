@@ -61,4 +61,11 @@ export class DatosVentaDto {
   @IsNotEmpty({ message: 'Indicá el motivo del descuento.' })
   @MaxLength(200, { message: 'Usá hasta 200 caracteres.' })
   motivoDescuento?: string;
+
+  /** El código del cupón de la campaña de reactivación que trae el cliente. Opcional. */
+  @IsOptional()
+  @Recortar()
+  @IsString({ message: 'Escribí el código del cupón.' })
+  @MaxLength(20, { message: 'Revisá el código del cupón: es demasiado largo.' })
+  codigoCupon?: string;
 }

@@ -151,4 +151,67 @@ describe("PuntoDeVenta", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(fetchSimulado.mock.calls.some(([url]) => url === "/api/punto-venta/ventas")).toBe(false);
   });
+
+  it("con el código del cupón, muestra el descuento y la clienta que reconoce el servidor", async () => {
+    const fetchSimulado = simularApi((cuerpo) => {
+      const conCupon = (cuerpo as { codigoCupon?: string }).codigoCupon;
+      if (conCupon === "MAL") {
+        return json(422, {
+          statusCode: 422,
+          codigo: "DATOS_INVALIDOS",
+          errores: { codigoCupon: ["No encontramos ese cupón. Revisá el código."] },
+          erroresGenerales: [],
+        });
+      }
+      const base = calculo(cuerpo.items[0].cantidad);
+      return json(
+        200,
+        conCupon
+          ? {
+              ...base,
+              cupon: { codigo: conCupon, porcentaje: 10, vale: "tortas", monto: 330 },
+              total: base.total - 330,
+              cliente: { id: "c1", nombre: "Ana Pérez" },
+            }
+          : base,
+      );
+    });
+    renderConProveedores(<PuntoDeVenta />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /Agregar Torta Rogel \(Porción\)/ }));
+    const venta = screen.getByRole("complementary");
+    await userEvent.click(within(venta).getByLabelText("El cliente trae un cupón de la campaña"));
+    const codigo = within(venta).getByLabelText(/^Código del cupón/);
+
+    await userEvent.type(codigo, "mal");
+    expect(await within(venta).findByText("No encontramos ese cupón. Revisá el código.")).toBeInTheDocument();
+
+    await userEvent.clear(codigo);
+    await userEvent.type(codigo, "k7q2mx9p");
+    expect(await within(venta).findByText("Cupón K7Q2MX9P (10% en tortas)")).toBeInTheDocument();
+    expect(within(venta).getByText(/^\$\s2\.970$/)).toBeInTheDocument();
+    const calculos = fetchSimulado.mock.calls.filter(([url]) => url === "/api/punto-venta/ventas/calcular");
+    expect(JSON.parse(calculos.at(-1)?.[1]?.body as string)).toMatchObject({ codigoCupon: "K7Q2MX9P" });
+
+    await userEvent.click(within(venta).getByRole("radio", { name: "QR" }));
+    const finalizar = within(venta).getByRole("button", { name: "Finalizar venta" });
+    await vi.waitFor(() => expect(finalizar).toBeEnabled());
+    await userEvent.click(finalizar);
+    const dialogo = await screen.findByRole("dialog", { name: "¿Confirmar venta?" });
+    expect(within(dialogo).getByText("Ana Pérez")).toBeInTheDocument();
+    expect(within(dialogo).getByText("Cupón K7Q2MX9P (10% en tortas)")).toBeInTheDocument();
+  });
+
+  it("el cupón y el descuento del mostrador no se usan juntos", async () => {
+    simularApi((cuerpo) => json(200, calculo(cuerpo.items[0].cantidad)));
+    renderConProveedores(<PuntoDeVenta />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /Agregar Torta Rogel \(Porción\)/ }));
+    const descuento = screen.getByLabelText("Aplicar un descuento sobre el total");
+    const cupon = screen.getByLabelText("El cliente trae un cupón de la campaña");
+    await userEvent.click(descuento);
+    await userEvent.click(cupon);
+    expect(cupon).toBeChecked();
+    expect(descuento).not.toBeChecked();
+  });
 });

@@ -13,6 +13,7 @@ import {
   useHorariosDeSolicitud,
   useOpcionesDeSolicitud,
 } from "@/hooks/useSolicitudes";
+import { useAlVolverALaPagina } from "@/hooks/useAlVolverALaPagina";
 import { useRevisionDeArmado } from "@/hooks/useRevisionDeArmado";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearPrecio } from "@/lib/formatos";
@@ -160,6 +161,13 @@ function Formulario({
   }
 
   const [confirmando, setConfirmando] = useState(false);
+
+  // Si vuelve de MercadoPago con "atrás" sin pagar, el pedido armado queda como estaba, sin el
+  // resumen abierto, y puede revisarlo o volver a confirmar.
+  useAlVolverALaPagina(() => {
+    compra.reset();
+    setConfirmando(false);
+  });
 
   function pedirConfirmacion(e: FormEvent) {
     e.preventDefault();

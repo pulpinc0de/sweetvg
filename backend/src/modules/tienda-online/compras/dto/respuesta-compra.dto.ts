@@ -7,6 +7,27 @@ export interface HorariosDeRetiro {
   dias: DiaDeRetiro[];
 }
 
+/** El cupón de la campaña que el cliente puede usar en su compra, con lo que descontaría hoy. */
+export interface CuponDeLaCompra {
+  cupon: {
+    codigo: string;
+    porcentaje: number;
+    /** "tortas" o "toda la vidriera". */
+    vale: string;
+    /** ISO. */
+    vence: string;
+    /** Por ejemplo, "15% de descuento en tortas, hasta el lunes, 14 de diciembre de 2026". */
+    descripcion: string;
+  } | null;
+  /** El total del carrito sin el cupón. */
+  total: number;
+  /** Lo que descontaría el cupón en el carrito de hoy. */
+  montoDescuento: number;
+  totalConCupon: number;
+  /** Por qué el cupón no descuenta nada en este carrito; nulo si descuenta. */
+  aviso: string | null;
+}
+
 export interface CompraIniciada {
   ventaId: string;
   numeroVenta: number;
@@ -29,6 +50,8 @@ export interface CompraVista {
   /** `PendienteDePago` o `PagadoPendienteDeRetiro`, entre otros. */
   estado: string;
   montoTotal: number;
+  /** Lo que descontó el cupón de la campaña (`montoTotal` ya lo tiene descontado); nulo sin cupón. */
+  descuentoCupon: number | null;
   fechaHora: Date;
   fechaHoraRetiro: Date | null;
   /** Cuándo la retiró de verdad; null si todavía no (o si se retiró antes de guardarse este dato). */

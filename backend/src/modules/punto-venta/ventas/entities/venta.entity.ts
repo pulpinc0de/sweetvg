@@ -44,6 +44,9 @@ export type EstadoVenta = (typeof EstadoVenta)[keyof typeof EstadoVenta];
 @Check(
   '("porcentajeDescuento" IS NULL) = ("operadorDescuentoId" IS NULL) AND ("porcentajeDescuento" IS NULL) = ("motivoDescuento" IS NULL)',
 )
+@Check('"montoDescuentoCupon" > 0')
+// El cupón de la campaña no se suma al descuento del mostrador.
+@Check('"montoDescuentoCupon" IS NULL OR "porcentajeDescuento" IS NULL')
 export class Venta {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -97,6 +100,19 @@ export class Venta {
 
   @Column({ type: 'varchar', length: 200, nullable: true })
   motivoDescuento!: string | null;
+
+  /**
+   * Lo que se descontó con el cupón de la campaña de reactivación (`montoTotal` ya lo tiene
+   * descontado). Se guarda porque depende del costo de cada producto ese día, que después cambia.
+   */
+  @Column({
+    type: 'numeric',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+    transformer: transformadorNumerico,
+  })
+  montoDescuentoCupon!: number | null;
 
   /** Sin cliente es una venta a "Consumidor final". */
   @ManyToOne(() => Cliente, { nullable: true, onDelete: 'RESTRICT' })

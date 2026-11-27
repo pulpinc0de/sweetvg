@@ -1,7 +1,12 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
+import {
+  errorDelServidor,
+  renderConProveedores,
+  simularRespuestas,
+  volverConAtras,
+} from "@/test/utilidades";
 import { DetalleDePedido } from "./DetalleDePedido";
 
 const AVISO = "Si cancelás este pedido, la seña abonada no será reintegrada.";
@@ -144,6 +149,34 @@ describe("DetalleDePedido", () => {
     expect(irAPagar).not.toHaveBeenCalled();
   });
 
+  it('si vuelve de MercadoPago con "atrás" sin pagar la seña, nada queda trabado y se vuelve a leer el pedido', async () => {
+    const irAPagar = vi.fn();
+    const urlPago = respuesta({
+      pedidoId: "p1",
+      numeroPedido: 21,
+      montoSena: 20000,
+      urlPago: "https://mercadopago.example/checkout/sena",
+    });
+    const simulado = simularRespuestas(respuesta(pedido()), urlPago, respuesta(pedido()), urlPago);
+    renderConProveedores(<DetalleDePedido id="p1" alRedirigir={irAPagar} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Pagar la seña" }));
+    const dialogo = await screen.findByRole("dialog");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Entiendo, ir a pagar" }));
+    await vi.waitFor(() => expect(irAPagar).toHaveBeenCalledTimes(1));
+    expect(within(dialogo).getByRole("button", { name: "Volver" })).toBeDisabled();
+
+    volverConAtras();
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(simulado).toHaveBeenCalledTimes(3));
+    expect(simulado.mock.calls[2][0]).toBe("/api/mis-pedidos/pedidos/p1");
+    await userEvent.click(screen.getByRole("button", { name: "Pagar la seña" }));
+    const otraVez = await screen.findByRole("dialog");
+    expect(within(otraVez).getByRole("button", { name: "Volver" })).toBeEnabled();
+    await userEvent.click(within(otraVez).getByRole("button", { name: "Entiendo, ir a pagar" }));
+    await vi.waitFor(() => expect(irAPagar).toHaveBeenCalledTimes(2));
+  });
+
   it("el cliente puede volver atrás sin pagar", async () => {
     const simulado = simularRespuestas(respuesta(pedido()));
     renderConProveedores(<DetalleDePedido id="p1" />);
@@ -224,6 +257,29 @@ describe("DetalleDePedido", () => {
       await vi.waitFor(() => expect(redirigir).toHaveBeenCalledWith("https://mp.test/saldo"));
       expect(simulado.mock.calls[1][0]).toBe("/api/pagos-online/pedidos/p1/saldo");
       expect(simulado.mock.calls[1][1].method).toBe("POST");
+    });
+
+    it('si vuelve de MercadoPago con "atrás" sin pagar el saldo, puede volver a intentarlo', async () => {
+      const urlPago = {
+        status: 200,
+        cuerpo: { pedidoId: "p1", numeroPedido: 21, montoSaldo: 20000, urlPago: "https://mp.test/saldo" },
+      };
+      simularRespuestas(respuesta(listo()), urlPago, respuesta(listo()));
+      const redirigir = vi.fn();
+      renderConProveedores(<DetalleDePedido id="p1" alRedirigir={redirigir} />);
+      await userEvent.click(await screen.findByRole("button", { name: "Pagar el saldo" }));
+      const dialogo = await screen.findByRole("dialog", { name: "Antes de pagar el saldo" });
+      await userEvent.click(within(dialogo).getByRole("button", { name: "Ir a pagar" }));
+      await vi.waitFor(() => expect(redirigir).toHaveBeenCalledTimes(1));
+      expect(within(dialogo).getByRole("button", { name: "Volver" })).toBeDisabled();
+
+      volverConAtras();
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Pagar el saldo" }));
+      const otraVez = await screen.findByRole("dialog", { name: "Antes de pagar el saldo" });
+      expect(within(otraVez).getByRole("button", { name: "Volver" })).toBeEnabled();
+      expect(within(otraVez).getByRole("button", { name: "Ir a pagar" })).toBeEnabled();
     });
 
     it("si el servidor no deja pagarlo, muestra el motivo y no redirige", async () => {

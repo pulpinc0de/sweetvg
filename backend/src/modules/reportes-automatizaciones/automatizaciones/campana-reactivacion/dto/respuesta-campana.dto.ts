@@ -7,6 +7,15 @@ export interface ResumenDeEjecucion {
   reactivados: number;
 }
 
+/** El descuento del cupón de un grupo de clientes. */
+export interface ReglaCuponVista {
+  segmento: string;
+  /** "Nunca compró", "Ocasional" o "Frecuente". */
+  etiqueta: string;
+  porcentajePrincipal: number;
+  porcentajePrueba: number;
+}
+
 export interface ConfiguracionCampana {
   umbralInactividadDias: number;
   diasSeguimiento: number;
@@ -16,6 +25,10 @@ export interface ConfiguracionCampana {
   horaEjecucion: string;
   plantillaCorreo: string;
   plantillaCorreoSinCompras: string;
+  comprasClienteFrecuente: number;
+  diasRecordatorioCupon: number;
+  /** Una por grupo: nunca compró, ocasional y frecuente. */
+  reglas: ReglaCuponVista[];
   activa: boolean;
   /** ISO; nula si la campaña está desactivada. */
   proximaEjecucion: string | null;
@@ -37,6 +50,9 @@ export interface VistaPreviaCorreo {
 /** A cuántos clientes se les escribiría si la campaña corriera ahora. */
 export interface Destinatarios {
   sinCompras: number;
+  ocasionales: number;
+  frecuentes: number;
+  /** Ocasionales más frecuentes. */
   inactivos: number;
   total: number;
 }
@@ -46,6 +62,8 @@ export interface ResultadoEjecucion {
   fechaEjecucion: string;
   contactados: number;
   sinCompras: number;
+  ocasionales: number;
+  frecuentes: number;
   inactivos: number;
   /** Nombres de los clientes a los que no se pudo enviar el correo. */
   fallidos: string[];

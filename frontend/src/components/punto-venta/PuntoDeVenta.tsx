@@ -26,7 +26,7 @@ import type {
   ItemDeVenta,
   ProductoDelMostrador,
 } from "@/types/punto-venta";
-import { ComprobanteDeVenta } from "./ComprobanteDeVenta";
+import { ComprobanteDeVenta, LineaDeCupon } from "./ComprobanteDeVenta";
 
 const ENLACE =
   "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold";
@@ -105,6 +105,8 @@ function VentaEnCurso({
   const [conDescuento, setConDescuento] = useState(false);
   const [porcentaje, setPorcentaje] = useState("");
   const [motivo, setMotivo] = useState("");
+  const [conCupon, setConCupon] = useState(false);
+  const [codigoCupon, setCodigoCupon] = useState("");
   const [cobro, setCobro] = useState<BorradorDeCobro>(COBRO_VACIO);
   const [errorAlRegistrar, setErrorAlRegistrar] = useState<ErrorDeApi | null>(null);
   const registrar = useRegistrarVenta();
@@ -115,8 +117,9 @@ function VentaEnCurso({
       items: lineas,
       ...(cliente ? { clienteId: cliente.id } : {}),
       ...(conDescuento ? { porcentajeDescuento: aNumero(porcentaje), motivoDescuento: motivo.trim() } : {}),
+      ...(conCupon && codigoCupon.trim() !== "" ? { codigoCupon: codigoCupon.trim() } : {}),
     };
-  }, [lineas, cliente, conDescuento, porcentaje, motivo]);
+  }, [lineas, cliente, conDescuento, porcentaje, motivo, conCupon, codigoCupon]);
 
   const recibido = cobro.medioPago === "Efectivo" ? aNumero(cobro.montoRecibido) : undefined;
   const paraCalcular = useMemo(
@@ -132,7 +135,7 @@ function VentaEnCurso({
     campo(`items.${indice}.cantidad`) ?? campo(`items.${indice}.modalidadId`);
   const camposConocidos = (nombre: string) =>
     /^items\.\d+\./.test(nombre) ||
-    ["clienteId", "porcentajeDescuento", "motivoDescuento"].includes(nombre) ||
+    ["clienteId", "porcentajeDescuento", "motivoDescuento", "codigoCupon"].includes(nombre) ||
     nombre.startsWith("cobro.");
   const generales = errores
     ? [
@@ -167,8 +170,9 @@ function VentaEnCurso({
   }
 
   const faltaPorcentaje = conDescuento && aNumero(porcentaje) === undefined;
+  const faltaCodigo = conCupon && codigoCupon.trim() === "";
   const puedeConfirmar =
-    calculo !== undefined && !calculando && !error && cobro.medioPago !== "" && !faltaPorcentaje;
+    calculo !== undefined && !calculando && !error && cobro.medioPago !== "" && !faltaPorcentaje && !faltaCodigo;
 
   const [confirmando, setConfirmando] = useState(false);
 
@@ -292,6 +296,8 @@ function VentaEnCurso({
             onChange={(e) => {
               setErrorAlRegistrar(null);
               setConDescuento(e.target.checked);
+              // El cupón y el descuento del mostrador no se suman: se usa uno u otro.
+              if (e.target.checked) setConCupon(false);
             }}
           />
           {conDescuento && (
@@ -324,6 +330,36 @@ function VentaEnCurso({
                 }}
               />
             </div>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <CampoCasilla
+            etiqueta="El cliente trae un cupón de la campaña"
+            checked={conCupon}
+            disabled={registrar.isPending}
+            onChange={(e) => {
+              setErrorAlRegistrar(null);
+              setConCupon(e.target.checked);
+              if (e.target.checked) setConDescuento(false);
+            }}
+          />
+          {conCupon && (
+            <CampoTexto
+              etiqueta="Código del cupón"
+              autoComplete="off"
+              required
+              maxLength={20}
+              placeholder="Por ejemplo: K7Q2MX9P"
+              ayuda="Lo trae en el correo. El sistema reconoce al cliente y calcula el descuento."
+              value={codigoCupon}
+              disabled={registrar.isPending}
+              error={campo("codigoCupon")}
+              onChange={(e) => {
+                setErrorAlRegistrar(null);
+                setCodigoCupon(e.target.value.toUpperCase());
+              }}
+            />
           )}
         </div>
 
@@ -368,7 +404,6 @@ function VentaEnCurso({
         >
           <ResumenDeVenta
             calculo={calculo}
-            cliente={cliente}
             motivoDescuento={conDescuento ? motivo.trim() : ""}
             medioPago={cobro.medioPago}
           />
@@ -389,12 +424,10 @@ function VentaEnCurso({
 /** Lo que se va a registrar, con los importes que calculó el servidor. */
 function ResumenDeVenta({
   calculo,
-  cliente,
   motivoDescuento,
   medioPago,
 }: {
   calculo: NonNullable<ReturnType<typeof useCalculoDeVenta>["calculo"]>;
-  cliente: ClienteResumen | null;
   motivoDescuento: string;
   medioPago: string;
 }) {
@@ -412,7 +445,7 @@ function ResumenDeVenta({
       </ul>
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-line pt-3">
         <dt className="text-ink-soft">Cliente</dt>
-        <dd className="text-right">{cliente ? `${cliente.nombre} ${cliente.apellido}` : "Consumidor final"}</dd>
+        <dd className="text-right">{calculo.cliente?.nombre ?? "Consumidor final"}</dd>
         {calculo.porcentajeDescuento !== null && (
           <>
             <dt className="text-ink-soft">
@@ -421,6 +454,7 @@ function ResumenDeVenta({
             <dd className="text-right">− {formatearPrecio(calculo.montoDescuento)}</dd>
           </>
         )}
+        {calculo.cupon && <LineaDeCupon cupon={calculo.cupon} />}
         <dt className="text-xl font-semibold">Total</dt>
         <dd className="text-right text-xl font-semibold">{formatearPrecio(calculo.total)}</dd>
         <dt className="text-ink-soft">Medio de pago</dt>
@@ -621,6 +655,7 @@ function Totales({
           <dd className="text-right">− {formatearPrecio(calculo.montoDescuento)}</dd>
         </>
       )}
+      {calculo?.cupon && <LineaDeCupon cupon={calculo.cupon} />}
       <dt className="text-xl font-semibold">Total</dt>
       <dd className="text-right text-xl font-semibold">
         {calculando ? "Calculando…" : calculo ? formatearPrecio(calculo.total) : "—"}
@@ -628,3 +663,4 @@ function Totales({
     </dl>
   );
 }
+

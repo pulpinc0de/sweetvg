@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -8,7 +9,9 @@ import { Boton } from "@/components/ui/Boton";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
+import { useAlVolverALaPagina } from "@/hooks/useAlVolverALaPagina";
 import {
+  clavePedido,
   useCancelarPedido,
   usePagarSaldo,
   usePagarSena,
@@ -25,6 +28,23 @@ const ENLACE_PRIMARIO = `${ENLACE} bg-terracotta text-white hover:bg-terracotta-
 const ENLACE_SECUNDARIO = `${ENLACE} border border-line-strong bg-white text-ink hover:bg-paper`;
 
 const irA = (url: string) => window.location.assign(url);
+
+/**
+ * Si vuelve de MercadoPago con "atrás" sin pagar, la pantalla deja el "Yendo a MercadoPago…", se
+ * cierra la confirmación y se vuelve a pedir el pedido al servidor (por si el pago quedó en espera).
+ */
+function useVolverSinPagar(
+  pedidoId: string,
+  reiniciarPago: () => void,
+  setConfirmando: (abierto: boolean) => void,
+) {
+  const clienteDeConsultas = useQueryClient();
+  useAlVolverALaPagina(() => {
+    reiniciarPago();
+    setConfirmando(false);
+    void clienteDeConsultas.invalidateQueries({ queryKey: clavePedido(pedidoId) });
+  });
+}
 
 export function DetalleDePedidoPorRuta() {
   const { id } = useParams<{ id: string }>();
@@ -158,6 +178,7 @@ function PagoDeSena({
   const error = pagar.error ? comoErrorDeApi(pagar.error) : null;
   const errorAlVerificar = verificar.error ? comoErrorDeApi(verificar.error) : null;
   const yendoAPagar = pagar.isPending || pagar.isSuccess;
+  useVolverSinPagar(pedido.id, pagar.reset, setConfirmando);
 
   function confirmarPago() {
     pagar.mutate(undefined, { onSuccess: (cobro) => alRedirigir(cobro.urlPago) });
@@ -251,6 +272,7 @@ function PagoDeSaldo({
   const error = pagar.error ? comoErrorDeApi(pagar.error) : null;
   const errorAlVerificar = verificar.error ? comoErrorDeApi(verificar.error) : null;
   const yendoAPagar = pagar.isPending || pagar.isSuccess;
+  useVolverSinPagar(pedido.id, pagar.reset, setConfirmando);
 
   if (saldo.esperandoConfirmacion) {
     return (

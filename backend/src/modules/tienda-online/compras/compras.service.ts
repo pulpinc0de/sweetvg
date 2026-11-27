@@ -5,7 +5,7 @@ import {
   ErrorDeNegocio,
 } from '../../../common/errores/excepciones';
 import { fechaLocalISO, instanteLocal } from '../../../common/utils/fechas';
-import { multiplicarMonto } from '../../../common/utils/dinero';
+import { multiplicarMonto, sumarMontos } from '../../../common/utils/dinero';
 import { NombreEstadoPedido } from '../../pedidos-produccion/pedidos/entities/estado-pedido.entity';
 import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.entity';
 import { describirPedido } from '../../pedidos-produccion/pedidos/descripcion-pedido';
@@ -16,7 +16,14 @@ import { EstadoPago } from '../../punto-venta/pagos/entities/pago.entity';
 import type { Venta } from '../../punto-venta/ventas/entities/venta.entity';
 import { PagosService } from '../../punto-venta/pagos/pagos.service';
 import { VentasService } from '../../punto-venta/ventas/ventas.service';
+import {
+  CuponesService,
+  describirCupon,
+} from '../../reportes-automatizaciones/automatizaciones/campana-reactivacion/cupones.service';
+import { textoCategoriaCupon } from '../../reportes-automatizaciones/automatizaciones/campana-reactivacion/campana.calculos';
 import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
+import { calcularSubtotal } from '../../punto-venta/ventas/ventas.calculos';
+import type { LineaDelCarrito } from '../carrito/carrito.service';
 import { CarritoService } from '../carrito/carrito.service';
 import { PagosOnlineService } from '../pagos-online/pagos-online.service';
 import type { IniciarCompraDto } from './dto/iniciar-compra.dto';
@@ -25,6 +32,7 @@ import type {
   CompraPendienteDeRetiro,
   CompraIniciada,
   CompraVista,
+  CuponDeLaCompra,
   HorariosDeRetiro,
 } from './dto/respuesta-compra.dto';
 import { calcularDiasDeRetiro } from './retiro.calculos';
@@ -53,7 +61,56 @@ export class ComprasService {
     private readonly pagosOnline: PagosOnlineService,
     private readonly configuracion: ConfiguracionService,
     private readonly pedidos: PedidosService,
+    private readonly cupones: CuponesService,
   ) {}
+
+  /**
+   * El cupón de la campaña que el cliente tiene disponible y cuánto descontaría en su carrito de
+   * hoy. Lo calcula el servidor; al pagar se vuelve a calcular.
+   */
+  async cupon(usuarioId: string): Promise<CuponDeLaCompra> {
+    const { cliente, carritoId, lineas } =
+      await this.carrito.lineasActuales(usuarioId);
+    const ventaPropia = carritoId
+      ? await this.ventas.idDeVentaDelCarrito(carritoId)
+      : null;
+    const vigente = await this.cupones.delCliente(cliente.id, ventaPropia);
+    const total = calcularSubtotal(lineas);
+    if (!vigente) {
+      return {
+        cupon: null,
+        total,
+        montoDescuento: 0,
+        totalConCupon: total,
+        aviso: null,
+      };
+    }
+    const { total: montoDescuento } = await this.cupones.calcular(
+      vigente,
+      lineasConCupon(lineas),
+    );
+    const deSuCategoria =
+      vigente.categoriaId === null ||
+      lineas.some((l) => l.categoriaId === vigente.categoriaId);
+    return {
+      cupon: {
+        codigo: vigente.codigo,
+        porcentaje: vigente.porcentaje,
+        vale: textoCategoriaCupon(vigente.categoria),
+        vence: vigente.vence.toISOString(),
+        descripcion: describirCupon(vigente),
+      },
+      total,
+      montoDescuento,
+      totalConCupon: sumarMontos([total, -montoDescuento]),
+      aviso:
+        montoDescuento > 0 || lineas.length === 0
+          ? null
+          : deSuCategoria
+            ? 'Los productos de tu carrito no tienen descuento con el cupón.'
+            : `Tu cupón vale para ${textoCategoriaCupon(vigente.categoria)}: agregá algún producto de esa categoría para usarlo.`,
+    };
+  }
 
   /** Los días y horas en que se puede retirar, según el horario de atención y los días no laborables. */
   async horariosDeRetiro(): Promise<HorariosDeRetiro> {
@@ -73,15 +130,40 @@ export class ComprasService {
       await this.carrito.revisarParaComprar(usuarioId);
     const fechaHoraRetiro = await this.validarRetiro(datos);
 
+    // El cupón de la campaña: se vuelve a buscar y a calcular, aunque el cliente lo haya visto.
+    let cupon: { id: string; porLinea: number[]; total: number } | null = null;
+    if (datos.usarCupon) {
+      const vigente = await this.cupones.delCliente(
+        cliente.id,
+        await this.ventas.idDeVentaDelCarrito(carrito.id),
+      );
+      if (!vigente) {
+        throw new ErrorDeCampo(
+          'usarCupon',
+          'Ya no tenés un cupón disponible: vas a pagar sin el descuento.',
+        );
+      }
+      const descuento = await this.cupones.exigirDescuento(
+        vigente,
+        lineasConCupon(lineas),
+        'usarCupon',
+      );
+      cupon = { id: vigente.id, ...descuento };
+    }
+
     const { venta, pago } = await this.dataSource.transaction(
       async (manager) => {
         const venta = await this.ventas.prepararVentaOnline(manager, {
           clienteId: cliente.id,
           carritoId: carrito.id,
-          montoTotal: total,
+          montoTotal: sumarMontos([total, -(cupon?.total ?? 0)]),
+          montoDescuentoCupon: cupon?.total ?? null,
           fechaHoraRetiro,
           lineas,
         });
+        // Si reintenta sin el cupón, el que había tomado vuelve a quedar libre.
+        if (cupon) await this.cupones.vincular(manager, cupon.id, venta.id);
+        else await this.cupones.liberar(manager, venta.id);
         const pago = await this.pagos.prepararPagoOnline(manager, venta);
         return { venta, pago };
       },
@@ -91,10 +173,14 @@ export class ComprasService {
     const urlPago = await this.pagosOnline.iniciarCobro(
       venta,
       pago,
-      lineas.map((l) => ({
+      // Con cupón, cada producto se cobra con su descuento: la suma da el total de la venta.
+      lineas.map((l, i) => ({
         titulo: l.titulo,
         cantidad: l.cantidad,
-        precioUnitario: l.precioUnitario,
+        precioUnitario: sumarMontos([
+          l.precioUnitario,
+          -Math.round(((cupon?.porLinea[i] ?? 0) * 100) / l.cantidad) / 100,
+        ]),
       })),
       cliente.persona?.email ?? null,
     );
@@ -287,6 +373,7 @@ export class ComprasService {
       numeroVenta: venta.numeroVenta,
       estado: venta.estado,
       montoTotal: venta.montoTotal,
+      descuentoCupon: venta.montoDescuentoCupon,
       fechaHora: venta.fechaHora,
       fechaHoraRetiro: venta.fechaHoraRetiro,
       fechaHoraRetiroEfectivo: venta.fechaHoraRetiroEfectivo,
@@ -302,4 +389,13 @@ export class ComprasService {
       esperandoConfirmacion: limite !== null && Date.now() < limite.getTime(),
     };
   }
+}
+
+function lineasConCupon(lineas: LineaDelCarrito[]) {
+  return lineas.map((l) => ({
+    modalidadId: l.modalidadId,
+    categoriaId: l.categoriaId,
+    cantidad: l.cantidad,
+    precioUnitario: l.precioUnitario,
+  }));
 }

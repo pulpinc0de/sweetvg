@@ -10,6 +10,7 @@ import type { Cliente } from '../../clientes/entities/cliente.entity';
 import type { Empleado } from '../../seguridad-acceso/empleados/entities/empleado.entity';
 import type { Usuario } from '../../seguridad-acceso/empleados/entities/usuario.entity';
 import type { CarritoOnline } from '../../tienda-online/carrito/entities/carrito-online.entity';
+import { EstadoPago } from '../pagos/entities/pago.entity';
 import { DetalleVenta } from './entities/detalle-venta.entity';
 import { CanalOrigenVenta, EstadoVenta, Venta } from './entities/venta.entity';
 
@@ -18,6 +19,8 @@ export interface DatosVentaOnline {
   clienteId: string;
   carritoId: string;
   montoTotal: number;
+  /** Lo que descuenta el cupón de la campaña; nulo si no se usa. */
+  montoDescuentoCupon: number | null;
   fechaHoraRetiro: Date;
   lineas: {
     productoId: string;
@@ -38,6 +41,8 @@ export interface DatosVentaMostrador {
     operadorId: string;
     motivo: string;
   } | null;
+  /** Lo que descuenta el cupón de la campaña; nulo si no se usa. */
+  montoDescuentoCupon: number | null;
   lineas: {
     productoId: string;
     modalidadId: string;
@@ -77,6 +82,7 @@ export interface CompraDeCliente {
 
 export interface UnidadesPorCategoria {
   clienteId: string;
+  categoriaId: string;
   categoria: string;
   unidades: number;
 }
@@ -122,6 +128,7 @@ export class VentasService {
     venta.estado = EstadoVenta.PendienteDePago;
     venta.fechaHora = new Date();
     venta.montoTotal = datos.montoTotal;
+    venta.montoDescuentoCupon = datos.montoDescuentoCupon;
     venta.fechaHoraRetiro = datos.fechaHoraRetiro;
     const guardada = await repositorio.save(venta);
 
@@ -137,6 +144,15 @@ export class VentasService {
       })),
     );
     return guardada;
+  }
+
+  /** El id de la venta online de un carrito (la compra que el cliente está pagando), si existe. */
+  async idDeVentaDelCarrito(carritoId: string): Promise<string | null> {
+    const venta = await this.ventas.findOne({
+      where: { carrito: { id: carritoId } },
+      select: { id: true },
+    });
+    return venta?.id ?? null;
   }
 
   /** Una venta del cliente, con sus productos y su pago. Las de otros clientes no se encuentran. */
@@ -262,6 +278,7 @@ export class VentasService {
           ? ({ id: datos.descuento.operadorId } as Usuario)
           : null,
         motivoDescuento: datos.descuento?.motivo ?? null,
+        montoDescuentoCupon: datos.montoDescuentoCupon,
         cliente: datos.clienteId ? ({ id: datos.clienteId } as Cliente) : null,
         empleado: { id: datos.empleadoId } as Empleado,
         carrito: null,
@@ -470,14 +487,85 @@ export class VentasService {
       .innerJoin('detalle.producto', 'producto')
       .innerJoin('producto.categoria', 'categoria')
       .select('venta.clienteId', 'clienteId')
+      .addSelect('categoria.id', 'categoriaId')
       .addSelect('categoria.nombre', 'categoria')
       .addSelect('SUM(detalle.cantidad)', 'unidades')
       .where('venta.clienteId IN (:...clienteIds)', { clienteIds })
       .andWhere(COMPRAS_VALIDAS)
       .groupBy('venta.clienteId')
+      .addGroupBy('categoria.id')
       .addGroupBy('categoria.nombre')
-      .getRawMany<{ clienteId: string; categoria: string; unidades: string }>();
+      .getRawMany<{
+        clienteId: string;
+        categoriaId: string;
+        categoria: string;
+        unidades: string;
+      }>();
     return filas.map((f) => ({ ...f, unidades: Number(f.unidades) }));
+  }
+
+  /**
+   * Si una venta todavía retiene el cupón de la campaña que se usó en ella: sí, si es una compra
+   * válida o una compra online que espera la confirmación del pago. Una venta anulada, o una compra
+   * online cuyo pago se rechazó o se abandonó, lo deja libre. Nula si la venta no existe.
+   */
+  async situacionParaCupon(
+    ventaId: string,
+    manager: EntityManager = this.ventas.manager,
+  ): Promise<{
+    numeroVenta: number;
+    retieneCupon: boolean;
+    esperandoPago: boolean;
+  } | null> {
+    const venta = await manager.getRepository(Venta).findOne({
+      where: { id: ventaId },
+      relations: { pago: true },
+    });
+    if (!venta) return null;
+    const presencial = venta.canalOrigen === CanalOrigenVenta.Presencial;
+    const valida = presencial
+      ? venta.estado === EstadoVenta.Activa
+      : venta.estado === EstadoVenta.PagadoPendienteDeRetiro ||
+        venta.estado === EstadoVenta.Retirada;
+    const esperandoPago =
+      !presencial &&
+      venta.estado === EstadoVenta.PendienteDePago &&
+      venta.pago?.estado === EstadoPago.PendienteConfirmacion;
+    return {
+      numeroVenta: venta.numeroVenta,
+      retieneCupon: valida || esperandoPago,
+      esperandoPago,
+    };
+  }
+
+  /**
+   * Para el reporte de la campaña: de las ventas dadas, las que son compras válidas (no anuladas
+   * ni pendientes de pago), con sus renglones, para saber cuánto se vendió con cada cupón y a qué
+   * costo.
+   */
+  comprasValidasConDetalles(ids: string[]): Promise<Venta[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return this.ventas
+      .createQueryBuilder('venta')
+      .leftJoinAndSelect('venta.detalles', 'detalle')
+      .leftJoinAndSelect('detalle.modalidad', 'modalidad')
+      .where('venta.id IN (:...ids)', { ids })
+      .andWhere(COMPRAS_VALIDAS)
+      .getMany();
+  }
+
+  /** Cuántas compras válidas (ventas del mostrador y compras online pagadas) hizo cada cliente. */
+  async comprasPorCliente(clienteIds: string[]): Promise<Map<string, number>> {
+    if (clienteIds.length === 0) return new Map();
+    const filas = await this.ventas
+      .createQueryBuilder('venta')
+      .select('venta.clienteId', 'clienteId')
+      .addSelect('COUNT(*)', 'compras')
+      .where('venta.clienteId IN (:...clienteIds)', { clienteIds })
+      .andWhere(COMPRAS_VALIDAS)
+      .groupBy('venta.clienteId')
+      .getRawMany<{ clienteId: string; compras: string }>();
+    return new Map(filas.map((f) => [f.clienteId, Number(f.compras)]));
   }
 
   /** Las ventas dadas con sus líneas, para calcular cuánto se descontó en cada una. */

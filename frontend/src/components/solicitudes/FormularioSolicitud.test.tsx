@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderConProveedores } from "@/test/utilidades";
+import { renderConProveedores, volverConAtras } from "@/test/utilidades";
 import { FormularioSolicitud } from "./FormularioSolicitud";
 
 const redirigir = vi.fn();
@@ -428,6 +428,29 @@ describe("FormularioSolicitud", () => {
         imagenes: [],
         montoSenaInformado: 38000,
       });
+    });
+
+    it('si vuelve de MercadoPago con "atrás" sin pagar, el pedido queda armado y puede volver a confirmar', async () => {
+      simularServidor();
+      renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
+      await screen.findByRole("group", { name: "Piso 1" });
+      await userEvent.click(screen.getByRole("radio", { name: /Crema/ }));
+      await userEvent.click(screen.getByRole("radio", { name: "Redonda" }));
+      await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 1/), "2.5");
+      await userEvent.selectOptions(screen.getByLabelText(/^Sabor del bizcochuelo del piso 1/), "Chocolate");
+      await userEvent.selectOptions(screen.getByLabelText(/^Relleno del piso 1/), "DulceDeLeche");
+      await completarRetiro();
+      const dialogo = await comprarYConfirmar();
+      await waitFor(() => expect(redirigir).toHaveBeenCalledTimes(1));
+      expect(within(dialogo).getByRole("button", { name: "Volver" })).toBeDisabled();
+
+      volverConAtras();
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByLabelText(/^Peso del piso 1/)).toBeEnabled();
+      expect(screen.getByLabelText(/^Peso del piso 1/)).toHaveValue("2.5");
+      await comprarYConfirmar();
+      await waitFor(() => expect(redirigir).toHaveBeenCalledTimes(2));
     });
 
     it("antes de comprar muestra el resumen con el total, la seña, el resto, el plazo y que la seña no se devuelve; si vuelve, no compra", async () => {

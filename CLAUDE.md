@@ -174,11 +174,11 @@ El panel interno (empleados y administrador) y la tienda online tienen accesos s
 - Mientras el cliente paga la seña, el pedido queda **apartado** ("Pendiente de Seña", con sus insumos reservados) durante la espera de un pago online (15 minutos, se renueva si reintenta el pago). No figura en Mis pedidos ni en el panel y no se cancela: si la seña no se paga, el pedido se borra sin aviso, porque no hubo compra. Si empieza otra compra, la que dejó sin pagar se descarta.
 
 **Descuentos en el mostrador**
-- Se aplican solo en una venta del punto de venta, sobre el total de la venta (no por ítem), como un porcentaje. Es opcional. No aplican a pedidos personalizados. La campaña de reactivación no genera códigos de descuento.
+- Se aplican solo en una venta del punto de venta, sobre el total de la venta (no por ítem), como un porcentaje. Es opcional. No aplican a pedidos personalizados. El cupón de la campaña de reactivación (MI-03) es otra cosa: no se suma a este descuento (se usa uno u otro).
 - Quien lo aplica debe indicar un **motivo** (`motivoDescuento`, por ejemplo "cliente frecuente"). `operadorDescuento` guarda quién lo autorizó.
 - El Administrador puede aplicar cualquier porcentaje. El Empleado, hasta el tope `porcentajeDescuentoMaximoEmpleado` (configurable por el Administrador); si lo supera, el servidor lo rechaza.
 - El servidor calcula el descuento y el total; el pago se registra por el total ya descontado. Cada descuento aplicado queda en la auditoría.
-- El cierre de caja informa el total de descuentos del día (`totalDescuentos`), sin contar las ventas anuladas. `totalGeneral` es lo efectivamente cobrado.
+- El cierre de caja informa el total de descuentos del día (`totalDescuentos`, incluye los cupones usados en el mostrador), sin contar las ventas anuladas. `totalGeneral` es lo efectivamente cobrado.
 
 **Plazos y parámetros** (valores por defecto; todos configurables por el Administrador salvo indicación)
 
@@ -237,7 +237,13 @@ Fijos (no configurables): el aviso de días no laborables aparece en la tienda 1
   - Con el **encargo automático** prendido (lo está por defecto), al cerrarse se les encarga por correo a los que ganaron; si no, el Administrador recibe la comparación y encarga desde el panel. Puede reenviar el enlace a un proveedor (el anterior deja de servir).
   - El Administrador **califica cada encargo**: velocidad de despacho, precio y calidad, de 1 a 5 estrellas cada uno. El promedio del proveedor (por criterio y general) se ve en su ficha y en la comparación, y solo desempata a igual precio.
   - El precio del insumo se actualiza al comprar (el del último lote ingresado), no al cotizar.
-- **MI-03, campaña de reactivación:** un proceso programado (por defecto, lunes 09:00) detecta clientes inactivos (umbral configurable, mínimo 7 días, por defecto 60) y les envía un correo personalizado. Hay dos mensajes: uno para quienes se registraron y nunca compraron y otro para quienes hace tiempo no compran. **No genera código de descuento.** Un cliente cuenta como reactivado si compra dentro de los días de seguimiento (`diasSeguimiento`, por defecto 30). Tiene su reporte de efectividad.
+- **MI-03, campaña de reactivación con cupón** (corrección aprobada el 25/11/2026): un proceso programado (por defecto, lunes 09:00) detecta clientes inactivos (umbral configurable, mínimo 7 días, por defecto 60) y les envía un correo personalizado **con un cupón pensado para cada uno**. Hay dos mensajes: uno para quienes se registraron y nunca compraron y otro para quienes hace tiempo no compran. Un cliente cuenta como reactivado si compra dentro de los días de seguimiento (`diasSeguimiento`, por defecto 30).
+  - **El descuento depende del grupo del cliente** (`ReglaCupon`): nunca compró, ocasional o frecuente (desde `comprasClienteFrecuente` compras, por defecto 3). Por defecto 10% / 10% / 15%, configurables de 1 a 50.
+  - **Nunca por debajo del costo:** en cada producto el descuento se recorta hasta su costo vigente; un producto sin costo calculado no tiene descuento.
+  - **Vale para lo que le gusta:** su categoría favorita (a quien nunca compró, toda la vidriera). Es personal, de un solo uso, con un código de 8 caracteres, y vence al final del día en que termina el seguimiento (la fecha queda guardada al enviarlo).
+  - **Se usa en la tienda online** (el cliente elige "Usar mi cupón" al pagar) **o en el mostrador** (el operador escribe el código y el sistema reconoce al cliente). Solo productos de vidriera, no pedidos personalizados. No se suma al descuento del mostrador. El servidor calcula el descuento (`Venta.montoDescuentoCupon`). Si la venta se anula o la compra online no se paga, el cupón vuelve a estar disponible mientras no venza.
+  - **Recordatorio:** si no lo usó, un solo correo `diasRecordatorioCupon` días antes del vencimiento (por defecto 5).
+  - **Aprende de los resultados:** en cada grupo alterna un porcentaje principal y uno de prueba. El reporte de efectividad compara la ganancia por cliente contactado de cada uno (lo vendido con el cupón menos su costo del día) y, con al menos 10 contactados por porcentaje, **recomienda** el mejor. El Administrador decide si lo pasa a principal; el sistema no cambia los porcentajes solo.
 - Procesos automáticos que no son módulos inteligentes pero deben existir: descarte de las compras online cuya seña no se pagó dentro de la espera (si el pago llegó y el aviso no, se acredita en lugar de descartar), y paso de lotes a vencidos.
 
 ## Orden de construcción
@@ -272,7 +278,7 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - *SolicitudPedidoOnline e ItemSolicitud ya no se usan (el cliente compra directo). Quedan en la base, con los pedidos viejos que las referencian, hasta la migración final que las borra, que se hace con un respaldo previo. Lo mismo `plazoRespuestaDias` y `plazoPagoSenaHoras` de ConfiguracionSistema.*
 
 **Ventas y pagos**
-- **Venta:** numeroVenta, fechaHora, montoTotal, canalOrigen, estado, fechaHoraRetiro, fechaHoraRetiroEfectivo, porcentajeDescuento, operadorDescuento, motivoDescuento
+- **Venta:** numeroVenta, fechaHora, montoTotal, canalOrigen, estado, fechaHoraRetiro, fechaHoraRetiroEfectivo, porcentajeDescuento, operadorDescuento, motivoDescuento, montoDescuentoCupon
 - **DetalleVenta:** cantidad, precioUnitario
 - **Pago:** monto, fechaHora, tipo, estado, comprobante, idOperacionExterno, montoRecibido
 - **MedioPago:** nombre, descripcion
@@ -317,9 +323,10 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - **PeriodoNoLaborable:** fechaDesde, fechaHasta, motivo
 - **HorarioAtencion:** diaSemana, horaDesde, horaHasta (un registro por tramo; un día con horario cortado tiene dos)
 - **OpcionTorta:** nombre, tipo (Sabor o Relleno), activo
-- **CampanaReactivacion:** umbralInactividadDias, plantillaCorreo, plantillaCorreoSinCompras, diaEjecucion, horaEjecucion, diasSeguimiento, activa
+- **CampanaReactivacion:** umbralInactividadDias, plantillaCorreo, plantillaCorreoSinCompras, diaEjecucion, horaEjecucion, diasSeguimiento, comprasClienteFrecuente, diasRecordatorioCupon, activa
+- **ReglaCupon:** segmento (SinCompras, Ocasional o Frecuente), porcentajePrincipal, porcentajePrueba
 - **EjecucionCampana:** fechaEjecucion, umbralAplicadoDias
-- **ClienteCampana:** fechaContacto, fechaReactivacion, estado, tipoMensaje (SinCompras o Inactivo)
+- **ClienteCampana:** fechaContacto, fechaReactivacion, estado, segmento (SinCompras, Ocasional o Frecuente; reemplaza a tipoMensaje, que sale del segmento), codigoCupon, porcentajeCupon, fechaVencimientoCodigo, fechaRecordatorio (los contactos anteriores al 25/11/2026 no tienen cupón)
 - **Auditoria:** fechaHora, entidadAfectada, idRegistroAfectado, direccionIP
 - **DetalleAuditoria:** campoModificado, valorAnterior, valorNuevo
 - **TipoAccionAuditoria:** nombre
@@ -335,6 +342,7 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - Estado de un StockVidriera (Disponible o Agotado), y fecha límite de cancelación de un Pedido (acreditación de la seña + `plazoCancelacionHoras`).
 - Si una OrdenDeProduccion está en riesgo o atrasada.
 - Totales de una EjecucionCampana (contactados y reactivados): se cuentan desde sus ClienteCampana.
+- Si un cupón está disponible, usado o vencido; y, en el reporte de efectividad, la ganancia por contactado de cada porcentaje del cupón y la recomendación.
 
 ### Relaciones
 
@@ -419,6 +427,9 @@ Multiplicidad: se lee primero el lado de Concepto A y después el de Concepto B.
 | EjecucionCampana | pertenece a | CampanaReactivacion | 0..* — 1 | asociación |
 | ClienteCampana | pertenece a | EjecucionCampana | 0..* — 1 | asociación |
 | ClienteCampana | referencia | Cliente | 0..* — 1 | asociación |
+| CampanaReactivacion | contiene | ReglaCupon | 1 — 3 | composición (una por grupo de clientes) |
+| ClienteCampana | vale para | CategoriaProducto | 0..* — 0..1 | asociación (sin categoría, vale para toda la vidriera) |
+| ClienteCampana | se usa en | Venta | 0..1 — 0..1 | asociación (la venta en la que se usó el cupón) |
 | Usuario | realiza | Auditoria | 0..1 — 0..* | asociación |
 | Auditoria | es de tipo | TipoAccionAuditoria | 0..* — 1 | asociación |
 | Auditoria | detalla | DetalleAuditoria | 1 — 0..* | composición |
@@ -533,7 +544,7 @@ No implementes nada de esto sin preguntarme primero:
 
 Resuelta el 19/11/2026: **retiro de compras online**, que el Empleado o el Administrador marcan como retirada desde el detalle de la venta, en el panel (Ventas muestra también las compras online pagadas); el sistema guarda cuándo se retiró (`fechaHoraRetiroEfectivo`). Al retirar, el cliente muestra el correo de la compra o dice su número. Los pedidos y compras del cliente y Buscar Pedido se ordenan por fecha de compra o de retiro, lo más reciente primero.
 
-Resueltas el 12, 13 y 14/11/2026 (detalle en `documentacion-sistema/cambios-documentacion.md`): alta, modificación y baja de insumos; opciones de torta (sabores y rellenos administrables, sin precio); estimación de costo en pedidos presenciales (igual que la online); descuento por código de la campaña (no hay código); duplicados de clientes (teléfono obligatorio y único, aviso de homónimos); plazos de cancelación configurables.
+Resueltas el 12, 13 y 14/11/2026 (detalle en `documentacion-sistema/cambios-documentacion.md`): alta, modificación y baja de insumos; opciones de torta (sabores y rellenos administrables, sin precio); estimación de costo en pedidos presenciales (igual que la online); descuento por código de la campaña (no había código; **reabierta el 25/11/2026** por la corrección de MI-03: ahora hay cupón); duplicados de clientes (teléfono obligatorio y único, aviso de homónimos); plazos de cancelación configurables.
 
 **Mejoras futuras** (fuera de la entrega): receta por kilo de sabores, rellenos y cubiertas (costo completo de las tortas); unificar dos fichas de la misma persona; roles de base de datos de mínimo privilegio.
 

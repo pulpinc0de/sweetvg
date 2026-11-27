@@ -402,6 +402,7 @@ export class PagosOnlineService {
         precioUnitario: d.precioUnitario,
         subtotal: multiplicarMonto(d.precioUnitario, d.cantidad),
       })),
+      descuentoCupon: venta.montoDescuentoCupon,
       total: venta.montoTotal,
       retiro: venta.fechaHoraRetiro,
       enlace: `${this.urlFrontend}/compra/${venta.id}`,

@@ -20,7 +20,7 @@ const producto = (cambios = {}) => ({
   id: "p1",
   nombre: "Chocotorta",
   descripcion: "Con dulce de leche",
-  imagenes: ["/catalogo/chocotorta.svg"],
+  imagenes: ["/catalogo/chocotorta.jpg"],
   disponible: true,
   presentaciones: [presentacion(), presentacion({ id: "m2", nombre: "Entera", precio: 24000 })],
   ...cambios,

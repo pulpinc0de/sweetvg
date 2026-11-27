@@ -46,7 +46,7 @@ interface ProductoEjemplo {
   vendeEnVidriera: boolean;
   vendeEnMesaDulce: boolean;
   activo?: boolean;
-  /** Ruta de su imagen. Sin ella se usa `/catalogo/<nombre>.svg`. */
+  /** Ruta de su imagen. Sin ella se usa `/catalogo/<nombre>.jpg`. */
   imagen?: string;
   presentaciones: { nombre: string; unidadesBase: number; precio: number }[];
   /** Unidades base en la vidriera (solo productos elaborados de vidriera). */
@@ -365,7 +365,7 @@ export const catalogoSeed: Seed = {
             descripcion: datos.descripcion,
             // Las imágenes de ejemplo viven en el frontend (public/catalogo).
             imagenes: [
-              datos.imagen ?? `/catalogo/${nombreDeArchivo(datos.nombre)}.svg`,
+              datos.imagen ?? `/catalogo/${nombreDeArchivo(datos.nombre)}.jpg`,
             ],
             tipoProducto: datos.tipoProducto,
             vendeEnVidriera: datos.vendeEnVidriera,

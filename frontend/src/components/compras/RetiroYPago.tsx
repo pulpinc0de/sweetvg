@@ -7,6 +7,7 @@ import { Boton } from "@/components/ui/Boton";
 import { CampoCasilla } from "@/components/ui/Campo";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
+import { useAlVolverALaPagina } from "@/hooks/useAlVolverALaPagina";
 import { CLAVE_CARRITO } from "@/hooks/useCarrito";
 import { useCuponDeLaCompra, useHorariosDeRetiro, useIniciarCompra } from "@/hooks/useCompras";
 import { comoErrorDeApi } from "@/lib/errores";
@@ -38,6 +39,15 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
   const cupon = useCuponDeLaCompra(
     carrito.items.map((item) => `${item.id}:${item.cantidad}:${item.subtotal}`).join("|"),
   );
+
+  // Si vuelve de MercadoPago con "atrás" sin pagar, la pantalla queda como antes de confirmar
+  // (con el día y la hora elegidos) y se vuelven a pedir el carrito y el cupón al servidor.
+  useAlVolverALaPagina(() => {
+    iniciar.reset();
+    setConfirmando(false);
+    void clienteDeConsultas.invalidateQueries({ queryKey: CLAVE_CARRITO });
+    void cupon.refetch();
+  });
 
   if (horarios.isPending) return <Cargando texto="Cargando los horarios de retiro…" />;
 

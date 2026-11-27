@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { vi } from "vitest";
 
@@ -26,6 +26,18 @@ export function simularRespuestas(...respuestas: { status: number; cuerpo?: unkn
   }
   vi.stubGlobal("fetch", simulado);
   return simulado;
+}
+
+/**
+ * Simula que el navegador restaura la página desde su memoria al tocar "atrás" (por ejemplo, al
+ * volver de MercadoPago sin pagar): la página no se vuelve a cargar, solo se muestra de nuevo.
+ */
+export function volverConAtras() {
+  const evento = new Event("pageshow");
+  Object.defineProperty(evento, "persisted", { value: true });
+  act(() => {
+    window.dispatchEvent(evento);
+  });
 }
 
 export function errorDelServidor(

@@ -1,7 +1,12 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
+import {
+  errorDelServidor,
+  renderConProveedores,
+  simularRespuestas,
+  volverConAtras,
+} from "@/test/utilidades";
 import { RetiroYPago } from "./RetiroYPago";
 
 const horarios = {
@@ -268,6 +273,28 @@ describe("RetiroYPago", () => {
     expect(within(dialogo).getByRole("button", { name: "Volver" })).toBeDisabled();
     expect(casillero(2)).toBeDisabled();
     expect(casillero(3)).toBeDisabled();
+  });
+
+  it('si vuelve de MercadoPago con "atrás" sin pagar, puede seguir: nada queda trabado', async () => {
+    const simulado = simular(horarios, compraIniciada, compraIniciada);
+    const alRedirigir = dibujar();
+    await elegir(2, "08:30");
+    const dialogo = await confirmarPago();
+    await waitFor(() => expect(alRedirigir).toHaveBeenCalledTimes(1));
+    expect(within(dialogo).getByRole("button", { name: "Volver" })).toBeDisabled();
+
+    volverConAtras();
+
+    // La confirmación se cierra y queda lo que había elegido, listo para volver a intentar.
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(casillero(2)).toBeEnabled();
+    expect(botonDeHora("08:30")).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Proceder al pago" }));
+    const otraVez = await screen.findByRole("dialog", { name: "¿Confirmar compra?" });
+    expect(within(otraVez).getByRole("button", { name: "Volver" })).toBeEnabled();
+    await userEvent.click(within(otraVez).getByRole("button", { name: "Confirmar e ir a pagar" }));
+    await waitFor(() => expect(alRedirigir).toHaveBeenCalledTimes(2));
+    expect(simulado.mock.calls.filter(([ruta]) => ruta === "/api/compras")).toHaveLength(2);
   });
 
   it("antes de pagar muestra el resumen de la compra y, si el cliente vuelve, no la inicia", async () => {

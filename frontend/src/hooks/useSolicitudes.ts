@@ -91,7 +91,7 @@ export function useMisPedidos(orden: OrdenDeLista) {
   });
 }
 
-const clavePedido = (id: string) => ["pedido", id] as const;
+export const clavePedido = (id: string) => ["pedido", id] as const;
 
 /** Cada cuánto se vuelve a preguntar si la seña ya se confirmó, mientras se la espera. */
 const ESPERA_ENTRE_CONSULTAS_MS = 4_000;

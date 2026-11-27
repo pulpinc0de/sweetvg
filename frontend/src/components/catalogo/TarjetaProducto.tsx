@@ -26,7 +26,8 @@ export function TarjetaProducto({
           fill
           sizes="(min-width: 1024px) 320px, (min-width: 640px) 45vw, 100vw"
           className={`object-cover ${producto.disponible === false ? "opacity-60 grayscale" : ""}`}
-          // Son ilustraciones vectoriales: no hay nada que optimizar.
+          // Se muestra tal cual: las fotos del catálogo de ejemplo ya vienen preparadas y las que
+          // carga el Administrador son direcciones firmadas del almacenamiento externo.
           unoptimized
         />
         {producto.disponible === false && (

@@ -16,7 +16,7 @@ const item = (cambios = {}) => ({
   id: "i1",
   productoId: "p1",
   nombre: "Chocotorta",
-  imagen: "/catalogo/chocotorta.svg",
+  imagen: "/catalogo/chocotorta.jpg",
   presentacion: "Porción",
   cantidad: 2,
   precioUnitario: 3200,

@@ -111,7 +111,9 @@ export class CobrosPresencialesService {
         monto,
         medio: datos.medioPago,
         montoRecibido:
-          datos.medioPago === 'Efectivo' ? (datos.montoRecibido ?? null) : null,
+          datos.medioPago === 'Efectivo'
+            ? (datos.montoRecibido as number)
+            : null,
         comprobante: datos.comprobante || null,
         ahora,
       });

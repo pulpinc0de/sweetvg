@@ -200,7 +200,7 @@ export class ReporteCampanaService {
               etiqueta: `${textoPorcentaje(p.porcentaje)}${p.papel ? ` (${p.papel})` : ''}`,
               valor:
                 `${plural(p.contactados, 'contactado', 'contactados')} · ${p.usaronCupon} lo usaron · ` +
-                `ganancia por contactado ${p.gananciaPorContactado === null ? '—' : formatearMonto(p.gananciaPorContactado)}`,
+                `ganancia por contactado ${formatearMonto(p.gananciaPorContactado!)}`,
             })),
             {
               etiqueta: 'Recomendación',
@@ -289,12 +289,12 @@ export class ReporteCampanaService {
           p.papel ?? '',
           p.contactados,
           p.usaronCupon,
-          p.tasaUso ?? '',
+          p.tasaUso!,
           p.ventasConCupon,
           p.descuentoOtorgado,
           p.costoVendido,
           p.ganancia,
-          p.gananciaPorContactado ?? '',
+          p.gananciaPorContactado!,
           i === 0 ? (grupo.recomendacion?.mensaje ?? grupo.aviso ?? '') : '',
         ]),
       ),

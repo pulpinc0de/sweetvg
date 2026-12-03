@@ -283,7 +283,7 @@ export class AuditoriaService {
 }
 
 function aAccion(
-  auditoria: Auditoria & { campos?: number },
+  auditoria: Auditoria & { campos: number },
   nombres: Map<string, string>,
 ): AccionAuditada {
   return {
@@ -297,6 +297,6 @@ function aAccion(
     entidad: auditoria.entidadAfectada,
     entidadEtiqueta: etiquetaDeEntidad(auditoria.entidadAfectada),
     registro: auditoria.idRegistroAfectado,
-    campos: auditoria.campos ?? 0,
+    campos: auditoria.campos,
   };
 }

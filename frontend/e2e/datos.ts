@@ -104,6 +104,10 @@ export async function borrarDatosDePrueba(): Promise<void> {
       ])
     ).rows.map((fila) => fila.id);
     if (ids.length === 0) return;
+    // Un cierre de caja hecho por una prueba se deshace: los cobros vuelven a quedar sin cerrar.
+    const cierres = `SELECT c.id FROM cierre_caja c JOIN usuario u ON u.id = c."usuarioId" WHERE u."personaId" = ANY($1)`;
+    await db.query(`UPDATE pago SET "cierreCajaId" = NULL WHERE "cierreCajaId" IN (${cierres})`, [ids]);
+    await db.query(`DELETE FROM cierre_caja WHERE id IN (${cierres})`, [ids]);
     // Primero lo que cuelga de los clientes: pedidos, solicitudes, compras y carritos.
     // Producir descuenta insumos: esos movimientos quedan a nombre de quien inició la producción.
     await db.query(
@@ -306,4 +310,102 @@ export async function guardarEstadoDeLaCampana(): Promise<() => Promise<void>> {
         }
       }
     });
+}
+
+/** Si el negocio ya cerró la caja de hoy: en ese caso no se puede (ni se debe) probar otro cierre. */
+export async function hayCierreDeHoy(): Promise<boolean> {
+  return conBase(async (db) => {
+    const { rows } = await db.query(
+      `SELECT 1 FROM cierre_caja WHERE fecha = (now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date`,
+    );
+    return rows.length > 0;
+  });
+}
+
+/** Pedidos reales (no de las pruebas) con la seña vencida: la tarea programada también los tocaría. */
+export async function hayPedidosRealesConSenaVencida(): Promise<boolean> {
+  return conBase(async (db) => {
+    const { rows } = await db.query(
+      `SELECT 1 FROM pedido p JOIN estado_pedido e ON e.id = p."estadoId" JOIN persona c ON c.id = p."clienteId"
+       WHERE e.nombre = 'PendienteDeSena' AND p."fechaLimiteSena" < now() AND COALESCE(c.email, '') NOT LIKE $1`,
+      [`${PREFIJO}%`],
+    );
+    return rows.length > 0;
+  });
+}
+
+/** Hace de cuenta que pasó la espera del pago de los pedidos que el cliente de prueba dejó apartados. */
+export async function vencerSenaDe(clienteId: string): Promise<void> {
+  await conBase(async (db) => {
+    await db.query(`UPDATE pedido SET "fechaLimiteSena" = now() - interval '1 minute' WHERE "clienteId" = $1`, [clienteId]);
+  });
+}
+
+export async function pedidosDe(clienteId: string): Promise<string[]> {
+  return conBase(async (db) => {
+    const { rows } = await db.query<{ estado: string }>(
+      `SELECT e.nombre AS estado FROM pedido p JOIN estado_pedido e ON e.id = p."estadoId" WHERE p."clienteId" = $1`,
+      [clienteId],
+    );
+    return rows.map((fila) => fila.estado);
+  });
+}
+
+export const NOMBRE_INSUMO_VENCIDO = `${PREFIJO} Crema vencida`;
+
+/** Un insumo con un lote que venció ayer y todavía figura como vigente. */
+export async function crearInsumoConLoteVencido(): Promise<void> {
+  await conBase(async (db) => {
+    const insumo = await db.query<{ id: string }>(
+      `INSERT INTO insumo (nombre, "esPerecedero", activo, "unidadMedidaId")
+       SELECT $1, true, true, id FROM unidad_medida WHERE sigla = 'kg' RETURNING id`,
+      [NOMBRE_INSUMO_VENCIDO],
+    );
+    await db.query(
+      `INSERT INTO lote_insumo ("fechaIngreso", "fechaVencimiento", "cantidadInicial", "cantidadRestante", "precioUnitarioCompra", estado, "insumoId")
+       VALUES (now() - interval '10 days', current_date - 1, 3, 3, 500, 'Vigente', $1)`,
+      [insumo.rows[0].id],
+    );
+  });
+}
+
+export async function estadosDeLotes(insumo: string): Promise<string[]> {
+  return conBase(async (db) => {
+    const { rows } = await db.query<{ estado: string }>(
+      `SELECT l.estado FROM lote_insumo l JOIN insumo i ON i.id = l."insumoId" WHERE i.nombre = $1`,
+      [insumo],
+    );
+    return rows.map((fila) => fila.estado);
+  });
+}
+
+/**
+ * Borra los productos, categorías e insumos `e2e.` con todo lo que generó usarlos. Va antes de
+ * borrar las cuentas: la producción, la merma y los historiales quedan a nombre de quien los hizo.
+ */
+export async function borrarCatalogoDePrueba(): Promise<void> {
+  await conBase(async (db) => {
+    const patron = [`${PREFIJO}%`];
+    const productos = `SELECT id FROM producto WHERE nombre LIKE $1`;
+    const modalidades = `SELECT id FROM modalidad_producto WHERE "productoId" IN (${productos})`;
+    const insumos = `SELECT id FROM insumo WHERE nombre LIKE $1`;
+    const lotes = `SELECT id FROM lote_insumo WHERE "insumoId" IN (${insumos})`;
+    for (const sentencia of [
+      `DELETE FROM movimiento_insumo WHERE "loteId" IN (${lotes})`,
+      `DELETE FROM produccion_vidriera WHERE "productoId" IN (${productos})`,
+      `DELETE FROM merma_vidriera WHERE "productoId" IN (${productos})`,
+      `DELETE FROM stock_vidriera WHERE "productoId" IN (${productos})`,
+      `DELETE FROM historial_precio_producto WHERE "modalidadId" IN (${modalidades})`,
+      `DELETE FROM modalidad_producto WHERE "productoId" IN (${productos})`,
+      `DELETE FROM receta WHERE "productoId" IN (${productos})`,
+      `DELETE FROM producto WHERE nombre LIKE $1`,
+      `DELETE FROM reserva_insumo WHERE "loteId" IN (${lotes})`,
+      `DELETE FROM lote_insumo WHERE "insumoId" IN (${insumos})`,
+      `DELETE FROM historial_precio_insumo WHERE "insumoId" IN (${insumos})`,
+      `DELETE FROM insumo WHERE nombre LIKE $1`,
+      `DELETE FROM categoria_producto WHERE nombre LIKE $1`,
+    ]) {
+      await db.query(sentencia, patron);
+    }
+  });
 }

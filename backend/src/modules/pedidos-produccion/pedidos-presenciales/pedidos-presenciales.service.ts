@@ -237,7 +237,7 @@ export class PedidosPresencialesService {
         medio: medioPago,
         montoRecibido:
           medioPago === NombreMedioPago.Efectivo
-            ? (montoRecibido ?? null)
+            ? (montoRecibido as number)
             : null,
         comprobante: aTexto(comprobante),
         ahora,

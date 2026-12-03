@@ -16,7 +16,12 @@ Otros comandos: `npm test` (pruebas de componentes y utilidades), `npm run lint`
 
 `npm run test:e2e` abre el Chrome instalado y recorre las pantallas como lo haría cada persona: la clienta
 compra una torta y paga la seña, la empleada la lleva por producción hasta la entrega, venta en el mostrador,
-cotización automática a proveedores (MI-02), campaña de reactivación con cupón (MI-03), acceso y usuarios.
+cotización automática a proveedores (MI-02), campaña de reactivación con cupón (MI-03), compra con carrito y
+retiro, pedido tomado en el local, anulación y cierre de caja, inventario y catálogo, reportes, tareas
+programadas, acceso y usuarios.
+
+En el backend de pruebas las tareas programadas no corren solas: cada prueba dispara la que necesita. La prueba
+de cierre de caja se saltea si la caja de hoy ya está cerrada (y deshace el cierre que hace).
 
 Levantan **su propia copia del sistema**, aparte de la que se usa para trabajar (no hace falta apagarla):
 un backend en el puerto 3010 (`backend/test/servidor-e2e.ts`) y un frontend en el 3011 (carpeta `.next-e2e`).

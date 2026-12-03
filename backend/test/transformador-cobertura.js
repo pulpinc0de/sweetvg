@@ -10,7 +10,7 @@ const tsJest = require('ts-jest').default;
 
 const IGNORAR = '/* istanbul ignore next */';
 const METADATOS = /__metadata\("design:/g;
-const TIPOS_EN_EJECUCION = /typeof \(_[a-z]+ = typeof /g;
+const TIPOS_EN_EJECUCION = /typeof \(_[a-z0-9]+ = typeof /g;
 
 module.exports = {
   createTransformer(configuracion) {
@@ -26,7 +26,7 @@ module.exports = {
         };
       },
       getCacheKey(codigo, ruta, opciones) {
-        return `${base.getCacheKey(codigo, ruta, opciones)}-sin-metadatos`;
+        return `${base.getCacheKey(codigo, ruta, opciones)}-sin-metadatos-${TIPOS_EN_EJECUCION.source}`;
       },
     };
   },

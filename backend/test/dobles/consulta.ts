@@ -23,6 +23,9 @@ const LECTURAS = [
   'execute',
 ];
 
+/** Una entidad pasada a `update(...)` no es una condición que haya que ejecutar. */
+const esClase = (funcion: object) => String(funcion).startsWith('class');
+
 export function consultaSimulada(
   resultados: Partial<Record<string, unknown>> = {},
 ): ConsultaSimulada {
@@ -39,7 +42,7 @@ export function consultaSimulada(
           for (const arg of args) {
             // Las condiciones entre paréntesis se arman al ejecutar la consulta real.
             if (arg instanceof Brackets) arg.whereFactory(builder as never);
-            else if (typeof arg === 'function') {
+            else if (typeof arg === 'function' && !esClase(arg)) {
               (arg as (b: unknown) => unknown)(builder);
             }
           }

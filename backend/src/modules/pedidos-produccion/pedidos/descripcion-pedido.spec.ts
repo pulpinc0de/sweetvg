@@ -70,3 +70,17 @@ describe('describirPedido', () => {
     ).toContain('coco con frutos rojos');
   });
 });
+
+describe('describirPedido sin cubierta o sin torta', () => {
+  it('una torta sin cubierta no la nombra', () => {
+    expect(
+      describirPedido({ cubierta: null, pisos: [piso()], detalles: [] }),
+    ).toMatch(/^Torta, 2,5 kg/);
+  });
+
+  it('sin torta ni mesa dulce queda vacío', () => {
+    expect(describirPedido({ cubierta: null, pisos: [], detalles: [] })).toBe(
+      '',
+    );
+  });
+});

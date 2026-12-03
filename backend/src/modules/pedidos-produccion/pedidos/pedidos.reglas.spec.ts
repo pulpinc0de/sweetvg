@@ -2,6 +2,7 @@ import { NombreEstadoPedido } from './entities/estado-pedido.entity';
 import {
   camposModificables,
   motivoParaNoCancelar,
+  motivoParaNoAvanzar,
   motivoParaNoModificar,
   siguienteEstado,
 } from './pedidos.reglas';
@@ -84,5 +85,31 @@ describe('reglas de los pedidos', () => {
       'Entregado',
     ]);
     expect(siguienteEstado(NombreEstadoPedido.PendienteDeSena)).toBeNull();
+  });
+});
+
+describe('motivos para cada estado', () => {
+  const cancelar = (estado: NombreEstadoPedido) =>
+    motivoParaNoCancelar(
+      { estado, plazoCancelacionHoras: 24, fechaAcreditacionSena: null },
+      ahora,
+    );
+
+  it.each([
+    ['PendienteDeSena', 'espera la seña'],
+    ['ListoParaEntrega', 'en producción'],
+    ['Entregado', 'ya fue entregado'],
+    ['Cancelado', 'ya está cancelado'],
+  ] as const)('no se cancela uno %s', (estado, texto) => {
+    expect(cancelar(estado)).toContain(texto);
+  });
+
+  it.each([
+    ['PendienteDeSena', 'espera la seña'],
+    ['Entregado', 'ya fue entregado'],
+    ['Cancelado', 'está cancelado'],
+  ] as const)('ni se modifica ni avanza uno %s', (estado, texto) => {
+    expect(motivoParaNoModificar(estado)).toContain(texto);
+    expect(motivoParaNoAvanzar(estado)).toContain(texto);
   });
 });

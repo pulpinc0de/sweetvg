@@ -62,6 +62,8 @@ interface CuentaDePrueba {
   contrasena?: string;
   /** Solo para el personal: todavía tiene la contraseña provisoria. */
   primerLogin?: boolean;
+  /** Solo para clientes: cuántos días atrás se registró (por defecto, hoy). */
+  diasDeAntiguedad?: number;
 }
 
 export async function crearCuenta(datos: CuentaDePrueba): Promise<{ email: string; id: string }> {
@@ -80,8 +82,8 @@ export async function crearCuenta(datos: CuentaDePrueba): Promise<{ email: strin
     );
     if (datos.rol === "Cliente") {
       await db.query(
-        `INSERT INTO cliente (id, estado, "fechaRegistro", "canalAlta") VALUES ($1, 'Activo', CURRENT_DATE, 'Online')`,
-        [id],
+        `INSERT INTO cliente (id, estado, "fechaRegistro", "canalAlta") VALUES ($1, 'Activo', CURRENT_DATE - $2::int, 'Online')`,
+        [id, datos.diasDeAntiguedad ?? 0],
       );
     } else {
       await db.query(
@@ -102,12 +104,24 @@ export async function borrarDatosDePrueba(): Promise<void> {
       ])
     ).rows.map((fila) => fila.id);
     if (ids.length === 0) return;
-    // Primero lo que cuelga de los clientes: solicitudes, compras y carritos.
+    // Primero lo que cuelga de los clientes: pedidos, solicitudes, compras y carritos.
+    // Producir descuenta insumos: esos movimientos quedan a nombre de quien inició la producción.
+    await db.query(
+      `DELETE FROM movimiento_insumo WHERE "usuarioId" IN (SELECT id FROM usuario WHERE "personaId" = ANY($1))`,
+      [ids],
+    );
+    const pedidos = `SELECT id FROM pedido WHERE "clienteId" = ANY($1)`;
+    await db.query(`DELETE FROM reserva_insumo WHERE "pedidoId" IN (${pedidos})`, [ids]);
+    await db.query(`DELETE FROM pago WHERE "pedidoId" IN (${pedidos})`, [ids]);
+    await db.query(`DELETE FROM pedido WHERE "clienteId" = ANY($1)`, [ids]);
     await db.query(`DELETE FROM solicitud_pedido_online WHERE "clienteId" = ANY($1)`, [ids]);
-    const ventas = `SELECT id FROM venta WHERE "clienteId" = ANY($1)`;
+    // Los cupones de la campaña que recibió la clienta (y la compra donde lo usó).
+    await db.query(`DELETE FROM cliente_campana WHERE "clienteId" = ANY($1)`, [ids]);
+    // Las ventas del mostrador sin cliente quedan a nombre de la empleada que las registró.
+    const ventas = `SELECT id FROM venta WHERE "clienteId" = ANY($1) OR "empleadoId" = ANY($1)`;
     await db.query(`DELETE FROM pago WHERE "ventaId" IN (${ventas})`, [ids]);
     await db.query(`DELETE FROM detalle_venta WHERE "ventaId" IN (${ventas})`, [ids]);
-    await db.query(`DELETE FROM venta WHERE "clienteId" = ANY($1)`, [ids]);
+    await db.query(`DELETE FROM venta WHERE "clienteId" = ANY($1) OR "empleadoId" = ANY($1)`, [ids]);
     await db.query(`DELETE FROM carrito_online WHERE "clienteId" = ANY($1)`, [ids]);
     await db.query(`DELETE FROM usuario WHERE "personaId" = ANY($1)`, [ids]);
     await db.query(`DELETE FROM empleado WHERE id = ANY($1)`, [ids]);
@@ -116,13 +130,180 @@ export async function borrarDatosDePrueba(): Promise<void> {
   });
 }
 
-/** Hace que las solicitudes pendientes de una cuenta de prueba pasen a "Vencida", como si nadie las hubiera respondido. */
-export async function vencerSolicitudesDe(email: string): Promise<void> {
-  await conBase(async (db) => {
-    await db.query(
-      `UPDATE solicitud_pedido_online SET estado = 'Vencida'
-       WHERE estado = 'Pendiente' AND "clienteId" IN (SELECT id FROM persona WHERE email = $1)`,
-      [email],
+/**
+ * Comprar o producir un pedido reserva y descuenta insumos. Para no depender del stock real de la
+ * base de desarrollo se agrega un lote grande de cada insumo activo (con fecha de ingreso vieja, así
+ * no cambia el precio vigente de nadie). Devuelve la función que lo borra, con sus reservas y movimientos.
+ */
+export async function agregarStockDePrueba(): Promise<() => Promise<void>> {
+  const ids = await conBase(async (db) =>
+    (
+      await db.query<{ id: string }>(
+        `INSERT INTO lote_insumo ("fechaIngreso", "fechaVencimiento", "cantidadInicial", "cantidadRestante", "precioUnitarioCompra", estado, "insumoId")
+         SELECT '2000-01-01T00:00:00Z', NULL, 100000, 100000, 1, 'Vigente', i.id FROM insumo i WHERE i.activo
+         RETURNING id`,
+      )
+    ).rows.map((fila) => fila.id),
+  );
+  return () =>
+    conBase(async (db) => {
+      if (ids.length === 0) return;
+      await db.query(`DELETE FROM reserva_insumo WHERE "loteId" = ANY($1)`, [ids]);
+      await db.query(`DELETE FROM movimiento_insumo WHERE "loteId" = ANY($1)`, [ids]);
+      await db.query(`DELETE FROM lote_insumo WHERE id = ANY($1)`, [ids]);
+    });
+}
+
+/**
+ * Fija el stock de vidriera de un producto (por ejemplo, para vender sin depender de lo que haya
+ * cargado). Devuelve la función que lo deja como estaba.
+ */
+export async function fijarStockDeVidriera(producto: string, cantidad: number): Promise<() => Promise<void>> {
+  return conBase(async (db) => {
+    const { rows } = await db.query<{ id: string }>(`SELECT id FROM producto WHERE nombre = $1`, [producto]);
+    if (rows.length === 0) throw new Error(`No existe el producto de ejemplo "${producto}".`);
+    const id = rows[0].id;
+    const antes = await db.query<{ cantidadDisponible: number }>(
+      `SELECT "cantidadDisponible" FROM stock_vidriera WHERE "productoId" = $1`,
+      [id],
     );
+    await db.query(
+      `INSERT INTO stock_vidriera ("productoId", "cantidadDisponible", "fechaUltimaActualizacion")
+       VALUES ($1, $2, now())
+       ON CONFLICT ("productoId") DO UPDATE SET "cantidadDisponible" = $2`,
+      [id, cantidad],
+    );
+    return () =>
+      conBase(async (db2) => {
+        if (antes.rows.length === 0) {
+          await db2.query(`DELETE FROM stock_vidriera WHERE "productoId" = $1`, [id]);
+        } else {
+          await db2.query(`UPDATE stock_vidriera SET "cantidadDisponible" = $2 WHERE "productoId" = $1`, [
+            id,
+            antes.rows[0].cantidadDisponible,
+          ]);
+        }
+      });
   });
+}
+
+export async function stockDeVidriera(producto: string): Promise<number> {
+  return conBase(async (db) => {
+    const { rows } = await db.query<{ cantidadDisponible: number }>(
+      `SELECT s."cantidadDisponible" FROM stock_vidriera s JOIN producto p ON p.id = s."productoId" WHERE p.nombre = $1`,
+      [producto],
+    );
+    return rows[0]?.cantidadDisponible ?? 0;
+  });
+}
+
+/** Cambia parámetros del negocio (por ejemplo, prender la cotización automática). Devuelve la función que los deja como estaban. */
+export async function fijarConfiguracion(valores: Record<string, boolean | number>): Promise<() => Promise<void>> {
+  const columnas = Object.keys(valores);
+  if (columnas.some((columna) => !/^[A-Za-z]+$/.test(columna))) throw new Error("Nombre de parámetro inválido.");
+  const lista = columnas.map((columna) => `"${columna}"`).join(", ");
+  return conBase(async (db) => {
+    const antes = (await db.query<Record<string, boolean | number>>(`SELECT ${lista} FROM configuracion_sistema`)).rows[0];
+    const asignar = (nombres: string[]) => nombres.map((columna, i) => `"${columna}" = $${i + 1}`).join(", ");
+    await db.query(`UPDATE configuracion_sistema SET ${asignar(columnas)}`, columnas.map((c) => valores[c]));
+    return () =>
+      conBase(async (db2) => {
+        await db2.query(`UPDATE configuracion_sistema SET ${asignar(columnas)}`, columnas.map((c) => antes[c]));
+      });
+  });
+}
+
+export const NOMBRE_INSUMO_DE_PRUEBA = `${PREFIJO} Harina`;
+export const PROVEEDORES_DE_PRUEBA = {
+  molino: { nombre: `${PREFIJO} Molino`, email: correo("molino") },
+  norte: { nombre: `${PREFIJO} Norte`, email: correo("norte") },
+};
+
+/**
+ * Un insumo con 20 kg de stock (mínimo 10, máximo 50) que venden dos proveedores. Si el stock baja
+ * de 10, el sistema pide cotización de la diferencia hasta 50.
+ */
+export async function crearInsumoConProveedores(): Promise<{ insumoId: string }> {
+  return conBase(async (db) => {
+    const insumo = await db.query<{ id: string }>(
+      `INSERT INTO insumo (nombre, "stockMinimo", "stockMaximo", "esPerecedero", activo, "unidadMedidaId")
+       SELECT $1, 10, 50, false, true, id FROM unidad_medida WHERE sigla = 'kg' RETURNING id`,
+      [NOMBRE_INSUMO_DE_PRUEBA],
+    );
+    const insumoId = insumo.rows[0].id;
+    await db.query(
+      `INSERT INTO lote_insumo ("fechaIngreso", "fechaVencimiento", "cantidadInicial", "cantidadRestante", "precioUnitarioCompra", estado, "insumoId")
+       VALUES (now(), NULL, 20, 20, 1000, 'Vigente', $1)`,
+      [insumoId],
+    );
+    for (const proveedor of Object.values(PROVEEDORES_DE_PRUEBA)) {
+      const { rows } = await db.query<{ id: string }>(
+        `INSERT INTO proveedor (nombre, contacto, email, telefono, activo) VALUES ($1, $1, $2, '3751000000', true) RETURNING id`,
+        [proveedor.nombre, proveedor.email],
+      );
+      await db.query(`INSERT INTO insumo_proveedor ("insumoId", "proveedorId") VALUES ($1, $2)`, [insumoId, rows[0].id]);
+    }
+    return { insumoId };
+  });
+}
+
+/** La cotización que el sistema armó para el insumo de prueba. */
+export async function rondaDeCotizacionDePrueba(): Promise<string | null> {
+  return conBase(async (db) => {
+    const { rows } = await db.query<{ id: string }>(
+      `SELECT r.id FROM ronda_cotizacion r
+       WHERE EXISTS (SELECT 1 FROM solicitud_cotizacion s JOIN proveedor p ON p.id = s."proveedorId"
+                     WHERE s."rondaId" = r.id AND p.nombre LIKE $1)
+       ORDER BY r.numero DESC LIMIT 1`,
+      [`${PREFIJO}%`],
+    );
+    return rows[0]?.id ?? null;
+  });
+}
+
+/** Borra el insumo, los proveedores y las cotizaciones de prueba. */
+export async function borrarCotizacionesDePrueba(): Promise<void> {
+  await conBase(async (db) => {
+    const insumos = `SELECT id FROM insumo WHERE nombre LIKE $1`;
+    const proveedores = `SELECT id FROM proveedor WHERE nombre LIKE $1`;
+    const patron = [`${PREFIJO}%`];
+    await db.query(`DELETE FROM detalle_sdc WHERE "insumoId" IN (${insumos})`, patron);
+    await db.query(`DELETE FROM solicitud_cotizacion WHERE "proveedorId" IN (${proveedores})`, patron);
+    await db.query(
+      `DELETE FROM ronda_cotizacion r WHERE NOT EXISTS (SELECT 1 FROM solicitud_cotizacion s WHERE s."rondaId" = r.id)
+         AND r."fechaCreacion" > now() - interval '1 day'`,
+    );
+    await db.query(`DELETE FROM movimiento_insumo WHERE "loteId" IN (SELECT id FROM lote_insumo WHERE "insumoId" IN (${insumos}))`, patron);
+    await db.query(`DELETE FROM lote_insumo WHERE "insumoId" IN (${insumos})`, patron);
+    await db.query(`DELETE FROM insumo_proveedor WHERE "insumoId" IN (${insumos})`, patron);
+    await db.query(`DELETE FROM insumo WHERE nombre LIKE $1`, patron);
+    await db.query(`DELETE FROM proveedor WHERE nombre LIKE $1`, patron);
+  });
+}
+
+/**
+ * Guarda cómo está la campaña de reactivación y qué ejecuciones había. Al restaurar, la deja igual y
+ * quita las ejecuciones que hizo la prueba (con sus contactos, que dependen de ellas).
+ */
+export async function guardarEstadoDeLaCampana(): Promise<() => Promise<void>> {
+  type Fila = Record<string, unknown>;
+  const { campanas, reglas, ejecuciones } = await conBase(async (db) => ({
+    campanas: (await db.query<Fila>(`SELECT * FROM campana_reactivacion`)).rows,
+    reglas: (await db.query<Fila>(`SELECT * FROM regla_cupon`)).rows,
+    ejecuciones: (await db.query<{ id: string }>(`SELECT id FROM ejecucion_campana`)).rows.map((fila) => fila.id),
+  }));
+  return () =>
+    conBase(async (db) => {
+      await db.query(`DELETE FROM ejecucion_campana WHERE NOT (id = ANY($1))`, [ejecuciones]);
+      for (const [tabla, filas] of [
+        ["campana_reactivacion", campanas],
+        ["regla_cupon", reglas],
+      ] as const) {
+        for (const { id, ...resto } of filas) {
+          const columnas = Object.keys(resto);
+          const asignaciones = columnas.map((columna, i) => `"${columna}" = $${i + 2}`).join(", ");
+          await db.query(`UPDATE ${tabla} SET ${asignaciones} WHERE id = $1`, [id, ...columnas.map((c) => resto[c])]);
+        }
+      }
+    });
 }

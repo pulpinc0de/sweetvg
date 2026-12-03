@@ -14,10 +14,22 @@ Otros comandos: `npm test` (pruebas de componentes y utilidades), `npm run lint`
 
 ## Pruebas de navegador (de punta a punta)
 
-`npm run test:e2e` abre el Chrome instalado y recorre las pantallas contra el backend real. Si el backend
-(puerto 3000) y el frontend (3001) ya están corriendo los reutiliza; si no, los levanta. Necesita el backend
-compilado (`npm run build` dentro de `backend/`) y su base de datos. Cargan sus propios datos
-(`e2e.*@sweetvg.test`) y los borran al terminar.
+`npm run test:e2e` abre el Chrome instalado y recorre las pantallas como lo haría cada persona: la clienta
+compra una torta y paga la seña, la empleada la lleva por producción hasta la entrega, venta en el mostrador,
+cotización automática a proveedores (MI-02), campaña de reactivación con cupón (MI-03), acceso y usuarios.
+
+Levantan **su propia copia del sistema**, aparte de la que se usa para trabajar (no hace falta apagarla):
+un backend en el puerto 3010 (`backend/test/servidor-e2e.ts`) y un frontend en el 3011 (carpeta `.next-e2e`).
+Usan la misma base de datos. En ese backend **MercadoPago y el correo están simulados**: el checkout es una
+página de mentira y la prueba "paga" mandándole al sistema el mismo aviso firmado que mandaría MercadoPago, así
+no se gasta dinero ni se mandan correos de verdad. Cada prueba carga sus propios datos (`e2e.*@sweetvg.test`) y
+los borra al terminar; lo que cambia de la base (stock, parámetros, campaña) lo deja como estaba.
+
+- `npx playwright test --headed` muestra el navegador trabajando; `--ui` permite avanzar paso a paso.
+- Al terminar queda un informe en `playwright-report/` (`npx playwright show-report`); si una prueba falla,
+  trae capturas y la traza de lo que pasó.
+- Las pruebas del backend (`npm run test:e2e` dentro de `backend/`) recorren lo mismo por la API, incluido el
+  recorrido completo de una torta en `flujo-torta-completo.e2e-spec.ts`.
 
 ## Cómo está armado
 

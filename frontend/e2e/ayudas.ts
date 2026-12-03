@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 /**
  * Next.js deja las pantallas anteriores ocultas en la página (para conservar su estado): los campos
@@ -17,3 +17,6 @@ export const confirmar = (page: Page, boton: string) =>
 /** Los avisos de la aplicación, sin el anunciador interno de rutas de Next.js. */
 export const avisos = (page: Page) =>
   page.locator('[role="alert"]:not(#__next-route-announcer__)').filter({ visible: true });
+
+/** Next.js conserva las pantallas anteriores ocultas: acá se queda solo con lo que se ve. */
+export const visible = (lugar: Locator) => lugar.filter({ visible: true });

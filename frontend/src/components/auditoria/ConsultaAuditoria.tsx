@@ -121,7 +121,7 @@ export function ConsultaAuditoria() {
       ) : consulta.isError ? (
         // Los errores de un filtro ya se muestran junto a su campo.
         hayErrorDeCampo ? null : (
-          <EstadoError mensajes={error?.mensajes ?? []} alReintentar={() => void consulta.refetch()} />
+          <EstadoError mensajes={error!.mensajes} alReintentar={() => void consulta.refetch()} />
         )
       ) : consulta.data.items.length === 0 ? (
         <EstadoVacio

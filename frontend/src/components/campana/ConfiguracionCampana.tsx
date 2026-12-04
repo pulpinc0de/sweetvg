@@ -201,7 +201,7 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
 
   const anteriores = valoresDe(configuracion);
   const dias = (texto: string) => `${texto.trim()} días`;
-  const momento = (v: Valores) => `${DIAS[Number(v.diaEjecucion) - 1] ?? ""} ${v.horaEjecucion}`;
+  const momento = (v: Valores) => `${DIAS[Number(v.diaEjecucion) - 1]} ${v.horaEjecucion}`;
   const plantilla = (antes: string, despues: string) => (antes === despues ? "Sin cambios" : "Modificado");
 
   function previsualizar(tipo: TipoMensajeCampana) {

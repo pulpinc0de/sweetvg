@@ -138,7 +138,7 @@ function PanelDeStock() {
       {consulta.isPending ? (
         <Cargando texto="Calculando el stock…" />
       ) : consulta.isError ? (
-        <EstadoError mensajes={error?.mensajes ?? []} alReintentar={() => void consulta.refetch()} />
+        <EstadoError mensajes={error!.mensajes} alReintentar={() => void consulta.refetch()} />
       ) : (
         <ContenidoDelStock reporte={consulta.data} />
       )}
@@ -305,7 +305,7 @@ function HistorialDeCotizaciones() {
       ) : consulta.isError ? (
         // Los errores de un filtro ya se muestran junto a su campo.
         hayErrorDeCampo ? null : (
-          <EstadoError mensajes={error?.mensajes ?? []} alReintentar={() => void consulta.refetch()} />
+          <EstadoError mensajes={error!.mensajes} alReintentar={() => void consulta.refetch()} />
         )
       ) : (
         <ListaDeSolicitudes

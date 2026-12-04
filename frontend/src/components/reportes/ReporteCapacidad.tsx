@@ -142,7 +142,7 @@ export function ReporteCapacidad() {
       {consulta.isPending ? (
         <Cargando texto="Armando el reporte…" />
       ) : consulta.isError ? (
-        <EstadoError mensajes={error?.mensajes ?? []} alReintentar={() => void consulta.refetch()} />
+        <EstadoError mensajes={error!.mensajes} alReintentar={() => void consulta.refetch()} />
       ) : (
         <ContenidoDelReporte reporte={consulta.data} />
       )}

@@ -81,7 +81,7 @@ backend/
         │
         ├── pedidos-produccion/
         │   ├── pedidos/         (Pedido, DetallePedido, PisoTorta, CambioEstadoPedido, EstimacionCostoTorta; registrar, buscar, modificar, cancelar; resumen del inicio del panel)
-        │   ├── solicitudes-negocio/  (cálculos y opciones de la torta y la mesa dulce; SolicitudPedidoOnline e ItemSolicitud quedan hasta la migración final)
+        │   ├── solicitudes-negocio/  (cálculos y opciones de la torta y la mesa dulce)
         │   └── produccion/      (OrdenDeProduccion, agenda de producción, cambios de estado)
         │
         ├── inventario-catalogo/
@@ -273,9 +273,6 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 **Tienda online**
 - **CarritoOnline:** fechaCreacion, fechaUltimaModificacion, estado
 - **ItemCarrito:** cantidad, precioUnitarioVigente
-- **SolicitudPedidoOnline:** numeroSolicitud, fechaSolicitud, tipoPedido, cubierta, tematica, dedicatoria, fechaRetiroSolicitada, imagenesReferencia, estado, fechaLimiteRespuesta, fechaProcesamiento, motivoRechazo, mensajeRechazo
-- **ItemSolicitud:** cantidad, precioUnitarioVigente
-- *SolicitudPedidoOnline e ItemSolicitud ya no se usan (el cliente compra directo). Quedan en la base, con los pedidos viejos que las referencian, hasta la migración final que las borra, que se hace con un respaldo previo. Lo mismo `plazoRespuestaDias` y `plazoPagoSenaHoras` de ConfiguracionSistema.*
 
 **Ventas y pagos**
 - **Venta:** numeroVenta, fechaHora, montoTotal, canalOrigen, estado, fechaHoraRetiro, fechaHoraRetiroEfectivo, porcentajeDescuento, operadorDescuento, motivoDescuento, montoDescuentoCupon
@@ -319,7 +316,7 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - **DetalleSdc:** cantidadSolicitada, precioUnitarioCotizado, cantidadOfrecida, cantidadEncargada
 
 **Configuración, campañas y auditoría**
-- **ConfiguracionSistema:** capacidadMaxSemanal, porcentajeAlertaCapacidad, anticipacionMinimaTortaDias, anticipacionMinimaMesaDulceDias, anticipacionMinimaTortaMesaDulceDias, anticipacionMaximaDias, limitePedidosPorCliente, plazoRespuestaDias, plazoPagoSenaHoras, minutosEsperaPago, porcentajeSenaDefecto, plazoCancelacionTortaHoras, plazoCancelacionMesaDulceDias, plazoCancelacionTortaMesaDulceDias, diasAlertaVencimiento, costoManoObraHora, montoFijoCubiertaCrema, montoFijoCubiertaPastaAzucar, horasManoObraPorKiloCrema, horasManoObraPorKiloPastaAzucar, redondeoPrecios, porcentajeDescuentoMaximoEmpleado, horasTrabajoPorDia, cotizacionAutomaticaActiva, horasValidezCotizacion, encargoAutomaticoActivo (plazoRespuestaDias y plazoPagoSenaHoras ya no se usan: se quitan en la migración final)
+- **ConfiguracionSistema:** capacidadMaxSemanal, porcentajeAlertaCapacidad, anticipacionMinimaTortaDias, anticipacionMinimaMesaDulceDias, anticipacionMinimaTortaMesaDulceDias, anticipacionMaximaDias, limitePedidosPorCliente, minutosEsperaPago, porcentajeSenaDefecto, plazoCancelacionTortaHoras, plazoCancelacionMesaDulceDias, plazoCancelacionTortaMesaDulceDias, diasAlertaVencimiento, costoManoObraHora, montoFijoCubiertaCrema, montoFijoCubiertaPastaAzucar, horasManoObraPorKiloCrema, horasManoObraPorKiloPastaAzucar, redondeoPrecios, porcentajeDescuentoMaximoEmpleado, horasTrabajoPorDia, cotizacionAutomaticaActiva, horasValidezCotizacion, encargoAutomaticoActivo
 - **PeriodoNoLaborable:** fechaDesde, fechaHasta, motivo
 - **HorarioAtencion:** diaSemana, horaDesde, horaHasta (un registro por tramo; un día con horario cortado tiene dos)
 - **OpcionTorta:** nombre, tipo (Sabor o Relleno), activo
@@ -337,7 +334,7 @@ Es la fuente de verdad de las entidades, atributos y relaciones. Cada concepto e
 - Precio unitario vigente de un Insumo: el del último lote ingresado.
 - El promedio de calificación de un Proveedor (por criterio y general) y el total encargado de una SolicitudCotizacion.
 - Subtotales, total del carrito, saldo pendiente, monto abonado y estado de pago de un Pedido, vuelto de un pago en efectivo.
-- Peso total, precio base de la torta y porciones (de cada piso y totales, 10 por kilo) de un pedido o solicitud.
+- Peso total, precio base de la torta y porciones (de cada piso y totales, 10 por kilo) de un pedido.
 - Costos de un Producto (ingredientes, mano de obra, indirectos, total y por unidad base), costo y precio base de cada ModalidadProducto, y su margen real.
 - Estado de un StockVidriera (Disponible o Agotado), y fecha límite de cancelación de un Pedido (acreditación de la seña + `plazoCancelacionHoras`).
 - Si una OrdenDeProduccion está en riesgo o atrasada.
@@ -360,14 +357,6 @@ Multiplicidad: se lee primero el lado de Concepto A y después el de Concepto B.
 | ItemCarrito | referencia | Producto | 0..* — 1 | asociación |
 | ItemCarrito | referencia | ModalidadProducto | 0..* — 1 | asociación |
 | CarritoOnline | se convierte en | Venta | 0..1 — 0..1 | asociación |
-| Cliente | genera | SolicitudPedidoOnline | 1 — 0..* | asociación |
-| Usuario | procesa | SolicitudPedidoOnline | 0..1 — 0..* | asociación |
-| SolicitudPedidoOnline | es reenviada como | SolicitudPedidoOnline | 0..1 — 0..1 | asociación |
-| SolicitudPedidoOnline | contiene | ItemSolicitud | 1 — 0..* | composición |
-| SolicitudPedidoOnline | contiene | PisoTorta | 1 — 0..5 | composición |
-| ItemSolicitud | referencia | Producto | 0..* — 1 | asociación |
-| ItemSolicitud | referencia | ModalidadProducto | 0..* — 1 | asociación |
-| SolicitudPedidoOnline | origina | Pedido | 0..1 — 0..1 | asociación |
 | Cliente | compra | Venta | 0..1 — 0..* | asociación |
 | Empleado | registra | Venta | 0..1 — 0..* | asociación |
 | Venta | contiene | DetalleVenta | 1 — 1..* | composición |
@@ -414,7 +403,7 @@ Multiplicidad: se lee primero el lado de Concepto A y después el de Concepto B.
 | OrdenDeProduccion | consume | MovimientoInsumo | 0..1 — 0..* | asociación |
 | Insumo | se mide en | UnidadMedida | 0..* — 1 | asociación |
 | Insumo | se almacena en | LoteInsumo | 1 — 0..* | asociación |
-| Insumo | es provisto por | Proveedor | 0..* — 0..* | asociación (reemplaza al proveedor principal, que se quita en la migración final) |
+| Insumo | es provisto por | Proveedor | 0..* — 0..* | asociación |
 | Insumo | tiene | HistorialPrecioInsumo | 1 — 0..* | composición |
 | Usuario | registra | HistorialPrecioInsumo | 0..1 — 0..* | asociación |
 | LoteInsumo | proviene de | Proveedor | 0..* — 0..1 | asociación |
@@ -442,7 +431,7 @@ Multiplicidad: se lee primero el lado de Concepto A y después el de Concepto B.
 
 ## Casos de uso
 
-La numeración es provisoria y se rehace al final. **Referite a los casos de uso por su nombre.**
+La numeración ya está hecha. **Referite a los casos de uso por su nombre.**
 
 **Seguridad y Acceso**
 - Iniciar Sesión con Credenciales (incluye, como flujo alternativo, el registro de un cliente nuevo desde la tienda online)
@@ -538,9 +527,9 @@ La numeración es provisoria y se rehace al final. **Referite a los casos de uso
 
 ## Decisiones abiertas
 
-No implementes nada de esto sin preguntarme primero:
+No queda ninguna.
 
-- **Baja de los correos de la campaña:** falta definir cómo un cliente deja de recibir los correos de reactivación.
+Resueltas el 04/12/2026: **baja de los correos de la campaña**, no se implementa (queda como limitación conocida); **migración final**, que quitó las solicitudes de pedido online, sus dos plazos y el proveedor principal de los insumos.
 
 Resuelta el 19/11/2026: **retiro de compras online**, que el Empleado o el Administrador marcan como retirada desde el detalle de la venta, en el panel (Ventas muestra también las compras online pagadas); el sistema guarda cuándo se retiró (`fechaHoraRetiroEfectivo`). Al retirar, el cliente muestra el correo de la compra o dice su número. Los pedidos y compras del cliente y Buscar Pedido se ordenan por fecha de compra o de retiro, lo más reciente primero.
 

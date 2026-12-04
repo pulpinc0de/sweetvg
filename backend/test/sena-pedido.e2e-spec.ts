@@ -32,14 +32,14 @@ import {
   Pedido,
 } from '../src/modules/pedidos-produccion/pedidos/entities/pedido.entity';
 import { EstimacionCostoTorta } from '../src/modules/pedidos-produccion/pedidos/entities/estimacion-costo-torta.entity';
-import { TipoPedido } from '../src/modules/pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import { TipoPedido } from '../src/modules/pedidos-produccion/pedidos/entities/tipos-pedido';
 import { EstadoPago } from '../src/modules/punto-venta/pagos/entities/pago.entity';
 import { Pago } from '../src/modules/punto-venta/pagos/entities/pago.entity';
 import { Empleado } from '../src/modules/seguridad-acceso/empleados/entities/empleado.entity';
 import { Persona } from '../src/modules/seguridad-acceso/empleados/entities/persona.entity';
 import { Rol } from '../src/modules/seguridad-acceso/empleados/entities/rol.entity';
 import { Usuario } from '../src/modules/seguridad-acceso/empleados/entities/usuario.entity';
-import { SenaImpagaService } from '../src/modules/tienda-online/pagos-online/sena-impaga.service';
+import { PedidosApartadosService } from '../src/modules/tienda-online/pagos-online/pedidos-apartados.service';
 
 const CORREO_A = 'sena.a.e2e@sweetvg.test';
 const CORREO_B = 'sena.b.e2e@sweetvg.test';
@@ -584,7 +584,7 @@ describe('Seña de un pedido (e2e)', () => {
 
   describe('pedido sin pagar: se descarta', () => {
     const cancelarVencidos = () =>
-      app.get(SenaImpagaService).cancelarPedidosConSenaVencida();
+      app.get(PedidosApartadosService).descartarVencidos();
 
     const existe = async (pedidoId: string) =>
       (await dataSource.getRepository(Pedido).findOneBy({ id: pedidoId })) !==
@@ -946,14 +946,11 @@ describe('Seña de un pedido (e2e)', () => {
         .set(como(token));
 
     const cobrarEnElLocal = (pedidoId: string, monto = SENA) =>
-      http()
-        .post(`/api/pedidos/${pedidoId}/cobro`)
-        .set(como(tokenAdmin))
-        .send({
-          medioPago: 'Efectivo',
-          montoACobrar: monto,
-          montoRecibido: monto,
-        });
+      http().post(`/api/pedidos/${pedidoId}/cobro`).set(como(tokenAdmin)).send({
+        medioPago: 'Efectivo',
+        montoACobrar: monto,
+        montoRecibido: monto,
+      });
 
     const verComoCliente = async (pedidoId: string) =>
       (

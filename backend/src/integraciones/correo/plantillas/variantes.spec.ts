@@ -45,22 +45,20 @@ describe('Variantes de los correos', () => {
     },
   );
 
-  it.each([
-    [true, 'no se reintegra'],
-    [false, 'no'],
-  ])('cancelación (señado: %s)', (conSena, frase) => {
+  it.each(['3751123456', null])('cancelación (teléfono: %s)', (telefono) => {
     const datos = {
       ...base,
       tipo: 'Torta',
-      conSena,
       montoRetenido: 1000,
-      telefono: conSena ? '3751123456' : null,
+      telefono,
     };
 
     expect(plantillaPedidoCanceladoPorCliente(datos).texto).toContain(
-      conSena ? 'queda retenida' : 'sin cargo',
+      'queda retenida',
     );
-    expect(plantillaCancelacionConfirmada(datos).texto).toContain(frase);
+    expect(plantillaCancelacionConfirmada(datos).texto).toContain(
+      'no se reintegra',
+    );
   });
 
   it.each([

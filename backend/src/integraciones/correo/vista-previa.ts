@@ -14,7 +14,6 @@ import { plantillaContrasenaProvisoria } from './plantillas/contrasena-provisori
 import { plantillaCuentaReactivada } from './plantillas/cuenta-reactivada.plantilla';
 import { plantillaRecuperarContrasena } from './plantillas/recuperar-contrasena.plantilla';
 import {
-  plantillaPedidoCanceladoPorSenaImpaga,
   plantillaPedidoSenadoParaAdministrador,
   plantillaSenaAcreditada,
   plantillaSenaParaRevisar,
@@ -108,12 +107,6 @@ const correos: Record<string, MensajeCorreo> = {
     cliente: 'Ana Pérez',
     telefono: '3751 400000',
     motivo: 'El pago llegó después de que el pedido se canceló.',
-  }),
-  'pedido-cancelado-sena-impaga': plantillaPedidoCanceladoPorSenaImpaga({
-    para: PARA,
-    nombre: 'Ana',
-    numeroPedido: 15,
-    enlace: ENLACE,
   }),
   'solicitud-cotizacion-proveedor': plantillaSolicitudCotizacion({
     para: PARA,

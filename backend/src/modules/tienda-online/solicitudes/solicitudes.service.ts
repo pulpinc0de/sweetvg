@@ -18,7 +18,7 @@ import type { Producto } from '../../inventario-catalogo/productos/entities/prod
 import {
   TipoPedido,
   type Cubierta,
-} from '../../pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
+} from '../../pedidos-produccion/pedidos/entities/tipos-pedido';
 import { ConfiguracionService } from '../../reportes-automatizaciones/configuracion/configuracion.service';
 import type { ConfiguracionSistema } from '../../reportes-automatizaciones/configuracion/entities/configuracion-sistema.entity';
 import { UsuariosService } from '../../seguridad-acceso/empleados/usuarios.service';
@@ -214,7 +214,6 @@ export class SolicitudesService {
         multiploMesaDulce: MULTIPLO_MESA_DULCE,
         maximoImagenes: MAXIMO_IMAGENES,
         tamanoMaximoImagenBytes: TAMANO_MAXIMO_IMAGEN_BYTES,
-        plazoRespuestaDias: config.plazoRespuestaDias,
         porcentajeSena: config.porcentajeSenaDefecto,
       },
       textos: armarTextos(config.porcentajeSenaDefecto, config),

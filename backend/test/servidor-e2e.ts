@@ -99,7 +99,7 @@ async function iniciar() {
 
   const tareas = servidor.get(TareasProgramadasService);
   const disparables: Record<string, () => Promise<void>> = {
-    'senas-impagas': () => tareas.cancelarPedidosConSenaVencida(),
+    'senas-impagas': () => tareas.descartarPedidosSinPagar(),
     'lotes-vencidos': () => tareas.marcarLotesVencidos(),
   };
   express.post(

@@ -17,7 +17,6 @@ import { PagosOnlineController } from './pagos-online.controller';
 import { PagosOnlineService } from './pagos-online.service';
 import { PagosSenaService } from './pagos-sena.service';
 import { PedidosApartadosService } from './pedidos-apartados.service';
-import { SenaImpagaService } from './sena-impaga.service';
 
 @Module({
   imports: [
@@ -39,15 +38,9 @@ import { SenaImpagaService } from './sena-impaga.service';
     ConfirmacionDeSaldoService,
     PagosSenaService,
     PagosSaldoService,
-    SenaImpagaService,
     DesistirPedidoService,
     PedidosApartadosService,
   ],
-  exports: [
-    PagosOnlineService,
-    SenaImpagaService,
-    DesistirPedidoService,
-    PedidosApartadosService,
-  ],
+  exports: [PagosOnlineService, DesistirPedidoService, PedidosApartadosService],
 })
 export class PagosOnlineModule {}

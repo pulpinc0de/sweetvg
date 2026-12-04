@@ -99,8 +99,7 @@ const aHora = (minutos: number) =>
   `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
 
 /** Deja afuera los pedidos que el cliente todavía está pagando en la tienda (apartados). */
-const SIN_APARTADOS =
-  'NOT (estado.nombre = :apartado AND "pedido"."solicitudId" IS NULL)';
+const SIN_APARTADOS = 'estado.nombre <> :apartado';
 
 /** El primer y el último instante de la semana que empieza el lunes dado, en hora de Argentina. */
 function limitesDeLaSemana(lunes: string): [Date, Date] {

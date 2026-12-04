@@ -128,29 +128,3 @@ export function plantillaSenaParaRevisar(
       `<p>${escaparHtml(motivo)}</p><p>${escaparHtml(contacto)}</p>`,
   };
 }
-
-interface DatosPedidoCancelado {
-  para: string;
-  nombre: string;
-  numeroPedido: number;
-  enlace: string;
-}
-
-/** Correo al cliente cuando su pedido se canceló porque no pagó la seña a tiempo. */
-export function plantillaPedidoCanceladoPorSenaImpaga(
-  datos: DatosPedidoCancelado,
-): MensajeCorreo {
-  const { para, nombre, numeroPedido, enlace } = datos;
-  return {
-    para,
-    asunto: `Cancelamos tu pedido N° ${numeroPedido}: no recibimos la seña`,
-    texto:
-      `Hola ${nombre}!\n\n` +
-      `Cancelamos tu pedido N° ${numeroPedido} porque no recibimos la seña dentro del plazo.\n` +
-      `No se te cobró nada. Si todavía lo querés, podés enviar una nueva solicitud: ${enlace}`,
-    html:
-      `<p>Hola ${escaparHtml(nombre)}!</p>` +
-      `<p>Cancelamos tu pedido <strong>N° ${numeroPedido}</strong> porque no recibimos la seña dentro del plazo.</p>` +
-      `<p>No se te cobró nada. Si todavía lo querés, podés <a href="${escaparHtml(enlace)}">enviar una nueva solicitud</a>.</p>`,
-  };
-}

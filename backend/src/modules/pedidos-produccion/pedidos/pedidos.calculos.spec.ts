@@ -2,7 +2,7 @@ import {
   EstadoPago,
   type Pago,
 } from '../../punto-venta/pagos/entities/pago.entity';
-import { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import { TipoPedido } from './entities/tipos-pedido';
 import {
   EstadoDePago,
   calcularEstadoDePago,

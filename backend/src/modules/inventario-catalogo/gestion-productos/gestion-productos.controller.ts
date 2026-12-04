@@ -18,7 +18,7 @@ import type { UsuarioAutenticado } from '../../../common/guards/usuario-autentic
 import type { ArchivoSubido } from '../../../common/utils/imagenes';
 import type { Pagina } from '../../../common/utils/paginacion';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
-import { Cubierta } from '../../pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import { Cubierta } from '../../pedidos-produccion/pedidos/entities/tipos-pedido';
 import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
 import { CubiertasService, type PrecioDeCubierta } from './cubiertas.service';
 import {

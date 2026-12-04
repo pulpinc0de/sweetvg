@@ -65,8 +65,7 @@ interface DatosPedidoCancelado {
   tipo: string;
   /** La fecha de retiro que quedó libre. */
   retiro: Date;
-  /** Si estaba señado; si no, se canceló sin cargo. */
-  conSena: boolean;
+  /** La seña que se pagó y no se reintegra. */
   montoRetenido: number;
 }
 
@@ -86,9 +85,7 @@ export function plantillaPedidoCanceladoPorCliente(
   const { para, nombre, numeroPedido, cliente, telefono } = datos;
   const contacto = telefono ? ` (teléfono ${telefono})` : '';
   const retiro = formatearFechaHora(datos.retiro);
-  const sena = datos.conSena
-    ? `Estaba señado: la seña de ${dinero(datos.montoRetenido)} queda retenida (no se reintegra) y se quitó la orden de producción.`
-    : 'Todavía no había pagado la seña, así que se canceló sin cargo.';
+  const sena = `Estaba señado: la seña de ${dinero(datos.montoRetenido)} queda retenida (no se reintegra) y se quitó la orden de producción.`;
   return {
     para,
     asunto: `${cliente} canceló el pedido N° ${numeroPedido}`,
@@ -121,9 +118,7 @@ export function plantillaCancelacionConfirmada(
 ): MensajeCorreo {
   const { para, nombre, numeroPedido } = datos;
   const retiro = formatearFechaHora(datos.retiro);
-  const sena = datos.conSena
-    ? `Como te avisamos antes de pagarla, la seña de ${dinero(datos.montoRetenido)} no se reintegra.`
-    : 'Como todavía no habías pagado la seña, no se te cobró nada.';
+  const sena = `Como te avisamos antes de pagarla, la seña de ${dinero(datos.montoRetenido)} no se reintegra.`;
   return {
     para,
     asunto: `Cancelaste tu pedido N° ${numeroPedido}`,

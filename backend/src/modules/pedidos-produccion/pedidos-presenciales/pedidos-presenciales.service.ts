@@ -25,7 +25,7 @@ import {
 import { FormaTorta } from '../pedidos/entities/piso-torta.entity';
 import { plazoCancelacionHorasDe } from '../pedidos/pedidos.calculos';
 import { PedidosService } from '../pedidos/pedidos.service';
-import type { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import type { TipoPedido } from '../pedidos/entities/tipos-pedido';
 import {
   incluyeTorta,
   type DesgloseDeTorta,

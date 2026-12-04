@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { VencimientosService } from '../../../inventario-catalogo/insumos/vencimientos.service';
-import type { SenaImpagaService } from '../../../tienda-online/pagos-online/sena-impaga.service';
+import type { PedidosApartadosService } from '../../../tienda-online/pagos-online/pedidos-apartados.service';
 import type { ComprasService } from '../../../tienda-online/compras/compras.service';
 import type { CampanaReactivacionService } from '../campana-reactivacion/campana-reactivacion.service';
 import type { RondasCotizacionService } from '../cotizaciones-automaticas/rondas-cotizacion.service';
@@ -10,7 +10,7 @@ describe('TareasProgramadasService', () => {
   const trabajo = jest.fn();
   const dobles = {
     cerrarComprasAbandonadas: trabajo,
-    cancelarPedidosConSenaVencida: trabajo,
+    descartarVencidos: trabajo,
     marcarLotesVencidos: trabajo,
     ejecutarSiCorresponde: trabajo,
     cerrarSeguimientosVencidos: trabajo,
@@ -19,7 +19,7 @@ describe('TareasProgramadasService', () => {
   };
   const servicio = new TareasProgramadasService(
     dobles as unknown as ComprasService,
-    dobles as unknown as SenaImpagaService,
+    dobles as unknown as PedidosApartadosService,
     dobles as unknown as VencimientosService,
     dobles as unknown as CampanaReactivacionService,
     dobles as unknown as RondasCotizacionService,
@@ -42,7 +42,7 @@ describe('TareasProgramadasService', () => {
   describe.each([
     ['cerrarCotizacionesVencidas', 2, 0],
     ['cerrarComprasAbandonadas', 2, 0],
-    ['cancelarPedidosConSenaVencida', 2, 0],
+    ['descartarPedidosSinPagar', 2, 0],
     ['marcarLotesVencidos', 2, 0],
     ['ejecutarCampanaDeReactivacion', { mensaje: 'hecho' }, null],
     ['cerrarSeguimientosDeCampana', 2, 0],

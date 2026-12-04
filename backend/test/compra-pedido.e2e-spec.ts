@@ -142,7 +142,6 @@ const PNG = Buffer.concat([
 /** Cómo quedó guardado un pedido, leído directo de la base. */
 interface PedidoGuardado {
   estado: string;
-  solicitudId: string | null;
   tipoPedido: string;
   cubierta: string | null;
   tematica: string | null;
@@ -269,7 +268,7 @@ describe('Comprar una torta o una mesa dulce (e2e)', () => {
   const pedidoGuardado = async (id: string): Promise<PedidoGuardado | null> =>
     (
       await dataSource.query(
-        `SELECT e."nombre" AS "estado", p."solicitudId", p."tipoPedido", p."cubierta", p."tematica",
+        `SELECT e."nombre" AS "estado", p."tipoPedido", p."cubierta", p."tematica",
                 p."dedicatoria", p."imagenesReferencia", p."montoTotal", p."montoSena", p."fechaLimiteSena",
                 (SELECT count(*)::int FROM "piso_torta" t WHERE t."pedidoId" = p."id") AS "pisos",
                 (SELECT count(*)::int FROM "reserva_insumo" r WHERE r."pedidoId" = p."id") AS "reservas"
@@ -843,7 +842,6 @@ describe('Comprar una torta o una mesa dulce (e2e)', () => {
       expect(guardado).toMatchObject({
         // Sin estado intermedio a la vista: el pedido existe para el cliente cuando se acredita la seña.
         estado: 'PendienteDeSena',
-        solicitudId: null,
         tipoPedido: 'Torta',
         cubierta: 'Crema',
         tematica: 'Unicornios',

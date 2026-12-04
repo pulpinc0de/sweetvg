@@ -24,7 +24,6 @@ const pedido = (estado: string, datos: object = {}) => ({
   tipoPedido: 'Torta',
   cubierta: 'Crema',
   estado: { nombre: estado },
-  solicitud: null as object | null,
   pagos: [] as object[],
   montoTotal: 1000,
   montoSena: 500,
@@ -147,21 +146,6 @@ describe('MisPedidosService', () => {
       expect(fila.cancelacion).toBeNull();
     });
   });
-
-  it.each([
-    [{ fechaLimiteSena: DESPUES }, 'antes del'],
-    [{}, 'para reservarlo'],
-  ])(
-    'un pedido viejo sin seña (%j) se puede cancelar sin cargo',
-    async (datos, mensaje) => {
-      const fila = await ver(
-        pedido('PendienteDeSena', { solicitud: {}, ...datos }),
-      );
-
-      expect(fila.mensaje).toContain(mensaje);
-      expect(fila.cancelacion?.aviso).toContain('sin ningún cargo');
-    },
-  );
 
   it('señado y en plazo: informa hasta cuándo cancelar', async () => {
     const fila = await ver(

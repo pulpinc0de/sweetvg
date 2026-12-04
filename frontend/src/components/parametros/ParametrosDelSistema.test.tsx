@@ -20,12 +20,12 @@ const parametro = (cambios = {}) => ({
 
 const parametros = () => [
   parametro({
-    clave: "plazoPagoSenaHoras",
+    clave: "plazoCancelacionTortaHoras",
     grupo: "Pedidos y plazos",
-    etiqueta: "Plazo para pagar la seña",
+    etiqueta: "Plazo de cancelación, solo torta",
     unidad: "horas",
     minimo: 1,
-    maximo: 720,
+    maximo: 168,
     valor: 48,
   }),
   parametro(),
@@ -139,7 +139,7 @@ describe("ParametrosDelSistema", () => {
     const simulado = simularRespuestas(respuesta(parametros()));
     renderConProveedores(<ParametrosDelSistema />);
     const horas = await screen.findByLabelText("Horas de trabajo por día (horas)");
-    const plazo = screen.getByLabelText("Plazo para pagar la seña (horas)");
+    const plazo = screen.getByLabelText("Plazo de cancelación, solo torta (horas)");
 
     await userEvent.clear(horas);
     await userEvent.clear(plazo);

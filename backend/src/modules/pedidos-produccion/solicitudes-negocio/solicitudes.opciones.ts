@@ -4,10 +4,7 @@ import {
   textoDePlazo,
   type PlazosDeCancelacion,
 } from '../pedidos/pedidos.calculos';
-import {
-  Cubierta,
-  TipoPedido,
-} from './entities/solicitud-pedido-online.entity';
+import { Cubierta, TipoPedido } from '../pedidos/entities/tipos-pedido';
 
 /**
  * Los textos con los que se muestran las opciones. Viven acá, en el servidor, para que la

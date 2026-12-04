@@ -23,7 +23,6 @@ const enEstado = (nombre: string, datos: object = {}) => ({
   id: 'pe1',
   numeroPedido: 12,
   estado: { nombre },
-  solicitud: null,
   fechaLimiteSena: null,
   plazoCancelacionHoras: 24,
   fechaAcreditacionSena: ANTES,
@@ -44,7 +43,6 @@ function armar() {
       .fn()
       .mockResolvedValue({ id: 'pe1', numeroPedido: 12, pagos: [] }),
     count: jest.fn().mockResolvedValue(0),
-    exists: jest.fn().mockResolvedValue(true),
     update: jest.fn(),
     delete: jest.fn(),
     createQueryBuilder: jest.fn(),
@@ -176,11 +174,10 @@ describe('PedidosService: crear', () => {
 });
 
 describe('PedidosService: pedidos apartados', () => {
-  it('bloquea al cliente y dice si un pedido está apartado', async () => {
+  it('bloquea al cliente', async () => {
     const t = armar();
 
     await t.servicio.bloquearAlCliente(t.manager, 'c1');
-    await expect(t.servicio.esApartado('pe1')).resolves.toBe(true);
 
     expect(t.query).toHaveBeenCalledWith(expect.any(String), [
       'pedido-personalizado:c1',
@@ -197,32 +194,16 @@ describe('PedidosService: pedidos apartados', () => {
   });
 
   it.each([
-    ['ya señado', 'Senado', {}, true, false, false],
-    ['de una solicitud vieja', 'PendienteDeSena', {}, false, false, false],
-    ['si se pide aunque no venció', 'PendienteDeSena', {}, true, true, true],
-    ['sin plazo', 'PendienteDeSena', {}, true, false, false],
-    [
-      'vencido',
-      'PendienteDeSena',
-      { fechaLimiteSena: ANTES },
-      true,
-      false,
-      true,
-    ],
-    [
-      'en plazo',
-      'PendienteDeSena',
-      { fechaLimiteSena: DESPUES },
-      true,
-      false,
-      false,
-    ],
+    ['ya señado', 'Senado', {}, false, false],
+    ['si se pide aunque no venció', 'PendienteDeSena', {}, true, true],
+    ['sin plazo', 'PendienteDeSena', {}, false, false],
+    ['vencido', 'PendienteDeSena', { fechaLimiteSena: ANTES }, false, true],
+    ['en plazo', 'PendienteDeSena', { fechaLimiteSena: DESPUES }, false, false],
   ])(
     'decide si descarta uno %s',
-    async (_caso, estado, datos, sinSolicitud, aunque, esperado) => {
+    async (_caso, estado, datos, aunque, esperado) => {
       const t = armar();
       t.consultar({ getOne: enEstado(estado, datos) });
-      t.pedidos.exists.mockResolvedValue(sinSolicitud);
 
       await expect(
         t.servicio.tomarApartadoParaDescartar(t.manager, 'pe1', AHORA, aunque),
@@ -247,10 +228,9 @@ describe('PedidosService: pedidos apartados', () => {
 
     expect(t.reservas.eliminarDelPedido).toHaveBeenCalledWith(t.manager, 'pe1');
     expect(t.pedidos.delete).toHaveBeenCalledWith('pe1');
-    expect(t.pedidos.update).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'pe1' }),
-      { fechaLimiteSena: DESPUES },
-    );
+    expect(t.pedidos.update).toHaveBeenCalledWith('pe1', {
+      fechaLimiteSena: DESPUES,
+    });
   });
 });
 
@@ -273,13 +253,12 @@ describe('PedidosService: consultas', () => {
     await t.servicio.contarDelClienteEnEstados('c1', ['Senado']);
     await t.servicio.contarConProductoEnEstados('p1', ['Senado']);
     await t.servicio.buscarPorId('pe1');
-    await t.servicio.buscarDeSolicitud('s1');
     await t.servicio.buscarDelCliente('pe1', 'c1');
     await t.servicio.entregadosDelCliente('c1');
     await t.servicio.listarConSenaVencida(AHORA, 5);
 
     expect(t.pedidos.count).toHaveBeenCalledTimes(4);
-    expect(t.pedidos.findOne).toHaveBeenCalledTimes(3);
+    expect(t.pedidos.findOne).toHaveBeenCalledTimes(2);
     expect(t.pedidos.find).toHaveBeenLastCalledWith(
       expect.objectContaining({ take: 5 }),
     );
@@ -366,13 +345,12 @@ describe('PedidosService: consultas', () => {
     const t = armar();
     t.pedidos.find.mockResolvedValue([
       enEstado('PendienteDeSena', { id: 'apartado' }),
-      enEstado('PendienteDeSena', { id: 'viejo', solicitud: {} }),
       enEstado('Senado', { id: 'senado' }),
     ]);
 
     const lista = await t.servicio.listarDelCliente('c1');
 
-    expect(lista.map((p) => p.id)).toEqual(['viejo', 'senado']);
+    expect(lista.map((p) => p.id)).toEqual(['senado']);
   });
 });
 
@@ -384,10 +362,6 @@ describe('PedidosService: cobrar la seña y el saldo', () => {
     [
       enEstado('PendienteDeSena', { fechaLimiteSena: ANTES }),
       'Podés armarlo de nuevo',
-    ],
-    [
-      enEstado('PendienteDeSena', { fechaLimiteSena: ANTES, solicitud: {} }),
-      'se va a cancelar',
     ],
   ])('no cobra la seña de %j', async (pedido, mensaje) => {
     const t = armar();
@@ -460,36 +434,6 @@ describe('PedidosService: cobrar la seña y el saldo', () => {
 });
 
 describe('PedidosService: cancelar y cambiar de estado', () => {
-  it.each([
-    ['ya señado', enEstado('Senado', { fechaLimiteSena: ANTES })],
-    ['sin plazo', enEstado('PendienteDeSena')],
-    ['en plazo', enEstado('PendienteDeSena', { fechaLimiteSena: DESPUES })],
-  ])('no cancela por seña impaga uno %s', async (_caso, pedido) => {
-    const t = armar();
-    t.consultar({ getOne: pedido });
-
-    await expect(
-      t.servicio.cancelarPorSenaImpaga(t.manager, 'pe1', AHORA),
-    ).resolves.toBeNull();
-  });
-
-  it('cancela el de seña vencida y libera sus insumos', async () => {
-    const t = armar();
-    t.consultar({
-      getOne: enEstado('PendienteDeSena', { fechaLimiteSena: ANTES }),
-    });
-
-    await t.servicio.cancelarPorSenaImpaga(t.manager, 'pe1', AHORA);
-
-    expect(t.pedidos.update).toHaveBeenCalledWith(
-      'pe1',
-      expect.objectContaining({
-        motivoCancelacion: 'No se pagó la seña a tiempo.',
-      }),
-    );
-    expect(t.reservas.liberar).toHaveBeenCalledWith(t.manager, 'pe1');
-  });
-
   const cancelar = (t: ReturnType<typeof armar>, visto: string) =>
     t.servicio.cancelarPorElCliente(
       t.manager,
@@ -526,24 +470,22 @@ describe('PedidosService: cancelar y cambiar de estado', () => {
     expect(t.pedidos.update).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['PendienteDeSena', 'antes de pagar la seña'],
-    ['Senado', 'La seña no se reintegra'],
-  ])('el cliente cancela uno %s', async (estado, motivo) => {
+  it('el cliente cancela uno señado: libera sus insumos y su orden', async () => {
     const t = armar();
     t.consultar({
-      getOne: enEstado(estado, { plazoCancelacionHoras: 48 }),
+      getOne: enEstado('Senado', { plazoCancelacionHoras: 48 }),
     });
 
-    await cancelar(t, estado);
+    await cancelar(t, 'Senado');
 
     expect(t.pedidos.update).toHaveBeenCalledWith(
       'pe1',
       expect.objectContaining({
-        motivoCancelacion: expect.stringContaining(motivo),
+        motivoCancelacion: expect.stringContaining('La seña no se reintegra'),
       }),
     );
     expect(t.produccion.eliminarOrden).toHaveBeenCalledWith(t.manager, 'pe1');
+    expect(t.reservas.liberar).toHaveBeenCalledWith(t.manager, 'pe1');
   });
 
   it('al entrar en producción consume los insumos a nombre de quien lo hace', async () => {

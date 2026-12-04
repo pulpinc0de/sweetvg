@@ -1,5 +1,5 @@
 import { IsIn, IsOptional } from 'class-validator';
-import { TipoPedido } from '../../solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import { TipoPedido } from '../entities/tipos-pedido';
 import {
   ESTADOS_DE_LA_AGENDA,
   type EstadoDeLaAgenda,

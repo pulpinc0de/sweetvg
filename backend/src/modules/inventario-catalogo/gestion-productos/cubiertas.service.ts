@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
-import { Cubierta } from '../../pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import { Cubierta } from '../../pedidos-produccion/pedidos/entities/tipos-pedido';
 import {
   ETIQUETAS_CUBIERTA,
   PRESENTACION_POR_KILO,

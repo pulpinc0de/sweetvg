@@ -7,7 +7,7 @@ import {
 import { FormaTorta } from '../../pedidos-produccion/pedidos/entities/piso-torta.entity';
 import { plazoCancelacionHorasDe } from '../../pedidos-produccion/pedidos/pedidos.calculos';
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
-import { TipoPedido } from '../../pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import { TipoPedido } from '../../pedidos-produccion/pedidos/entities/tipos-pedido';
 import {
   incluyeTorta,
   validarArmadoDeTorta,

@@ -8,7 +8,6 @@ import type { CarritoService } from '../carrito/carrito.service';
 import { DesistirPedidoService } from './desistir-pedido.service';
 import type { PagosOnlineService } from './pagos-online.service';
 import { PedidosApartadosService } from './pedidos-apartados.service';
-import { SenaImpagaService } from './sena-impaga.service';
 
 const config = {
   get: () => ({ urlFrontend: 'https://tienda.test' }),
@@ -40,6 +39,7 @@ describe('PedidosApartadosService', () => {
       tomarApartadoParaDescartar: jest.fn().mockResolvedValue(true),
       eliminarApartado: jest.fn(),
       apartadosDelCliente: jest.fn().mockResolvedValue(['a', 'b']),
+      listarConSenaVencida: jest.fn().mockResolvedValue([{ id: 'pe1' }]),
     };
     pagos = {
       pendientesDelPedido: jest.fn().mockResolvedValue([{ id: 'pg1' }]),
@@ -76,98 +76,46 @@ describe('PedidosApartadosService', () => {
 
     expect(pedidos.eliminarApartado).toHaveBeenCalledTimes(2);
   });
-});
 
-describe('SenaImpagaService', () => {
-  let pedidos: Record<string, jest.Mock>;
-  let correo: { enviar: jest.Mock };
-  let apartados: { descartar: jest.Mock };
-  let pagosOnline: { cerrarSiAbandonado: jest.Mock };
-  let servicio: SenaImpagaService;
+  it('descarta los vencidos y los cuenta', async () => {
+    await expect(servicio.descartarVencidos()).resolves.toBe(1);
 
-  beforeEach(() => {
-    pedidos = {
-      listarConSenaVencida: jest.fn().mockResolvedValue([{ id: 'pe1' }]),
-      esApartado: jest.fn().mockResolvedValue(false),
-      cancelarPorSenaImpaga: jest.fn().mockResolvedValue(cancelado()),
-    };
-    correo = { enviar: jest.fn() };
-    apartados = { descartar: jest.fn() };
-    pagosOnline = { cerrarSiAbandonado: jest.fn() };
-    servicio = new SenaImpagaService(
-      config,
-      transaccion,
-      pedidos as unknown as PedidosService,
-      {
-        pendientesDelPedido: jest.fn().mockResolvedValue([{ id: 'pg1' }]),
-      } as unknown as PagosService,
-      pagosOnline as unknown as PagosOnlineService,
-      correo as unknown as CorreoService,
-      apartados as unknown as PedidosApartadosService,
-    );
-  });
-
-  it('cancela, avisa al cliente y cuenta', async () => {
-    await expect(servicio.cancelarPedidosConSenaVencida()).resolves.toBe(1);
-
-    expect(pagosOnline.cerrarSiAbandonado).toHaveBeenCalled();
-    expect(correo.enviar).toHaveBeenCalledWith(
-      expect.objectContaining({ para: 'm@x.test' }),
-    );
-  });
-
-  it('el que compró en la tienda se descarta sin avisar', async () => {
-    pedidos.esApartado.mockResolvedValue(true);
-
-    await expect(servicio.cancelarPedidosConSenaVencida()).resolves.toBe(0);
-
-    expect(apartados.descartar).toHaveBeenCalled();
-    expect(correo.enviar).not.toHaveBeenCalled();
+    expect(pedidos.eliminarApartado).toHaveBeenCalled();
   });
 
   it('si ya no correspondía, no cuenta', async () => {
-    pedidos.cancelarPorSenaImpaga.mockResolvedValue(null);
+    pedidos.tomarApartadoParaDescartar.mockResolvedValue(false);
 
-    await expect(servicio.cancelarPedidosConSenaVencida()).resolves.toBe(0);
+    await expect(servicio.descartarVencidos()).resolves.toBe(0);
   });
 
   it.each([new Error('falla'), 'sin detalle'])(
     'un pedido que falla (%s) no frena la corrida',
     async (falla) => {
-      pedidos.esApartado.mockRejectedValue(falla);
+      pedidos.listarConSenaVencida.mockResolvedValue([
+        { id: 'pe1' },
+        { id: 'pe2' },
+      ]);
+      pedidos.tomarApartadoParaDescartar.mockRejectedValueOnce(falla);
 
-      await expect(servicio.cancelarPedidosConSenaVencida()).resolves.toBe(0);
+      await expect(servicio.descartarVencidos()).resolves.toBe(1);
     },
   );
-
-  it('sin correo no avisa, y si el envío falla igual queda cancelado', async () => {
-    pedidos.cancelarPorSenaImpaga.mockResolvedValueOnce(cancelado(null));
-    await expect(servicio.cancelarPedidosConSenaVencida()).resolves.toBe(1);
-    expect(correo.enviar).not.toHaveBeenCalled();
-
-    correo.enviar.mockRejectedValue(new Error('caído'));
-    await expect(servicio.cancelarPedidosConSenaVencida()).resolves.toBe(1);
-  });
 });
 
 describe('DesistirPedidoService', () => {
   let pedidos: Record<string, jest.Mock>;
-  let pagosOnline: { cerrarSiAbandonado: jest.Mock };
   let usuarios: { listarAdministradoresActivos: jest.Mock };
   let correo: { enviar: jest.Mock };
   let servicio: DesistirPedidoService;
 
-  const enEstado = (nombre: string, solicitud: object | null = null) => ({
-    estado: { nombre },
-    solicitud,
-  });
+  const enEstado = (nombre: string) => ({ estado: { nombre } });
 
   beforeEach(() => {
     pedidos = {
       buscarDelCliente: jest.fn().mockResolvedValue(enEstado('Senado')),
       cancelarPorElCliente: jest.fn().mockResolvedValue(cancelado()),
     };
-    pagosOnline = { cerrarSiAbandonado: jest.fn() };
     usuarios = {
       listarAdministradoresActivos: jest
         .fn()
@@ -181,10 +129,6 @@ describe('DesistirPedidoService', () => {
         clienteActivo: jest.fn().mockResolvedValue({ id: 'c1' }),
       } as unknown as CarritoService,
       pedidos as unknown as PedidosService,
-      {
-        pendientesDelPedido: jest.fn().mockResolvedValue([{ id: 'pg1' }]),
-      } as unknown as PagosService,
-      pagosOnline as unknown as PagosOnlineService,
       usuarios as unknown as UsuariosService,
       correo as unknown as CorreoService,
     );
@@ -193,21 +137,10 @@ describe('DesistirPedidoService', () => {
   it('cancela un señado y avisa al cliente y al negocio', async () => {
     await servicio.desistir('u1', 'pe1', 'Senado');
 
-    expect(pagosOnline.cerrarSiAbandonado).not.toHaveBeenCalled();
     expect(correo.enviar.mock.calls.map(([m]) => m.para)).toEqual([
       'm@x.test',
       'v@x.test',
     ]);
-  });
-
-  it('si espera la seña, primero cierra los cobros abiertos', async () => {
-    pedidos.buscarDelCliente.mockResolvedValue(enEstado('PendienteDeSena', {}));
-    pedidos.cancelarPorElCliente.mockResolvedValue(cancelado(null));
-
-    await servicio.desistir('u1', 'pe1', 'PendienteDeSena');
-
-    expect(pagosOnline.cerrarSiAbandonado).toHaveBeenCalled();
-    expect(correo.enviar).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -220,6 +153,16 @@ describe('DesistirPedidoService', () => {
       servicio.desistir('u1', 'pe1', 'PendienteDeSena'),
     ).rejects.toMatchObject({ mensaje: expect.stringContaining(mensaje) });
     expect(pedidos.cancelarPorElCliente).not.toHaveBeenCalled();
+  });
+
+  it('a un cliente sin correo no le escribe, pero avisa al negocio', async () => {
+    pedidos.cancelarPorElCliente.mockResolvedValue(cancelado(null));
+
+    await servicio.desistir('u1', 'pe1', 'Senado');
+
+    expect(correo.enviar.mock.calls.map(([m]) => m.para)).toEqual([
+      'v@x.test',
+    ]);
   });
 
   it('sin Administradores solo avisa al cliente', async () => {

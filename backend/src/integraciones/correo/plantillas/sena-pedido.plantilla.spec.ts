@@ -1,6 +1,5 @@
 import {
   AVISO_SENA_NO_REINTEGRABLE,
-  plantillaPedidoCanceladoPorSenaImpaga,
   plantillaPedidoSenadoParaAdministrador,
   plantillaSenaAcreditada,
   plantillaSenaParaRevisar,
@@ -78,29 +77,5 @@ describe('plantillaSenaParaRevisar', () => {
       motivo: 'x',
     });
     expect(m.texto).toContain('No tiene un teléfono cargado.');
-  });
-});
-
-describe('plantillaPedidoCanceladoPorSenaImpaga', () => {
-  it('avisa que no se cobró nada y ofrece pedir de nuevo', () => {
-    const m = plantillaPedidoCanceladoPorSenaImpaga({
-      para: 'ana@correo.com',
-      nombre: 'Ana',
-      numeroPedido: 12,
-      enlace: 'http://localhost:3001/pedir',
-    });
-    expect(m.asunto).toContain('12');
-    expect(m.texto).toContain('No se te cobró nada');
-  });
-
-  it('escapa el HTML del nombre', () => {
-    const m = plantillaPedidoCanceladoPorSenaImpaga({
-      para: 'a@b.com',
-      nombre: '<b>Ana</b>',
-      numeroPedido: 1,
-      enlace: 'http://x',
-    });
-    expect(m.html).not.toContain('<b>Ana</b>');
-    expect(m.html).toContain('&lt;b&gt;Ana&lt;/b&gt;');
   });
 });

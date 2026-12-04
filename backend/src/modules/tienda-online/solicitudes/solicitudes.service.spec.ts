@@ -17,7 +17,6 @@ const config = {
   anticipacionMinimaTortaMesaDulceDias: 20,
   anticipacionMaximaDias: 30,
   porcentajeSenaDefecto: 50,
-  plazoRespuestaDias: 2,
   plazoCancelacionTortaHoras: 24,
   plazoCancelacionMesaDulceDias: 4,
   plazoCancelacionTortaMesaDulceDias: 7,

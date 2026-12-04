@@ -32,7 +32,6 @@ const ficha = (lotes: unknown[]) =>
     stockActual: 5,
     stockMinimo: null,
     stockMaximo: null,
-    proveedorPrincipal: null,
     activo: true,
     descripcion: null,
     precioVigente: 100,

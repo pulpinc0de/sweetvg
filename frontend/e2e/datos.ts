@@ -108,7 +108,7 @@ export async function borrarDatosDePrueba(): Promise<void> {
     const cierres = `SELECT c.id FROM cierre_caja c JOIN usuario u ON u.id = c."usuarioId" WHERE u."personaId" = ANY($1)`;
     await db.query(`UPDATE pago SET "cierreCajaId" = NULL WHERE "cierreCajaId" IN (${cierres})`, [ids]);
     await db.query(`DELETE FROM cierre_caja WHERE id IN (${cierres})`, [ids]);
-    // Primero lo que cuelga de los clientes: pedidos, solicitudes, compras y carritos.
+    // Primero lo que cuelga de los clientes: pedidos, compras y carritos.
     // Producir descuenta insumos: esos movimientos quedan a nombre de quien inició la producción.
     await db.query(
       `DELETE FROM movimiento_insumo WHERE "usuarioId" IN (SELECT id FROM usuario WHERE "personaId" = ANY($1))`,
@@ -118,7 +118,6 @@ export async function borrarDatosDePrueba(): Promise<void> {
     await db.query(`DELETE FROM reserva_insumo WHERE "pedidoId" IN (${pedidos})`, [ids]);
     await db.query(`DELETE FROM pago WHERE "pedidoId" IN (${pedidos})`, [ids]);
     await db.query(`DELETE FROM pedido WHERE "clienteId" = ANY($1)`, [ids]);
-    await db.query(`DELETE FROM solicitud_pedido_online WHERE "clienteId" = ANY($1)`, [ids]);
     // Los cupones de la campaña que recibió la clienta (y la compra donde lo usó).
     await db.query(`DELETE FROM cliente_campana WHERE "clienteId" = ANY($1)`, [ids]);
     // Las ventas del mostrador sin cliente quedan a nombre de la empleada que las registró.

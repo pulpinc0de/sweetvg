@@ -12,17 +12,12 @@ import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.en
 import { NombreEstadoPedido } from '../../pedidos-produccion/pedidos/entities/estado-pedido.entity';
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
 import { ETIQUETAS_TIPO_PEDIDO } from '../../pedidos-produccion/solicitudes-negocio/solicitudes.opciones';
-import { PagosService } from '../../punto-venta/pagos/pagos.service';
 import { UsuariosService } from '../../seguridad-acceso/empleados/usuarios.service';
 import { CarritoService } from '../carrito/carrito.service';
-import { PagosOnlineService } from './pagos-online.service';
 
 /**
- * El cliente cancela un pedido confirmado. Si todavía espera la seña, antes de cancelar cierra
- * los cobros que hubiera abiertos (consultando a MercadoPago, por si se pagó y el aviso no
- * llegó): así una seña pagada no se pierde y una orden abierta no se puede pagar después.
- * Si ya está señado, la regla de plazo y de no reintegro la aplica `PedidosService`.
- * Después avisa por correo a los Administradores y le confirma la cancelación al cliente.
+ * El cliente cancela un pedido señado: la regla de plazo y de no reintegro la aplica
+ * `PedidosService`. Lo que todavía está pagando no se cancela. Después avisa por correo a los Administradores y le confirma la cancelación al cliente.
  */
 @Injectable()
 export class DesistirPedidoService {
@@ -34,8 +29,6 @@ export class DesistirPedidoService {
     private readonly dataSource: DataSource,
     private readonly carrito: CarritoService,
     private readonly pedidos: PedidosService,
-    private readonly pagos: PagosService,
-    private readonly pagosOnline: PagosOnlineService,
     private readonly usuarios: UsuariosService,
     private readonly correo: CorreoService,
   ) {
@@ -57,20 +50,11 @@ export class DesistirPedidoService {
       );
     }
     // Lo que el cliente todavía está pagando no se cancela: si no paga la seña, se descarta solo.
-    if (
-      pedido.estado.nombre === NombreEstadoPedido.PendienteDeSena &&
-      pedido.solicitud === null
-    ) {
+    if (pedido.estado.nombre === NombreEstadoPedido.PendienteDeSena) {
       throw new ErrorDeNegocio(
         'Este pedido todavía no se pagó: si no pagás la seña, se descarta solo, sin ningún cargo.',
         409,
       );
-    }
-    // Un pedido que no espera la seña no se toca: la transacción de abajo da el mensaje que corresponde.
-    if (pedido.estado.nombre === NombreEstadoPedido.PendienteDeSena) {
-      for (const pago of await this.pagos.pendientesDelPedido(pedidoId)) {
-        await this.pagosOnline.cerrarSiAbandonado(pago);
-      }
     }
     const cancelado = await this.dataSource.transaction((manager) =>
       this.pedidos.cancelarPorElCliente(
@@ -82,19 +66,17 @@ export class DesistirPedidoService {
         estadoVisto,
       ),
     );
-    // Solo se cancela si el estado era el que vio el cliente: con eso se sabe si estaba señado.
-    await this.avisar(cancelado, estadoVisto === NombreEstadoPedido.Senado);
+    await this.avisar(cancelado);
   }
 
   /** Los correos no deshacen la cancelación: si alguno falla, queda registrado y se sigue. */
-  private async avisar(pedido: Pedido, conSena: boolean): Promise<void> {
+  private async avisar(pedido: Pedido): Promise<void> {
     const persona = pedido.cliente.persona;
     const datos = {
       numeroPedido: pedido.numeroPedido,
       tipo: ETIQUETAS_TIPO_PEDIDO[pedido.tipoPedido],
       retiro: pedido.fechaEntregaComprometida,
-      conSena,
-      montoRetenido: conSena ? pedido.montoSena : 0,
+      montoRetenido: pedido.montoSena,
     };
 
     if (persona.email) {

@@ -53,6 +53,7 @@ const ETIQUETAS_ENTIDAD: Record<string, string> = {
   CierreCaja: 'Cierre de caja',
   Pedido: 'Pedido',
   EstimacionCostoTorta: 'Estimación de costo de torta',
+  // La tabla ya no existe, pero la auditoría es inmutable y conserva sus registros.
   SolicitudPedidoOnline: 'Solicitud de pedido online',
   OrdenDeProduccion: 'Orden de producción',
   CategoriaProducto: 'Categoría de producto',

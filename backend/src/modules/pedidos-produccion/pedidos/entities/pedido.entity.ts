@@ -4,7 +4,6 @@ import {
   Entity,
   Generated,
   Index,
-  JoinColumn,
   ManyToOne,
   OneToMany,
   OneToOne,
@@ -13,17 +12,13 @@ import {
 import { transformadorNumerico } from '../../../../common/utils/dinero';
 import { Cliente } from '../../../clientes/entities/cliente.entity';
 import { Pago } from '../../../punto-venta/pagos/entities/pago.entity';
-import {
-  Cubierta,
-  SolicitudPedidoOnline,
-  TipoPedido,
-} from '../../solicitudes-negocio/entities/solicitud-pedido-online.entity';
 import { OrdenDeProduccion } from '../../produccion/entities/orden-de-produccion.entity';
 import { CambioEstadoPedido } from './cambio-estado-pedido.entity';
 import { DetallePedido } from './detalle-pedido.entity';
 import { EstadoPedido } from './estado-pedido.entity';
 import { EstimacionCostoTorta } from './estimacion-costo-torta.entity';
 import { PisoTorta } from './piso-torta.entity';
+import { Cubierta, TipoPedido } from './tipos-pedido';
 
 export const CanalOrigenPedido = {
   Online: 'Online',
@@ -40,9 +35,8 @@ const NUMERICO_DINERO = {
 } as const;
 
 /**
- * Un pedido personalizado (torta, mesa dulce o ambas). Un pedido online nace de una solicitud que
- * el negocio confirmó, con los datos de la solicitud sin cambios. El saldo y lo abonado no se
- * guardan: se calculan con los pagos.
+ * Un pedido personalizado (torta, mesa dulce o ambas). El saldo y lo abonado no se guardan: se
+ * calculan con los pagos.
  */
 @Entity('pedido')
 @Index('IDX_pedido_cliente_estado', ['cliente', 'estado'])
@@ -127,14 +121,6 @@ export class Pedido {
 
   @ManyToOne(() => EstadoPedido, { nullable: false, onDelete: 'RESTRICT' })
   estado!: EstadoPedido;
-
-  /** La solicitud online de la que nació (los pedidos presenciales no tienen). */
-  @OneToOne(() => SolicitudPedidoOnline, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn()
-  solicitud!: SolicitudPedidoOnline | null;
 
   @OneToMany(() => DetallePedido, (detalle) => detalle.pedido, {
     cascade: true,

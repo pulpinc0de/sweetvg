@@ -9,7 +9,6 @@ import {
   calcularFechaLimiteCancelacion,
   calcularMontoAbonado,
   calcularSaldoPendiente,
-  textoDePlazo,
 } from '../../pedidos-produccion/pedidos/pedidos.calculos';
 import { ETIQUETAS_ESTADO_PEDIDO } from '../../pedidos-produccion/pedidos/pedidos.opciones';
 import { describirPedido } from '../../pedidos-produccion/pedidos/descripcion-pedido';
@@ -82,21 +81,16 @@ export interface PedidoPropio {
   sena: SenaPropia | null;
   /** Solo en los pedidos listos para retirar a los que les queda saldo: se puede pagar online. */
   saldo: SaldoPropio | null;
-  /** Presente solo si el cliente puede cancelar el pedido ahora: sin pagar la seña o dentro del plazo. */
+  /** Presente solo si el cliente puede cancelar el pedido ahora: señado y dentro del plazo. */
   cancelacion: CancelacionPropia | null;
 }
-
-/** Lo que se le dice al cliente que desiste antes de pagar la seña. */
-const AVISO_CANCELACION_SIN_CARGO =
-  'Todavía no pagaste la seña, así que el pedido se cancela sin ningún cargo. Para volver a pedirlo tendrías que hacer un pedido nuevo.';
 
 /** Cómo se muestra el pedido que el cliente compró y todavía está pagando. */
 const ETIQUETA_APARTADO = 'Esperando el pago de la seña';
 
 /** El pedido que el cliente compró en la tienda y todavía no tiene la seña acreditada. */
 const esApartado = (pedido: Pedido) =>
-  pedido.estado.nombre === NombreEstadoPedido.PendienteDeSena &&
-  pedido.solicitud === null;
+  pedido.estado.nombre === NombreEstadoPedido.PendienteDeSena;
 
 /**
  * Los pedidos y compras del cliente en un solo listado, ordenado por fecha de compra o de retiro
@@ -272,9 +266,7 @@ export class MisPedidosService {
             }
           : null,
       // Lo que todavía se está pagando no se cancela: si no se paga, se descarta solo.
-      cancelacion: esApartado(pedido)
-        ? null
-        : this.cancelacionDe(pedido, fechaLimiteCancelacion, ahora),
+      cancelacion: this.cancelacionDe(pedido, fechaLimiteCancelacion, ahora),
     };
   }
 
@@ -297,18 +289,15 @@ export class MisPedidosService {
     fechaLimiteCancelacion: Date | null,
     ahora: Date,
   ): CancelacionPropia | null {
-    switch (pedido.estado.nombre) {
-      case NombreEstadoPedido.PendienteDeSena:
-        return { aviso: AVISO_CANCELACION_SIN_CARGO };
-      case NombreEstadoPedido.Senado:
-        return fechaLimiteCancelacion && ahora < fechaLimiteCancelacion
-          ? {
-              aviso: `La seña de ${formatearMonto(calcularMontoAbonado(pedido.pagos))} que pagaste no será reintegrada. Para volver a pedirlo tendrías que hacer un pedido nuevo.`,
-            }
-          : null;
-      default:
-        return null;
-    }
+    const puede =
+      pedido.estado.nombre === NombreEstadoPedido.Senado &&
+      fechaLimiteCancelacion !== null &&
+      ahora < fechaLimiteCancelacion;
+    return puede
+      ? {
+          aviso: `La seña de ${formatearMonto(calcularMontoAbonado(pedido.pagos))} que pagaste no será reintegrada. Para volver a pedirlo tendrías que hacer un pedido nuevo.`,
+        }
+      : null;
   }
 
   private mensajeDePedido(
@@ -319,13 +308,6 @@ export class MisPedidosService {
     esperandoSaldo: boolean,
   ): string | null {
     switch (pedido.estado.nombre) {
-      case NombreEstadoPedido.PendienteDeSena: {
-        // El plazo para cancelar se informa antes de pagar: es el que quedó guardado en el pedido.
-        const plazo = `Una vez acreditada la seña, tenés ${textoDePlazo(pedido.plazoCancelacionHoras)} para cancelar, si el pedido todavía no entró en producción.`;
-        return pedido.fechaLimiteSena
-          ? `Confirmamos tu pedido. Pagá la seña de ${formatearMonto(pedido.montoSena)} antes del ${formatearFechaHora(pedido.fechaLimiteSena)} hs; si no, se cancela. ${plazo}`
-          : `Confirmamos tu pedido. Pagá la seña de ${formatearMonto(pedido.montoSena)} para reservarlo. ${plazo}`;
-      }
       case NombreEstadoPedido.Senado:
         return fechaLimiteCancelacion && fechaLimiteCancelacion > ahora
           ? `Recibimos tu seña. Podés cancelar el pedido hasta el ${formatearFechaHora(fechaLimiteCancelacion)} hs. ${AVISO_SENA_NO_REINTEGRABLE}`

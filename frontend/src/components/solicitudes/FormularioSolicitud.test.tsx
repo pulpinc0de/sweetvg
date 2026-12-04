@@ -49,7 +49,6 @@ const opciones = {
     multiploMesaDulce: 6,
     maximoImagenes: 5,
     tamanoMaximoImagenBytes: 5 * 1024 * 1024,
-    plazoRespuestaDias: 2,
     porcentajeSena: 50,
   },
   textos: {

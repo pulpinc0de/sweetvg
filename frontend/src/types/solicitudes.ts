@@ -40,7 +40,6 @@ export interface OpcionesDeSolicitud {
     multiploMesaDulce: number;
     maximoImagenes: number;
     tamanoMaximoImagenBytes: number;
-    plazoRespuestaDias: number;
     porcentajeSena: number;
   };
   textos: {

@@ -49,12 +49,6 @@ export class ActualizarParametrosDto {
   @Parametro('horasManoObraPorKiloPastaAzucar')
   horasManoObraPorKiloPastaAzucar?: number;
 
-  @Parametro('plazoRespuestaDias')
-  plazoRespuestaDias?: number;
-
-  @Parametro('plazoPagoSenaHoras')
-  plazoPagoSenaHoras?: number;
-
   @Parametro('porcentajeSenaDefecto')
   porcentajeSenaDefecto?: number;
 

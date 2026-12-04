@@ -4,7 +4,7 @@ import {
   EstadoPago,
   type Pago,
 } from '../../punto-venta/pagos/entities/pago.entity';
-import { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import { TipoPedido } from './entities/tipos-pedido';
 import type { Pedido } from './entities/pedido.entity';
 
 const MS_POR_HORA = 3_600_000;

@@ -8,7 +8,7 @@ import {
   Cubierta,
   TipoPedido,
   type TipoPedido as TipoPedidoTipo,
-} from './entities/solicitud-pedido-online.entity';
+} from '../pedidos/entities/tipos-pedido';
 
 /** Por cada persona se calculan 100 g de torta: 10 porciones por kilo. */
 export const PORCIONES_POR_KILO = 10;

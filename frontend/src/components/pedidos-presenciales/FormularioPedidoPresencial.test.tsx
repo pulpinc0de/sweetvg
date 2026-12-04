@@ -26,7 +26,6 @@ const opciones = {
     multiploMesaDulce: 6,
     maximoImagenes: 5,
     tamanoMaximoImagenBytes: 1,
-    plazoRespuestaDias: 2,
     porcentajeSena: 50,
   },
   textos: {

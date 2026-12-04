@@ -7,7 +7,6 @@ import {
   Unique,
 } from 'typeorm';
 import { transformadorNumerico } from '../../../../common/utils/dinero';
-import { SolicitudPedidoOnline } from '../../solicitudes-negocio/entities/solicitud-pedido-online.entity';
 import { Pedido } from './pedido.entity';
 
 export const FormaTorta = {
@@ -22,16 +21,13 @@ export const FormaTorta = {
 export type FormaTorta = (typeof FormaTorta)[keyof typeof FormaTorta];
 
 /**
- * Un piso de una torta personalizada. Pertenece a una solicitud o, una vez confirmada, a un
- * pedido (que recibe una copia), nunca a ambos. Las porciones de un piso no se guardan: se calculan.
+ * Un piso de la torta de un pedido personalizado. Las porciones de un piso no se guardan: se
+ * calculan.
  */
 @Entity('piso_torta')
-@Unique(['solicitud', 'numeroPiso'])
 @Unique(['pedido', 'numeroPiso'])
 @Check('"numeroPiso" BETWEEN 1 AND 5')
 @Check('"pesoKg" >= 1')
-// Un piso es de una solicitud o de un pedido, nunca de los dos ni de ninguno.
-@Check('("solicitudId" IS NULL) <> ("pedidoId" IS NULL)')
 export class PisoTorta {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -74,15 +70,9 @@ export class PisoTorta {
   @Column({ type: 'varchar', length: 80, nullable: true })
   rellenoPersonalizado!: string | null;
 
-  @ManyToOne(() => SolicitudPedidoOnline, (solicitud) => solicitud.pisos, {
-    nullable: true,
-    onDelete: 'CASCADE',
-  })
-  solicitud!: SolicitudPedidoOnline | null;
-
   @ManyToOne(() => Pedido, (pedido) => pedido.pisos, {
-    nullable: true,
+    nullable: false,
     onDelete: 'CASCADE',
   })
-  pedido!: Pedido | null;
+  pedido!: Pedido;
 }

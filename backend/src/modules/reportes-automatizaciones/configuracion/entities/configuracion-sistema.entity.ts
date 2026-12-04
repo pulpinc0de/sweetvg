@@ -50,12 +50,6 @@ export class ConfiguracionSistema {
   @Column({ type: 'integer', default: 1 })
   limitePedidosPorCliente!: number;
 
-  @Column({ type: 'integer', default: 2 })
-  plazoRespuestaDias!: number;
-
-  @Column({ type: 'integer', default: 48 })
-  plazoPagoSenaHoras!: number;
-
   /** Cuánto se espera la confirmación de un pago online antes de dejarlo pendiente. */
   @Column({ type: 'integer', default: 15 })
   minutosEsperaPago!: number;

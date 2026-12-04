@@ -16,7 +16,7 @@ import {
   CanalOrigenPedido,
   Pedido,
 } from '../src/modules/pedidos-produccion/pedidos/entities/pedido.entity';
-import { TipoPedido } from '../src/modules/pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import { TipoPedido } from '../src/modules/pedidos-produccion/pedidos/entities/tipos-pedido';
 import { Empleado } from '../src/modules/seguridad-acceso/empleados/entities/empleado.entity';
 import { Persona } from '../src/modules/seguridad-acceso/empleados/entities/persona.entity';
 import { Rol } from '../src/modules/seguridad-acceso/empleados/entities/rol.entity';

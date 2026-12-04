@@ -1,14 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  Between,
-  EntityManager,
-  In,
-  IsNull,
-  LessThan,
-  Not,
-  Repository,
-} from 'typeorm';
+import { Between, EntityManager, In, LessThan, Not, Repository } from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
 import { instanteLocal, sumarDias } from '../../../common/utils/fechas';
 import type { Cliente } from '../../clientes/entities/cliente.entity';
@@ -21,10 +13,7 @@ import type {
 import type { Usuario } from '../../seguridad-acceso/empleados/entities/usuario.entity';
 import type { OrdenDeProduccion } from '../produccion/entities/orden-de-produccion.entity';
 import { ProduccionService } from '../produccion/produccion.service';
-import type {
-  Cubierta,
-  TipoPedido,
-} from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import type { Cubierta, TipoPedido } from './entities/tipos-pedido';
 import { CambioEstadoPedido } from './entities/cambio-estado-pedido.entity';
 import { DetallePedido } from './entities/detalle-pedido.entity';
 import {
@@ -117,8 +106,10 @@ const ESTADOS_QUE_OCUPAN_LA_SEMANA: NombreEstadoPedido[] = [
   NombreEstadoPedido.Entregado,
 ];
 
-/** Por qué se cancela un pedido cuya seña no se pagó a tiempo. */
-export const MOTIVO_SENA_IMPAGA = 'No se pagó la seña a tiempo.';
+/**
+ * Por qué se canceló un pedido. El de antes de pagar la seña ya no se anota, pero está en pedidos
+ * anteriores.
+ */
 export const MOTIVO_DESISTIMIENTO =
   'El cliente canceló el pedido antes de pagar la seña.';
 export const MOTIVO_CANCELACION_CON_SENA =
@@ -207,17 +198,6 @@ export class PedidosService {
     ]);
   }
 
-  /** Si el pedido está apartado: el cliente lo compró en la tienda y todavía no se acreditó la seña. */
-  esApartado(pedidoId: string): Promise<boolean> {
-    return this.pedidos.exists({
-      where: {
-        id: pedidoId,
-        estado: { nombre: NombreEstadoPedido.PendienteDeSena },
-        solicitud: IsNull(),
-      },
-    });
-  }
-
   /** Los pedidos apartados del cliente: los que está pagando (o dejó sin pagar). */
   async apartadosDelCliente(
     manager: EntityManager,
@@ -227,7 +207,6 @@ export class PedidosService {
       where: {
         cliente: { id: clienteId },
         estado: { nombre: NombreEstadoPedido.PendienteDeSena },
-        solicitud: IsNull(),
       },
       select: { id: true },
     });
@@ -249,10 +228,6 @@ export class PedidosService {
     if (bloqueado.estado.nombre !== NombreEstadoPedido.PendienteDeSena) {
       return false;
     }
-    const sinSolicitud = await manager
-      .getRepository(Pedido)
-      .exists({ where: { id: pedidoId, solicitud: IsNull() } });
-    if (!sinSolicitud) return false;
     if (aunqueNoHayaVencido) return true;
     return (
       bloqueado.fechaLimiteSena !== null && bloqueado.fechaLimiteSena < ahora
@@ -280,10 +255,7 @@ export class PedidosService {
   ): Promise<void> {
     await manager
       .getRepository(Pedido)
-      .update(
-        { id: pedidoId, solicitud: IsNull() },
-        { fechaLimiteSena: hasta },
-      );
+      .update(pedidoId, { fechaLimiteSena: hasta });
   }
 
   /** Crea el pedido con sus pisos y su mesa dulce, su estimación, sus reservas y su primer estado. */
@@ -315,7 +287,6 @@ export class PedidosService {
         motivoCancelacion: null,
         cliente: { id: datos.clienteId } as Cliente,
         estado: como.estado,
-        solicitud: null,
         detalles: datos.lineas.map((linea) =>
           manager.getRepository(DetallePedido).create({
             cantidad: linea.cantidad,
@@ -541,14 +512,6 @@ export class PedidosService {
     });
   }
 
-  /** El pedido de una solicitud, si ya se confirmó. */
-  buscarDeSolicitud(solicitudId: string): Promise<Pedido | null> {
-    return this.pedidos.findOne({
-      where: { solicitud: { id: solicitudId } },
-      relations: { estado: true },
-    });
-  }
-
   /** El pedido del cliente con su estado y sus pagos, o null si no existe o es de otro cliente. */
   buscarDelCliente(
     pedidoId: string,
@@ -558,7 +521,6 @@ export class PedidosService {
       where: { id: pedidoId, cliente: { id: clienteId } },
       relations: {
         estado: true,
-        solicitud: true,
         pagos: { medioPago: true },
         pisos: true,
         detalles: { producto: true },
@@ -674,15 +636,12 @@ export class PedidosService {
       where: { cliente: { id: clienteId } },
       relations: {
         estado: true,
-        solicitud: true,
         pagos: { medioPago: true },
       },
       order: { fechaEntregaComprometida: 'ASC' },
     });
     return pedidos.filter(
-      (pedido) =>
-        pedido.estado.nombre !== NombreEstadoPedido.PendienteDeSena ||
-        pedido.solicitud !== null,
+      (pedido) => pedido.estado.nombre !== NombreEstadoPedido.PendienteDeSena,
     );
   }
 
@@ -701,7 +660,6 @@ export class PedidosService {
       .createQueryBuilder('pedido')
       .innerJoinAndSelect('pedido.estado', 'estado')
       .innerJoin('pedido.cliente', 'cliente')
-      .leftJoinAndSelect('pedido.solicitud', 'solicitud')
       .setLock('pessimistic_write', undefined, ['pedido'])
       .where('pedido.id = :pedidoId AND cliente.id = :clienteId', {
         pedidoId,
@@ -728,9 +686,7 @@ export class PedidosService {
     }
     if (pedido.fechaLimiteSena && pedido.fechaLimiteSena <= ahora) {
       throw new ErrorDeNegocio(
-        pedido.solicitud === null
-          ? 'Pasó el tiempo para pagar la seña y el pedido se descarta. Podés armarlo de nuevo.'
-          : 'Se venció el plazo para pagar la seña: el pedido se va a cancelar.',
+        'Pasó el tiempo para pagar la seña y el pedido se descarta. Podés armarlo de nuevo.',
         409,
       );
     }
@@ -840,45 +796,9 @@ export class PedidosService {
   }
 
   /**
-   * Cancela un pedido cuya seña no se pagó a tiempo. Con el pedido bloqueado vuelve a verificar
-   * que siga esperando la seña y que el plazo haya vencido (puede haberse pagado en el medio).
-   * Devuelve el pedido cancelado, con su cliente, o null si ya no correspondía.
-   */
-  async cancelarPorSenaImpaga(
-    manager: EntityManager,
-    pedidoId: string,
-    ahora: Date,
-  ): Promise<Pedido | null> {
-    const bloqueado = await this.bloquear(manager, pedidoId);
-    const vencio =
-      bloqueado.fechaLimiteSena !== null && bloqueado.fechaLimiteSena < ahora;
-    if (
-      bloqueado.estado.nombre !== NombreEstadoPedido.PendienteDeSena ||
-      !vencio
-    ) {
-      return null;
-    }
-
-    const cancelado = await this.estado(manager, NombreEstadoPedido.Cancelado);
-    await manager.getRepository(Pedido).update(pedidoId, {
-      estado: { id: cancelado.id },
-      motivoCancelacion: MOTIVO_SENA_IMPAGA,
-    });
-    await this.registrarCambioDeEstado(
-      manager,
-      pedidoId,
-      cancelado,
-      null,
-      ahora,
-    );
-    return this.cargarCompleto(manager, pedidoId);
-  }
-
-  /**
    * El cliente cancela su pedido. Con el pedido bloqueado verifica que sea suyo y en qué estado
    * está (puede haber cambiado en el medio):
-   * - Si todavía espera la seña, se cancela sin cargo: no pagó nada.
-   * - Si ya está señado, se cancela solo dentro del plazo desde que se acreditó la seña. La seña
+   * - Si está señado, se cancela solo dentro del plazo desde que se acreditó la seña. La seña
    *   no se reintegra, y la orden de producción, que todavía no empezó, se elimina.
    * - Si ya entró en producción, no se puede cancelar desde acá.
    * Queda anotado quién lo cambió.
@@ -923,9 +843,6 @@ export class PedidosService {
 
     let motivo: string;
     switch (pedido.estado.nombre) {
-      case NombreEstadoPedido.PendienteDeSena:
-        motivo = MOTIVO_DESISTIMIENTO;
-        break;
       case NombreEstadoPedido.Senado: {
         const limite = calcularFechaLimiteCancelacion(
           pedido.plazoCancelacionHoras,

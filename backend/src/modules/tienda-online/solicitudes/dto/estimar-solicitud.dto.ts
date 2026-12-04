@@ -20,7 +20,7 @@ import { FormaTorta } from '../../../pedidos-produccion/pedidos/entities/piso-to
 import {
   Cubierta,
   TipoPedido,
-} from '../../../pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
+} from '../../../pedidos-produccion/pedidos/entities/tipos-pedido';
 import { MULTIPLO_MESA_DULCE } from '../../../pedidos-produccion/solicitudes-negocio/solicitudes.calculos';
 import {
   PASO_DE_PESO_KG,

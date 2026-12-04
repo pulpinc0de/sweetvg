@@ -22,7 +22,7 @@ import {
   Pedido,
 } from '../src/modules/pedidos-produccion/pedidos/entities/pedido.entity';
 import { OrdenDeProduccion } from '../src/modules/pedidos-produccion/produccion/entities/orden-de-produccion.entity';
-import { TipoPedido } from '../src/modules/pedidos-produccion/solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import { TipoPedido } from '../src/modules/pedidos-produccion/pedidos/entities/tipos-pedido';
 import {
   MedioPago,
   NombreMedioPago,

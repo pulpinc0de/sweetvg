@@ -14,7 +14,7 @@ import { ConfiguracionService } from '../../reportes-automatizaciones/configurac
 import { calcularDiasDeRetiro } from '../../tienda-online/compras/retiro.calculos';
 import { EstadoOrdenDeProduccion } from '../produccion/entities/orden-de-produccion.entity';
 import { ProduccionService } from '../produccion/produccion.service';
-import type { TipoPedido } from '../solicitudes-negocio/entities/solicitud-pedido-online.entity';
+import type { TipoPedido } from './entities/tipos-pedido';
 import {
   anticipacionMinimaDias,
   incluyeTorta,

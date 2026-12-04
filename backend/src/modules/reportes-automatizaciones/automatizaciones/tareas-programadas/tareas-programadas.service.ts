@@ -4,7 +4,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { CampanaReactivacionService } from '../campana-reactivacion/campana-reactivacion.service';
 import { VencimientosService } from '../../../inventario-catalogo/insumos/vencimientos.service';
 import { ComprasService } from '../../../tienda-online/compras/compras.service';
-import { SenaImpagaService } from '../../../tienda-online/pagos-online/sena-impaga.service';
+import { PedidosApartadosService } from '../../../tienda-online/pagos-online/pedidos-apartados.service';
 
 /**
  * Disparador de los procesos automáticos. Solo decide cuándo corre cada uno: las reglas de
@@ -14,7 +14,7 @@ import { SenaImpagaService } from '../../../tienda-online/pagos-online/sena-impa
 export class TareasProgramadasService {
   private readonly logger = new Logger(TareasProgramadasService.name);
   private cerrandoCompras = false;
-  private cancelandoPedidos = false;
+  private descartandoPedidos = false;
   private venciendoLotes = false;
   private revisandoCampana = false;
   private recordandoCupones = false;
@@ -23,7 +23,7 @@ export class TareasProgramadasService {
 
   constructor(
     private readonly compras: ComprasService,
-    private readonly senaImpaga: SenaImpagaService,
+    private readonly apartados: PedidosApartadosService,
     private readonly vencimientosDeLotes: VencimientosService,
     private readonly campana: CampanaReactivacionService,
     private readonly cotizaciones: RondasCotizacionService,
@@ -72,23 +72,23 @@ export class TareasProgramadasService {
     }
   }
 
-  /** Pedidos cuya seña no se pagó dentro del plazo (ver `SenaImpagaService`). */
+  /** Compras de pedidos cuya seña no se pagó dentro de la espera (ver `PedidosApartadosService`). */
   @Cron(CronExpression.EVERY_10_MINUTES)
-  async cancelarPedidosConSenaVencida(): Promise<void> {
-    if (this.cancelandoPedidos) return;
-    this.cancelandoPedidos = true;
+  async descartarPedidosSinPagar(): Promise<void> {
+    if (this.descartandoPedidos) return;
+    this.descartandoPedidos = true;
     try {
-      const cancelados = await this.senaImpaga.cancelarPedidosConSenaVencida();
-      if (cancelados > 0) {
-        this.logger.log(`Pedidos cancelados por seña impaga: ${cancelados}.`);
+      const descartados = await this.apartados.descartarVencidos();
+      if (descartados > 0) {
+        this.logger.log(`Pedidos sin pagar descartados: ${descartados}.`);
       }
     } catch (error) {
       this.logger.error(
-        'No se pudieron cancelar los pedidos con la seña vencida.',
+        'No se pudieron descartar los pedidos sin pagar.',
         error instanceof Error ? error.stack : undefined,
       );
     } finally {
-      this.cancelandoPedidos = false;
+      this.descartandoPedidos = false;
     }
   }
 

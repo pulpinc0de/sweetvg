@@ -80,28 +80,6 @@ export const DEFINICIONES_PARAMETROS: DefinicionParametro[] = [
     maximo: 365,
   },
   {
-    clave: 'plazoRespuestaDias',
-    grupo: 'Pedidos y plazos',
-    etiqueta: 'Plazo de respuesta a una solicitud',
-    descripcion:
-      'Días que tiene el negocio para responder una solicitud. Pasado ese plazo, la solicitud vence.',
-    unidad: 'días',
-    entero: true,
-    minimo: 1,
-    maximo: 30,
-  },
-  {
-    clave: 'plazoPagoSenaHoras',
-    grupo: 'Pedidos y plazos',
-    etiqueta: 'Plazo para pagar la seña',
-    descripcion:
-      'Horas que tiene el cliente para pagar la seña desde que se confirma su pedido. Si no la paga, el pedido se cancela. Vale para los pedidos que se confirmen de ahora en adelante.',
-    unidad: 'horas',
-    entero: true,
-    minimo: 1,
-    maximo: 720,
-  },
-  {
     clave: 'porcentajeSenaDefecto',
     grupo: 'Pedidos y plazos',
     etiqueta: 'Porcentaje de la seña',

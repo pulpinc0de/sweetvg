@@ -5,7 +5,6 @@ import { ClientesModule } from '../../clientes/clientes.module';
 import { ProductosModule } from '../../inventario-catalogo/productos/productos.module';
 import { PedidosModule } from '../../pedidos-produccion/pedidos/pedidos.module';
 import { PagosModule } from '../../punto-venta/pagos/pagos.module';
-import { SolicitudesNegocioModule } from '../../pedidos-produccion/solicitudes-negocio/solicitudes-negocio.module';
 import { ConfiguracionModule } from '../../reportes-automatizaciones/configuracion/configuracion.module';
 import { EmpleadosModule } from '../../seguridad-acceso/empleados/empleados.module';
 import { CarritoModule } from '../carrito/carrito.module';
@@ -26,7 +25,6 @@ import { SolicitudesService } from './solicitudes.service';
     EmpleadosModule,
     ProductosModule,
     ConfiguracionModule,
-    SolicitudesNegocioModule,
     CarritoModule,
     PedidosModule,
     PagosOnlineModule,

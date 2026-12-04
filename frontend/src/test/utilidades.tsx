@@ -8,7 +8,8 @@ export function renderConProveedores(elemento: ReactElement) {
   const cliente = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(<QueryClientProvider client={cliente}>{elemento}</QueryClientProvider>);
+  // El cliente se devuelve para poder simular que los datos cambian mientras la pantalla está abierta.
+  return { cliente, ...render(<QueryClientProvider client={cliente}>{elemento}</QueryClientProvider>) };
 }
 
 /** Simula una respuesta del proxy: `cuerpo` undefined equivale a "sin contenido". */

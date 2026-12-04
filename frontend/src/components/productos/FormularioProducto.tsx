@@ -335,7 +335,7 @@ function Formulario({ ficha, alGuardar, alCancelar, opciones }: Props & { opcion
                 variante="secundario"
                 onClick={() => {
                   // Propone una escala nueva a partir de la de referencia; las cantidades se corrigen a mano.
-                  const base = valores.escalas[Number(valores.referencia)] ?? valores.escalas[0];
+                  const base = valores.escalas[Number(valores.referencia)];
                   escalas.append({
                     ...base,
                     unidadesRinde: "",
@@ -472,8 +472,8 @@ function Formulario({ ficha, alGuardar, alCancelar, opciones }: Props & { opcion
                 [
                   "Cómo se hace",
                   porGuardar.tipoProducto === "Elaborado"
-                    ? `Receta con ${porGuardar.escalas?.length ?? 0} escala(s)`
-                    : `Caja o pack con ${porGuardar.componentes?.length ?? 0} producto(s)`,
+                    ? `Receta con ${porGuardar.escalas!.length} escala(s)`
+                    : `Caja o pack con ${porGuardar.componentes!.length} producto(s)`,
                 ],
                 [
                   "Presentaciones",
@@ -572,7 +572,9 @@ function LineasDeInsumos({
               error={mensajeDe(`${ruta}.${j}.cantidad`)}
               {...register(`${ruta}.${j}.cantidad`)}
             />
+            {/* Se vuelve a montar al cambiar de insumo: así toma la unidad propuesta cuando ya existen sus opciones. */}
             <CampoSeleccion
+              key={elegido?.id ?? "sin-insumo"}
               etiqueta="Unidad"
               error={mensajeDe(`${ruta}.${j}.unidadMedidaId`)}
               {...register(`${ruta}.${j}.unidadMedidaId`)}

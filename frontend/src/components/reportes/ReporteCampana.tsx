@@ -128,7 +128,7 @@ export function ReporteCampana() {
         <Cargando texto="Armando el reporte…" />
       ) : consulta.isError ? (
         hayErrorDeCampo ? null : (
-          <EstadoError mensajes={error?.mensajes ?? []} alReintentar={() => void consulta.refetch()} />
+          <EstadoError mensajes={error!.mensajes} alReintentar={() => void consulta.refetch()} />
         )
       ) : (
         <ContenidoDelReporte reporte={consulta.data} />

@@ -1,4 +1,5 @@
 import {
+  anticipacionMinimaDias,
   calcularLineaDeMesaDulce,
   calcularPrecioTorta,
   calcularPresupuesto,
@@ -340,5 +341,21 @@ describe('solicitudes.calculos', () => {
         erroresDe([piso(2, 'Otra', 'Castillo'), piso(1, 'Otra', 'Nube')]),
       ).not.toBeNull();
     });
+  });
+});
+
+describe('anticipacionMinimaDias', () => {
+  const config = {
+    anticipacionMinimaTortaDias: 4,
+    anticipacionMinimaMesaDulceDias: 15,
+    anticipacionMinimaTortaMesaDulceDias: 20,
+  };
+
+  it.each([
+    ['Torta', 4],
+    ['MesaDulce', 15],
+    ['TortaConMesaDulce', 20],
+  ] as const)('para %s son %i días', (tipo, dias) => {
+    expect(anticipacionMinimaDias(tipo, config)).toBe(dias);
   });
 });

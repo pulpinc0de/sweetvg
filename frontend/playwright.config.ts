@@ -1,9 +1,15 @@
 import { defineConfig } from "@playwright/test";
 
 /**
- * Pruebas de punta a punta en un navegador real, contra el backend y el frontend en marcha.
+ * Pruebas de punta a punta en un navegador real, contra el sistema completo (frontend, backend y
+ * base de datos).
+ *
+ * Levantan su propia copia del sistema, aparte de la que se usa para trabajar:
+ *  - un backend en el puerto 3010, con MercadoPago y el correo simulados (así se puede "pagar" una
+ *    seña sin gastar dinero ni mandar correos de verdad);
+ *  - un frontend en el puerto 3011, apuntando a ese backend.
+ * Usan la misma base de datos del backend; todo lo que crean lleva el prefijo `e2e.` y se borra.
  * Usan el Chrome instalado en la computadora (no descargan ningún navegador).
- * Si los servidores ya están corriendo se reutilizan; si no, se levantan solos.
  */
 export default defineConfig({
   testDir: "./e2e",
@@ -11,11 +17,12 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   retries: 0,
-  timeout: 60_000,
+  timeout: 90_000,
   expect: { timeout: 10_000 },
-  reporter: [["list"]],
+  // El informe HTML (playwright-report/) muestra cada prueba con sus pasos y capturas si falló.
+  reporter: [["list"], ["html", { open: "never" }]],
   use: {
-    baseURL: "http://localhost:3001",
+    baseURL: "http://localhost:3011",
     channel: "chrome",
     locale: "es-AR",
     timezoneId: "America/Argentina/Buenos_Aires",
@@ -24,17 +31,19 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "npm run start:prod",
+      command: "node -r ts-node/register test/servidor-e2e.ts",
       cwd: "../backend",
-      url: "http://localhost:3000/api/salud",
-      reuseExistingServer: true,
-      timeout: 60_000,
-    },
-    {
-      command: "npm run dev",
-      url: "http://localhost:3001",
+      env: { PORT: "3010", TS_NODE_TRANSPILE_ONLY: "true", FRONTEND_URL: "http://localhost:3011" },
+      url: "http://localhost:3010/api/test/estado",
       reuseExistingServer: true,
       timeout: 120_000,
+    },
+    {
+      command: "npx next dev -p 3011",
+      env: { BACKEND_URL: "http://localhost:3010", NEXT_DIST_DIR: ".next-e2e" },
+      url: "http://localhost:3011",
+      reuseExistingServer: true,
+      timeout: 180_000,
     },
   ],
 });

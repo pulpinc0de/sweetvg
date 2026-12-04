@@ -15,13 +15,19 @@ const config: Config = {
   rootDir: '.',
   testRegex: '.*\\.spec\\.ts$',
   transform: {
-    '^.+\\.(t|j)s$': 'ts-jest',
+    '^.+\\.ts$': '<rootDir>/test/transformador-cobertura.js',
   },
   moduleNameMapper: pathsToModuleNameMapper(paths, { prefix: '<rootDir>/' }),
   collectCoverageFrom: [
     'src/**/*.(t|j)s',
     'libs/**/*.(t|j)s',
     'apps/**/*.(t|j)s',
+    // Sin lógica que probar: cambios de base de una sola vez, datos de ejemplo y armado de módulos.
+    '!src/database/migrations/**',
+    '!src/database/seeds/**',
+    '!src/database/demo/**',
+    '!src/**/*.module.ts',
+    '!src/main.ts',
   ],
   coverageDirectory: './coverage',
   testEnvironment: 'node',

@@ -45,7 +45,7 @@ export function FormularioEntradaLote({
       // Si el insumo tiene un solo proveedor activo, ese; si tiene varios, se elige.
       proveedorId:
         ficha.proveedores.filter((p) => p.activo).length === 1
-          ? (ficha.proveedores.find((p) => p.activo)?.id ?? "")
+          ? ficha.proveedores.find((p) => p.activo)!.id
           : "",
       fechaVencimiento: "",
     },
@@ -60,8 +60,8 @@ export function FormularioEntradaLote({
   function guardar(valores: Valores) {
     registrar.mutate(
       {
-        cantidad: leerCantidad(valores.cantidad) ?? 0,
-        precioUnitario: leerCantidad(valores.precioUnitario) ?? 0,
+        cantidad: leerCantidad(valores.cantidad)!,
+        precioUnitario: leerCantidad(valores.precioUnitario)!,
         proveedorId: valores.proveedorId || undefined,
         fechaVencimiento: valores.fechaVencimiento || undefined,
       },
@@ -156,7 +156,7 @@ export function FormularioEntradaLote({
             <ResumenDeDatos
               filas={[
                 ["Cantidad", `${porGuardar.cantidad.trim()} ${sigla}`],
-                [`Precio por ${sigla}`, formatearPrecio(leerCantidad(porGuardar.precioUnitario) ?? 0)],
+                [`Precio por ${sigla}`, formatearPrecio(leerCantidad(porGuardar.precioUnitario)!)],
                 [
                   "Proveedor",
                   proveedores.data?.find((p) => p.id === porGuardar.proveedorId)?.nombre ?? "Sin proveedor",

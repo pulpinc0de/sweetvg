@@ -145,3 +145,13 @@ describe("MarcoPanel", () => {
     });
   });
 });
+
+it("si no puede saber quién es, permite reintentar", async () => {
+  const error = errorDelServidor(500, { erroresGenerales: ["Se cayó el servidor."] });
+  const simulado = simularRespuestas(error, error);
+  dibujar();
+
+  await userEvent.click(await screen.findByRole("button", { name: "Intentar de nuevo" }, { timeout: 5000 }));
+
+  await waitFor(() => expect(simulado.mock.calls.length).toBeGreaterThan(1));
+});

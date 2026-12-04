@@ -385,8 +385,8 @@ function FormularioUmbrales({
   function guardar(valores: ValoresUmbrales) {
     configurar.mutate(
       {
-        stockMinimo: leerCantidad(valores.stockMinimo) ?? 0,
-        stockMaximo: leerCantidad(valores.stockMaximo) ?? 0,
+        stockMinimo: leerCantidad(valores.stockMinimo)!,
+        stockMaximo: leerCantidad(valores.stockMaximo)!,
       },
       {
         onSuccess: (resultado) => {
@@ -453,8 +453,8 @@ function FormularioUmbrales({
         {porGuardar && (
           <ResumenDeCambios
             filas={[
-              ["Stock mínimo", comoTexto(ficha.stockMinimo), comoTexto(leerCantidad(porGuardar.stockMinimo) ?? null)],
-              ["Stock máximo", comoTexto(ficha.stockMaximo), comoTexto(leerCantidad(porGuardar.stockMaximo) ?? null)],
+              ["Stock mínimo", comoTexto(ficha.stockMinimo), comoTexto(leerCantidad(porGuardar.stockMinimo)!)],
+              ["Stock máximo", comoTexto(ficha.stockMaximo), comoTexto(leerCantidad(porGuardar.stockMaximo)!)],
             ]}
           />
         )}

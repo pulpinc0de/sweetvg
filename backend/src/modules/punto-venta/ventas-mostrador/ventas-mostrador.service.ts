@@ -258,7 +258,7 @@ export class VentasMostradorService {
         medio: cobro.medioPago,
         montoRecibido:
           cobro.medioPago === NombreMedioPago.Efectivo
-            ? (cobro.montoRecibido ?? null)
+            ? (cobro.montoRecibido as number)
             : null,
         comprobante: cobro.comprobante || null,
         ahora,

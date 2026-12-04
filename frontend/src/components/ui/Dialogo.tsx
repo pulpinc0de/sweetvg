@@ -20,8 +20,8 @@ export function Dialogo({ abierto, titulo, alCerrar, bloqueado = false, children
   const idTitulo = useId();
 
   useEffect(() => {
-    const dialogo = referencia.current;
-    if (!dialogo) return;
+    // El elemento ya existe cuando corre el efecto.
+    const dialogo = referencia.current!;
     if (abierto && !dialogo.open) dialogo.showModal();
     if (!abierto && dialogo.open) dialogo.close();
   }, [abierto]);

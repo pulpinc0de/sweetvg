@@ -8,7 +8,8 @@ export function renderConProveedores(elemento: ReactElement) {
   const cliente = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(<QueryClientProvider client={cliente}>{elemento}</QueryClientProvider>);
+  // El cliente se devuelve para poder simular que los datos cambian mientras la pantalla está abierta.
+  return { cliente, ...render(<QueryClientProvider client={cliente}>{elemento}</QueryClientProvider>) };
 }
 
 /** Simula una respuesta del proxy: `cuerpo` undefined equivale a "sin contenido". */
@@ -54,3 +55,42 @@ export function errorDelServidor(
     },
   };
 }
+
+const respuestaJson = (status: number, cuerpo: unknown) =>
+  cuerpo === undefined
+    ? new Response(null, { status: status === 200 ? 204 : status })
+    : new Response(JSON.stringify(cuerpo), { status, headers: { "content-type": "application/json" } });
+
+/** Una respuesta de error para usar en `simularApi`. */
+export function falla(statusCode: number, contenido: Parameters<typeof errorDelServidor>[1] = {}) {
+  return respuestaJson(statusCode, errorDelServidor(statusCode, contenido).cuerpo);
+}
+
+/**
+ * Responde según el método y la ruta pedida ("GET clientes/c1"), sin la parte de los filtros, para no
+ * depender del orden en que la pantalla consulta. Cada valor es el cuerpo de la respuesta, una
+ * `falla(...)`, una promesa (para dejar algo "cargando") o una función que arma cualquiera de esos.
+ */
+export function simularApi(rutas: Record<string, unknown>) {
+  const simulado = vi.fn(async (url: string, opciones: RequestInit = {}) => {
+    const clave = `${opciones.method ?? "GET"} ${url.replace(/^\/api\//, "").split("?")[0]}`;
+    if (!(clave in rutas)) throw new Error(`Sin respuesta simulada para ${clave}`);
+    const valor = rutas[clave];
+    const resuelto: unknown = await (typeof valor === "function" ? valor(url, opciones) : valor);
+    return resuelto instanceof Response ? resuelto.clone() : respuestaJson(200, resuelto);
+  });
+  vi.stubGlobal("fetch", simulado);
+  return simulado;
+}
+
+/** Lo que se envió en el último pedido a esa ruta. */
+export function cuerpoEnviado(simulado: ReturnType<typeof simularApi>, clave: string): unknown {
+  const [metodo, ruta] = clave.split(" ");
+  const llamada = simulado.mock.calls.findLast(
+    ([url, opciones]) => (opciones?.method ?? "GET") === metodo && url.split("?")[0] === `/api/${ruta}`,
+  );
+  return llamada ? JSON.parse(String(llamada[1]?.body)) : undefined;
+}
+
+/** Algo que nunca llega: deja la pantalla en su estado de carga. */
+export const sinResponder = () => new Promise<never>(() => {});

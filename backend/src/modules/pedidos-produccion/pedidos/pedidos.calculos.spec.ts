@@ -9,6 +9,7 @@ import {
   calcularFechaLimiteCancelacion,
   calcularMontoAbonado,
   calcularSaldoPendiente,
+  describirPreparacion,
   plazoCancelacionHorasDe,
   textoDePlazo,
 } from './pedidos.calculos';
@@ -111,5 +112,21 @@ describe('calcularEstadoDePago', () => {
         pago(5000, EstadoPago.Completado),
       ]),
     ).toBe(EstadoDePago.PagadoCompleto);
+  });
+});
+
+describe('describirPreparacion', () => {
+  const describir = (pesos: number[], cantidades: number[]) =>
+    describirPreparacion({
+      pisos: pesos.map((pesoKg) => ({ pesoKg })),
+      detalles: cantidades.map((cantidad) => ({ cantidad })),
+    } as never);
+
+  it.each([
+    [[2.5], [], 'Torta de 1 piso, 2.5 kg'],
+    [[2, 1], [6, 12], 'Torta de 2 pisos, 3 kg · 18 u. de mesa dulce'],
+    [[], [6], '6 u. de mesa dulce'],
+  ])('con pisos %j y mesa dulce %j', (pesos, cantidades, texto) => {
+    expect(describir(pesos, cantidades)).toBe(texto);
   });
 });

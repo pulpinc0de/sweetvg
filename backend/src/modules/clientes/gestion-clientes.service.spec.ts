@@ -376,4 +376,68 @@ describe('GestionClientesService', () => {
       estadoEtiqueta: 'Entregado',
     });
   });
+
+  it('busca con la página y el límite por defecto o los pedidos', async () => {
+    clientes.buscar.mockResolvedValue({ filas: [crearCliente()], total: 1 });
+
+    await expect(servicio.buscar({})).resolves.toMatchObject({
+      pagina: 1,
+      items: [{ id: 'c1' }],
+    });
+    await expect(
+      servicio.buscar({ pagina: 3, limite: 5 }),
+    ).resolves.toMatchObject({ pagina: 3, limite: 5 });
+  });
+
+  it('muestra la ficha de cada homónimo', async () => {
+    clientes.buscarHomonimos.mockResolvedValue([crearCliente()]);
+
+    await expect(servicio.coincidencias('Ana', 'Paz')).resolves.toMatchObject([
+      { id: 'c1', apellido: 'Paz' },
+    ]);
+  });
+
+  it('de un cliente dado de baja solo permite reactivarlo', async () => {
+    clientes.buscarConPersona.mockResolvedValue(
+      crearCliente({ estado: EstadoCliente.Inactivo }),
+    );
+
+    const ficha = await servicio.ficha('c1');
+
+    expect(ficha.restricciones.reactivar).toBeNull();
+    expect(ficha.restricciones.darDeBaja).not.toBeNull();
+    expect(ficha.restricciones.modificar).not.toBeNull();
+    expect(pedidos.contarDelClienteEnEstados).not.toHaveBeenCalled();
+  });
+
+  it('cambia el correo de un cliente sin cuenta, si está libre', async () => {
+    await servicio.modificar('c1', { ...datosValidos, email: 'Nuevo@x.com' });
+
+    expect(personas.buscarPorEmail).toHaveBeenCalledWith('nuevo@x.com');
+  });
+
+  it('distingue una compra del local en el historial', async () => {
+    ventas.historialCompletoDelCliente.mockResolvedValue([
+      {
+        id: 'v2',
+        fechaHora: new Date(),
+        canalOrigen: 'Presencial',
+        estado: 'Activa',
+        detalles: [],
+      },
+    ] as never);
+
+    await expect(servicio.historial('c1')).resolves.toMatchObject([
+      { tipoEtiqueta: 'Compra en el local' },
+    ]);
+  });
+
+  it('avisa si el cliente no existe', async () => {
+    clientes.buscarConPersona.mockResolvedValue(null);
+    clientes.bloquear.mockResolvedValue(null);
+    const noEncontrado = { mensaje: 'No encontramos al cliente.' };
+
+    await expect(servicio.ficha('x')).rejects.toMatchObject(noEncontrado);
+    await expect(servicio.darDeBaja('x')).rejects.toMatchObject(noEncontrado);
+  });
 });

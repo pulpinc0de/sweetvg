@@ -76,7 +76,8 @@ export function CalendarioDeRetiro({
   );
   const indice = Math.min(indiceElegido, Math.max(meses.length - 1, 0));
 
-  const [anio, mes] = (meses[indice] ?? "1970-01").split("-").map(Number);
+  // La lista siempre tiene al menos el mes de hoy.
+  const [anio, mes] = meses[indice].split("-").map(Number);
   const casilleros = casillerosDelMes(anio, mes);
 
   return (

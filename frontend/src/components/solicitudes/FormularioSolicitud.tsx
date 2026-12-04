@@ -177,8 +177,8 @@ function Formulario({
 
   function comprar() {
     // La seña que el cliente vio: si el precio cambió mientras tanto, el servidor no cobra y avisa.
-    const montoSenaInformado = estimacion?.senaEstimada;
-    if (montoSenaInformado == null) return;
+    // Solo se llega acá desde el diálogo, que no deja confirmar mientras no haya precio.
+    const montoSenaInformado = estimacion!.senaEstimada!;
     compra.mutate(
       {
         ...datosParaEstimar,

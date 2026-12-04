@@ -117,7 +117,7 @@ export function ReporteRentabilidad() {
       ) : consulta.isError ? (
         // Los errores de un filtro ya se muestran junto a su campo.
         hayErrorDeCampo ? null : (
-          <EstadoError mensajes={error?.mensajes ?? []} alReintentar={() => void consulta.refetch()} />
+          <EstadoError mensajes={error!.mensajes} alReintentar={() => void consulta.refetch()} />
         )
       ) : (
         <ContenidoDelReporte reporte={consulta.data} />

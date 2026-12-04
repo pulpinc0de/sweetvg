@@ -130,7 +130,7 @@ export function FormularioMovimiento({
             required
             ayuda="Se da de baja todo lo que le queda al lote."
             error={errors.loteId?.message}
-            {...register("loteId", { required: esBaja ? "Elegí el lote vencido." : false })}
+            {...register("loteId", { required: "Elegí el lote vencido." })}
           >
             <option value="">Elegí un lote</option>
             {vencidos.map((lote) => (
@@ -150,7 +150,7 @@ export function FormularioMovimiento({
           error={errors.cantidad?.message}
           {...register("cantidad", {
             validate: (texto) =>
-              esBaja ? true : texto.trim() === "" ? "Ingresá la cantidad." : validarCantidad(texto),
+              texto.trim() === "" ? "Ingresá la cantidad." : validarCantidad(texto),
           })}
         />
       )}
@@ -186,7 +186,7 @@ export function FormularioMovimiento({
           <>
             <ResumenDeDatos
               filas={[
-                ["Tipo", TIPOS.find((t) => t.valor === porGuardar.tipoMovimiento)?.etiqueta ?? ""],
+                ["Tipo", TIPOS.find((t) => t.valor === porGuardar.tipoMovimiento)!.etiqueta],
                 ["Cantidad", cantidadDe(porGuardar)],
                 ["Motivo", porGuardar.motivo.trim()],
               ]}

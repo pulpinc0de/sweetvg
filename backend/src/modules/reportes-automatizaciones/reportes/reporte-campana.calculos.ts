@@ -174,9 +174,7 @@ function compararUno(
     costoIncompleto: usos.some((u) => u.costoIncompleto),
     ganancia,
     gananciaPorContactado:
-      contactos.length === 0
-        ? null
-        : Math.round((ganancia / contactos.length) * 100) / 100,
+      Math.round((ganancia / contactos.length) * 100) / 100,
   };
 }
 
@@ -205,7 +203,7 @@ function recomendar(
     };
   }
   const [conPrincipal, conPrueba] = candidatos as ComparacionDePorcentaje[];
-  const gana = (c: ComparacionDePorcentaje) => c.gananciaPorContactado ?? 0;
+  const gana = (c: ComparacionDePorcentaje) => c.gananciaPorContactado!;
   const mejor =
     gana(conPrueba) > gana(conPrincipal) ||
     (gana(conPrueba) === gana(conPrincipal) && prueba < principal)

@@ -1,4 +1,5 @@
-import type { Page } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page } from "@playwright/test";
+import { CLAVE } from "./datos";
 
 /**
  * Next.js deja las pantallas anteriores ocultas en la página (para conservar su estado): los campos
@@ -17,3 +18,48 @@ export const confirmar = (page: Page, boton: string) =>
 /** Los avisos de la aplicación, sin el anunciador interno de rutas de Next.js. */
 export const avisos = (page: Page) =>
   page.locator('[role="alert"]:not(#__next-route-announcer__)').filter({ visible: true });
+
+/** Next.js conserva las pantallas anteriores ocultas: acá se queda solo con lo que se ve. */
+export const visible = (lugar: Locator) => lugar.filter({ visible: true });
+
+export async function ingresarAlPanel(page: Page, email: string) {
+  await page.goto("/panel/ingresar");
+  await campo(page, /^Correo electrónico/).fill(email);
+  await campo(page, /^Contraseña/).fill(CLAVE);
+  await page.getByRole("button", { name: "Ingresar", exact: true }).click();
+  await page.waitForURL(/\/panel$/);
+}
+
+export async function ingresarComoCliente(page: Page, email: string, nombre: string) {
+  await page.goto("/ingresar");
+  await campo(page, /^Correo electrónico/).fill(email);
+  await campo(page, /^Contraseña/).fill(CLAVE);
+  await page.getByRole("button", { name: "Ingresar", exact: true }).click();
+  await expect(page.getByText(`Hola, ${nombre}`)).toBeVisible();
+}
+
+/** Una persona distinta, con su propio navegador y sus propias cookies. */
+export async function enOtraSesion(browser: Browser, baseURL: string | undefined) {
+  const contexto = await browser.newContext({ baseURL, locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires" });
+  return { page: await contexto.newPage(), cerrar: () => contexto.close() };
+}
+
+/** Elige el primer día y la primera hora que ofrece el calendario. */
+export async function elegirPrimerRetiro(page: Page) {
+  const dia = page
+    .getByRole("group", { name: "Día de retiro" })
+    .getByRole("button", { name: /, \d+ de \w+ de \d{4}/, disabled: false })
+    .first();
+  await expect(dia).toBeVisible();
+  await dia.click();
+  await page.getByRole("group", { name: "Hora de retiro" }).locator("button:enabled").first().click();
+}
+
+/** El checkout de MercadoPago es simulado: una página de mentira. */
+export const simularMercadoPago = (page: Page) =>
+  page.route("https://mercadopago.example/**", (ruta) =>
+    ruta.fulfill({ contentType: "text/html", body: "<h1>Checkout de MercadoPago (simulado)</h1>" }),
+  );
+
+/** Un monto en pantalla ("$ 12.345,50") como número. */
+export const aMonto = (texto: string) => Number(texto.replace(/[^\d,-]/g, "").replace(",", "."));

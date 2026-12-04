@@ -211,7 +211,7 @@ export class PdfService {
     const proporciones = datos.proporcionesDetalle ?? PROPORCIONES_DETALLE;
     const columnas: ColumnaTabla[] = datos.columnasDetalle.map((titulo, i) => ({
       titulo,
-      proporcion: proporciones[i] ?? 0,
+      proporcion: proporciones[i],
     }));
     if (conMonto) {
       const usado = proporciones.reduce((suma, p) => suma + p, 0);

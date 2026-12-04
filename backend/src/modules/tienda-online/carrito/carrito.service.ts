@@ -450,7 +450,7 @@ export class CarritoService {
     const vistas: ItemCarritoVista[] = items.map((item) => {
       const propias = item.cantidad * item.modalidad.unidadesBase;
       const usadasPorOtras =
-        (usadasPorProducto.get(item.producto.id) ?? 0) - propias;
+        (usadasPorProducto.get(item.producto.id) as number) - propias;
       return {
         id: item.id,
         productoId: item.producto.id,

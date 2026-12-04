@@ -62,5 +62,13 @@ describe('Opciones de la torta', () => {
         new ErrorDeCampos({ 'pisos.0.sabor': ['Elegí un sabor de la lista.'] }),
       );
     });
+
+    it('también señala un relleno que no está en la lista', async () => {
+      await expect(
+        servicio.normalizarPisos([{ sabor: 'Café', relleno: 'Crema' }]),
+      ).rejects.toMatchObject({
+        errores: { 'pisos.0.relleno': ['Elegí un relleno de la lista.'] },
+      });
+    });
   });
 });

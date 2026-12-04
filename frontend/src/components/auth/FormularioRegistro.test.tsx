@@ -113,3 +113,14 @@ describe("FormularioRegistro", () => {
     expect(fetchSimulado.mock.calls[1][0]).toBe("/api/auth/tienda/reenviar-verificacion");
   });
 });
+
+it("sin mensaje del servidor usa el texto propio", async () => {
+  simularRespuestas({ status: 201, cuerpo: { verificacionPendiente: true } });
+  renderConProveedores(<FormularioRegistro />);
+  await completar();
+  await confirmar();
+
+  expect(
+    await screen.findByText("Te enviamos un correo para confirmar tu dirección."),
+  ).toBeInTheDocument();
+});

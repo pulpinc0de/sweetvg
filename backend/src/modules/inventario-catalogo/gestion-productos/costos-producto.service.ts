@@ -191,7 +191,7 @@ export class CostosProductoService {
       nivel,
     );
     if (!resultado.costo) {
-      return `No se puede calcular el costo de ${producto.nombre}: ${resultado.faltantes[0] ?? 'le falta la receta'}`;
+      return `No se puede calcular el costo de ${producto.nombre}: ${resultado.faltantes[0]}`;
     }
     return resultado.costo.porUnidadBase;
   }

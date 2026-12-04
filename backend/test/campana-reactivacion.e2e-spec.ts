@@ -301,7 +301,29 @@ describe('Campaña de reactivación, MI-03 (e2e)', () => {
     expect(body.proximaEjecucion).not.toBeNull();
   });
 
+  /**
+   * El porcentaje de cupón que le toca a un grupo: el menos entregado hasta ahora (si empatan, el
+   * principal). La base puede tener contactos anteriores, así que se cuenta antes de ejecutar.
+   */
+  async function porcentajeQueToca(
+    segmento: string,
+    principal: number,
+    prueba: number,
+  ): Promise<number> {
+    const [entregados] = await dataSource.query(
+      `SELECT COUNT(*) FILTER (WHERE "porcentajeCupon" = $2)::int AS "principales",
+              COUNT(*) FILTER (WHERE "porcentajeCupon" = $3)::int AS "pruebas"
+         FROM "cliente_campana" WHERE "segmento" = $1`,
+      [segmento, principal, prueba],
+    );
+    return entregados.pruebas < entregados.principales ? prueba : principal;
+  }
+
   it('les escribe a los inactivos y a los registrados sin compras, y a nadie más (CP-08)', async () => {
+    const porcentajes = {
+      A: await porcentajeQueToca('Ocasional', 10, 15),
+      E: await porcentajeQueToca('SinCompras', 10, 15),
+    };
     const { body } = await ejecutar().expect(200);
     ejecucionesCreadas.push(body.ejecucionId);
     expect(correoPara('A')).toHaveLength(1);
@@ -312,7 +334,9 @@ describe('Campaña de reactivación, MI-03 (e2e)', () => {
     // Cada uno con su cupón: Ana nunca compró desde que se contó (ocasional), Eli nunca compró.
     for (const clave of ['A', 'E'] as const) {
       expect(correoPara(clave)[0].texto).toMatch(
-        /Tu cupón: [A-Z0-9]{8}\. Te da un 10% de descuento en toda la vidriera/,
+        new RegExp(
+          `Tu cupón: [A-Z0-9]{8}[.] Te da un ${porcentajes[clave]}% de descuento en toda la vidriera`,
+        ),
       );
     }
     const contactos = await dataSource.query(
@@ -325,6 +349,12 @@ describe('Campaña de reactivación, MI-03 (e2e)', () => {
     );
     expect(porCliente.get(ids.A)).toMatchObject({ segmento: 'Ocasional' });
     expect(porCliente.get(ids.E)).toMatchObject({ segmento: 'SinCompras' });
+    for (const clave of ['A', 'E'] as const) {
+      const contacto = porCliente.get(ids[clave]) as {
+        porcentajeCupon: string;
+      };
+      expect(Number(contacto.porcentajeCupon)).toBe(porcentajes[clave]);
+    }
     for (const c of contactos) {
       expect(c.codigoCupon).toMatch(/^[A-Z0-9]{8}$/);
       expect(new Date(c.fechaVencimientoCodigo).getTime()).toBeGreaterThan(

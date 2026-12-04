@@ -145,7 +145,7 @@ export class ProduccionVidrieraService {
     return {
       unidadesAgregadas: unidades,
       stockNuevo,
-      desglose: desglosarStock(stockNuevo, producto.modalidades ?? []),
+      desglose: desglosarStock(stockNuevo, producto.modalidades),
       avisos,
     };
   }

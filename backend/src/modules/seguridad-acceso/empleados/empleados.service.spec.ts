@@ -1,4 +1,5 @@
 import type { DataSource, EntityManager } from 'typeorm';
+import { consultaSimulada } from '../../../../test/dobles/consulta';
 import { REGLA_CONTRASENA } from '../../../common/utils/contrasena';
 import type { CorreoService } from '../../../integraciones/correo/correo.service';
 import { EmpleadosService } from './empleados.service';
@@ -446,6 +447,52 @@ describe('EmpleadosService', () => {
         'La cuenta ya está desactivada.',
       );
       expect(ficha.restricciones.reactivar).toBeNull();
+    });
+  });
+
+  describe('buscar', () => {
+    const conResultados = (filas: unknown[]) => {
+      const consulta = consultaSimulada({
+        getManyAndCount: [filas, filas.length],
+      });
+      Object.assign(repo(Empleado), {
+        createQueryBuilder: () => consulta.builder,
+      });
+      return consulta;
+    };
+
+    it('filtra y arma el resumen de quienes tienen cuenta', async () => {
+      const cuenta = crearCuenta(NombreRol.Empleado);
+      const consulta = conResultados([
+        cuenta.empleado,
+        { ...cuenta.empleado, id: 'sin-cuenta' },
+      ]);
+      Object.assign(repo(Usuario), {
+        find: jest.fn().mockResolvedValue([cuenta.usuario]),
+      });
+
+      const pagina = await servicio.buscar({
+        estado: 'Activo',
+        busqueda: 'ana',
+        pagina: 2,
+        limite: 5,
+      });
+
+      expect(pagina).toMatchObject({ pagina: 2, limite: 5, total: 2 });
+      expect(pagina.items.map((e) => e.id)).toEqual(['p1']);
+      expect(consulta.textos()).toContain('persona.nombre ILIKE :texto');
+    });
+
+    it('sin resultados no busca cuentas', async () => {
+      conResultados([]);
+      const buscarCuentas = jest.fn();
+      Object.assign(repo(Usuario), { find: buscarCuentas });
+
+      await expect(servicio.buscar({})).resolves.toMatchObject({
+        pagina: 1,
+        items: [],
+      });
+      expect(buscarCuentas).not.toHaveBeenCalled();
     });
   });
 });

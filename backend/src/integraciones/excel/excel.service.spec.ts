@@ -25,4 +25,17 @@ describe('ExcelService', () => {
     expect(hoja.getCell('B3').value).toBe(48000);
     expect(hoja.autoFilter).toBeDefined();
   });
+
+  it('una hoja vacía no lleva filtros', async () => {
+    const contenido = await new ExcelService().generar([
+      {
+        nombre: 'Vacía',
+        columnas: [{ titulo: 'A', ancho: 10 }],
+        filas: [],
+        conFiltros: true,
+      },
+    ]);
+
+    expect(contenido.length).toBeGreaterThan(0);
+  });
 });

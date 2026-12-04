@@ -501,14 +501,14 @@ export class GestionProductosService implements OnModuleInit {
         manager,
         producto,
         datosReceta,
-        definicion.escalas ?? [],
+        definicion.escalas!,
       );
       return;
     }
     await this.productos.reemplazarComponentes(
       manager,
       producto.id,
-      definicion.componentes ?? [],
+      definicion.componentes!,
     );
     const adicionales = definicion.insumosAdicionales ?? [];
     if (adicionales.length === 0) {

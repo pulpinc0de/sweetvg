@@ -177,10 +177,10 @@ function VentaEnCurso({
   const [confirmando, setConfirmando] = useState(false);
 
   function confirmar() {
-    if (!base || !calculo) return;
+    // Se confirma desde el diálogo, que solo existe cuando ya hay venta y cálculo.
     setErrorAlRegistrar(null);
     registrar.mutate(
-      { ...base, totalInformado: calculo.total, cobro: aDatosDeCobro(cobro) },
+      { ...base!, totalInformado: calculo!.total, cobro: aDatosDeCobro(cobro) },
       {
         onSuccess: alRegistrar,
         // Si el servidor la rechaza, se cierra el diálogo para ver el error junto a su campo.

@@ -283,4 +283,25 @@ describe('ContrasenaService', () => {
       });
     });
   });
+
+  it('si la cuenta desaparece en el medio, no sigue', async () => {
+    usuarios.buscarPorId.mockResolvedValue(null);
+    usuarios.buscarPorIdConCredenciales.mockResolvedValue(null);
+    const nueva = {
+      token: tokenValido(),
+      nuevaContrasena: 'Nueva2026',
+      confirmacionContrasena: 'Nueva2026',
+    };
+
+    await expect(servicio.restablecer(nueva)).rejects.toBeDefined();
+    expect(usuarios.completarPrimerLogin).not.toHaveBeenCalled();
+    await expect(
+      servicio.cambiar({ id: 'u1' } as never, {
+        ...nueva,
+        contrasenaActual: 'Actual2026',
+      }),
+    ).rejects.toMatchObject({
+      mensaje: expect.stringContaining('Tu sesión terminó'),
+    });
+  });
 });

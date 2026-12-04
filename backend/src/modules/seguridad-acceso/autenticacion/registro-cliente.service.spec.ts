@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { DataSource, EntityManager } from 'typeorm';
@@ -329,5 +330,29 @@ describe('RegistroClienteService', () => {
       ).resolves.toEqual({ mensaje: MENSAJE });
       expect(correo.enviar).not.toHaveBeenCalled();
     });
+  });
+
+  it('no activa una cuenta que ya no existe', async () => {
+    usuarios.buscarPorId.mockResolvedValue(null);
+    const token = jwt.sign({ sub: 'u1', proposito: 'verificar-correo' });
+
+    await expect(servicio.verificarCorreo(token)).rejects.toBeDefined();
+    expect(usuarios.activarConToken).not.toHaveBeenCalled();
+  });
+
+  it('si el reenvío falla, lo anota y responde igual', async () => {
+    const errores = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    personas.buscarPorEmail.mockResolvedValue(persona());
+    usuarios.buscarPorPersonaId.mockResolvedValue(cuenta);
+    usuarios.estaPendienteDeVerificacion.mockResolvedValue(true);
+    correo.enviar.mockRejectedValue(new Error('caída'));
+
+    await expect(
+      servicio.reenviarVerificacion('ana@correo.com'),
+    ).resolves.toHaveProperty('mensaje');
+    expect(errores).toHaveBeenCalled();
+    errores.mockRestore();
   });
 });

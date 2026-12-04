@@ -104,4 +104,23 @@ describe('GoogleService', () => {
     verifyIdToken.mockResolvedValue(respuesta({ email_verified: true }));
     await expect(servicio.validarCredencial('token')).rejects.toBeDefined();
   });
+
+  it('anota un rechazo que no es un Error', async () => {
+    const { servicio, verifyIdToken } = crearServicio('cliente-123');
+    verifyIdToken.mockRejectedValue('rechazado');
+
+    await expect(servicio.validarCredencial('token')).rejects.toBeDefined();
+  });
+
+  it('sin ningún nombre usa la parte inicial del correo', async () => {
+    const { servicio, verifyIdToken } = crearServicio('cliente-123');
+    verifyIdToken.mockResolvedValue(
+      respuesta({ email: 'ana@x.test', email_verified: true }),
+    );
+
+    await expect(servicio.validarCredencial('token')).resolves.toMatchObject({
+      nombre: 'ana',
+      apellido: '-',
+    });
+  });
 });

@@ -572,7 +572,9 @@ function LineasDeInsumos({
               error={mensajeDe(`${ruta}.${j}.cantidad`)}
               {...register(`${ruta}.${j}.cantidad`)}
             />
+            {/* Se vuelve a montar al cambiar de insumo: así toma la unidad propuesta cuando ya existen sus opciones. */}
             <CampoSeleccion
+              key={elegido?.id ?? "sin-insumo"}
               etiqueta="Unidad"
               error={mensajeDe(`${ruta}.${j}.unidadMedidaId`)}
               {...register(`${ruta}.${j}.unidadMedidaId`)}

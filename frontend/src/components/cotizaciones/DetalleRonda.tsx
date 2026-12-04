@@ -181,7 +181,7 @@ function Acciones({ ronda }: { ronda: RondaDetalle }) {
           <ul className="flex flex-col gap-1">
             {ganadores.map((s) => (
               <li key={s.id}>
-                <strong>{s.proveedor}</strong>: {formatearPrecio(s.totalEncargado ?? 0)}
+                <strong>{s.proveedor}</strong>: {formatearPrecio(s.totalEncargado!)}
               </li>
             ))}
           </ul>

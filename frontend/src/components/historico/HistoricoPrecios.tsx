@@ -106,7 +106,7 @@ export function HistoricoPrecios() {
         <Cargando texto="Buscando los precios…" />
       ) : consulta.isError ? (
         hayErrorDeCampo ? null : (
-          <EstadoError mensajes={error?.mensajes ?? []} alReintentar={() => void consulta.refetch()} />
+          <EstadoError mensajes={error!.mensajes} alReintentar={() => void consulta.refetch()} />
         )
       ) : "insumo" in consulta.data ? (
         <ResultadoInsumo historico={consulta.data} />

@@ -181,7 +181,7 @@ export function sePuedeCalcular(definicion: DefinicionProducto): boolean {
       referencia.unidadesRinde > 0 &&
       Number.isFinite(referencia.tiempoElaboracionHoras) &&
       referencia.tiempoElaboracionHoras > 0 &&
-      (definicion.escalas ?? []).every(
+      definicion.escalas!.every(
         (e) =>
           Number.isInteger(e.unidadesRinde) &&
           e.unidadesRinde > 0 &&

@@ -361,3 +361,36 @@ describe("proxy hacia el backend", () => {
     expect(respuesta.headers.get("cache-control")).toBe("no-store");
   });
 });
+
+describe("casos poco comunes del proxy", () => {
+  it("rechaza un envío sin tipo de contenido", async () => {
+    const respuesta = await POST(pedido("clientes", { metodo: "POST" }), contexto("clientes"));
+
+    expect(respuesta.status).toBe(415);
+  });
+
+  it("un archivo sin nombre pasa igual", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(new Uint8Array([1]), { headers: { "content-type": "application/pdf" } }),
+      ),
+    );
+
+    const respuesta = await GET(pedido("reportes/ventas/pdf"), contexto("reportes/ventas/pdf"));
+
+    expect(respuesta.headers.get("content-disposition")).toBeNull();
+  });
+
+  it.each([
+    ["no es JSON", new Response("<html>", { status: 502 }), 502],
+    ["no trae nada", new Response(null, { status: 204 }), 204],
+  ])("si la respuesta %s, no la reenvía", async (_caso, delBackend, estado) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(delBackend));
+
+    const respuesta = await GET(pedido("catalogo"), contexto("catalogo"));
+
+    expect(respuesta.status).toBe(estado);
+    expect(await respuesta.text()).toBe("");
+  });
+});

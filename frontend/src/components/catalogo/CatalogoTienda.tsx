@@ -14,9 +14,9 @@ import type { FiltrosCatalogo } from "@/types/catalogo";
 const ESPERA_AL_ESCRIBIR_MS = 300;
 
 const CHIP_BASE =
-  "min-h-11 rounded-full border px-4 py-2 text-sm font-semibold transition-colors";
-const CHIP_ACTIVO = "border-terracotta bg-terracotta text-white";
-const CHIP_INACTIVO = "border-line-strong bg-white text-ink hover:bg-paper";
+  "min-h-11 rounded-full border px-5 py-2 text-sm font-semibold transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50";
+const CHIP_ACTIVO = "border-primary bg-primary text-primary-foreground";
+const CHIP_INACTIVO = "border-input bg-card text-ink hover:bg-secondary";
 
 /** Catálogo de la tienda: lo ve cualquiera, con búsqueda y filtro por categoría resueltos por el servidor. */
 export function CatalogoTienda() {
@@ -135,14 +135,15 @@ export function CatalogoTienda() {
               className="flex flex-col gap-4"
             >
               <header className="flex flex-col gap-1">
-                <h3 id={`categoria-${categoria.id}`} className="font-serif text-2xl">
+                <h3 id={`categoria-${categoria.id}`} className="flex items-center gap-3 font-serif text-2xl">
+                  <span aria-hidden="true" className="h-6 w-1 rounded-full bg-oliva" />
                   {categoria.nombre}
                 </h3>
                 {categoria.descripcion && (
                   <p className="text-ink-soft">{categoria.descripcion}</p>
                 )}
               </header>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {categoria.productos.map((producto) => (
                   <TarjetaProducto key={producto.id} producto={producto} puedeComprar={puedeComprar} />
                 ))}

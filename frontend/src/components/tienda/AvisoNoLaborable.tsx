@@ -14,7 +14,7 @@ export function AvisoNoLaborable() {
   return (
     <div
       role="status"
-      className="border-b border-line bg-butter px-4 py-2 text-center text-sm text-amber-text"
+      className="border-b border-border bg-butter px-4 py-2.5 text-center text-sm font-medium text-amber-text"
     >
       {data.map((periodo) => (
         <p key={periodo.fechaDesde}>

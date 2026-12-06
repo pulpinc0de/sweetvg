@@ -1,15 +1,17 @@
 import type { ButtonHTMLAttributes } from "react";
+import { Button } from "@/components/primitivos/button";
+import { cn } from "@/lib/utils";
 
 type Variante = "primario" | "secundario" | "peligro" | "texto";
 
-const BASE =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60";
+// Cada variante propia se apoya en una variante del botón de shadcn y le ajusta los colores.
+const BASE = "min-h-11 h-auto gap-2 px-5 py-2 text-sm font-semibold";
 
-const VARIANTES: Record<Variante, string> = {
-  primario: "bg-terracotta text-white hover:bg-terracotta-dark",
-  secundario: "border border-line-strong bg-white text-ink hover:bg-paper",
-  peligro: "bg-error text-white hover:opacity-90",
-  texto: "px-1 text-terracotta-text underline-offset-2 hover:underline",
+const VARIANTES: Record<Variante, { variante: "default" | "outline" | "destructive" | "link"; clases: string }> = {
+  primario: { variante: "default", clases: "hover:bg-terracotta-dark" },
+  secundario: { variante: "outline", clases: "bg-card hover:bg-secondary" },
+  peligro: { variante: "destructive", clases: "bg-error text-white hover:bg-error/90" },
+  texto: { variante: "link", clases: "px-1 text-terracotta-text" },
 };
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -30,11 +32,12 @@ export function Boton({
   ...resto
 }: Props) {
   return (
-    <button
+    <Button
       type={type}
+      variant={VARIANTES[variante].variante}
       disabled={disabled || cargando}
       aria-busy={cargando || undefined}
-      className={`${BASE} ${VARIANTES[variante]} ${anchoCompleto ? "w-full" : ""} ${className}`}
+      className={cn(BASE, VARIANTES[variante].clases, anchoCompleto && "w-full", className)}
       {...resto}
     >
       {cargando && (
@@ -44,6 +47,6 @@ export function Boton({
         />
       )}
       {children}
-    </button>
+    </Button>
   );
 }

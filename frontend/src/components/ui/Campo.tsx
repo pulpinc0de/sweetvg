@@ -10,12 +10,12 @@ import {
   useState,
 } from "react";
 
-const CLASES_CONTROL =
-  "min-h-11 w-full rounded-lg border bg-white px-3 py-2 text-ink placeholder:text-ink-soft/60 disabled:bg-paper disabled:opacity-70";
+import { Input } from "@/components/primitivos/input";
+import { Textarea } from "@/components/primitivos/textarea";
 
-function claseDeBorde(hayError: boolean): string {
-  return hayError ? "border-error" : "border-line-strong";
-}
+// El selector nativo se ve igual que los demás campos (shadcn Input), pero conserva sus <option>.
+const CLASES_SELECTOR =
+  "min-h-11 w-full rounded-4xl border border-input bg-input/30 px-4 py-2 text-base text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20 md:text-sm";
 
 interface EnvolturaProps {
   id: string;
@@ -78,12 +78,12 @@ export function CampoTexto({
   const id = useId();
   return (
     <Envoltura id={id} etiqueta={etiqueta} error={error} ayuda={ayuda} obligatorio={required}>
-      <input
+      <Input
         id={id}
         aria-invalid={error ? true : undefined}
         aria-required={required || undefined}
         aria-describedby={describirPor(id, error, ayuda)}
-        className={`${CLASES_CONTROL} ${claseDeBorde(Boolean(error))} ${className}`}
+        className={`min-h-11 px-4 ${className}`}
         {...resto}
       />
     </Envoltura>
@@ -104,20 +104,20 @@ export function CampoContrasena({
   return (
     <Envoltura id={id} etiqueta={etiqueta} error={error} ayuda={ayuda} obligatorio={required}>
       <div className="relative">
-        <input
+        <Input
           id={id}
           type={visible ? "text" : "password"}
           aria-invalid={error ? true : undefined}
           aria-required={required || undefined}
           aria-describedby={describirPor(id, error, ayuda)}
-          className={`${CLASES_CONTROL} ${claseDeBorde(Boolean(error))} pr-24 ${className}`}
+          className={`min-h-11 pr-24 pl-4 ${className}`}
           {...resto}
         />
         <button
           type="button"
           onClick={() => setVisible((actual) => !actual)}
           aria-pressed={visible}
-          className="absolute inset-y-0 right-1 my-1 rounded-md px-3 text-sm font-semibold text-terracotta-text hover:bg-paper"
+          className="absolute inset-y-0 right-1.5 my-1.5 rounded-full px-3 text-sm font-semibold text-terracotta-text hover:bg-secondary"
         >
           {visible ? "Ocultar" : "Mostrar"}
         </button>
@@ -150,7 +150,7 @@ export function CampoSeleccion({
         aria-invalid={error ? true : undefined}
         aria-required={required || undefined}
         aria-describedby={describirPor(id, error, ayuda)}
-        className={`${CLASES_CONTROL} ${claseDeBorde(Boolean(error))} ${className}`}
+        className={`${CLASES_SELECTOR} ${className}`}
         {...resto}
       >
         {children}
@@ -210,13 +210,13 @@ export function CampoAreaDeTexto({
   const id = useId();
   return (
     <Envoltura id={id} etiqueta={etiqueta} error={error} ayuda={ayuda} obligatorio={required}>
-      <textarea
+      <Textarea
         id={id}
         rows={3}
         aria-invalid={error ? true : undefined}
         aria-required={required || undefined}
         aria-describedby={describirPor(id, error, ayuda)}
-        className={`${CLASES_CONTROL} ${claseDeBorde(Boolean(error))} ${className}`}
+        className={`min-h-11 px-4 ${className}`}
         {...resto}
       />
     </Envoltura>

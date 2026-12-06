@@ -7,10 +7,11 @@ type Variante = "primario" | "secundario" | "peligro" | "texto" | "discreto";
 // Cada variante propia se apoya en una variante del botón de shadcn y le ajusta los colores.
 const BASE = "min-h-11 h-auto gap-2 px-5 py-2 text-sm font-semibold";
 
-const VARIANTES: Record<Variante, { variante: "default" | "outline" | "destructive" | "link" | "ghost"; clases: string }> = {
+const VARIANTES: Record<Variante, { variante: "default" | "outline" | "link" | "ghost"; clases: string }> = {
   primario: { variante: "default", clases: "hover:bg-terracotta-dark" },
   secundario: { variante: "outline", clases: "bg-card hover:bg-secondary" },
-  peligro: { variante: "destructive", clases: "bg-error text-white hover:bg-error/90" },
+  // Fondo sólido y oscuro, en el tono de la terracota, para que el texto blanco se lea bien.
+  peligro: { variante: "default", clases: "bg-terracotta-dark text-white hover:bg-terracotta-text" },
   texto: { variante: "link", clases: "px-1 text-terracotta-text" },
   discreto: { variante: "ghost", clases: "text-ink hover:bg-card/70" },
 };
@@ -38,7 +39,7 @@ export function Boton({
       variant={VARIANTES[variante].variante}
       disabled={disabled || cargando}
       aria-busy={cargando || undefined}
-      className={cn(BASE, VARIANTES[variante].clases, anchoCompleto && "w-full", className)}
+      className={cn(BASE, VARIANTES[variante].clases, cargando && "disabled:opacity-90", anchoCompleto && "w-full", className)}
       {...resto}
     >
       {cargando && (

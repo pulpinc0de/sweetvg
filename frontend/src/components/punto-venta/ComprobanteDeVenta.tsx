@@ -9,7 +9,7 @@ export function ComprobanteDeVenta({ venta }: { venta: Comprobante }) {
   return (
     <article
       aria-label={`Comprobante de la venta N° ${venta.numeroVenta}`}
-      className="flex flex-col gap-4 rounded-xl border border-line bg-white p-5"
+      className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5"
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -55,7 +55,7 @@ export function ComprobanteDeVenta({ venta }: { venta: Comprobante }) {
               <th scope="col" className="py-2 text-right font-semibold">Subtotal</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-border">
             {venta.lineas.map((linea) => (
               <tr key={linea.modalidadId}>
                 <td className="py-2">
@@ -70,7 +70,7 @@ export function ComprobanteDeVenta({ venta }: { venta: Comprobante }) {
         </table>
       </div>
 
-      <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 border-t border-line pt-3">
+      <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 border-t border-border pt-3">
         <dt className="text-ink-soft">Subtotal</dt>
         <dd className="text-right">{formatearPrecio(venta.subtotal)}</dd>
         {venta.porcentajeDescuento !== null && (

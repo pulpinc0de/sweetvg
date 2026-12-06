@@ -6,7 +6,7 @@ import { BuscarCobrosDePedidos } from "./BuscarCobrosDePedidos";
 import { BuscarVentas } from "./BuscarVentas";
 
 const ENLACE =
-  "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold";
+  "inline-flex min-h-11 items-center justify-center rounded-4xl px-5 py-2 text-sm font-semibold";
 
 type Vista = "ventas" | "cobros";
 
@@ -42,8 +42,8 @@ export function Ventas() {
             onClick={() => setVista(opcion.valor)}
             className={`${ENLACE} border ${
               vista === opcion.valor
-                ? "border-terracotta bg-blush text-terracotta-text"
-                : "border-line-strong bg-white text-ink hover:bg-paper"
+                ? "border-terracotta bg-secondary text-terracotta-text"
+                : "border-input bg-card text-ink hover:bg-secondary"
             }`}
           >
             {opcion.etiqueta}

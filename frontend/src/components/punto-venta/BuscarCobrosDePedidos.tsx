@@ -51,7 +51,7 @@ export function BuscarCobrosDePedidos() {
         Las señas y los saldos que se cobraron de los pedidos personalizados, online o en el local. Tocá el número
         para ver el pedido.
       </p>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         <CampoTexto
           etiqueta="Número de pedido"
           inputMode="numeric"
@@ -139,10 +139,10 @@ function Resultados({
 
   return (
     <div className="flex flex-col gap-4" aria-busy={consulta.isFetching}>
-      <div className="overflow-x-auto rounded-xl border border-line">
+      <div className="overflow-x-auto rounded-2xl border border-border">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Cobros de pedidos encontrados</caption>
-          <thead className="bg-paper text-ink-soft">
+          <thead className="bg-muted text-ink-soft">
             <tr>
               <th scope="col" className="px-4 py-3 font-semibold">Pedido</th>
               <th scope="col" className="px-4 py-3 font-semibold">Fecha</th>
@@ -152,9 +152,9 @@ function Resultados({
               <th scope="col" className="px-4 py-3 text-right font-semibold">Monto</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-border">
             {items.map((cobro) => (
-              <tr key={cobro.id} className="hover:bg-paper">
+              <tr key={cobro.id} className="hover:bg-secondary">
                 <td className="px-4 py-3">
                   <Link
                     href={`/panel/pedidos/${cobro.pedidoId}`}

@@ -29,7 +29,7 @@ import type {
 import { ComprobanteDeVenta, LineaDeCupon } from "./ComprobanteDeVenta";
 
 const ENLACE =
-  "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold";
+  "inline-flex min-h-11 items-center justify-center rounded-4xl px-5 py-2 text-sm font-semibold";
 
 /** Minúsculas y sin tildes, para que "porcion" encuentre "Porción". */
 function normalizar(texto: string): string {
@@ -54,7 +54,7 @@ export function PuntoDeVenta() {
             Registrá lo que se vende en el mostrador. El dinero lo recibís vos: el sistema deja asentada la venta.
           </p>
         </div>
-        <Link href="/panel/ventas" className={`${ENLACE} border border-line-strong bg-white hover:bg-paper`}>
+        <Link href="/panel/ventas" className={`${ENLACE} border border-input bg-card hover:bg-secondary`}>
           Ver ventas registradas
         </Link>
       </header>
@@ -194,7 +194,7 @@ function VentaEnCurso({
     <div className="grid gap-6 lg:grid-cols-[1fr_26rem]">
       <ListaDeProductos productos={productos} alAgregar={agregar} deshabilitado={registrar.isPending} />
 
-      <aside aria-labelledby="titulo-venta" className="flex flex-col gap-5 rounded-xl border border-line bg-white p-5 lg:self-start">
+      <aside aria-labelledby="titulo-venta" className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 lg:self-start">
         <h2 id="titulo-venta" className="font-serif text-2xl">
           Venta en curso
         </h2>
@@ -202,7 +202,7 @@ function VentaEnCurso({
         {lineas.length === 0 ? (
           <p className="text-ink-soft">Agregá productos desde la lista.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-line">
+          <ul className="flex flex-col divide-y divide-border">
             {lineas.map((linea, indice) => {
               const datos = presentaciones.get(linea.modalidadId);
               const subtotal = calculo?.lineas.find((l) => l.modalidadId === linea.modalidadId)?.subtotal;
@@ -246,8 +246,8 @@ function VentaEnCurso({
                           ),
                         )
                       }
-                      className={`min-h-11 w-20 rounded-lg border bg-white px-3 text-center ${
-                        errorLinea ? "border-error" : "border-line-strong"
+                      className={`min-h-11 w-20 rounded-xl border bg-card px-3 text-center ${
+                        errorLinea ? "border-error" : "border-input"
                       }`}
                     />
                     <Boton
@@ -379,7 +379,7 @@ function VentaEnCurso({
           }}
         />
         {calculo && cobro.medioPago === "Efectivo" && calculo.vuelto !== null && (
-          <p className="flex justify-between rounded-lg bg-paper px-4 py-3 text-lg font-semibold">
+          <p className="flex justify-between rounded-xl bg-muted px-4 py-3 text-lg font-semibold">
             <span>Vuelto</span>
             <span>{formatearPrecio(calculo.vuelto)}</span>
           </p>
@@ -443,7 +443,7 @@ function ResumenDeVenta({
           </li>
         ))}
       </ul>
-      <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-line pt-3">
+      <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-border pt-3">
         <dt className="text-ink-soft">Cliente</dt>
         <dd className="text-right">{calculo.cliente?.nombre ?? "Consumidor final"}</dd>
         {calculo.porcentajeDescuento !== null && (
@@ -528,7 +528,7 @@ function ListaDeProductos({
           {visibles.map((producto) => {
             const agotado = producto.unidadesDisponibles === 0;
             return (
-              <li key={producto.id} className="flex flex-col gap-3 rounded-xl border border-line bg-white p-4">
+              <li key={producto.id} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
                 <div>
                   <p className="font-semibold">{producto.nombre}</p>
                   <p className={`text-sm ${agotado ? "font-semibold text-error" : "text-ink-soft"}`}>
@@ -574,7 +574,7 @@ function ClienteDeLaVenta({
 
   if (modo === "registrando") {
     return (
-      <div className="flex flex-col gap-3 rounded-xl border border-line bg-paper p-4">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-muted p-4">
         <p className="font-semibold">Registrar cliente</p>
         <FormularioCliente
           textoGuardar="Registrar y asociar"
@@ -589,7 +589,7 @@ function ClienteDeLaVenta({
   }
   if (modo === "buscando") {
     return (
-      <div className="flex flex-col gap-3 rounded-xl border border-line bg-paper p-4">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-muted p-4">
         <BuscadorDeClientes
           alElegir={(elegido) => {
             setModo("nada");
@@ -610,7 +610,7 @@ function ClienteDeLaVenta({
   }
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-paper px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted px-4 py-3">
         <p>
           <span className="text-sm text-ink-soft">Cliente: </span>
           <span className="font-semibold">
@@ -648,7 +648,7 @@ function Totales({
 }) {
   if (!hayLineas) return null;
   return (
-    <dl aria-busy={calculando} className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-line pt-4">
+    <dl aria-busy={calculando} className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-border pt-4">
       <dt className="text-ink-soft">Subtotal</dt>
       <dd className="text-right">{calculo ? formatearPrecio(calculo.subtotal) : "—"}</dd>
       {calculo && calculo.porcentajeDescuento !== null && (

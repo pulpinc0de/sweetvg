@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 @theme inline {
   --color-cream: #ffffff;
@@ -18,8 +19,64 @@
   --color-error-bg: #fdecea;
   --color-ok: #2f6b3a;
   --color-ok-bg: #e8f4ea;
+  /* Paleta de SweetVG para el rediseño: beige protagonista, terracota de apoyo, oliva en detalles. */
+  --color-beige: #ebe8c9;
+  --color-beige-claro: #f7f5e8;
+  --color-oliva: #809658;
+  --color-oliva-claro: #e3e9cf;
+  --color-bosque: #103523;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --font-sans: var(--font-figtree), sans-serif;
   --font-serif: var(--font-young-serif), serif;
+}
+
+/* Variables que usan los componentes de shadcn (src/components/primitivos). */
+:root {
+  --radius: 0.75rem;
+  --background: #f7f5e8;
+  --foreground: #4a2f22;
+  --card: #fffdf6;
+  --card-foreground: #4a2f22;
+  --popover: #fffdf6;
+  --popover-foreground: #4a2f22;
+  --primary: #b5532f;
+  --primary-foreground: #ffffff;
+  --secondary: #ebe8c9;
+  --secondary-foreground: #4a2f22;
+  --muted: #f1eed7;
+  --muted-foreground: #6a4e40;
+  --accent: #e3e9cf;
+  --accent-foreground: #103523;
+  --destructive: #a3261b;
+  --border: #d9d3b0;
+  --input: #cfc8a0;
+  --ring: #b5532f;
+}
+
+@layer base {
+  /* El borde por defecto toma el color de la paleta en vez del color del texto. */
+  *,
+  ::after,
+  ::before {
+    border-color: var(--color-border);
+  }
 }
 
 body {

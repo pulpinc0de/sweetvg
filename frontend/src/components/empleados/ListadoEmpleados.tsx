@@ -128,10 +128,10 @@ function Resultados({
 
   return (
     <div className="flex flex-col gap-4" aria-busy={consulta.isFetching}>
-      <div className="overflow-x-auto rounded-xl border border-line">
+      <div className="overflow-x-auto rounded-2xl border border-border">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Usuarios del panel interno</caption>
-          <thead className="bg-paper text-ink-soft">
+          <thead className="bg-muted text-ink-soft">
             <tr>
               <th scope="col" className="px-4 py-3 font-semibold">
                 Nombre
@@ -147,9 +147,9 @@ function Resultados({
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-border">
             {items.map((empleado) => (
-              <tr key={empleado.id} className="hover:bg-paper">
+              <tr key={empleado.id} className="hover:bg-secondary">
                 <td className="px-4 py-3">
                   <Link
                     href={`/panel/empleados/${empleado.id}`}

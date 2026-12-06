@@ -31,7 +31,7 @@ export function CoincidenciasDeCliente({
   return (
     <section
       aria-labelledby="titulo-coincidencias"
-      className="flex max-w-xl flex-col gap-4 rounded-xl border border-line bg-butter/40 p-5"
+      className="flex max-w-xl flex-col gap-4 rounded-2xl border border-border bg-butter/40 p-5"
     >
       <h2 id="titulo-coincidencias" className="font-serif text-xl">
         ¿Es alguno de estos clientes?
@@ -43,7 +43,7 @@ export function CoincidenciasDeCliente({
           return (
             <li
               key={cliente.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-white p-4"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4"
             >
               <div className="flex flex-col gap-1 text-sm">
                 <span className="flex flex-wrap items-center gap-2 text-base font-semibold">

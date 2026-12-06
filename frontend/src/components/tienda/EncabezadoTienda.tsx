@@ -1,5 +1,6 @@
 "use client";
 
+import { ShoppingCart, UserRound } from "lucide-react";
 import Link from "next/link";
 import { BotonCerrarSesion } from "@/components/auth/BotonCerrarSesion";
 import { buttonVariants } from "@/components/primitivos/button";
@@ -10,7 +11,7 @@ import { useSesion } from "@/hooks/useSesion";
 import { RUTAS } from "@/lib/rutas";
 import { esDelPanel } from "@/types/auth";
 
-const ENLACE = cn(buttonVariants({ variant: "ghost" }), "h-auto px-4 py-2 font-semibold text-terracotta-text hover:bg-card/70");
+const ENLACE = cn(buttonVariants({ variant: "ghost" }), "h-auto gap-2 px-4 py-2 font-semibold text-terracotta-text hover:bg-card/70");
 
 /** Encabezado de la tienda: según haya sesión o no, ofrece ingresar o el menú de la persona. */
 export function EncabezadoTienda() {
@@ -38,11 +39,12 @@ export function EncabezadoTienda() {
               )}
               {esCliente && (
                 <Link href="/carrito" className={ENLACE}>
+                  <ShoppingCart aria-hidden="true" className="size-5" />
                   Carrito
                   {unidades > 0 && (
                     <span
                       aria-label={`${unidades} ${unidades === 1 ? "unidad" : "unidades"} en el carrito`}
-                      className="ml-1.5 inline-block min-w-6 rounded-full bg-terracotta px-1.5 py-0.5 text-center text-xs font-bold text-white"
+                      className="inline-block min-w-6 rounded-full bg-terracotta px-1.5 py-0.5 text-center text-xs font-bold text-white"
                     >
                       {unidades}
                     </span>
@@ -52,6 +54,7 @@ export function EncabezadoTienda() {
               {esCliente ? (
                 // Mis pedidos, el historial, la contraseña y el cierre de sesión están en Mi perfil.
                 <Link href="/cuenta" className={ENLACE}>
+                  <UserRound aria-hidden="true" className="size-5" />
                   Mi perfil
                 </Link>
               ) : (

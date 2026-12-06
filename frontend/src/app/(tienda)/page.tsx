@@ -11,7 +11,7 @@ export default function InicioDeLaTienda() {
       {/* Portada beige a todo el ancho, aunque la tienda centre el resto del contenido. */}
       <section className="-mt-10 grid items-center gap-8 bg-beige py-12 shadow-[0_0_0_100vmax_var(--color-beige)] [clip-path:inset(0_-100vmax)] md:grid-cols-[2fr_3fr]">
         <div className="flex flex-col items-start gap-5">
-          <h1 className="font-serif text-4xl leading-tight md:text-5xl">Pastelería artesanal</h1>
+          <h1 className="font-serif text-4xl leading-tight md:text-5xl">Endulzá tus mejores momentos</h1>
           <p className="max-w-md text-lg text-ink-soft">
             Tortas, porciones, cajas dulces y mesas dulces hechas a mano en Eldorado, Misiones.
           </p>

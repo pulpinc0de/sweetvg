@@ -1,14 +1,17 @@
 "use client";
 
+import { History, KeyRound, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { BotonCerrarSesion } from "@/components/auth/BotonCerrarSesion";
+import { buttonVariants } from "@/components/primitivos/button";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
 import { useSesion } from "@/hooks/useSesion";
 import { comoErrorDeApi } from "@/lib/errores";
 import { comoTexto } from "@/lib/formularios";
+import { cn } from "@/lib/utils";
 
 const TARJETA =
-  "flex h-full flex-col gap-1 rounded-2xl border border-border bg-muted p-5 hover:border-terracotta";
+  "flex h-full flex-col gap-2 rounded-2xl border border-border bg-muted p-5 hover:border-terracotta";
 
 /** Mi perfil del cliente: sus datos y el acceso a sus pedidos, su historial y su cuenta. */
 export function MiPerfil() {
@@ -39,19 +42,33 @@ export function MiPerfil() {
         <p className="text-ink-soft">Hola, {perfil.nombre}. Desde acá seguís tus pedidos y tus compras.</p>
       </header>
 
-      <dl className="grid max-w-2xl gap-x-6 gap-y-3 rounded-2xl border border-border bg-card p-5 sm:grid-cols-[11rem_1fr]">
-        {datos.map(([titulo, valor]) => (
-          <div key={titulo} className="contents">
-            <dt className="text-sm font-semibold text-ink-soft">{titulo}</dt>
-            <dd className="break-words">{valor}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="flex max-w-2xl flex-col gap-5 rounded-2xl border border-border bg-card p-5">
+        <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[11rem_1fr]">
+          {datos.map(([titulo, valor]) => (
+            <div key={titulo} className="contents">
+              <dt className="text-sm font-semibold text-ink-soft">{titulo}</dt>
+              <dd className="break-words">{valor}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="border-t border-border pt-4">
+          <Link
+            href="/cuenta/cambiar-contrasena"
+            className={cn(buttonVariants({ variant: "outline" }), "h-auto min-h-11 gap-2 bg-card px-5 py-2 font-semibold hover:bg-secondary")}
+          >
+            <KeyRound aria-hidden="true" className="size-4" />
+            Cambiar contraseña
+          </Link>
+        </div>
+      </div>
 
-      <ul className="grid gap-4 sm:grid-cols-2">
+      <ul className="grid max-w-2xl gap-4 sm:grid-cols-2">
         <li>
           <Link href="/mis-pedidos" className={TARJETA}>
-            <span className="font-serif text-xl">Mis pedidos</span>
+            <span className="flex items-center gap-2 font-serif text-xl">
+              <ShoppingBag aria-hidden="true" className="size-5 text-terracotta-text" />
+              Mis pedidos
+            </span>
             <span className="text-sm text-ink-soft">
               Tus pedidos y compras en curso, con su estado y sus pagos.
             </span>
@@ -59,14 +76,11 @@ export function MiPerfil() {
         </li>
         <li>
           <Link href="/cuenta/historial" className={TARJETA}>
-            <span className="font-serif text-xl">Historial de compras</span>
+            <span className="flex items-center gap-2 font-serif text-xl">
+              <History aria-hidden="true" className="size-5 text-terracotta-text" />
+              Historial de compras
+            </span>
             <span className="text-sm text-ink-soft">Todo lo que ya compraste y retiraste.</span>
-          </Link>
-        </li>
-        <li>
-          <Link href="/cuenta/cambiar-contrasena" className={TARJETA}>
-            <span className="font-serif text-xl">Cambiar contraseña</span>
-            <span className="text-sm text-ink-soft">Elegí una contraseña nueva para tu cuenta.</span>
           </Link>
         </li>
       </ul>

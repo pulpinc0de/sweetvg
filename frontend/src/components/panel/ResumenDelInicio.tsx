@@ -49,11 +49,17 @@ function Tarjeta({
       ) : estado === "error" ? (
         <span className="text-sm text-ink-soft">{descripcion}</span>
       ) : (
-        <dl className="grid grid-cols-2 gap-3">
-          {numeros.map((numero) => (
-            <div key={numero.etiqueta} className="flex flex-col-reverse">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+          {numeros.map((numero, indice) => (
+            // Si la cantidad de números es impar, el último ocupa todo el ancho y no queda un hueco.
+            <div
+              key={numero.etiqueta}
+              className={`flex flex-col-reverse justify-end ${
+                numeros.length % 2 === 1 && indice === numeros.length - 1 ? "col-span-2" : ""
+              }`}
+            >
               <dt className="text-sm text-ink-soft">{numero.etiqueta}</dt>
-              <dd className={`font-serif text-3xl ${COLOR_DEL_NUMERO[numero.tono ?? "normal"]}`}>
+              <dd className={`font-serif text-2xl ${COLOR_DEL_NUMERO[numero.tono ?? "normal"]}`}>
                 {numero.valor}
               </dd>
             </div>

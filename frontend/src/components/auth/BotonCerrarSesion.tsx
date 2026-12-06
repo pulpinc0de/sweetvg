@@ -1,18 +1,26 @@
 "use client";
 
+import { LogOut } from "lucide-react";
 import { useState } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { useCerrarSesion } from "@/hooks/useSesion";
 
 /** Cerrar sesión, con confirmación. Siempre vuelve al inicio de la tienda. */
-export function BotonCerrarSesion({ variante = "secundario" }: { variante?: "secundario" | "texto" }) {
+export function BotonCerrarSesion({
+  variante = "secundario",
+  conIcono = false,
+}: {
+  variante?: "secundario" | "texto" | "discreto";
+  conIcono?: boolean;
+}) {
   const cerrarSesion = useCerrarSesion();
   const [abierto, setAbierto] = useState(false);
 
   return (
     <>
       <Boton variante={variante} onClick={() => setAbierto(true)}>
+        {conIcono && <LogOut aria-hidden="true" className="size-5" />}
         Cerrar sesión
       </Boton>
       <Dialogo

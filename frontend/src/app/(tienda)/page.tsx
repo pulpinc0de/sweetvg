@@ -9,7 +9,7 @@ export default function InicioDeLaTienda() {
   return (
     <div className="flex flex-col gap-12">
       {/* Portada beige a todo el ancho, aunque la tienda centre el resto del contenido. */}
-      <section className="-mt-10 grid items-center gap-8 bg-beige py-12 shadow-[0_0_0_100vmax_var(--color-beige)] [clip-path:inset(0_-100vmax)] md:grid-cols-2">
+      <section className="-mt-10 grid items-center gap-8 bg-beige py-12 shadow-[0_0_0_100vmax_var(--color-beige)] [clip-path:inset(0_-100vmax)] md:grid-cols-[2fr_3fr]">
         <div className="flex flex-col items-start gap-5">
           <h1 className="font-serif text-4xl leading-tight md:text-5xl">Pastelería artesanal</h1>
           <p className="max-w-md text-lg text-ink-soft">
@@ -30,14 +30,14 @@ export default function InicioDeLaTienda() {
             </Link>
           </div>
         </div>
-        <div className="relative aspect-4/5 w-full max-w-sm justify-self-center overflow-hidden rounded-3xl border border-border shadow-sm md:justify-self-end">
+        <div className="relative aspect-1600/1008 w-full overflow-hidden rounded-3xl border border-border shadow-sm">
           <Image
             src="/hero.jpg"
             alt=""
             fill
             priority
             unoptimized
-            sizes="(min-width: 768px) 384px, 100vw"
+            sizes="(min-width: 1024px) 600px, 100vw"
             className="object-cover"
           />
         </div>

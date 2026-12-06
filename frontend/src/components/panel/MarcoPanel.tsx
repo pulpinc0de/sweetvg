@@ -1,149 +1,185 @@
 "use client";
 
+import {
+  Boxes,
+  CalendarClock,
+  CalendarOff,
+  ChartColumn,
+  ChefHat,
+  ClipboardList,
+  House,
+  Megaphone,
+  Menu as IconoMenu,
+  Receipt,
+  Settings,
+  ShieldCheck,
+  ShoppingCart,
+  Store,
+  TrendingUp,
+  Truck,
+  UserCog,
+  UserRound,
+  Users,
+  Package,
+  FileText,
+  Wallet,
+  Wheat,
+  type LucideIcon,
+} from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { BotonCerrarSesion } from "@/components/auth/BotonCerrarSesion";
+import { buttonVariants } from "@/components/primitivos/button";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
-import { Logo } from "@/components/ui/Logo";
 import { useSesion } from "@/hooks/useSesion";
 import { comoErrorDeApi } from "@/lib/errores";
 import { RUTAS } from "@/lib/rutas";
+import { cn } from "@/lib/utils";
 import { esDelPanel, type PerfilUsuario } from "@/types/auth";
 
-const ENLACE_BASE =
-  "rounded-xl px-3 py-2 text-sm font-semibold transition-colors";
+/** En pantallas angostas el menú es un panel que se abre encima del contenido. */
+const esPantallaAngosta = () =>
+  typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches === true;
 
 function Enlace({
   href,
   actual,
+  icono: Icono,
+  plegado,
+  alNavegar,
   children,
 }: {
   href: string;
   actual: string;
+  icono: LucideIcon;
+  plegado: boolean;
+  alNavegar: () => void;
   children: string;
 }) {
   const activo = actual === href || (href !== RUTAS.panel.inicio && actual.startsWith(href));
   return (
     <Link
       href={href}
+      title={plegado ? children : undefined}
       aria-current={activo ? "page" : undefined}
-      className={`${ENLACE_BASE} ${activo ? "bg-primary text-primary-foreground" : "text-ink hover:bg-card/70"}`}
+      onClick={alNavegar}
+      className={cn(
+        "flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors",
+        plegado && "justify-center px-0",
+        activo ? "bg-primary text-primary-foreground" : "text-ink hover:bg-card/70",
+      )}
     >
-      {children}
+      <Icono aria-hidden="true" className="size-5 shrink-0" />
+      <span className={cn("truncate", plegado && "sr-only")}>{children}</span>
     </Link>
   );
 }
 
-/**
- * Bloque del menú: en escritorio, título arriba y línea separadora entre bloques;
- * en celular, el menú es una fila, así que el separador es una línea vertical y no hay título.
- */
-function Grupo({ titulo, primero, children }: { titulo: string; primero?: boolean; children: ReactNode }) {
+/** Bloque del menú: con el título arriba si está desplegado y una línea fina si está plegado. */
+function Grupo({
+  titulo,
+  primero,
+  plegado,
+  children,
+}: {
+  titulo: string;
+  primero?: boolean;
+  plegado: boolean;
+  children: ReactNode;
+}) {
   return (
-    <>
-      {!primero && (
-        <span
-          aria-hidden="true"
-          className="mx-1 w-px self-stretch bg-border md:mx-0 md:my-2 md:h-px md:w-full md:self-auto"
-        />
-      )}
-      <div role="group" aria-label={titulo} className="flex gap-1 md:flex-col">
-        <p className="hidden px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-soft md:block">
+    <div role="group" aria-label={titulo} className="flex flex-col gap-0.5">
+      {!primero && plegado && <span aria-hidden="true" className="mx-3 mb-2 mt-1 h-px bg-border" />}
+      {!plegado && (
+        <p className={cn("px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-soft", !primero && "pt-4")}>
           {titulo}
         </p>
-        {children}
-      </div>
-    </>
+      )}
+      {children}
+    </div>
   );
 }
 
-function Menu({ perfil, ruta }: { perfil: PerfilUsuario; ruta: string }) {
-  // Mientras tenga la contraseña provisoria solo puede cambiarla: el servidor no le deja usar otra cosa.
-  if (perfil.cambioObligatorio) return null;
+function Menu({
+  perfil,
+  ruta,
+  plegado,
+  alNavegar,
+}: {
+  perfil: PerfilUsuario;
+  ruta: string;
+  plegado: boolean;
+  alNavegar: () => void;
+}) {
   // Mostrar u ocultar según el rol es solo comodidad: el servidor decide los permisos.
   const esAdministrador = perfil.rol === "Administrador";
+  const enlace = (href: string, icono: LucideIcon, texto: string) => (
+    <Enlace href={href} actual={ruta} icono={icono} plegado={plegado} alNavegar={alNavegar}>
+      {texto}
+    </Enlace>
+  );
   return (
-    <nav
-      aria-label="Secciones del panel"
-      className="flex flex-wrap items-center gap-1 md:flex-col md:items-stretch"
-    >
-      <Grupo titulo="Principal" primero>
-        <Enlace href={RUTAS.panel.inicio} actual={ruta}>
-          Inicio
-        </Enlace>
-        <Enlace href="/panel/punto-venta" actual={ruta}>
-          Punto de venta
-        </Enlace>
-        <Enlace href="/panel/ventas" actual={ruta}>
-          Ventas
-        </Enlace>
-        <Enlace href="/panel/pedidos" actual={ruta}>
-          Pedidos
-        </Enlace>
-        <Enlace href="/panel/produccion" actual={ruta}>
-          Producción
-        </Enlace>
-        <Enlace href="/panel/clientes" actual={ruta}>
-          Clientes
-        </Enlace>
+    <nav aria-label="Secciones del panel" className="flex flex-col gap-1">
+      <Grupo titulo="Principal" primero plegado={plegado}>
+        {enlace(RUTAS.panel.inicio, House, "Inicio")}
+        {enlace("/panel/punto-venta", ShoppingCart, "Punto de venta")}
+        {enlace("/panel/ventas", Receipt, "Ventas")}
+        {enlace("/panel/pedidos", ClipboardList, "Pedidos")}
+        {enlace("/panel/produccion", ChefHat, "Producción")}
+        {enlace("/panel/clientes", Users, "Clientes")}
       </Grupo>
-      <Grupo titulo="Catálogo y stock">
-        <Enlace href="/panel/productos" actual={ruta}>
-          Productos
-        </Enlace>
-        <Enlace href="/panel/vidriera" actual={ruta}>
-          Vidriera
-        </Enlace>
-        <Enlace href="/panel/existencias" actual={ruta}>
-          Existencias
-        </Enlace>
-        <Enlace href="/panel/insumos" actual={ruta}>
-          Insumos
-        </Enlace>
-        <Enlace href="/panel/lotes-por-vencer" actual={ruta}>
-          Lotes por vencer
-        </Enlace>
-        <Enlace href="/panel/proveedores" actual={ruta}>
-          Proveedores
-        </Enlace>
-        {esAdministrador && (
-          <Enlace href="/panel/cotizaciones" actual={ruta}>
-            Cotizaciones
-          </Enlace>
-        )}
-        {esAdministrador && (
-          <Enlace href="/panel/historico-precios" actual={ruta}>
-            Histórico de precios
-          </Enlace>
-        )}
+      <Grupo titulo="Catálogo y stock" plegado={plegado}>
+        {enlace("/panel/productos", Package, "Productos")}
+        {enlace("/panel/vidriera", Store, "Vidriera")}
+        {enlace("/panel/existencias", Boxes, "Existencias")}
+        {enlace("/panel/insumos", Wheat, "Insumos")}
+        {enlace("/panel/lotes-por-vencer", CalendarClock, "Lotes por vencer")}
+        {enlace("/panel/proveedores", Truck, "Proveedores")}
+        {esAdministrador && enlace("/panel/cotizaciones", FileText, "Cotizaciones")}
+        {esAdministrador && enlace("/panel/historico-precios", TrendingUp, "Histórico de precios")}
       </Grupo>
       {esAdministrador && (
-        <Grupo titulo="Administración">
-          <Enlace href="/panel/cierre-caja" actual={ruta}>
-            Cierre de caja
-          </Enlace>
-          <Enlace href="/panel/reportes" actual={ruta}>
-            Reportes
-          </Enlace>
-          <Enlace href="/panel/empleados" actual={ruta}>
-            Usuarios
-          </Enlace>
-          <Enlace href="/panel/parametros" actual={ruta}>
-            Parámetros
-          </Enlace>
-          <Enlace href="/panel/periodos-no-laborables" actual={ruta}>
-            Días no laborables
-          </Enlace>
-          <Enlace href="/panel/campana-reactivacion" actual={ruta}>
-            Campaña de reactivación
-          </Enlace>
-          <Enlace href="/panel/auditoria" actual={ruta}>
-            Auditoría
-          </Enlace>
+        <Grupo titulo="Administración" plegado={plegado}>
+          {enlace("/panel/cierre-caja", Wallet, "Cierre de caja")}
+          {enlace("/panel/reportes", ChartColumn, "Reportes")}
+          {enlace("/panel/empleados", UserCog, "Usuarios")}
+          {enlace("/panel/parametros", Settings, "Parámetros")}
+          {enlace("/panel/periodos-no-laborables", CalendarOff, "Días no laborables")}
+          {enlace("/panel/campana-reactivacion", Megaphone, "Campaña de reactivación")}
+          {enlace("/panel/auditoria", ShieldCheck, "Auditoría")}
         </Grupo>
       )}
     </nav>
+  );
+}
+
+/**
+ * El logo de la barra lateral: completo cuando el menú está desplegado y solo el cupcake cuando
+ * está plegado.
+ */
+function LogoDelPanel({ plegado }: { plegado: boolean }) {
+  return (
+    <Link
+      href={RUTAS.panel.inicio}
+      aria-label="SweetVG, pastelería artesanal: ir al inicio del panel"
+      className="flex h-16 shrink-0 items-center justify-center border-b border-border px-3"
+    >
+      {plegado ? (
+        <span aria-hidden="true" className="relative block size-11 overflow-hidden">
+          <Image
+            src="/logo.png"
+            alt=""
+            width={900}
+            height={300}
+            className="absolute -left-[128px] top-0 h-auto w-[300px] max-w-none"
+          />
+        </span>
+      ) : (
+        <Image src="/logo.png" alt="" width={900} height={300} priority className="h-12 w-auto" />
+      )}
+    </Link>
   );
 }
 
@@ -156,6 +192,11 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
   const ruta = usePathname();
   const sesion = useSesion();
   const perfil = sesion.data;
+  // Desplegado: íconos y nombres. Plegado: solo íconos (en pantallas angostas, el menú se oculta).
+  // En pantallas medianas arranca plegado para dejarle lugar al contenido.
+  const [desplegado, setDesplegado] = useState(
+    () => typeof window === "undefined" || window.matchMedia?.("(min-width: 1024px)").matches !== false,
+  );
 
   const sinAcceso = sesion.isSuccess && (!perfil || !esDelPanel(perfil.rol));
   const debeCambiarLaClave =
@@ -181,36 +222,74 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
     return <Cargando texto="Redirigiendo…" />;
   }
 
+  // Mientras tenga la contraseña provisoria solo puede cambiarla: el servidor no le deja usar otra cosa.
+  const conMenu = !perfil.cambioObligatorio;
+  const alNavegar = () => {
+    if (esPantallaAngosta()) setDesplegado(false);
+  };
+
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <header className="border-b border-border bg-beige">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+    <div className="flex min-h-screen bg-background">
+      {conMenu && (
+        <>
+          {desplegado && (
+            <button
+              type="button"
+              aria-label="Cerrar el menú"
+              tabIndex={-1}
+              onClick={() => setDesplegado(false)}
+              className="fixed inset-0 z-30 bg-black/30 md:hidden"
+            />
+          )}
+          <aside
+            className={cn(
+              "fixed inset-y-0 left-0 z-40 flex flex-col border-r border-border bg-beige transition-[width,transform] duration-200 md:sticky md:top-0 md:h-screen md:translate-x-0 md:shrink-0",
+              desplegado ? "w-64" : "w-[4.5rem] -translate-x-full",
+            )}
+          >
+            <LogoDelPanel plegado={!desplegado} />
+            <div className="flex-1 overflow-y-auto overflow-x-hidden p-3">
+              <Menu perfil={perfil} ruta={ruta} plegado={!desplegado} alNavegar={alNavegar} />
+            </div>
+          </aside>
+        </>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-beige px-4">
           <div className="flex items-center gap-3">
-            <Logo destino={RUTAS.panel.inicio} />
-            <span className="rounded-full bg-oliva-claro px-2.5 py-0.5 text-xs font-semibold text-bosque">
+            {conMenu && (
+              <button
+                type="button"
+                aria-label={desplegado ? "Plegar el menú" : "Desplegar el menú"}
+                aria-expanded={desplegado}
+                onClick={() => setDesplegado((actual) => !actual)}
+                className={cn(buttonVariants({ variant: "ghost", size: "icon-lg" }), "hover:bg-card/70")}
+              >
+                <IconoMenu aria-hidden="true" className="size-5" />
+              </button>
+            )}
+            <span className="hidden rounded-full bg-oliva-claro px-2.5 py-0.5 text-xs font-semibold text-bosque sm:inline">
               Panel interno
             </span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1">
             <Link
               href="/panel/mi-perfil"
               aria-label={`Mi perfil: ${perfil.nombre} ${perfil.apellido}, ${perfil.rol}`}
-              className="rounded-xl px-2 py-1 text-right text-sm leading-tight hover:bg-card/70"
+              title={`${perfil.nombre} ${perfil.apellido} · ${perfil.rol}`}
+              className={cn(
+                buttonVariants({ variant: "ghost" }),
+                "h-auto min-h-11 gap-2 px-4 text-sm font-semibold text-ink hover:bg-card/70",
+              )}
             >
-              <span className="block font-semibold text-terracotta-text">Mi perfil</span>
-              <span className="block text-ink-soft">
-                {perfil.nombre} · {perfil.rol}
-              </span>
+              <UserRound aria-hidden="true" className="size-5" />
+              Mi perfil
             </Link>
-            <BotonCerrarSesion />
+            <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />
+            <BotonCerrarSesion variante="discreto" conIcono />
           </div>
-        </div>
-      </header>
-      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 md:flex-row">
-        <aside className="rounded-2xl border border-border bg-beige p-3 md:sticky md:top-6 md:w-56 md:shrink-0 md:self-start">
-          <Menu perfil={perfil} ruta={ruta} />
-        </aside>
-        <main className="min-w-0 flex-1">{children}</main>
+        </header>
+        <main className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 py-6 md:px-8">{children}</main>
       </div>
     </div>
   );

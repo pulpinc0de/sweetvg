@@ -524,7 +524,7 @@ function ListaDeProductos({
       {visibles.length === 0 ? (
         <EstadoVacio titulo="No hay productos con ese nombre" texto="Probá con otra palabra o elegí otra categoría." />
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
           {visibles.map((producto) => {
             const agotado = producto.unidadesDisponibles === 0;
             return (
@@ -535,16 +535,18 @@ function ListaDeProductos({
                     {agotado ? "Sin stock" : `Quedan ${producto.unidadesDisponibles} (${producto.unidadBase})`}
                   </p>
                 </div>
-                <div className="mt-auto flex flex-wrap gap-2">
+                <div className="mt-auto flex flex-col gap-2">
                   {producto.presentaciones.map((p) => (
                     <Boton
                       key={p.id}
                       variante="secundario"
+                      className="w-full justify-between"
                       disabled={p.maximo === 0 || deshabilitado}
                       aria-label={`Agregar ${producto.nombre} (${p.nombre}) de ${formatearPrecio(p.precio)}`}
                       onClick={() => alAgregar(p.id)}
                     >
-                      {p.nombre} · {formatearPrecio(p.precio)}
+                      <span className="truncate">{p.nombre}</span>
+                      <span className="font-bold text-terracotta-text">{formatearPrecio(p.precio)}</span>
                     </Boton>
                   ))}
                 </div>

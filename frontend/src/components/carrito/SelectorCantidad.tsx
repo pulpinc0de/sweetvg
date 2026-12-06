@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 const BOTON =
-  "inline-flex size-11 items-center justify-center rounded-lg border border-line-strong bg-white text-xl font-semibold text-ink hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex size-11 items-center justify-center rounded-full border border-input bg-card text-xl font-semibold text-ink hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50";
 
 interface Props {
   valor: number;
@@ -53,7 +53,7 @@ export function SelectorCantidad({
         type="text"
         inputMode="numeric"
         aria-label={`Cantidad de ${etiqueta}`}
-        className="min-h-11 w-14 rounded-lg border border-line-strong bg-white px-2 text-center text-ink disabled:bg-paper disabled:opacity-70"
+        className="min-h-11 w-14 rounded-xl border border-input bg-card px-2 text-center text-ink disabled:bg-muted disabled:opacity-70"
         value={escrito ?? String(valor)}
         disabled={deshabilitado}
         onChange={(evento) => setEscrito(evento.target.value.replace(/\D/g, "").slice(0, 3))}

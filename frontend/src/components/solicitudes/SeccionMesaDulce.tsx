@@ -15,7 +15,7 @@ interface Props {
 }
 
 const BOTON_CANTIDAD =
-  "inline-flex size-11 items-center justify-center rounded-lg border border-line-strong bg-white text-xl font-semibold hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex size-11 items-center justify-center rounded-full border border-input bg-card text-xl font-semibold hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Los productos de mesa dulce: precio por docena y cantidades de a 6 unidades. El servidor valida y calcula todo. */
 export function SeccionMesaDulce({
@@ -34,7 +34,7 @@ export function SeccionMesaDulce({
           return (
             <li
               key={producto.productoId}
-              className="flex flex-col gap-3 rounded-xl border border-line bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex flex-col gap-0.5">
                 <span className="font-semibold">{producto.nombre}</span>

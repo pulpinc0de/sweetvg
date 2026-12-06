@@ -15,7 +15,7 @@ import { Textarea } from "@/components/primitivos/textarea";
 
 // El selector nativo se ve igual que los demás campos (shadcn Input), pero conserva sus <option>.
 const CLASES_SELECTOR =
-  "min-h-11 w-full rounded-4xl border border-input bg-input/30 px-4 py-2 text-base text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20 md:text-sm";
+  "min-h-11 w-full rounded-4xl border border-input bg-card px-4 py-2 text-base text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20 md:text-sm";
 
 interface EnvolturaProps {
   id: string;
@@ -83,7 +83,7 @@ export function CampoTexto({
         aria-invalid={error ? true : undefined}
         aria-required={required || undefined}
         aria-describedby={describirPor(id, error, ayuda)}
-        className={`min-h-11 px-4 ${className}`}
+        className={`min-h-11 bg-card px-4 ${className}`}
         {...resto}
       />
     </Envoltura>
@@ -110,7 +110,7 @@ export function CampoContrasena({
           aria-invalid={error ? true : undefined}
           aria-required={required || undefined}
           aria-describedby={describirPor(id, error, ayuda)}
-          className={`min-h-11 pr-24 pl-4 ${className}`}
+          className={`min-h-11 bg-card pr-24 pl-4 ${className}`}
           {...resto}
         />
         <button
@@ -216,7 +216,7 @@ export function CampoAreaDeTexto({
         aria-invalid={error ? true : undefined}
         aria-required={required || undefined}
         aria-describedby={describirPor(id, error, ayuda)}
-        className={`min-h-11 px-4 ${className}`}
+        className={`min-h-11 bg-card px-4 ${className}`}
         {...resto}
       />
     </Envoltura>

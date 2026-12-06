@@ -77,7 +77,7 @@ export function PisoDeTorta({
 
   return (
     <fieldset
-      className="flex flex-col gap-4 rounded-xl border border-line bg-white p-4"
+      className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4"
       disabled={deshabilitado}
     >
       <legend className="px-1 font-serif text-xl">

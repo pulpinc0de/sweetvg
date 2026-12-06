@@ -55,12 +55,12 @@ export function SelectorDeHora({
               aria-pressed={hora === valor}
               aria-label={pasada ? `${hora} hs, ya pasó` : `${hora} hs`}
               onClick={() => alElegir(hora)}
-              className={`min-h-11 rounded-lg border text-sm ${
+              className={`min-h-11 rounded-xl border text-sm ${
                 hora === valor
                   ? "border-terracotta bg-terracotta font-bold text-white"
                   : pasada
-                    ? "border-line text-ink-soft/40 line-through"
-                    : "border-line-strong bg-white font-semibold text-ink hover:bg-blush"
+                    ? "border-border text-ink-soft/40 line-through"
+                    : "border-input bg-card font-semibold text-ink hover:bg-secondary"
               } disabled:cursor-not-allowed`}
             >
               {hora}

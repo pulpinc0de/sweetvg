@@ -97,7 +97,7 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
   return (
     <section
       aria-labelledby="titulo-retiro"
-      className="flex flex-col gap-4 rounded-xl border border-line bg-paper p-5"
+      className="flex flex-col gap-4 rounded-2xl border border-border bg-muted p-5"
     >
       <div className="flex flex-col gap-1">
         <h2 id="titulo-retiro" className="font-serif text-2xl">
@@ -139,7 +139,7 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
       </div>
 
       {datosCupon && datosCupon.cupon && (
-        <div className="flex flex-col gap-2 rounded-lg border border-line bg-white p-4">
+        <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
           <p className="font-semibold">Tenés un cupón: {datosCupon.cupon.codigo}</p>
           <p className="text-sm text-ink-soft">{datosCupon.cupon.descripcion}. Se usa en una sola compra.</p>
           {datosCupon.montoDescuento > 0 ? (
@@ -210,12 +210,12 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
           ))}
         </ul>
         {conCupon && datosCupon && (
-          <p className="flex justify-between border-t border-line pt-3">
+          <p className="flex justify-between border-t border-border pt-3">
             <span>Cupón {datosCupon.cupon?.codigo}</span>
             <span className="whitespace-nowrap">− {formatearPrecio(datosCupon.montoDescuento)}</span>
           </p>
         )}
-        <p className="flex justify-between border-t border-line pt-3 text-xl font-semibold">
+        <p className="flex justify-between border-t border-border pt-3 text-xl font-semibold">
           <span>Total a pagar</span>
           <span>{formatearPrecio(conCupon && datosCupon ? datosCupon.totalConCupon : carrito.total)}</span>
         </p>

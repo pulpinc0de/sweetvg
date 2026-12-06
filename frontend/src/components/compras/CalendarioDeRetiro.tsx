@@ -91,13 +91,13 @@ export function CalendarioDeRetiro({
         {etiqueta}
       </span>
       {aclaracion && (
-        <p id={`${id}-aclaracion`} className="rounded-lg bg-paper px-3 py-2 text-sm font-medium text-ink">
+        <p id={`${id}-aclaracion`} className="rounded-xl bg-muted px-3 py-2 text-sm font-medium text-ink">
           {aclaracion}
         </p>
       )}
 
       <div
-        className={`flex flex-col gap-2 rounded-lg border bg-white p-3 ${error ? "border-error" : "border-line-strong"}`}
+        className={`flex flex-col gap-2 rounded-xl border bg-card p-3 ${error ? "border-error" : "border-input"}`}
       >
         <div className="flex items-center justify-between">
           <button
@@ -105,7 +105,7 @@ export function CalendarioDeRetiro({
             aria-label="Mes anterior"
             disabled={indice === 0 || deshabilitado}
             onClick={() => setIndice(indice - 1)}
-            className="min-h-11 min-w-11 rounded-lg text-lg font-semibold text-terracotta-text hover:bg-paper disabled:opacity-30"
+            className="min-h-11 min-w-11 rounded-xl text-lg font-semibold text-terracotta-text hover:bg-secondary disabled:opacity-30"
           >
             ‹
           </button>
@@ -117,7 +117,7 @@ export function CalendarioDeRetiro({
             aria-label="Mes siguiente"
             disabled={indice >= meses.length - 1 || deshabilitado}
             onClick={() => setIndice(indice + 1)}
-            className="min-h-11 min-w-11 rounded-lg text-lg font-semibold text-terracotta-text hover:bg-paper disabled:opacity-30"
+            className="min-h-11 min-w-11 rounded-xl text-lg font-semibold text-terracotta-text hover:bg-secondary disabled:opacity-30"
           >
             ›
           </button>
@@ -147,11 +147,11 @@ export function CalendarioDeRetiro({
                 aria-pressed={elegido}
                 aria-label={nombreDelDia(fecha, hayLugar, esHoy)}
                 onClick={() => alElegir(fecha)}
-                className={`min-h-11 rounded-lg text-sm ${
+                className={`min-h-11 rounded-xl text-sm ${
                   elegido
                     ? "bg-terracotta font-bold text-white"
                     : hayLugar
-                      ? "font-semibold text-ink hover:bg-blush"
+                      ? "font-semibold text-ink hover:bg-secondary"
                       : esHoy
                         ? "text-ink-soft"
                         : "text-ink-soft/40 line-through"

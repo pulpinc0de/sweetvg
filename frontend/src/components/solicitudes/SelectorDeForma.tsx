@@ -84,12 +84,12 @@ export function SelectorDeForma({ etiqueta, formas, valor, error, deshabilitado,
           return (
             <label
               key={forma.valor}
-              className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border p-2 text-center text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-terracotta ${
+              className={`flex cursor-pointer flex-col items-center gap-1 rounded-2xl border p-2 text-center text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-terracotta ${
                 elegida
-                  ? "border-terracotta bg-paper font-semibold text-terracotta"
+                  ? "border-terracotta bg-muted font-semibold text-terracotta"
                   : error
-                    ? "border-error bg-white text-ink"
-                    : "border-line-strong bg-white text-ink"
+                    ? "border-error bg-card text-ink"
+                    : "border-input bg-card text-ink"
               }`}
             >
               <input

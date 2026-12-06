@@ -30,7 +30,7 @@ interface Props {
 
 export function FormaDeLaTorta({ formas, valor, errores, deshabilitado, alCambiar }: Props) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-line bg-white p-4">
+    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
       <SelectorDeForma
         etiqueta="Forma de la torta"
         formas={formas}

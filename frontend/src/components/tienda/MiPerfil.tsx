@@ -8,7 +8,7 @@ import { comoErrorDeApi } from "@/lib/errores";
 import { comoTexto } from "@/lib/formularios";
 
 const TARJETA =
-  "flex h-full flex-col gap-1 rounded-xl border border-line bg-paper p-5 hover:border-terracotta";
+  "flex h-full flex-col gap-1 rounded-2xl border border-border bg-muted p-5 hover:border-terracotta";
 
 /** Mi perfil del cliente: sus datos y el acceso a sus pedidos, su historial y su cuenta. */
 export function MiPerfil() {
@@ -39,7 +39,7 @@ export function MiPerfil() {
         <p className="text-ink-soft">Hola, {perfil.nombre}. Desde acá seguís tus pedidos y tus compras.</p>
       </header>
 
-      <dl className="grid max-w-2xl gap-x-6 gap-y-3 rounded-xl border border-line bg-white p-5 sm:grid-cols-[11rem_1fr]">
+      <dl className="grid max-w-2xl gap-x-6 gap-y-3 rounded-2xl border border-border bg-card p-5 sm:grid-cols-[11rem_1fr]">
         {datos.map(([titulo, valor]) => (
           <div key={titulo} className="contents">
             <dt className="text-sm font-semibold text-ink-soft">{titulo}</dt>

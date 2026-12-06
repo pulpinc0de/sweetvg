@@ -46,7 +46,7 @@ export function PantallaCarrito() {
           accion={
             <Link
               href="/"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-terracotta px-4 py-2 font-semibold text-white hover:bg-terracotta-dark"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-terracotta px-5 py-2 text-sm font-semibold text-white hover:bg-terracotta-dark"
             >
               Ver productos
             </Link>
@@ -54,10 +54,10 @@ export function PantallaCarrito() {
         />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-xl border border-line">
+          <div className="overflow-x-auto rounded-2xl border border-border">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Productos del carrito</caption>
-              <thead className="bg-paper text-ink-soft">
+              <thead className="bg-muted text-ink-soft">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-semibold">
                     Producto
@@ -79,7 +79,7 @@ export function PantallaCarrito() {
                 ))}
               </tbody>
               <tfoot>
-                <tr className="border-t-2 border-line-strong bg-paper">
+                <tr className="border-t-2 border-input bg-muted">
                   <th scope="row" colSpan={3} className="px-4 py-4 text-right text-base font-semibold">
                     Total
                     <span className="ml-2 text-sm font-normal text-ink-soft">
@@ -132,7 +132,7 @@ function FilaItem({
   }
 
   return (
-    <tr className="border-t border-line align-top">
+    <tr className="border-t border-border align-top">
       <td className="px-4 py-4">
         <div className="flex gap-3">
           <Image
@@ -140,7 +140,7 @@ function FilaItem({
             alt=""
             width={72}
             height={54}
-            className="h-[54px] w-[72px] shrink-0 rounded-lg bg-paper object-cover"
+            className="h-[54px] w-[72px] shrink-0 rounded-xl bg-muted object-cover"
             unoptimized
           />
           <div className="flex flex-col gap-1">

@@ -222,10 +222,10 @@ function Formulario({
               {opciones.cubiertas.map((opcion) => (
                 <label
                   key={opcion.valor}
-                  className={`flex cursor-pointer flex-col gap-0.5 rounded-xl border p-4 ${
+                  className={`flex cursor-pointer flex-col gap-0.5 rounded-2xl border p-4 ${
                     cubierta === opcion.valor
-                      ? "border-terracotta bg-paper"
-                      : "border-line-strong bg-white"
+                      ? "border-terracotta bg-muted"
+                      : "border-input bg-card"
                   }`}
                 >
                   <span className="flex items-center gap-2 font-semibold">
@@ -371,7 +371,7 @@ function Formulario({
               value={tematica}
               disabled={enCurso}
               onChange={(e) => setTematica(e.target.value)}
-              className={`w-full rounded-lg border bg-white px-3 py-2 ${errorDe("tematica") ? "border-error" : "border-line-strong"}`}
+              className={`w-full rounded-xl border bg-card px-3 py-2 ${errorDe("tematica") ? "border-error" : "border-input"}`}
             />
             {errorDe("tematica") && (
               <span role="alert" className="text-sm font-medium text-error">
@@ -466,7 +466,7 @@ function Formulario({
         {tipo === "MesaDulce" && (
           <section
             aria-labelledby="titulo-terminos"
-            className="flex flex-col gap-3 rounded-xl border border-line p-4"
+            className="flex flex-col gap-3 rounded-2xl border border-border p-4"
           >
             <h2 id="titulo-terminos" className="font-semibold">
               Términos y condiciones

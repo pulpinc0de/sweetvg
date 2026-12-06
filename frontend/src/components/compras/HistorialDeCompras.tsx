@@ -51,7 +51,7 @@ function ListaDeCompras({ orden }: { orden: OrdenDeLista }) {
         <li key={`${compra.origen}-${compra.id}`}>
           <Link
             href={compra.origen === "Pedido" ? `/pedido/${compra.id}` : `/compra/${compra.id}`}
-            className="flex flex-col gap-1 rounded-xl border border-line bg-white p-4 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+            className="flex flex-col gap-1 rounded-2xl border border-border bg-card p-4 hover:bg-secondary sm:flex-row sm:items-center sm:justify-between sm:gap-4"
           >
             <span className="flex flex-col gap-0.5">
               <span className="text-sm text-ink-soft">

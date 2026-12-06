@@ -11,9 +11,9 @@ import { formatearMomento, formatearPrecio } from "@/lib/formatos";
 import type { Compra } from "@/types/compras";
 
 const ENLACE =
-  "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold";
+  "inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2 text-sm font-semibold transition-colors";
 const ENLACE_PRIMARIO = `${ENLACE} bg-terracotta text-white hover:bg-terracotta-dark`;
-const ENLACE_SECUNDARIO = `${ENLACE} border border-line-strong bg-white text-ink hover:bg-paper`;
+const ENLACE_SECUNDARIO = `${ENLACE} border border-input bg-card text-ink hover:bg-secondary`;
 
 export function ResultadoCompraPorRuta() {
   const { id } = useParams<{ id: string }>();
@@ -59,10 +59,10 @@ function Comprobante({ compra }: { compra: Compra }) {
         </Alerta>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-line">
+      <div className="overflow-x-auto rounded-2xl border border-border">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Productos de la compra N° {compra.numeroVenta}</caption>
-          <thead className="bg-paper text-ink-soft">
+          <thead className="bg-muted text-ink-soft">
             <tr>
               <th scope="col" className="px-4 py-3 font-semibold">Producto</th>
               <th scope="col" className="px-4 py-3 text-right font-semibold">Cantidad</th>
@@ -72,7 +72,7 @@ function Comprobante({ compra }: { compra: Compra }) {
           </thead>
           <tbody>
             {compra.items.map((item) => (
-              <tr key={`${item.nombre}-${item.presentacion}`} className="border-t border-line">
+              <tr key={`${item.nombre}-${item.presentacion}`} className="border-t border-border">
                 <td className="px-4 py-3">
                   <span className="font-semibold">{item.nombre}</span>{" "}
                   <span className="text-ink-soft">({item.presentacion})</span>
@@ -89,7 +89,7 @@ function Comprobante({ compra }: { compra: Compra }) {
           </tbody>
           <tfoot>
             {compra.descuentoCupon ? (
-              <tr className="border-t border-line">
+              <tr className="border-t border-border">
                 <th scope="row" colSpan={3} className="px-4 py-3 text-right font-semibold">
                   Descuento del cupón
                 </th>
@@ -98,7 +98,7 @@ function Comprobante({ compra }: { compra: Compra }) {
                 </td>
               </tr>
             ) : null}
-            <tr className="border-t-2 border-line-strong bg-paper">
+            <tr className="border-t-2 border-input bg-muted">
               <th scope="row" colSpan={3} className="px-4 py-4 text-right text-base font-semibold">
                 Total pagado
               </th>
@@ -110,7 +110,7 @@ function Comprobante({ compra }: { compra: Compra }) {
         </table>
       </div>
 
-      <dl className="grid gap-4 rounded-xl border border-line bg-paper p-5 sm:grid-cols-2">
+      <dl className="grid gap-4 rounded-2xl border border-border bg-muted p-5 sm:grid-cols-2">
         <div>
           <dt className="text-sm text-ink-soft">{retirada ? "Retiro elegido" : "Retiro en el local"}</dt>
           <dd className="text-lg font-semibold">{formatearMomento(compra.fechaHoraRetiro)} hs</dd>
@@ -129,7 +129,7 @@ function Comprobante({ compra }: { compra: Compra }) {
 
       {!retirada && (
         <div className="flex flex-col gap-1">
-          <p className="rounded-lg bg-paper px-3 py-2 font-medium text-ink">
+          <p className="rounded-xl bg-muted px-3 py-2 font-medium text-ink">
             Al retirar, mostrá esta página o el correo que te enviamos, o decí tu número de compra: N°{" "}
             {compra.numeroVenta}.
           </p>

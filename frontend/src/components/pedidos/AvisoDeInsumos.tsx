@@ -15,7 +15,7 @@ export function AvisoDeInsumos() {
   return (
     <section
       aria-labelledby="titulo-avisos-insumos"
-      className="flex flex-col gap-3 rounded-xl border border-amber-text/40 bg-butter p-5 sm:col-span-2"
+      className="flex flex-col gap-3 rounded-2xl border border-amber-text/40 bg-butter p-5 sm:col-span-2"
     >
       <div className="flex flex-col gap-0.5">
         <h2 id="titulo-avisos-insumos" className="font-serif text-xl">
@@ -23,7 +23,7 @@ export function AvisoDeInsumos() {
         </h2>
         <p className="text-sm text-ink-soft">Insumos que faltan o que vencen antes del día de retiro.</p>
       </div>
-      <ul className="flex flex-col divide-y divide-line">
+      <ul className="flex flex-col divide-y divide-border">
         {data.map((pedido) => (
           <li key={pedido.pedidoId} className="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0">
             <Link href={`/panel/pedidos/${pedido.pedidoId}`} className="font-semibold text-ink underline">

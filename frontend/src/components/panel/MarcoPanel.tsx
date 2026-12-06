@@ -12,7 +12,7 @@ import { RUTAS } from "@/lib/rutas";
 import { esDelPanel, type PerfilUsuario } from "@/types/auth";
 
 const ENLACE_BASE =
-  "rounded-lg px-3 py-2 text-sm font-semibold hover:bg-paper";
+  "rounded-xl px-3 py-2 text-sm font-semibold transition-colors";
 
 function Enlace({
   href,
@@ -28,7 +28,7 @@ function Enlace({
     <Link
       href={href}
       aria-current={activo ? "page" : undefined}
-      className={`${ENLACE_BASE} ${activo ? "bg-blush text-terracotta-text" : "text-ink"}`}
+      className={`${ENLACE_BASE} ${activo ? "bg-primary text-primary-foreground" : "text-ink hover:bg-card/70"}`}
     >
       {children}
     </Link>
@@ -45,7 +45,7 @@ function Grupo({ titulo, primero, children }: { titulo: string; primero?: boolea
       {!primero && (
         <span
           aria-hidden="true"
-          className="mx-1 w-px self-stretch bg-line md:mx-0 md:my-2 md:h-px md:w-full md:self-auto"
+          className="mx-1 w-px self-stretch bg-border md:mx-0 md:my-2 md:h-px md:w-full md:self-auto"
         />
       )}
       <div role="group" aria-label={titulo} className="flex gap-1 md:flex-col">
@@ -182,12 +182,12 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b border-line bg-white">
+    <div className="flex min-h-screen flex-col bg-background">
+      <header className="border-b border-border bg-beige">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <div className="flex items-center gap-3">
             <Logo destino={RUTAS.panel.inicio} />
-            <span className="rounded-full bg-butter px-2.5 py-0.5 text-xs font-semibold text-amber-text">
+            <span className="rounded-full bg-oliva-claro px-2.5 py-0.5 text-xs font-semibold text-bosque">
               Panel interno
             </span>
           </div>
@@ -195,7 +195,7 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
             <Link
               href="/panel/mi-perfil"
               aria-label={`Mi perfil: ${perfil.nombre} ${perfil.apellido}, ${perfil.rol}`}
-              className="rounded-lg px-2 py-1 text-right text-sm leading-tight hover:bg-paper"
+              className="rounded-xl px-2 py-1 text-right text-sm leading-tight hover:bg-card/70"
             >
               <span className="block font-semibold text-terracotta-text">Mi perfil</span>
               <span className="block text-ink-soft">
@@ -207,7 +207,7 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
         </div>
       </header>
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 md:flex-row">
-        <aside className="md:w-48 md:shrink-0">
+        <aside className="rounded-2xl border border-border bg-beige p-3 md:sticky md:top-6 md:w-56 md:shrink-0 md:self-start">
           <Menu perfil={perfil} ruta={ruta} />
         </aside>
         <main className="min-w-0 flex-1">{children}</main>

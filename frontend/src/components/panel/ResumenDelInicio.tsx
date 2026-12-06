@@ -39,7 +39,7 @@ function Tarjeta({
     <Link
       href={href}
       aria-busy={estado === "cargando"}
-      className="flex h-full flex-col gap-3 rounded-xl border border-line bg-paper p-5 hover:border-terracotta"
+      className="flex h-full flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-sm transition-shadow hover:border-primary hover:shadow-md"
     >
       <span className="font-serif text-xl">{titulo}</span>
       {estado === "cargando" ? (

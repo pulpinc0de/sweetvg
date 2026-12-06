@@ -15,7 +15,7 @@ export function AvisoDeCancelaciones() {
   return (
     <section
       aria-labelledby="titulo-cancelaciones"
-      className="flex flex-col gap-3 rounded-xl border border-error/40 bg-error-bg p-5 sm:col-span-2"
+      className="flex flex-col gap-3 rounded-2xl border border-error/40 bg-error-bg p-5 sm:col-span-2"
     >
       <div className="flex flex-col gap-0.5">
         <h2 id="titulo-cancelaciones" className="font-serif text-xl text-error">

@@ -112,7 +112,7 @@ function DatosDelProveedor({ ficha }: { ficha: ProveedorFicha }) {
     ["Observaciones", comoTexto(ficha.observaciones, "Sin observaciones")],
   ];
   return (
-    <dl className="grid max-w-2xl gap-x-6 gap-y-3 rounded-xl border border-line bg-paper p-5 sm:grid-cols-[11rem_1fr]">
+    <dl className="grid max-w-2xl gap-x-6 gap-y-3 rounded-2xl border border-border bg-muted p-5 sm:grid-cols-[11rem_1fr]">
       {datos.map(([titulo, valor]) => (
         <div key={titulo} className="contents">
           <dt className="text-sm font-semibold text-ink-soft">{titulo}</dt>

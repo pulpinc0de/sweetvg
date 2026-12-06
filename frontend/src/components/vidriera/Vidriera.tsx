@@ -39,7 +39,7 @@ export function Vidriera() {
           sin venderse.
         </p>
       </header>
-      <div role="tablist" aria-label="Qué registrar" className="flex gap-2 border-b border-line">
+      <div role="tablist" aria-label="Qué registrar" className="flex gap-2 border-b border-border">
         {(
           [
             ["produccion", "Registrar producción"],
@@ -177,7 +177,7 @@ function FormularioProduccion({ productos }: { productos: ProductoParaProducir[]
       <Alerta tono="error" mensajes={errores} />
 
       {calculo && producto && (
-        <div className="flex flex-col gap-3 rounded-xl border border-line p-4">
+        <div className="flex flex-col gap-3 rounded-2xl border border-border p-4">
           <p>
             Se van a sumar{" "}
             <strong>

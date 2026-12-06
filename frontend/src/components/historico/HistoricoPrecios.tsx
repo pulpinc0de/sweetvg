@@ -49,7 +49,7 @@ export function HistoricoPrecios() {
         </p>
       </header>
 
-      <section className="flex flex-col gap-4 rounded-xl border border-line p-5">
+      <section className="flex flex-col gap-4 rounded-2xl border border-border p-5">
         <fieldset className="flex flex-wrap gap-4">
           <legend className="mb-2 text-sm font-semibold">¿Qué querés consultar?</legend>
           {(["producto", "insumo"] as const).map((opcion) => (
@@ -237,7 +237,7 @@ function Encabezado({
   children: ReactNode;
 }) {
   return (
-    <section aria-label="Resumen" className="flex flex-col gap-2 rounded-xl border border-line bg-paper p-5">
+    <section aria-label="Resumen" className="flex flex-col gap-2 rounded-2xl border border-border bg-muted p-5">
       <h2 className="font-serif text-2xl">{titulo}</h2>
       <p className="text-sm text-ink-soft">
         Período: {formatearFecha(periodo.desde)} al {formatearFecha(periodo.hasta)}
@@ -269,7 +269,7 @@ function Grafico({
       <h2 id="titulo-evolucion" className="font-serif text-2xl">
         Evolución
       </h2>
-      <div className="h-72 w-full rounded-xl border border-line p-3">
+      <div className="h-72 w-full rounded-2xl border border-border p-3">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={datos}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" />
@@ -392,9 +392,9 @@ function Tabla({ encabezados, filas }: { encabezados: string[]; filas: string[][
         Cambios
       </h2>
       <p className="text-sm text-ink-soft">Del más reciente al más antiguo.</p>
-      <div className="overflow-x-auto rounded-xl border border-line">
+      <div className="overflow-x-auto rounded-2xl border border-border">
         <table className="w-full text-left text-sm">
-          <thead className="bg-paper text-ink-soft">
+          <thead className="bg-muted text-ink-soft">
             <tr>
               {encabezados.map((e) => (
                 <th key={e} className="px-4 py-3 font-semibold">
@@ -403,7 +403,7 @@ function Tabla({ encabezados, filas }: { encabezados: string[]; filas: string[][
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-border">
             {filas.map((fila, i) => (
               <tr key={i}>
                 {fila.map((celda, j) => (

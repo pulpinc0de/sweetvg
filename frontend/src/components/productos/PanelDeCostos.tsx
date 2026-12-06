@@ -28,7 +28,7 @@ export function PanelDeCostos({
     <section
       aria-labelledby="titulo-costos"
       aria-busy={calculando}
-      className="flex flex-col gap-4 rounded-xl border border-line bg-paper p-5"
+      className="flex flex-col gap-4 rounded-2xl border border-border bg-muted p-5"
     >
       <h2 id="titulo-costos" className="font-serif text-xl">
         Costos {calculando && <span className="text-sm font-normal text-ink-soft">(calculando…)</span>}
@@ -63,7 +63,7 @@ export function PanelDeCostos({
           )}
           <ul className="flex flex-col gap-3">
             {costos.presentaciones.map((p, i) => (
-              <li key={`${p.nombre}-${i}`} className="flex flex-col gap-1 border-t border-line pt-3 text-sm">
+              <li key={`${p.nombre}-${i}`} className="flex flex-col gap-1 border-t border-border pt-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold">{p.nombre || `Presentación ${i + 1}`}</span>
                   {p.debajoDelCosto && <Insignia tono="peligro">Debajo del costo</Insignia>}

@@ -9,7 +9,7 @@ import { comoTexto } from "@/lib/formularios";
 import { RUTAS } from "@/lib/rutas";
 
 const ENLACE =
-  "inline-flex min-h-11 items-center justify-center rounded-xl border border-input px-4 py-2 font-semibold hover:bg-secondary";
+  "inline-flex min-h-11 items-center justify-center rounded-4xl border border-input px-5 py-2 text-sm font-semibold hover:bg-secondary";
 
 /**
  * Mi perfil del personal: sus datos, el cambio de contraseña y el cierre de sesión. El

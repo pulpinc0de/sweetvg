@@ -21,7 +21,7 @@ export function RecetasDelInsumo({
       ) : (
         <ul className="flex flex-col gap-3">
           {ficha.recetas.map((receta) => (
-            <li key={receta.producto.id} className="rounded-xl border border-line p-4">
+            <li key={receta.producto.id} className="rounded-2xl border border-border p-4">
               <div className="flex flex-wrap items-center gap-2">
                 {/* La ficha del producto, con su receta, es del Administrador. */}
                 {puedeAbrirProductos ? (

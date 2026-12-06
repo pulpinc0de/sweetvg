@@ -10,7 +10,7 @@ import type { ClienteResumen } from "@/types/clientes";
 /** Piezas que comparten las pantallas de reportes. */
 
 export const ENLACE_DESCARGA =
-  "inline-flex min-h-11 items-center justify-center rounded-lg border border-line-strong bg-white px-4 py-2 font-semibold hover:bg-paper";
+  "inline-flex min-h-11 items-center justify-center rounded-4xl border border-line-strong bg-white px-5 py-2 text-sm font-semibold hover:bg-paper";
 
 export function Indicador({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (

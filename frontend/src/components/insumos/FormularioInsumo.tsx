@@ -170,7 +170,7 @@ export function FormularioInsumo({ ficha, alGuardar, alCancelar }: Props) {
         </CampoSeleccion>
       </div>
       <fieldset
-        className="flex flex-col gap-2 rounded-xl border border-line p-4"
+        className="flex flex-col gap-2 rounded-2xl border border-border p-4"
         aria-describedby="ayuda-proveedores"
       >
         <legend className="px-1 text-sm font-semibold">Proveedores (opcional)</legend>
@@ -204,7 +204,7 @@ export function FormularioInsumo({ ficha, alGuardar, alCancelar }: Props) {
       />
 
       {!ficha && (
-        <fieldset className="flex flex-col gap-3 rounded-xl border border-line p-4">
+        <fieldset className="flex flex-col gap-3 rounded-2xl border border-border p-4">
           <legend className="px-1 text-sm font-semibold">Alertas de stock (opcional)</legend>
           <p className="text-sm text-ink-soft">
             Debajo del mínimo se pide cotización al proveedor; el máximo indica hasta cuánto reponer. Podés

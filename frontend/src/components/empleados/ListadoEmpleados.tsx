@@ -14,7 +14,7 @@ import type { EstadoEmpleado, FiltrosEmpleados } from "@/types/empleados";
 const ESPERA_AL_ESCRIBIR_MS = 300;
 
 const ENLACE_NUEVO =
-  "inline-flex min-h-11 items-center justify-center rounded-lg bg-terracotta px-4 py-2 font-semibold text-white hover:bg-terracotta-dark";
+  "inline-flex min-h-11 items-center justify-center rounded-4xl bg-terracotta px-5 py-2 text-sm font-semibold text-white hover:bg-terracotta-dark";
 
 export function BotonNuevoEmpleado() {
   return (

@@ -224,7 +224,7 @@ function Formulario({
                   key={opcion.valor}
                   className={`flex cursor-pointer flex-col gap-0.5 rounded-2xl border p-4 ${
                     cubierta === opcion.valor
-                      ? "border-terracotta bg-muted"
+                      ? "border-rosado bg-rosado-claro"
                       : "border-input bg-card"
                   }`}
                 >

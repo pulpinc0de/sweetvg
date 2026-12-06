@@ -42,7 +42,7 @@ const PESTANAS = [
 export function NavegacionPedidos() {
   const ruta = usePathname();
   return (
-    <nav aria-label="Vistas de pedidos" className="flex gap-2 border-b border-line">
+    <nav aria-label="Vistas de pedidos" className="flex gap-2 border-b border-border">
       {PESTANAS.map((pestana) => {
         const actual = ruta === pestana.href;
         return (

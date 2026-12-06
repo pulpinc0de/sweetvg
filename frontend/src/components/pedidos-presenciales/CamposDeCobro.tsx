@@ -63,8 +63,8 @@ export function CamposDeCobro({ valor, deshabilitado, errores, alCambiar }: Prop
           {MEDIOS.map((medio) => (
             <label
               key={medio.valor}
-              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 ${
-                valor.medioPago === medio.valor ? "border-terracotta bg-muted" : "border-input bg-card"
+              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border px-4 ${
+                valor.medioPago === medio.valor ? "border-rosado bg-rosado-claro" : "border-input bg-card"
               }`}
             >
               <input

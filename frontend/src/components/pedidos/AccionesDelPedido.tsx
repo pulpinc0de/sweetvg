@@ -183,7 +183,7 @@ function FormularioModificar({
   const retiroDe = (dia: string, horario: string) => (dia ? `${formatearFecha(dia)} ${horario}`.trim() : "");
 
   return (
-    <form onSubmit={revisar} noValidate className="flex flex-col gap-4 rounded-xl border border-line p-5">
+    <form onSubmit={revisar} noValidate className="flex flex-col gap-4 rounded-2xl border border-border p-5">
       <h2 className="font-serif text-2xl">Modificar pedido</h2>
       <Alerta tono="info">
         Lo que hace al precio (cubierta, pisos, sabores, rellenos y mesa dulce) no se puede modificar.

@@ -86,7 +86,7 @@ export function SelectorDeForma({ etiqueta, formas, valor, error, deshabilitado,
               key={forma.valor}
               className={`flex cursor-pointer flex-col items-center gap-1 rounded-2xl border p-2 text-center text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-terracotta ${
                 elegida
-                  ? "border-terracotta bg-muted font-semibold text-terracotta"
+                  ? "border-rosado bg-rosado-claro font-semibold text-ink"
                   : error
                     ? "border-error bg-card text-ink"
                     : "border-input bg-card text-ink"

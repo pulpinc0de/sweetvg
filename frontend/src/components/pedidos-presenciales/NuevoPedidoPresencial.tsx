@@ -15,7 +15,7 @@ import type { PedidoPresencialRegistrado } from "@/types/pedidos-presenciales";
 import { FormularioPedidoPresencial } from "./FormularioPedidoPresencial";
 
 const ENLACE =
-  "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold";
+  "inline-flex min-h-11 items-center justify-center rounded-4xl px-5 py-2 text-sm font-semibold";
 
 /** El pedido que se toma en el local: primero se elige (o se registra) al cliente, después el pedido. */
 export function NuevoPedidoPresencial() {
@@ -93,7 +93,7 @@ export function NuevoPedidoPresencial() {
 
 function ClienteElegido({ cliente, alCambiar }: { cliente: ClienteResumen; alCambiar: () => void }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper p-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-muted p-4">
       <p>
         <span className="text-sm text-ink-soft">Cliente: </span>
         <span className="font-semibold">
@@ -144,7 +144,7 @@ function Recibo({
       <h2 id="titulo-recibo" className="font-serif text-2xl">
         Comprobante de la seña
       </h2>
-      <dl className="grid gap-x-6 gap-y-2 rounded-xl border border-line bg-paper p-5 sm:grid-cols-[12rem_1fr]">
+      <dl className="grid gap-x-6 gap-y-2 rounded-2xl border border-border bg-muted p-5 sm:grid-cols-[12rem_1fr]">
         <dt className="text-ink-soft">Total del pedido</dt>
         <dd className="font-semibold">{formatearPrecio(registro.total)}</dd>
         <dt className="text-ink-soft">Seña cobrada</dt>

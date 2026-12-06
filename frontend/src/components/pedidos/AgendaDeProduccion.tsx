@@ -113,7 +113,7 @@ function CargaSemanal({ semanas }: { semanas: { desde: string; hasta: string; pe
         {semanas.map((semana) => (
           <li
             key={semana.desde}
-            className={`rounded-lg border px-3 py-2 text-sm ${semana.alerta ? "border-amber-text bg-butter" : "border-line bg-paper"}`}
+            className={`rounded-xl border px-3 py-2 text-sm ${semana.alerta ? "border-amber-text bg-butter" : "border-border bg-muted"}`}
           >
             {formatearFecha(semana.desde)} al {formatearFecha(semana.hasta)}:{" "}
             <span className="font-semibold">
@@ -139,8 +139,8 @@ function Tarjeta({
   const [ajustando, setAjustando] = useState(false);
   return (
     <li
-      className={`flex flex-col gap-2 rounded-xl border p-4 ${orden.enRiesgo ? "border-error" : "border-line"} ${
-        orden.estado === "EnProduccion" ? "bg-paper" : "bg-white"
+      className={`flex flex-col gap-2 rounded-2xl border p-4 ${orden.enRiesgo ? "border-error" : "border-border"} ${
+        orden.estado === "EnProduccion" ? "bg-muted" : "bg-card"
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">

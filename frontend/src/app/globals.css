@@ -2,17 +2,11 @@
 @import "tw-animate-css";
 
 @theme inline {
-  --color-cream: #ffffff;
-  --color-paper: #fffaf3;
   --color-ink: #4a2f22;
   --color-ink-soft: #6a4e40;
-  --color-line: #ecd9c6;
-  --color-line-strong: #d9c3a4;
   --color-terracotta: #b5532f;
   --color-terracotta-dark: #9c4a2a;
   --color-terracotta-text: #8a3b1e;
-  --color-blush: #f6dcd5;
-  --color-rose: #f7dcd4;
   --color-butter: #f9e8c4;
   --color-amber-text: #7a4b00;
   --color-error: #a3261b;
@@ -83,7 +77,7 @@
 }
 
 body {
-  background: var(--color-cream);
+  background: var(--color-background);
   color: var(--color-ink);
   font-family: var(--font-sans);
 }

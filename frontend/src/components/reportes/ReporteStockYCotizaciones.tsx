@@ -98,7 +98,7 @@ function PanelDeStock() {
       <h2 id="titulo-stock" className="font-serif text-2xl">
         Stock actual
       </h2>
-      <div className="flex flex-col gap-4 rounded-xl border border-line p-5">
+      <div className="flex flex-col gap-4 rounded-2xl border border-border p-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <CampoSeleccion
             etiqueta="Estado"
@@ -172,9 +172,9 @@ function ContenidoDelStock({ reporte }: { reporte: ReporteStock }) {
       {reporte.insumos.length === 0 ? (
         <EstadoVacio titulo="Ningún insumo coincide con los filtros." texto="Probá con otro estado o proveedor." />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line">
+        <div className="overflow-x-auto rounded-2xl border border-border">
           <table className="w-full text-left text-sm">
-            <thead className="bg-paper text-ink-soft">
+            <thead className="bg-muted text-ink-soft">
               <tr>
                 <th className="px-4 py-3 font-semibold">Insumo</th>
                 <th className="px-4 py-3 text-right font-semibold">Stock actual</th>
@@ -184,7 +184,7 @@ function ContenidoDelStock({ reporte }: { reporte: ReporteStock }) {
                 <th className="px-4 py-3 font-semibold">Estado</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-border">
               {reporte.insumos.map((insumo) => (
                 <tr key={insumo.id} className={FONDO_ESTADO_STOCK[insumo.estado]}>
                   <td className="px-4 py-3">
@@ -236,7 +236,7 @@ function HistorialDeCotizaciones() {
       </h2>
       <form
         noValidate
-        className="flex flex-col gap-4 rounded-xl border border-line p-5"
+        className="flex flex-col gap-4 rounded-2xl border border-border p-5"
         onSubmit={(evento) => {
           evento.preventDefault();
           setAplicados(borrador);
@@ -346,9 +346,9 @@ function ListaDeSolicitudes({
     return <EstadoVacio titulo="Ninguna solicitud coincide con los filtros." texto="Probá con otros filtros." />;
   }
   return (
-    <div className="overflow-x-auto rounded-xl border border-line">
+    <div className="overflow-x-auto rounded-2xl border border-border">
       <table className="w-full text-left text-sm">
-        <thead className="bg-paper text-ink-soft">
+        <thead className="bg-muted text-ink-soft">
           <tr>
             <th className="px-4 py-3 font-semibold">N°</th>
             <th className="px-4 py-3 font-semibold">Fecha y hora de envío</th>
@@ -360,11 +360,11 @@ function ListaDeSolicitudes({
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody className="divide-y divide-border">
           {solicitudes.map((solicitud) => {
             const resto = solicitud.insumos.length - INSUMOS_A_LA_VISTA;
             return (
-              <tr key={solicitud.id} className="hover:bg-paper">
+              <tr key={solicitud.id} className="hover:bg-secondary">
                 <td className="px-4 py-3 font-semibold">{solicitud.numero}</td>
                 <td className="px-4 py-3">{formatearMomento(solicitud.fechaEnvio)}</td>
                 <td className="px-4 py-3">{solicitud.proveedor}</td>
@@ -449,7 +449,7 @@ function ContenidoDelDetalle({
             <th className="py-2 text-right font-semibold">Cantidad solicitada</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody className="divide-y divide-border">
           {detalle.items.map((item) => (
             <tr key={item.insumo}>
               <td className="py-2 pr-3">{item.insumo}</td>

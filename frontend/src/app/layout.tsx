@@ -26,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="es"
       className={`${figtree.variable} ${youngSerif.variable} antialiased`}
     >
-      <body className="min-h-screen bg-cream text-ink">
+      <body className="min-h-screen bg-background text-ink">
         <Providers>{children}</Providers>
       </body>
     </html>

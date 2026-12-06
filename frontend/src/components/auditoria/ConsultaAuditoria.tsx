@@ -47,7 +47,7 @@ export function ConsultaAuditoria() {
 
       <form
         noValidate
-        className="flex flex-col gap-4 rounded-xl border border-line p-5"
+        className="flex flex-col gap-4 rounded-2xl border border-border p-5"
         onSubmit={(evento) => {
           evento.preventDefault();
           setAplicados({ ...borrador, pagina: 1 });
@@ -136,9 +136,9 @@ export function ConsultaAuditoria() {
             Período: {formatearFecha(consulta.data.filtros.desde)} al{" "}
             {formatearFecha(consulta.data.filtros.hasta)}
           </p>
-          <div className="overflow-x-auto rounded-xl border border-line">
+          <div className="overflow-x-auto rounded-2xl border border-border">
             <table className="w-full text-left text-sm">
-              <thead className="bg-paper text-ink-soft">
+              <thead className="bg-muted text-ink-soft">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Fecha y hora</th>
                   <th className="px-4 py-3 font-semibold">Usuario</th>
@@ -150,9 +150,9 @@ export function ConsultaAuditoria() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="divide-y divide-border">
                 {consulta.data.items.map((accion) => (
-                  <tr key={accion.id} className="hover:bg-paper">
+                  <tr key={accion.id} className="hover:bg-secondary">
                     <td className="px-4 py-3 whitespace-nowrap">{formatearMomento(accion.fechaHora)}</td>
                     <td className="px-4 py-3">{accion.usuario}</td>
                     <td className="px-4 py-3">{accion.tipoEtiqueta}</td>
@@ -259,18 +259,18 @@ function ContenidoDelDetalle({ accion }: { accion: DetalleDeAccion }) {
         <dd>{accion.direccionIP ?? "No registrada"}</dd>
       </dl>
       {accion.detalle.length === 0 ? (
-        <p className="rounded-lg bg-paper px-4 py-3 text-sm text-ink-soft">Esta acción no cambió datos.</p>
+        <p className="rounded-xl bg-muted px-4 py-3 text-sm text-ink-soft">Esta acción no cambió datos.</p>
       ) : (
-        <div className="max-h-80 overflow-auto rounded-lg border border-line">
+        <div className="max-h-80 overflow-auto rounded-xl border border-border">
           <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 bg-paper text-ink-soft">
+            <thead className="sticky top-0 bg-muted text-ink-soft">
               <tr>
                 <th className="px-3 py-2 font-semibold">Campo</th>
                 <th className="px-3 py-2 font-semibold">Valor anterior</th>
                 <th className="px-3 py-2 font-semibold">Valor nuevo</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-border">
               {accion.detalle.map((campo) => (
                 <tr key={campo.campo}>
                   <td className="px-3 py-2 font-semibold">{campo.campo}</td>

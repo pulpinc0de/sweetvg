@@ -75,7 +75,7 @@ function FormularioPeriodo({ alRegistrar }: { alRegistrar: (registrado: PeriodoR
   return (
     <form
       noValidate
-      className="flex flex-col gap-4 rounded-xl border border-line p-5"
+      className="flex flex-col gap-4 rounded-2xl border border-border p-5"
       onSubmit={formulario.handleSubmit((datos) => {
         setGenerales([]);
         setPorGuardar(datos);
@@ -168,9 +168,9 @@ function ResultadoDelRegistro({ registrado }: { registrado: PeriodoRegistrado })
             : `${pedidosAfectados.length} pedidos activos se retiran dentro del período. Comunicate con cada cliente para reprogramarlos.`,
         ]}
       />
-      <div className="overflow-x-auto rounded-xl border border-line">
+      <div className="overflow-x-auto rounded-2xl border border-border">
         <table className="w-full text-left text-sm">
-          <thead className="bg-paper text-ink-soft">
+          <thead className="bg-muted text-ink-soft">
             <tr>
               <th className="px-4 py-3 font-semibold">Pedido</th>
               <th className="px-4 py-3 font-semibold">Cliente</th>
@@ -181,7 +181,7 @@ function ResultadoDelRegistro({ registrado }: { registrado: PeriodoRegistrado })
           </thead>
           <tbody>
             {pedidosAfectados.map((pedido) => (
-              <tr key={pedido.id} className="border-t border-line">
+              <tr key={pedido.id} className="border-t border-border">
                 <td className="px-4 py-3">
                   <Link
                     href={`/panel/pedidos/${pedido.id}`}
@@ -271,7 +271,7 @@ function FilaDePeriodo({ periodo }: { periodo: PeriodoNoLaborable }) {
       : `${formatearFecha(periodo.fechaDesde)} al ${formatearFecha(periodo.fechaHasta)}`;
 
   return (
-    <li className="flex flex-wrap items-center gap-3 rounded-xl border border-line p-4">
+    <li className="flex flex-wrap items-center gap-3 rounded-2xl border border-border p-4">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="font-semibold">{rango}</span>
         <span className="text-sm text-ink-soft">{periodo.motivo}</span>

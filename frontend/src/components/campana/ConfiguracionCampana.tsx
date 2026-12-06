@@ -133,8 +133,8 @@ function EstadoDeLaCampana({ configuracion }: { configuracion: Configuracion }) 
   return (
     <section
       aria-label="Estado de la campaña"
-      className={`flex flex-col gap-1 rounded-xl border p-5 ${
-        configuracion.activa ? "border-ok/40 bg-ok-bg text-ok" : "border-line bg-paper text-ink-soft"
+      className={`flex flex-col gap-1 rounded-2xl border p-5 ${
+        configuracion.activa ? "border-ok/40 bg-ok-bg text-ok" : "border-border bg-muted text-ink-soft"
       }`}
     >
       <p className="font-semibold">{configuracion.activa ? "Campaña activa" : "Campaña desactivada"}</p>
@@ -224,7 +224,7 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
 
   return (
     <form noValidate onSubmit={handleSubmit(alEnviar)} className="flex max-w-3xl flex-col gap-6">
-      <fieldset className="flex flex-col gap-4 rounded-xl border border-line p-5">
+      <fieldset className="flex flex-col gap-4 rounded-2xl border border-border p-5">
         <legend className="px-2 font-serif text-xl">Cuándo y a quién</legend>
         <CampoCasilla
           etiqueta="Campaña activa (se ejecuta sola el día y la hora elegidos)"
@@ -268,7 +268,7 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
         </div>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-4 rounded-xl border border-line p-5">
+      <fieldset className="flex flex-col gap-4 rounded-2xl border border-border p-5">
         <legend className="px-2 font-serif text-xl">Cupón de descuento</legend>
         <p className="text-sm text-ink-soft">
           Cada grupo recibe su porcentaje. A la mitad de los clientes de cada grupo se le da el porcentaje
@@ -296,7 +296,7 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
           />
         </div>
         {configuracion.reglas.map((regla, i) => (
-          <div key={regla.segmento} className="flex flex-col gap-2 rounded-lg bg-paper p-4">
+          <div key={regla.segmento} className="flex flex-col gap-2 rounded-xl bg-muted p-4">
             <p className="font-semibold">{regla.etiqueta}</p>
             <p className="text-sm text-ink-soft">{AYUDA_GRUPO[regla.segmento]}</p>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -325,7 +325,7 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
         ))}
       </fieldset>
 
-      <fieldset className="flex flex-col gap-4 rounded-xl border border-line p-5">
+      <fieldset className="flex flex-col gap-4 rounded-2xl border border-border p-5">
         <legend className="px-2 font-serif text-xl">Mensajes</legend>
         <div className="flex flex-col gap-2">
           <CampoAreaDeTexto
@@ -448,7 +448,7 @@ function VistaPrevia({
             title="Vista previa del correo"
             srcDoc={vista.data.html}
             sandbox=""
-            className="h-96 w-full rounded-lg border border-line"
+            className="h-96 w-full rounded-xl border border-border"
           />
         </div>
       ) : null}
@@ -468,7 +468,7 @@ function EjecutarAhora({ activa }: { activa: boolean }) {
   return (
     <section
       aria-labelledby="titulo-ejecutar"
-      className="flex max-w-3xl flex-col gap-3 rounded-xl border border-line p-5"
+      className="flex max-w-3xl flex-col gap-3 rounded-2xl border border-border p-5"
     >
       <h2 id="titulo-ejecutar" className="font-serif text-xl">
         Ejecutar ahora
@@ -561,13 +561,13 @@ function UltimasEjecuciones({ configuracion }: { configuracion: Configuracion })
         </Link>
       </div>
       {configuracion.ultimasEjecuciones.length === 0 ? (
-        <p className="rounded-lg bg-paper px-4 py-3 text-sm text-ink-soft">
+        <p className="rounded-xl bg-muted px-4 py-3 text-sm text-ink-soft">
           La campaña todavía no se ejecutó.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line">
+        <div className="overflow-x-auto rounded-2xl border border-border">
           <table className="w-full text-left text-sm">
-            <thead className="bg-paper text-ink-soft">
+            <thead className="bg-muted text-ink-soft">
               <tr>
                 <th className="px-4 py-3 font-semibold">Fecha y hora</th>
                 <th className="px-4 py-3 text-right font-semibold">Umbral aplicado</th>
@@ -575,7 +575,7 @@ function UltimasEjecuciones({ configuracion }: { configuracion: Configuracion })
                 <th className="px-4 py-3 text-right font-semibold">Reactivados</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-border">
               {configuracion.ultimasEjecuciones.map((e) => (
                 <tr key={e.id}>
                   <td className="px-4 py-3">{formatearMomento(e.fechaEjecucion)}</td>

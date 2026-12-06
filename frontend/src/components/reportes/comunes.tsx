@@ -10,11 +10,11 @@ import type { ClienteResumen } from "@/types/clientes";
 /** Piezas que comparten las pantallas de reportes. */
 
 export const ENLACE_DESCARGA =
-  "inline-flex min-h-11 items-center justify-center rounded-4xl border border-line-strong bg-white px-5 py-2 text-sm font-semibold hover:bg-paper";
+  "inline-flex min-h-11 items-center justify-center rounded-4xl border border-input bg-card px-5 py-2 text-sm font-semibold hover:bg-secondary";
 
 export function Indicador({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (
-    <div className="flex flex-col gap-1 rounded-xl border border-line bg-paper p-5">
+    <div className="flex flex-col gap-1 rounded-2xl border border-border bg-muted p-5">
       <dt className="text-sm text-ink-soft">{etiqueta}</dt>
       <dd className="font-serif text-2xl">{valor}</dd>
     </div>
@@ -32,7 +32,7 @@ export function FiltroDeCliente({
   const [buscando, setBuscando] = useState(false);
   if (buscando) {
     return (
-      <div className="flex flex-col gap-3 rounded-xl border border-line bg-paper p-4">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-muted p-4">
         <BuscadorDeClientes
           alElegir={(elegido) => {
             setBuscando(false);

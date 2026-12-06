@@ -48,7 +48,7 @@ export function SelectorDeEstrellas({ etiqueta, valor, alCambiar, error, deshabi
                 aria-label={describir(estrella)}
                 className="sr-only"
               />
-              <span aria-hidden="true" className={encendida ? "text-terracotta" : "text-line-strong"}>
+              <span aria-hidden="true" className={encendida ? "text-terracotta" : "text-input"}>
                 ★
               </span>
             </label>
@@ -75,7 +75,7 @@ export function Estrellas({ valor }: { valor: number }) {
     <span className="inline-flex items-center gap-1.5">
       <span aria-hidden="true" className="tracking-wide">
         <span className="text-terracotta">{"★".repeat(llenas)}</span>
-        <span className="text-line-strong">{"★".repeat(MAXIMO - llenas)}</span>
+        <span className="text-input">{"★".repeat(MAXIMO - llenas)}</span>
       </span>
       <span>
         {texto}

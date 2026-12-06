@@ -48,7 +48,7 @@ export function Dialogo({ abierto, titulo, alCerrar, bloqueado = false, children
         // Un clic en el fondo (no en el contenido) cierra el diálogo.
         if (evento.target === referencia.current && !bloqueado) alCerrar();
       }}
-      className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-2xl border border-line bg-white p-0 text-ink shadow-xl"
+      className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-3xl border border-border bg-card p-0 text-ink shadow-xl"
     >
       {abierto && (
         <div className="flex flex-col gap-4 p-6">

@@ -69,7 +69,7 @@ export function CotizacionAutomatica() {
     const { activa, encargoAutomatico } = consulta.data;
     contenido = (
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-4 rounded-xl border border-line p-4">
+        <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border p-4">
           <Insignia tono={activa ? "ok" : "apagado"}>{activa ? "Activa" : "Desactivada"}</Insignia>
           <p className="min-w-0 flex-1 text-sm text-ink-soft">
             {activa
@@ -90,7 +90,7 @@ export function CotizacionAutomatica() {
             </Boton>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-4 rounded-xl border border-line p-4">
+        <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border p-4">
           <span className="font-semibold">Encargo automático</span>
           <Insignia tono={encargoAutomatico ? "ok" : "apagado"}>
             {encargoAutomatico ? "Activo" : "Desactivado"}

@@ -36,7 +36,7 @@ export function ReporteVentas() {
 
       <form
         noValidate
-        className="flex flex-col gap-4 rounded-xl border border-line p-5"
+        className="flex flex-col gap-4 rounded-2xl border border-border p-5"
         onSubmit={(evento) => {
           evento.preventDefault();
           setAplicados({ ...borrador, clienteId: cliente?.id ?? "" });
@@ -136,7 +136,7 @@ function ContenidoDelReporte({ reporte }: { reporte: Reporte }) {
         </h2>
         <ul className="grid gap-3 sm:grid-cols-3">
           {reporte.porCanal.map((canal) => (
-            <li key={canal.canal} className="flex flex-col gap-1 rounded-xl border border-line p-4">
+            <li key={canal.canal} className="flex flex-col gap-1 rounded-2xl border border-border p-4">
               <span className="text-sm text-ink-soft">{canal.etiqueta}</span>
               <span className="font-serif text-xl">{formatearPrecio(canal.total)}</span>
               <span className="text-sm">
@@ -152,10 +152,10 @@ function ContenidoDelReporte({ reporte }: { reporte: Reporte }) {
         <h2 id="titulo-evolucion" className="font-serif text-2xl">
           Evolución {reporte.agrupacion === "dia" ? "por día" : "por semana"}
         </h2>
-        <div className="h-72 w-full rounded-xl border border-line p-3">
+        <div className="h-72 w-full rounded-2xl border border-border p-3">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={reporte.evolucion}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
               <XAxis dataKey="etiqueta" tick={{ fontSize: 12 }} />
               <YAxis
                 tick={{ fontSize: 12 }}
@@ -201,7 +201,7 @@ function MasVendidos({
       <h2 className="font-serif text-xl">{titulo}</h2>
       <ol className="flex flex-col gap-2">
         {productos.map((producto, i) => (
-          <li key={producto.descripcion} className="flex justify-between gap-3 rounded-lg bg-paper px-4 py-2">
+          <li key={producto.descripcion} className="flex justify-between gap-3 rounded-xl bg-muted px-4 py-2">
             <span>
               {i + 1}. {producto.descripcion}
             </span>
@@ -221,7 +221,7 @@ function DetalleConCortes({ reporte }: { reporte: Reporte }) {
         Detalle
       </h2>
       {reporte.detalle.map((canal) => (
-        <details key={canal.canal} className="rounded-xl border border-line">
+        <details key={canal.canal} className="rounded-2xl border border-border">
           <summary className="flex cursor-pointer flex-wrap justify-between gap-2 px-4 py-3 font-semibold">
             <span>{canal.etiqueta}</span>
             <span>
@@ -242,7 +242,7 @@ function DetalleConCortes({ reporte }: { reporte: Reporte }) {
               </thead>
               {canal.dias.map((dia) => (
                 <tbody key={dia.fecha}>
-                  <tr className="border-t border-line">
+                  <tr className="border-t border-border">
                     <th colSpan={5} className="pt-3 pb-1 font-semibold">
                       Día {formatearFecha(dia.fecha)}
                     </th>
@@ -268,7 +268,7 @@ function DetalleConCortes({ reporte }: { reporte: Reporte }) {
           </div>
         </details>
       ))}
-      <p className="flex justify-between rounded-lg bg-paper px-4 py-3 font-semibold">
+      <p className="flex justify-between rounded-xl bg-muted px-4 py-3 font-semibold">
         <span>
           Total general: {reporte.resumen.cantidad} · ticket promedio{" "}
           {formatearPrecio(reporte.resumen.ticketPromedio)}

@@ -272,7 +272,7 @@ function Grafico({
       <div className="h-72 w-full rounded-2xl border border-border p-3">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={datos}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
             <XAxis dataKey="fecha" tick={{ fontSize: 12 }} />
             <YAxis tick={{ fontSize: 12 }} tickFormatter={(v: number) => formatearPrecio(v)} width={90} />
             <Tooltip formatter={(v) => formatearPrecio(Number(v))} />

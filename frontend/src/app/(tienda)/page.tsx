@@ -30,14 +30,14 @@ export default function InicioDeLaTienda() {
             </Link>
           </div>
         </div>
-        <div className="relative aspect-4/3 overflow-hidden rounded-3xl border border-border shadow-sm">
+        <div className="relative aspect-4/5 w-full max-w-sm justify-self-center overflow-hidden rounded-3xl border border-border shadow-sm md:justify-self-end">
           <Image
-            src="/catalogo/chocotorta.jpg"
+            src="/hero.jpg"
             alt=""
             fill
             priority
             unoptimized
-            sizes="(min-width: 768px) 40vw, 100vw"
+            sizes="(min-width: 768px) 384px, 100vw"
             className="object-cover"
           />
         </div>

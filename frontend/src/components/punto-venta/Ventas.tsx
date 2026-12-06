@@ -42,7 +42,7 @@ export function Ventas() {
             onClick={() => setVista(opcion.valor)}
             className={`${ENLACE} border ${
               vista === opcion.valor
-                ? "border-terracotta bg-secondary text-terracotta-text"
+                ? "border-rosado bg-rosado-claro text-ink"
                 : "border-input bg-card text-ink hover:bg-secondary"
             }`}
           >

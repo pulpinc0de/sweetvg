@@ -25,6 +25,9 @@
   --color-oliva: #809658;
   --color-oliva-claro: #e3e9cf;
   --color-bosque: #103523;
+  /* Rosa de la paleta: opción seleccionada (el rojo se asocia a errores). */
+  --color-rosado: #c89083;
+  --color-rosado-claro: #f4e1da;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

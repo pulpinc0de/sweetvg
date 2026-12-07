@@ -11,6 +11,7 @@ const FOTOS: Record<string, string> = {
   Cuadrada: "/molde-cuadrado.jpg",
   Ovalada: "/molde-ovalado.jpg",
   Corazon: "/molde-corazon.jpg",
+  Mariposa: "/molde-mariposa.jpg",
   Estrella: "/molde-estrella.jpg",
 };
 

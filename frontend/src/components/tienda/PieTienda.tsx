@@ -15,8 +15,8 @@ const CONTACTOS: { etiqueta: string; valor: string; icono: ComponentType<SVGProp
 const SECCIONES = [
   { href: "/vidriera", texto: "Vidriera" },
   { href: "/tortas", texto: "Tortas personalizadas" },
-  { href: "/mas-vendidos", texto: "Más vendidos" },
-  { href: "/nosotros", texto: "Nosotros" },
+  { href: "/#mas-vendidos", texto: "Más vendidos" },
+  { href: "/#nosotros", texto: "Nosotros" },
 ] as const;
 
 /**

@@ -26,7 +26,7 @@ describe("PieTienda", () => {
     render(<PieTienda />);
     const secciones = screen.getByRole("navigation", { name: "Secciones del pie" });
 
-    expect(within(secciones).getByRole("link", { name: "Nosotros" })).toHaveAttribute("href", "/nosotros");
+    expect(within(secciones).getByRole("link", { name: "Nosotros" })).toHaveAttribute("href", "/#nosotros");
     expect(within(secciones).getByRole("link", { name: "Tortas personalizadas" })).toHaveAttribute("href", "/tortas");
   });
 });

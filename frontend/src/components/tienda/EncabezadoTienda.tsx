@@ -18,10 +18,9 @@ const ENLACE = cn(buttonVariants({ variant: "ghost" }), "h-auto gap-2 px-4 py-2 
 
 const SECCIONES = [
   { href: "/", texto: "Inicio" },
+  { href: "/#mas-vendidos", texto: "Más vendidos" },
   { href: "/vidriera", texto: "Vidriera" },
-  { href: "/tortas", texto: "Tortas" },
-  { href: "/mas-vendidos", texto: "Más vendidos" },
-  { href: "/nosotros", texto: "Nosotros" },
+  { href: "/#nosotros", texto: "Nosotros" },
 ] as const;
 
 /** Las secciones de la tienda. `ruta` es la que se está viendo, para resaltarla. */

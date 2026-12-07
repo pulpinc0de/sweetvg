@@ -19,11 +19,19 @@ test.describe("tienda online", () => {
     await expect(page.getByRole("heading", { name: "Nuestra vidriera" })).toBeVisible();
     await expect(page.getByRole("searchbox", { name: "Buscar un producto" })).toBeVisible();
 
+    // Más vendidos y Nosotros son secciones de la portada: el menú vuelve a ella y baja hasta la sección.
     await menu.getByRole("link", { name: "Más vendidos" }).click();
-    await expect(page.getByRole("heading", { name: "Tortas más vendidas" })).toBeVisible();
+    await expect(page).toHaveURL(/\/#mas-vendidos$/);
+    await expect(page.getByRole("heading", { name: "Los más vendidos" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ver los siguientes" })).toBeVisible();
 
     await menu.getByRole("link", { name: "Nosotros" }).click();
+    await expect(page).toHaveURL(/\/#nosotros$/);
     await expect(page.getByRole("heading", { name: "SweetVG, hecho con amor" })).toBeVisible();
+
+    // Los enlaces de antes llevan a la sección correspondiente.
+    await page.goto("/mas-vendidos");
+    await expect(page).toHaveURL(/\/#mas-vendidos$/);
 
     // "Descubrir tortas" de la portada lleva a la invitación a pedir la torta.
     await page.goto("/");

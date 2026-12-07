@@ -96,13 +96,16 @@ describe("encabezado de la tienda", () => {
     const secciones = screen.getByRole("navigation", { name: "Secciones de la tienda" });
     expect(within(secciones).getAllByRole("link").map((enlace) => enlace.textContent)).toEqual([
       "Inicio",
-      "Vidriera",
-      "Tortas",
       "Más vendidos",
+      "Vidriera",
       "Nosotros",
     ]);
     expect(within(secciones).getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
-    expect(within(secciones).getByRole("link", { name: "Tortas" })).toHaveAttribute("href", "/tortas");
+    // Más vendidos y Nosotros son secciones de la portada; solo la vidriera es otra pantalla.
+    expect(within(secciones).getByRole("link", { name: "Más vendidos" })).toHaveAttribute("href", "/#mas-vendidos");
+    expect(within(secciones).getByRole("link", { name: "Nosotros" })).toHaveAttribute("href", "/#nosotros");
+    expect(within(secciones).getByRole("link", { name: "Vidriera" })).toHaveAttribute("href", "/vidriera");
+    expect(within(secciones).queryByRole("link", { name: "Tortas" })).not.toBeInTheDocument();
   });
 
   it("mientras no sabe quién es no ofrece nada", () => {

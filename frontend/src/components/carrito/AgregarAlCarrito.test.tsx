@@ -10,11 +10,6 @@ const carritoConUnaTorta = {
   total: 3200,
 };
 
-const abrir = vi.hoisted(() => vi.fn());
-vi.mock("@/components/carrito/CarritoLateral", () => ({
-  useCarritoLateral: () => ({ abierto: false, abrir, cerrar: vi.fn() }),
-}));
-
 function dibujar(disponible = true) {
   renderConProveedores(
     <AgregarAlCarrito modalidadId="m1" etiqueta="Chocotorta, Porción" disponible={disponible} />,
@@ -25,24 +20,23 @@ const boton = () => screen.getByRole("button", { name: "Agregar al carrito: Choc
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  abrir.mockClear();
 });
 
 describe("AgregarAlCarrito", () => {
-  it("un solo toque suma una unidad de la presentación y confirma con acceso al carrito", async () => {
+  it("un solo toque suma una unidad de la presentación y avisa solo a los lectores de pantalla", async () => {
     const simulado = simularRespuestas({ status: 200, cuerpo: carritoConUnaTorta });
     dibujar();
 
     await userEvent.click(boton());
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Producto agregado al carrito.");
+    const aviso = await screen.findByRole("status");
+    expect(aviso).toHaveTextContent("Producto agregado al carrito.");
+    // No se ve en la card: el aviso es solo para lectores de pantalla.
+    expect(aviso).toHaveClass("sr-only");
     const [ruta, opciones] = simulado.mock.calls[0];
     expect(ruta).toBe("/api/carrito/items");
     expect(opciones.method).toBe("POST");
     expect(JSON.parse(opciones.body)).toEqual({ modalidadId: "m1", cantidad: 1 });
-
-    await userEvent.click(screen.getByRole("button", { name: "Ver carrito" }));
-    expect(abrir).toHaveBeenCalled();
   });
 
   it("muestra el error del servidor (por ejemplo, sin stock)", async () => {

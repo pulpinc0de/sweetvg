@@ -1,12 +1,13 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
 import { InvitacionFinal } from "./InvitacionFinal";
 import { InvitacionTortas } from "./InvitacionTortas";
-import { ListaMasVendidos } from "./ListaMasVendidos";
+import { MasVendidosCarrusel } from "./MasVendidosCarrusel";
 import { MuestraDeVidriera } from "./MuestraDeVidriera";
 import { PortadaInicio } from "./PortadaInicio";
+import { SobreNosotros } from "./SobreNosotros";
 
 // Quién tiene la sesión se cambia en cada prueba.
 const sesion = vi.hoisted(() => ({ data: null as unknown, isPending: false }));
@@ -84,7 +85,7 @@ describe("MuestraDeVidriera", () => {
     expect(screen.queryByRole("heading", { name: "Tarta de frutilla" })).toBeNull();
     expect(screen.getAllByRole("article")).toHaveLength(4);
     expect(screen.queryByRole("heading", { name: "Caja dulce" })).toBeNull();
-    expect(screen.getByRole("link", { name: /Ver todo/ })).toHaveAttribute("href", "/vidriera");
+    expect(screen.getByRole("link", { name: /Ver vidriera/ })).toHaveAttribute("href", "/vidriera");
     expect(screen.getByText(/Para ver precios y disponibilidad/)).toBeInTheDocument();
   });
 
@@ -122,33 +123,66 @@ describe("MuestraDeVidriera", () => {
   });
 });
 
-describe("ListaMasVendidos", () => {
-  it("muestra los productos en el orden que manda el servidor, con su puesto", async () => {
+describe("MasVendidosCarrusel", () => {
+  it("muestra los productos en el orden que manda el servidor, dentro de un carrusel con flechas", async () => {
     simularRespuestas({
       status: 200,
       cuerpo: { conPrecios: false, productos: [producto("p2", "Alfajores"), producto("p1", "Medialunas")] },
     });
-    renderConProveedores(<ListaMasVendidos />);
+    renderConProveedores(<MasVendidosCarrusel />);
 
-    const titulos = await screen.findAllByRole("heading");
+    const lista = await screen.findByRole("list", { name: "Los más vendidos" });
+    expect(screen.getByRole("heading", { name: "Los más vendidos", level: 2 })).toBeInTheDocument();
+    const titulos = within(lista).getAllByRole("heading");
     expect(titulos.map((titulo) => titulo.textContent)).toEqual(["Alfajores", "Medialunas"]);
-    expect(screen.getAllByText(/Puesto/).map((puesto) => puesto.parentElement?.textContent)).toEqual([
-      "Puesto 1",
-      "Puesto 2",
-    ]);
+    // Es una sección de la portada: la barra de navegación llega con #mas-vendidos.
+    expect(document.getElementById("mas-vendidos")).not.toBeNull();
   });
 
-  it("sin tortas para mostrar, lo explica", async () => {
-    simularRespuestas({ status: 200, cuerpo: { conPrecios: false, productos: [] } });
-    renderConProveedores(<ListaMasVendidos />);
+  it("las flechas corren el carrusel y la de atrás empieza deshabilitada", async () => {
+    simularRespuestas({
+      status: 200,
+      cuerpo: { conPrecios: false, productos: [producto("p2", "Alfajores"), producto("p1", "Medialunas")] },
+    });
+    renderConProveedores(<MasVendidosCarrusel />);
+    await screen.findByRole("list", { name: "Los más vendidos" });
+    const lista = screen.getByRole("list", { name: "Los más vendidos" });
+    const mover = vi.fn();
+    lista.scrollBy = mover as unknown as typeof lista.scrollBy;
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    // En jsdom no hay medidas: el carrusel tiene más tarjetas de las que entran.
+    Object.defineProperty(lista, "scrollWidth", { value: 1000 });
+    Object.defineProperty(lista, "clientWidth", { value: 300 });
+    fireEvent.scroll(lista);
 
-    expect(await screen.findByText("Todavía no hay tortas para mostrar.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ver los anteriores" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Ver los siguientes" }));
+
+    expect(mover).toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" }));
+  });
+
+  it("sin productos para mostrar, lo explica", async () => {
+    simularRespuestas({ status: 200, cuerpo: { conPrecios: false, productos: [] } });
+    renderConProveedores(<MasVendidosCarrusel />);
+
+    expect(await screen.findByText("Todavía no hay tortas ni tartas para mostrar.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Los más vendidos" })).toBeInTheDocument();
   });
 
   it("si falla, muestra el error del servidor", async () => {
     simularRespuestas(errorDelServidor(500, { codigo: "ERROR_INTERNO", erroresGenerales: ["No pudimos traerlos."] }));
-    renderConProveedores(<ListaMasVendidos />);
+    renderConProveedores(<MasVendidosCarrusel />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos traerlos.");
+  });
+});
+
+describe("SobreNosotros", () => {
+  it("es la sección del final de la portada, con la historia y una foto", () => {
+    render(<SobreNosotros />);
+
+    expect(screen.getByRole("heading", { name: "SweetVG, hecho con amor", level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Caja de alfajores/ })).toBeInTheDocument();
+    expect(document.getElementById("nosotros")).not.toBeNull();
   });
 });

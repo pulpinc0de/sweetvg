@@ -24,7 +24,10 @@ const parametros = {
 describe("páginas y diseños", () => {
   // Cada una solo arma su pantalla, que tiene sus propias pruebas.
   it.each(Object.entries(modulos))("%s arma su contenido", async (ruta, { default: Pantalla }) => {
-    const resultado: unknown = await (Pantalla as (p: unknown) => unknown)(parametros);
+    // Las que redirigen (por ejemplo, a una sección de la portada) lo hacen lanzando un aviso de Next.
+    const resultado: unknown = await (async () => (Pantalla as (p: unknown) => unknown)(parametros))().catch(
+      (error: { digest?: string }) => (String(error.digest).startsWith("NEXT_REDIRECT") ? null : Promise.reject(error)),
+    );
 
     expect(resultado === null || isValidElement(resultado)).toBe(true);
     expect(ruta).toMatch(/(page|layout)\.tsx$/);

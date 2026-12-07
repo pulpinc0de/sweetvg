@@ -1,7 +1,6 @@
 "use client";
 
 import { ShoppingBag } from "lucide-react";
-import { useCarritoLateral } from "@/components/carrito/CarritoLateral";
 import { Boton } from "@/components/ui/Boton";
 import { useAgregarAlCarrito } from "@/hooks/useCarrito";
 import { comoErrorDeApi } from "@/lib/errores";
@@ -21,7 +20,6 @@ interface Props {
  */
 export function AgregarAlCarrito({ modalidadId, etiqueta, disponible }: Props) {
   const agregar = useAgregarAlCarrito();
-  const { abrir } = useCarritoLateral();
   const error = agregar.error ? comoErrorDeApi(agregar.error) : null;
   const mensajeDeError = error ? (error.errores.cantidad?.[0] ?? error.mensajes[0]) : null;
 
@@ -38,11 +36,9 @@ export function AgregarAlCarrito({ modalidadId, etiqueta, disponible }: Props) {
         Agregar al carrito
       </Boton>
       {agregar.isSuccess && (
-        <p role="status" className="text-sm font-medium text-ok">
-          Producto agregado al carrito.{" "}
-          <button type="button" onClick={abrir} className="underline">
-            Ver carrito
-          </button>
+        // Sin texto a la vista (afea la card): el número del carrito sube y los lectores de pantalla lo escuchan.
+        <p role="status" className="sr-only">
+          Producto agregado al carrito.
         </p>
       )}
       {mensajeDeError && (

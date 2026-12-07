@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { FranjaDeValores } from "@/components/sitio/FranjaDeValores";
 import { InvitacionFinal } from "@/components/sitio/InvitacionFinal";
+import { MasVendidosCarrusel } from "@/components/sitio/MasVendidosCarrusel";
 import { MuestraDeVidriera } from "@/components/sitio/MuestraDeVidriera";
 import { PortadaInicio } from "@/components/sitio/PortadaInicio";
+import { SobreNosotros } from "@/components/sitio/SobreNosotros";
 
 export const metadata: Metadata = {
   title: "SweetVG · Pasteles deliciosos para cada ocasión",
@@ -15,8 +17,10 @@ export default function InicioDeLaTienda() {
     <>
       <PortadaInicio />
       <FranjaDeValores />
+      <MasVendidosCarrusel />
       <MuestraDeVidriera />
       <InvitacionFinal />
+      <SobreNosotros />
     </>
   );
 }

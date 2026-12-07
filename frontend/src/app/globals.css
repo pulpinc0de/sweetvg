@@ -109,6 +109,10 @@ dialog::backdrop {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* Los enlaces a secciones de la portada se deslizan en lugar de saltar. */
+  html {
+    scroll-behavior: smooth;
+  }
   @keyframes brillo {
     0% {
       transform: translateX(-160%) skewX(-20deg);

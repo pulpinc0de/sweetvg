@@ -2,6 +2,7 @@
 
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { buttonVariants } from "@/components/primitivos/button";
 import { TarjetaProducto } from "@/components/catalogo/TarjetaProducto";
 import { AvisoVisitante } from "@/components/sitio/AvisoVisitante";
 import { EncabezadoDeSeccion } from "@/components/sitio/EncabezadoDeSeccion";
@@ -9,6 +10,7 @@ import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { useCatalogo } from "@/hooks/useCatalogo";
 import { useSesion } from "@/hooks/useSesion";
 import { comoErrorDeApi } from "@/lib/errores";
+import { cn } from "@/lib/utils";
 
 const SIN_FILTROS = { busqueda: "", categoriaId: "" };
 const MAXIMO_DE_PRODUCTOS = 4;
@@ -33,9 +35,9 @@ export function MuestraDeVidriera() {
         accion={
           <Link
             href="/vidriera"
-            className="inline-flex items-center gap-2 rounded-full px-4 py-2 font-semibold text-terracotta-text no-underline transition-colors hover:bg-secondary focus-visible:bg-secondary"
+            className={cn(buttonVariants({ size: "lg" }), "brillo h-auto min-h-12 gap-2 px-6 py-2 hover:bg-terracotta-dark")}
           >
-            Ver todo
+            Ver vidriera
             <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         }

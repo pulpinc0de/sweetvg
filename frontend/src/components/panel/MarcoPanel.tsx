@@ -164,7 +164,7 @@ function LogoDelPanel({ plegado }: { plegado: boolean }) {
     <Link
       href={RUTAS.panel.inicio}
       aria-label="SweetVG, pastelería artesanal: ir al inicio del panel"
-      className="flex h-16 shrink-0 items-center justify-center border-b border-beige/15 px-3"
+      className={cn("flex h-16 shrink-0 items-center border-b border-beige/15 px-3", plegado && "justify-center")}
     >
       {plegado ? (
         <Image src="/logo-claro-icono.png" alt="" width={132} height={128} className="h-11 w-auto" />

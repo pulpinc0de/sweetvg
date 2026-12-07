@@ -422,7 +422,6 @@ function Formulario({
           ) : (
             <CampoRetiro
               etiqueta="Día y hora de retiro"
-              recto
               dias={dias}
               hoy={horarios.data.hoy}
               aclaracion={horarios.data.aclaracion}

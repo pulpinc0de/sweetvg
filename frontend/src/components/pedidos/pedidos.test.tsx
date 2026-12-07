@@ -436,9 +436,10 @@ describe("modificar y cancelar un pedido: casos particulares", () => {
       />,
     );
     await tocar("Modificar pedido");
-    await userEvent.click(await screen.findByLabelText("Día y hora de retiro"));
+    await userEvent.click(await screen.findByRole("group", { name: "Día y hora de retiro" }));
 
-    expect(await screen.findByText("Ya no quedan horarios disponibles para este día.")).toBeInTheDocument();
+    const selector = await screen.findByRole("dialog", { name: "Día y hora de retiro" });
+    expect(within(selector).queryByRole("option", { name: /horas/ })).not.toBeInTheDocument();
   });
 });
 

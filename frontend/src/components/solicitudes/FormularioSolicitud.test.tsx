@@ -221,9 +221,8 @@ describe("FormularioSolicitud", () => {
     simularServidor();
     renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
 
-    expect(await screen.findByLabelText("Día y hora de retiro")).toHaveAccessibleDescription(
-      horarios.aclaracion,
-    );
+    expect(await screen.findByRole("group", { name: "Día y hora de retiro" })).toBeInTheDocument();
+    expect(screen.getByText(horarios.aclaracion)).toBeInTheDocument();
   });
 
   it("avisa enseguida, sin enviar, si un piso pesa más que el de abajo", async () => {

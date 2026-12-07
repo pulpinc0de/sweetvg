@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoTexto } from "@/components/ui/Campo";
+import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
 import { ConfirmarAccion, ResumenDeDatos } from "@/components/ui/ConfirmarAccion";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
@@ -50,6 +51,7 @@ function FormularioPeriodo({ alRegistrar }: { alRegistrar: (registrado: PeriodoR
   const formulario = useForm<DatosPeriodo>({ defaultValues: { fechaDesde: "", fechaHasta: "", motivo: "" } });
   const {
     register,
+    control,
     formState: { errors },
   } = formulario;
   const obligatorio = (texto: string) => (texto.trim() === "" ? "Este dato es obligatorio." : true);
@@ -84,19 +86,33 @@ function FormularioPeriodo({ alRegistrar }: { alRegistrar: (registrado: PeriodoR
       <h2 className="font-serif text-2xl">Agregar período</h2>
       <Alerta tono="error" mensajes={generales} />
       <div className="grid gap-4 md:grid-cols-[12rem_12rem_1fr]">
-        <CampoTexto
-          etiqueta="Desde"
-          type="date"
-          required
-          error={errors.fechaDesde?.message}
-          {...register("fechaDesde", { validate: obligatorio })}
+        <Controller
+          control={control}
+          name="fechaDesde"
+          rules={{ validate: obligatorio }}
+          render={({ field }) => (
+            <CampoFechaHora
+              etiqueta="Desde"
+              required
+              error={errors.fechaDesde?.message}
+              value={field.value}
+              onChange={field.onChange}
+            />
+          )}
         />
-        <CampoTexto
-          etiqueta="Hasta (incluido)"
-          type="date"
-          required
-          error={errors.fechaHasta?.message}
-          {...register("fechaHasta", { validate: obligatorio })}
+        <Controller
+          control={control}
+          name="fechaHasta"
+          rules={{ validate: obligatorio }}
+          render={({ field }) => (
+            <CampoFechaHora
+              etiqueta="Hasta (incluido)"
+              required
+              error={errors.fechaHasta?.message}
+              value={field.value}
+              onChange={field.onChange}
+            />
+          )}
         />
         <CampoTexto
           etiqueta="Motivo"

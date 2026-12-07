@@ -27,7 +27,7 @@ interface EnvolturaProps {
 }
 
 /** Etiqueta, control, texto de ayuda y error del campo, enlazados para lectores de pantalla. */
-function Envoltura({ id, etiqueta, error, ayuda, obligatorio, children }: EnvolturaProps) {
+export function Envoltura({ id, etiqueta, error, ayuda, obligatorio, children }: EnvolturaProps) {
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-semibold">
@@ -54,7 +54,7 @@ function Envoltura({ id, etiqueta, error, ayuda, obligatorio, children }: Envolt
   );
 }
 
-function describirPor(id: string, error?: string, ayuda?: string): string | undefined {
+export function describirPor(id: string, error?: string, ayuda?: string): string | undefined {
   if (error) return `${id}-error`;
   if (ayuda) return `${id}-ayuda`;
   return undefined;

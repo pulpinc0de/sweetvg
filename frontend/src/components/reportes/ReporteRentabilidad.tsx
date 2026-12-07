@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Boton } from "@/components/ui/Boton";
-import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { CampoSeleccion } from "@/components/ui/Campo";
+import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
 import { rutaDeArchivo, useProductosDeReporte, useReporteRentabilidad } from "@/hooks/useReportes";
@@ -52,19 +53,17 @@ export function ReporteRentabilidad() {
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Desde"
-            type="date"
             value={borrador.desde}
             error={error?.errores.desde?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, desde: e.target.value })}
+            onChange={(valor) => setBorrador({ ...borrador, desde: valor })}
           />
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Hasta"
-            type="date"
             value={borrador.hasta}
             error={error?.errores.hasta?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, hasta: e.target.value })}
+            onChange={(valor) => setBorrador({ ...borrador, hasta: valor })}
           />
           <CampoSeleccion
             etiqueta="Canal"

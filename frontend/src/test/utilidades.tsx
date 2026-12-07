@@ -1,5 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
 import type { ReactElement } from "react";
 import { vi } from "vitest";
 
@@ -94,3 +97,53 @@ export function cuerpoEnviado(simulado: ReturnType<typeof simularApi>, clave: st
 
 /** Algo que nunca llega: deja la pantalla en su estado de carga. */
 export const sinResponder = () => new Promise<never>(() => {});
+
+type Etiqueta = string | RegExp;
+
+/** Elige una fecha (`AAAA-MM-DD`) en un `CampoFechaHora`, como lo hace una persona: abre, elige año, mes y día. */
+export async function elegirFecha(etiqueta: Etiqueta, fecha: string) {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  await userEvent.click(screen.getByLabelText(etiqueta));
+  const calendario = await screen.findByRole("dialog");
+  await userEvent.selectOptions(within(calendario).getByRole("combobox", { name: "Elegir el año" }), String(anio));
+  await userEvent.selectOptions(within(calendario).getByRole("combobox", { name: "Elegir el mes" }), String(mes - 1));
+  const nombre = format(new Date(anio, mes - 1, dia), "d 'de' MMMM 'de' yyyy", { locale: es });
+  await userEvent.click(within(calendario).getByRole("button", { name: (accesible) => accesible.includes(` ${nombre}`) }));
+}
+
+/** Elige una hora (`HH:mm`, minutos de 5 en 5) en un `CampoFechaHora` de hora y lo cierra con "Listo". */
+export async function elegirHora(etiqueta: Etiqueta, hora: string) {
+  const [horas, minutos] = hora.split(":");
+  await userEvent.click(screen.getByLabelText(etiqueta));
+  const selector = await screen.findByRole("dialog");
+  await userEvent.click(within(within(selector).getByRole("group", { name: "Horas" })).getByRole("button", { name: horas }));
+  await userEvent.click(within(within(selector).getByRole("group", { name: "Minutos" })).getByRole("button", { name: minutos }));
+  await userEvent.click(within(selector).getByRole("button", { name: "Listo" }));
+}
+
+/** Deja vacío un `CampoFechaHora` opcional con su botón "Borrar". */
+export async function borrarFecha(etiqueta: Etiqueta) {
+  await userEvent.click(screen.getByLabelText(etiqueta));
+  const selector = await screen.findByRole("dialog");
+  await userEvent.click(within(selector).getByRole("button", { name: "Borrar" }));
+}
+
+/**
+ * Elige el día y la hora de retiro (`AAAA-MM-DD` y `HH:mm`) en un `CampoRetiro`, como lo hace una
+ * persona: abre el selector, pasa de mes si hace falta, toca el día, la hora y los minutos, y lo cierra.
+ */
+export async function elegirRetiro(fecha: string, hora: string, etiqueta: Etiqueta = "Día y hora de retiro") {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  const [horas, minutos] = hora.split(":");
+  await userEvent.click(await screen.findByLabelText(etiqueta));
+  const selector = await screen.findByRole("dialog");
+  const nombre = format(new Date(anio, mes - 1, dia), "d 'de' MMMM 'de' yyyy", { locale: es });
+  const botonDelDia = () => within(selector).queryByRole("button", { name: (accesible) => accesible.includes(` ${nombre}`) });
+  for (let intento = 0; intento < 12 && !botonDelDia(); intento++) {
+    await userEvent.click(within(selector).getByRole("button", { name: "Ir al mes siguiente" }));
+  }
+  await userEvent.click(botonDelDia()!);
+  await userEvent.click(within(selector).getByRole("button", { name: (accesible) => accesible.startsWith(`${horas} horas`) }));
+  await userEvent.click(within(selector).getByRole("button", { name: (accesible) => accesible.startsWith(`${minutos} minutos`) }));
+  await userEvent.click(within(selector).getByRole("button", { name: "Listo" }));
+}

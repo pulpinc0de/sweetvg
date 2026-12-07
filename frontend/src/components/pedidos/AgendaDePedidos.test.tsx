@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
+import { elegirFecha, errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
 import { AgendaDePedidos } from "./AgendaDePedidos";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/panel/pedidos" }));
@@ -108,10 +108,10 @@ describe("AgendaDePedidos", () => {
     renderConProveedores(<AgendaDePedidos />);
     await screen.findByRole("link", { name: "N° 21" });
 
-    await userEvent.type(screen.getByLabelText("Retiro hasta"), "2026-12-01");
+    await elegirFecha("Retiro hasta", "2026-12-01");
 
     expect(await screen.findByText(/no puede ser anterior/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Retiro hasta")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Retiro hasta")).toHaveAccessibleDescription(/no puede ser anterior/);
     expect(screen.getByText("Revisá los filtros marcados.")).toHaveAttribute("role", "alert");
   });
 

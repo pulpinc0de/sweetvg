@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoAreaDeTexto, CampoCasilla, CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
 import { ConfirmarAccion, ResumenDeCambios } from "@/components/ui/ConfirmarAccion";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
@@ -155,6 +156,7 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
   const vista = useVistaPreviaCampana();
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setError,
@@ -259,11 +261,20 @@ function FormularioCampana({ configuracion }: { configuracion: Configuracion }) 
               </option>
             ))}
           </CampoSeleccion>
-          <CampoTexto
-            etiqueta="Hora de ejecución"
-            type="time"
-            error={errors.horaEjecucion?.message}
-            {...register("horaEjecucion", { required: "Elegí una hora." })}
+          <Controller
+            control={control}
+            name="horaEjecucion"
+            rules={{ required: "Elegí una hora." }}
+            render={({ field }) => (
+              <CampoFechaHora
+                etiqueta="Hora de ejecución"
+                modo="hora"
+                permiteBorrar={false}
+                error={errors.horaEjecucion?.message}
+                value={field.value}
+                onChange={field.onChange}
+              />
+            )}
           />
         </div>
       </fieldset>

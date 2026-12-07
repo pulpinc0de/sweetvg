@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatearCantidad } from "@/components/insumos/cantidades";
 import { Boton } from "@/components/ui/Boton";
-import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { CampoSeleccion } from "@/components/ui/Campo";
+import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
@@ -248,19 +249,17 @@ function HistorialDeCotizaciones() {
             error={error?.errores.proveedorId?.[0]}
             alCambiar={(proveedorId) => setBorrador({ ...borrador, proveedorId })}
           />
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Desde"
-            type="date"
             value={borrador.desde}
             error={error?.errores.desde?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, desde: e.target.value })}
+            onChange={(valor) => setBorrador({ ...borrador, desde: valor })}
           />
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Hasta"
-            type="date"
             value={borrador.hasta}
             error={error?.errores.hasta?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, hasta: e.target.value })}
+            onChange={(valor) => setBorrador({ ...borrador, hasta: valor })}
           />
           <CampoSeleccion
             etiqueta="Estado"

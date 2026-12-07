@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Paginador } from "@/components/ui/Paginador";
@@ -54,20 +55,18 @@ export function ConsultaAuditoria() {
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Desde"
-            type="date"
             ayuda="Sin fechas: los últimos 30 días."
             value={borrador.desde}
             error={error?.errores.desde?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, desde: e.target.value })}
+            onChange={(valor) => setBorrador({ ...borrador, desde: valor })}
           />
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Hasta"
-            type="date"
             value={borrador.hasta}
             error={error?.errores.hasta?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, hasta: e.target.value })}
+            onChange={(valor) => setBorrador({ ...borrador, hasta: valor })}
           />
           <Seleccion
             etiqueta="Usuario"

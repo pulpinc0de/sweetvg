@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Alerta } from "@/components/ui/Alerta";
 import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
 import { Paginador } from "@/components/ui/Paginador";
@@ -67,19 +68,17 @@ export function BuscarVentas() {
           error={error?.errores.cliente?.[0]}
           onChange={(e) => setEscrito({ ...escrito, cliente: e.target.value })}
         />
-        <CampoTexto
+        <CampoFechaHora
           etiqueta="Desde"
-          type="date"
           value={filtros.desde}
           error={error?.errores.desde?.[0]}
-          onChange={(e) => cambiar({ desde: e.target.value })}
+          onChange={(valor) => cambiar({ desde: valor })}
         />
-        <CampoTexto
+        <CampoFechaHora
           etiqueta="Hasta"
-          type="date"
           value={filtros.hasta}
           error={error?.errores.hasta?.[0]}
-          onChange={(e) => cambiar({ hasta: e.target.value })}
+          onChange={(valor) => cambiar({ hasta: valor })}
         />
         <CampoSeleccion
           etiqueta="Estado"

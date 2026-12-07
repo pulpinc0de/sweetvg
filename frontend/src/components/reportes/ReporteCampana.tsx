@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Funnel, FunnelChart, LabelList, ResponsiveContainer, Tooltip } from "recharts";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
-import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { CampoSeleccion } from "@/components/ui/Campo";
+import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
 import { ConfirmarAccion } from "@/components/ui/ConfirmarAccion";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
@@ -70,19 +71,17 @@ export function ReporteCampana() {
         }}
       >
         <div className="grid gap-4 sm:grid-cols-3">
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Desde"
-            type="date"
             value={borrador.desde}
             error={error?.errores.desde?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, desde: e.target.value, ejecucionId: "" })}
+            onChange={(valor) => setBorrador({ ...borrador, desde: valor, ejecucionId: "" })}
           />
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Hasta"
-            type="date"
             value={borrador.hasta}
             error={error?.errores.hasta?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, hasta: e.target.value, ejecucionId: "" })}
+            onChange={(valor) => setBorrador({ ...borrador, hasta: valor, ejecucionId: "" })}
           />
           <CampoSeleccion
             etiqueta="Ejecución"

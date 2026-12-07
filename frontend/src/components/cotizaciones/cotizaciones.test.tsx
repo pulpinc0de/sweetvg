@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HistoricoPrecios } from "@/components/historico/HistoricoPrecios";
-import { cuerpoEnviado, falla, renderConProveedores, simularApi, sinResponder } from "@/test/utilidades";
+import { cuerpoEnviado, elegirFecha, falla, renderConProveedores, simularApi, sinResponder } from "@/test/utilidades";
 import { CotizacionProveedor, CotizacionProveedorPorRuta } from "./CotizacionProveedor";
 import { DetalleRonda, DetalleRondaPorRuta } from "./DetalleRonda";
 import { ListadoRondas } from "./ListadoRondas";
@@ -445,8 +445,8 @@ describe("histórico de precios: casos particulares", () => {
     });
     renderConProveedores(<HistoricoPrecios />);
 
-    await userEvent.type(screen.getByLabelText("Desde"), "2026-12-01");
-    await userEvent.type(screen.getByLabelText("Hasta"), "2026-01-01");
+    await elegirFecha("Desde", "2026-12-01");
+    await elegirFecha("Hasta", "2026-01-01");
     await tocar("Ver el período");
 
     expect(await screen.findByText("Desde posterior.")).toBeInTheDocument();

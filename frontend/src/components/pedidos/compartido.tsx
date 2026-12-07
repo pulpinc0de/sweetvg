@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CampoTexto } from "@/components/ui/Campo";
+import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
 import type { ErrorDeApi } from "@/lib/errores";
 import type { EstadoDePago, EstadoPedido, FiltrosDeFecha } from "@/types/pedidos";
 
@@ -76,19 +76,17 @@ export function CamposDeFecha({
 }) {
   return (
     <>
-      <CampoTexto
+      <CampoFechaHora
         etiqueta="Retiro desde"
-        type="date"
         value={filtros.desde}
         error={error?.errores.desde?.[0]}
-        onChange={(evento) => alCambiar({ desde: evento.target.value })}
+        onChange={(valor) => alCambiar({ desde: valor })}
       />
-      <CampoTexto
+      <CampoFechaHora
         etiqueta="Retiro hasta"
-        type="date"
         value={filtros.hasta}
         error={error?.errores.hasta?.[0]}
-        onChange={(evento) => alCambiar({ hasta: evento.target.value })}
+        onChange={(valor) => alCambiar({ hasta: valor })}
       />
     </>
   );

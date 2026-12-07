@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Boton } from "@/components/ui/Boton";
 import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { useConEspera } from "@/hooks/useConEspera";
 import { useBuscarParaHistorico, useHistorico } from "@/hooks/useHistorico";
@@ -75,20 +76,18 @@ export function HistoricoPrecios() {
             setPeriodo(borrador);
           }}
         >
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Desde"
-            type="date"
             ayuda="Sin fechas: los últimos 12 meses."
             value={borrador.desde}
             error={error?.errores.desde?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, desde: e.target.value })}
+            onChange={(valor) => setBorrador({ ...borrador, desde: valor })}
           />
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Hasta"
-            type="date"
             value={borrador.hasta}
             error={error?.errores.hasta?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, hasta: e.target.value })}
+            onChange={(valor) => setBorrador({ ...borrador, hasta: valor })}
           />
           <div className="flex items-end pb-6">
             <Boton type="submit" disabled={!elegido} cargando={consulta.isFetching}>

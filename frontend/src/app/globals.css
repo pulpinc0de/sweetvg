@@ -22,6 +22,10 @@
   /* Rosa de la paleta: opción seleccionada (el rojo se asocia a errores). */
   --color-rosado: #c89083;
   --color-rosado-claro: #f4e1da;
+  /* El degradé de la portada: el mismo rosado, tirando a blanco. */
+  --color-rosado-palido: #fbf1ed;
+  /* Fondo oscuro de las secciones destacadas de la portada (café noir). */
+  --color-cafe-noir: #3b3015;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

@@ -27,6 +27,7 @@ export function AgregarAlCarrito({ modalidadId, etiqueta, disponible }: Props) {
     <div className="flex flex-col gap-2">
       <Boton
         anchoCompleto
+        className="rounded-xl"
         disabled={!disponible}
         cargando={agregar.isPending}
         onClick={() => agregar.mutate({ modalidadId, cantidad: 1 })}

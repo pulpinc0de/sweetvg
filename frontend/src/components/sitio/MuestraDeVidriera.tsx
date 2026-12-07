@@ -27,38 +27,41 @@ export function MuestraDeVidriera() {
     .slice(0, MAXIMO_DE_PRODUCTOS);
 
   return (
-    <section aria-labelledby="titulo-muestra" className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-14">
-      <EncabezadoDeSeccion
-        frase="Un antojo irresistible"
-        titulo="En nuestra vidriera"
-        id="titulo-muestra"
-        accion={
-          <Link
-            href="/vidriera"
-            className={cn(buttonVariants({ size: "lg" }), "brillo h-auto min-h-12 gap-2 px-6 py-2 hover:bg-terracotta-dark")}
-          >
-            Ver vidriera
-            <ArrowRight aria-hidden="true" className="size-4" />
-          </Link>
-        }
-      />
-      {esVisitante && <AvisoVisitante />}
+    <section aria-labelledby="titulo-muestra" className="bg-cafe-noir">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-14 lg:px-6">
+        <EncabezadoDeSeccion
+          sobreFondoOscuro
+          frase="Un antojo irresistible"
+          titulo="En nuestra vidriera"
+          id="titulo-muestra"
+          accion={
+            <Link
+              href="/vidriera"
+              className={cn(buttonVariants({ size: "lg" }), "brillo h-auto min-h-12 gap-2 px-6 py-2 hover:bg-terracotta-dark")}
+            >
+              Ver vidriera
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          }
+        />
+        {esVisitante && <AvisoVisitante sobreFondoOscuro />}
 
-      {sesion.isPending || consulta.isPending ? (
-        <Cargando texto="Cargando la vidriera…" />
-      ) : consulta.isError ? (
-        <EstadoError mensajes={comoErrorDeApi(consulta.error).mensajes} alReintentar={() => void consulta.refetch()} />
-      ) : muestra.length === 0 ? (
-        <EstadoVacio titulo="Todavía no hay productos en la vidriera." texto="Volvé en un rato: estamos horneando." />
-      ) : (
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {muestra.map((producto) => (
-            <li key={producto.id} className="revelar">
-              <TarjetaProducto producto={producto} puedeComprar={puedeComprar} />
-            </li>
-          ))}
-        </ul>
-      )}
+        {sesion.isPending || consulta.isPending ? (
+          <Cargando texto="Cargando la vidriera…" sobreFondoOscuro />
+        ) : consulta.isError ? (
+          <EstadoError mensajes={comoErrorDeApi(consulta.error).mensajes} alReintentar={() => void consulta.refetch()} />
+        ) : muestra.length === 0 ? (
+          <EstadoVacio titulo="Todavía no hay productos en la vidriera." texto="Volvé en un rato: estamos horneando." />
+        ) : (
+          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {muestra.map((producto) => (
+              <li key={producto.id} className="revelar">
+                <TarjetaProducto producto={producto} puedeComprar={puedeComprar} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

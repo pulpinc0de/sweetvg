@@ -32,12 +32,12 @@ export function SobreNosotros() {
 
         <div className="revelar relative aspect-[4/5] overflow-hidden rounded-3xl shadow-md md:aspect-[3/4]">
           <Image
-            src="/catalogo/caja-dulce-clasica.jpg"
-            alt="Caja de alfajores y cupcakes de SweetVG, atada con hilo y flores secas"
+            src="/pasteleros.jpg"
+            alt="Dos pasteleros con delantales a rayas, abrazando panes recién horneados"
             fill
             unoptimized
             sizes="(min-width: 768px) 40vw, 100vw"
-            className="object-cover"
+            className="object-cover object-[50%_30%]"
           />
         </div>
       </div>

@@ -182,7 +182,7 @@ describe("SobreNosotros", () => {
     render(<SobreNosotros />);
 
     expect(screen.getByRole("heading", { name: "SweetVG, hecho con amor", level: 2 })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /Caja de alfajores/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /pasteleros/ })).toBeInTheDocument();
     expect(document.getElementById("nosotros")).not.toBeNull();
   });
 });

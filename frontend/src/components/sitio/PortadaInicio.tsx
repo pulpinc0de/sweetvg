@@ -33,7 +33,7 @@ export function PortadaInicio() {
   return (
     <section
       aria-labelledby="titulo-portada"
-      className="relative isolate flex min-h-[34rem] items-center overflow-hidden bg-rosado-claro md:min-h-[calc(100svh-8rem)] lg:min-h-[calc(100svh-4.5rem)] lg:max-h-[52rem]"
+      className="relative isolate flex min-h-[34rem] items-center overflow-hidden bg-rosado-palido md:min-h-[calc(100svh-8rem)] lg:min-h-[calc(100svh-4.5rem)] lg:max-h-[52rem]"
     >
       {/* La foto arranca un poco a la derecha: el pastel queda más al costado y el degradé lo tapa menos. */}
       <div className="absolute inset-y-0 right-0 -z-20 w-full md:left-[36%] lg:left-[20%] md:w-auto">
@@ -49,7 +49,7 @@ export function PortadaInicio() {
       </div>
       <div
         aria-hidden="true"
-        className="portada-degrade absolute inset-0 -z-10 bg-rosado-claro/80 md:bg-transparent md:bg-linear-to-r md:from-rosado-claro md:from-40% md:via-rosado-claro/80 md:via-55% md:to-transparent md:to-75% lg:from-25% lg:via-rosado-claro/70 lg:via-38% lg:to-58%"
+        className="portada-degrade absolute inset-0 -z-10 bg-rosado-palido/80 md:bg-transparent md:bg-linear-to-r md:from-rosado-palido md:from-40% md:via-rosado-palido/80 md:via-55% md:to-transparent md:to-75% lg:from-25% lg:via-rosado-palido/70 lg:via-38% lg:to-58%"
       />
 
       <div className="mx-auto w-full max-w-6xl px-4 py-16">

@@ -2,9 +2,12 @@ import type { ReactNode } from "react";
 import { Boton } from "./Boton";
 
 /** Estado de carga: se muestra mientras se espera la respuesta del servidor. */
-export function Cargando({ texto = "Cargando…" }: { texto?: string }) {
+export function Cargando({ texto = "Cargando…", sobreFondoOscuro = false }: { texto?: string; sobreFondoOscuro?: boolean }) {
   return (
-    <div role="status" className="flex items-center justify-center gap-3 py-12 text-ink-soft">
+    <div
+      role="status"
+      className={`flex items-center justify-center gap-3 py-12 ${sobreFondoOscuro ? "text-beige" : "text-ink-soft"}`}
+    >
       <span
         aria-hidden="true"
         className="size-5 animate-spin rounded-full border-2 border-terracotta border-t-transparent"

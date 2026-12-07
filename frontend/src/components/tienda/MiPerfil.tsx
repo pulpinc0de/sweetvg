@@ -2,6 +2,7 @@
 
 import { History, KeyRound, ShoppingBag } from "lucide-react";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { BotonCerrarSesion } from "@/components/auth/BotonCerrarSesion";
 import { buttonVariants } from "@/components/primitivos/button";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
@@ -11,7 +12,10 @@ import { comoTexto } from "@/lib/formularios";
 import { cn } from "@/lib/utils";
 
 const TARJETA =
-  "flex h-full flex-col gap-2 rounded-2xl border border-border bg-muted p-5 hover:border-terracotta";
+  "flex h-full flex-col gap-2 rounded-2xl border border-border bg-muted p-5 transition-all duration-300 hover:border-terracotta motion-safe:hover:-translate-y-1 motion-safe:hover:shadow-md";
+
+/** Cada bloque del perfil entra un poquito después que el anterior (se apaga con "reducir movimiento"). */
+const entra = (segundos: number) => ({ "--retraso": `${segundos}s` }) as CSSProperties;
 
 /** Mi perfil del cliente: sus datos y el acceso a sus pedidos, su historial y su cuenta. */
 export function MiPerfil() {
@@ -35,14 +39,17 @@ export function MiPerfil() {
 
   return (
     <section aria-labelledby="titulo-perfil" className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
+      <header className="aparece flex flex-col gap-1" style={entra(0)}>
         <h1 id="titulo-perfil" className="font-serif text-3xl">
           Mi perfil
         </h1>
         <p className="text-ink-soft">Hola, {perfil.nombre}. Desde acá seguís tus pedidos y tus compras.</p>
       </header>
 
-      <div className="flex max-w-2xl flex-col gap-5 rounded-2xl border border-border bg-card p-5">
+      <div
+        className="aparece flex max-w-2xl flex-col gap-5 rounded-2xl border border-border bg-card p-5"
+        style={entra(0.12)}
+      >
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[11rem_1fr]">
           {datos.map(([titulo, valor]) => (
             <div key={titulo} className="contents">
@@ -63,7 +70,7 @@ export function MiPerfil() {
       </div>
 
       <ul className="grid max-w-2xl gap-4 sm:grid-cols-2">
-        <li>
+        <li className="aparece" style={entra(0.26)}>
           <Link href="/mis-pedidos" className={TARJETA}>
             <span className="flex items-center gap-2 font-serif text-xl">
               <ShoppingBag aria-hidden="true" className="size-5 text-terracotta-text" />
@@ -74,7 +81,7 @@ export function MiPerfil() {
             </span>
           </Link>
         </li>
-        <li>
+        <li className="aparece" style={entra(0.38)}>
           <Link href="/cuenta/historial" className={TARJETA}>
             <span className="flex items-center gap-2 font-serif text-xl">
               <History aria-hidden="true" className="size-5 text-terracotta-text" />
@@ -85,7 +92,7 @@ export function MiPerfil() {
         </li>
       </ul>
 
-      <div>
+      <div className="aparece" style={entra(0.5)}>
         <BotonCerrarSesion />
       </div>
     </section>

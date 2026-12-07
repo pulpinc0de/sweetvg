@@ -7,19 +7,25 @@ export function EncabezadoDeSeccion({
   nivel = 2,
   id,
   accion,
+  sobreFondoOscuro = false,
 }: {
   frase: string;
   titulo: string;
   nivel?: 1 | 2;
   id?: string;
   accion?: ReactNode;
+  sobreFondoOscuro?: boolean;
 }) {
   const Titulo = nivel === 1 ? "h1" : "h2";
   return (
     <div className="revelar flex flex-wrap items-end justify-between gap-4">
       <div className="flex flex-col gap-2">
-        <p className="text-xs font-semibold tracking-[0.14em] text-terracotta-text uppercase">{frase}</p>
-        <Titulo id={id} className="font-serif text-3xl md:text-4xl">
+        <p
+          className={`text-xs font-semibold tracking-[0.14em] uppercase ${sobreFondoOscuro ? "text-rosado" : "text-terracotta-text"}`}
+        >
+          {frase}
+        </p>
+        <Titulo id={id} className={`font-serif text-3xl md:text-4xl ${sobreFondoOscuro ? "text-beige" : ""}`}>
           {titulo}
         </Titulo>
       </div>

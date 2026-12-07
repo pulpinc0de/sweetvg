@@ -12,7 +12,7 @@ import { comoErrorDeApi } from "@/lib/errores";
 import type { ProductoCatalogo } from "@/types/catalogo";
 
 const BOTON_FLECHA =
-  "inline-flex size-10 items-center justify-center rounded-full border border-ink/40 bg-transparent text-ink transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta disabled:pointer-events-none disabled:opacity-35";
+  "inline-flex size-10 items-center justify-center rounded-full border border-oliva bg-transparent text-beige transition-colors hover:bg-oliva/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beige disabled:pointer-events-none disabled:opacity-35";
 
 /** Las tarjetas en fila, con flechas para correrlas. Cada tarjeta se detiene al inicio de la vista. */
 function Pista({
@@ -102,35 +102,32 @@ export function MasVendidosCarrusel() {
   const productos = consulta.data?.productos ?? [];
   const encabezado = (
     <div className="flex flex-col gap-2">
-      <p className="text-xs font-semibold tracking-[0.14em] text-terracotta-text uppercase">Las preferidas de todos</p>
-      <h2 id="titulo-mas-vendidos" className="font-serif text-3xl md:text-4xl">
+      <p className="text-xs font-semibold tracking-[0.14em] text-rosado uppercase">Las preferidas de todos</p>
+      <h2 id="titulo-mas-vendidos" className="font-serif text-3xl text-beige md:text-4xl">
         Los más vendidos
       </h2>
     </div>
   );
 
   return (
-    <section
-      id="mas-vendidos"
-      aria-labelledby="titulo-mas-vendidos"
-      className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-14"
-    >
-      <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-center xl:grid-cols-[18rem_minmax(0,1fr)]">
-        <div className="revelar relative hidden aspect-[3/4] overflow-hidden rounded-t-full rounded-b-3xl bg-secondary lg:block">
+    <section id="mas-vendidos" aria-labelledby="titulo-mas-vendidos" className="scroll-mt-24 bg-cafe-noir">
+      {/* El arco es siempre más alto que las tarjetas: ocupa todo el alto de la fila. */}
+      <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-14 lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-10 lg:px-6 xl:grid-cols-[21rem_minmax(0,1fr)]">
+        <div className="revelar relative hidden min-h-[34rem] overflow-hidden rounded-t-full rounded-b-3xl bg-beige lg:block">
           <Image
-            src="/catalogo/pack-desayuno.jpg"
+            src="/rebanada.jpg"
             alt=""
             fill
             unoptimized
-            sizes="18rem"
-            className="object-cover object-[60%_50%]"
+            sizes="21rem"
+            className="object-cover object-[45%_35%]"
           />
         </div>
 
-        <div className="revelar flex min-w-0 flex-col gap-6">
+        <div className="revelar flex min-w-0 flex-col justify-center gap-6">
           {productos.length === 0 && encabezado}
           {sesion.isPending || consulta.isPending ? (
-            <Cargando texto="Cargando los más vendidos…" />
+            <Cargando texto="Cargando los más vendidos…" sobreFondoOscuro />
           ) : consulta.isError ? (
             <EstadoError
               mensajes={comoErrorDeApi(consulta.error).mensajes}
@@ -144,7 +141,7 @@ export function MasVendidosCarrusel() {
           ) : (
             <Pista productos={productos} puedeComprar={puedeComprar} encabezado={encabezado} />
           )}
-          {esVisitante && <AvisoVisitante />}
+          {esVisitante && <AvisoVisitante sobreFondoOscuro />}
         </div>
       </div>
     </section>

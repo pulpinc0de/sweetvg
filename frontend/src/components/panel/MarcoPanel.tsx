@@ -166,21 +166,10 @@ function LogoDelPanel({ plegado }: { plegado: boolean }) {
       aria-label="SweetVG, pastelería artesanal: ir al inicio del panel"
       className="flex h-16 shrink-0 items-center justify-center border-b border-beige/15 px-3"
     >
-      {/* El logo tiene verde y marrón oscuros: va sobre una placa beige para que se lea. */}
       {plegado ? (
-        <span aria-hidden="true" className="relative block size-11 overflow-hidden rounded-md bg-beige">
-          <Image
-            src="/logo.png"
-            alt=""
-            width={900}
-            height={300}
-            className="absolute -left-[128px] top-0 h-auto w-[300px] max-w-none"
-          />
-        </span>
+        <Image src="/logo-claro-icono.png" alt="" width={132} height={128} className="h-11 w-auto" />
       ) : (
-        <span className="rounded-md bg-beige px-3 py-1">
-          <Image src="/logo.png" alt="" width={900} height={300} priority className="h-11 w-auto" />
-        </span>
+        <Image src="/logo-claro.png" alt="" width={900} height={300} priority className="h-12 w-auto" />
       )}
     </Link>
   );

@@ -124,7 +124,7 @@ export function EncabezadoTienda() {
               </Link>
               <Link
                 href={RUTAS.tienda.registro}
-                className={cn(buttonVariants(), "h-auto px-4 py-2 font-semibold hover:bg-terracotta-dark")}
+                className={cn(buttonVariants(), "brillo h-auto px-4 py-2 font-semibold hover:bg-terracotta-dark")}
               >
                 Crear cuenta
               </Link>

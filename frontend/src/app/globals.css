@@ -91,3 +91,81 @@ body {
 dialog::backdrop {
   background: rgb(74 47 34 / 0.45);
 }
+
+/*
+ * Movimiento de la tienda. Todo es decorativo y se apaga si la persona pidió "reducir
+ * movimiento" en su sistema: en ese caso las cosas aparecen quietas, como siempre.
+ */
+@layer components {
+  /* Un destello que cruza el botón cada tanto. */
+  .brillo {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .brillo:disabled::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes brillo {
+    0% {
+      transform: translateX(-160%) skewX(-20deg);
+    }
+    45%,
+    100% {
+      transform: translateX(340%) skewX(-20deg);
+    }
+  }
+  @keyframes aparece {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes retira-degrade {
+    from {
+      transform: scaleX(2.6);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  .brillo::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 45%;
+    background: linear-gradient(105deg, transparent, rgb(255 255 255 / 0.5), transparent);
+    transform: translateX(-160%) skewX(-20deg);
+    animation: brillo 3.8s ease-in-out 1.2s infinite;
+    pointer-events: none;
+  }
+
+  /* Letras, texto y botones de la portada entran de a uno. */
+  .aparece {
+    animation: aparece 0.7s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+    animation-delay: var(--retraso, 0s);
+  }
+
+  /* El degradé de la portada cubre la foto al cargar y se va retirando hasta su lugar. */
+  .portada-degrade {
+    transform-origin: left center;
+    animation: retira-degrade 1.9s cubic-bezier(0.22, 0.8, 0.3, 1) 0.15s both;
+  }
+
+  /* Al hacer scroll, cada bloque se muestra al entrar en pantalla (donde el navegador lo permite). */
+  @supports (animation-timeline: view()) {
+    .revelar {
+      animation: aparece linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}

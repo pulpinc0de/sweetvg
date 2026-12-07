@@ -51,7 +51,7 @@ export function MuestraDeVidriera() {
       ) : (
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {muestra.map((producto) => (
-            <li key={producto.id}>
+            <li key={producto.id} className="revelar">
               <TarjetaProducto producto={producto} puedeComprar={puedeComprar} />
             </li>
           ))}

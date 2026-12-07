@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 export function InvitacionFinal() {
   return (
     <section aria-labelledby="titulo-invitacion" className="bg-secondary py-14">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-4">
+      <div className="revelar mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-4">
         <div className="flex flex-col gap-3">
           <p className="text-xs font-semibold tracking-[0.14em] text-terracotta-text uppercase">Tu momento especial</p>
           <h2 id="titulo-invitacion" className="font-serif text-3xl md:text-4xl">

@@ -21,28 +21,28 @@ export default function Nosotros() {
       <Heart aria-hidden="true" className="size-10 text-terracotta" strokeWidth={1.4} />
 
       <div className="flex flex-col gap-5 text-lg leading-relaxed">
-        <p>
+        <p className="revelar">
           Todo empezó en la cocina de casa, con una receta heredada y más ganas que certezas. Vanesa horneaba para su
           familia los domingos, y un día una torta de cumpleaños pasó de mano en mano entre los vecinos: desde entonces,
           todos querían la próxima.
         </p>
-        <p>
+        <p className="revelar">
           Hubo madrugadas con el horno encendido, recetas que no salieron a la primera y cuadernos llenos de tachaduras.
           Cada error fue una lección, y cada lección terminó en una torta mejor. Animarse a empezar, aunque fuera en
           chiquito, fue lo que lo cambió todo.
         </p>
-        <p>
+        <p className="revelar">
           Hoy SweetVG sigue siendo lo que fue desde el principio: una pastelería chica, hecha a mano, donde cada pedido lo
           prepara Vanesa con ingredientes elegidos uno por uno. Desde nuestra vidriera hasta una torta personalizada o
           una mesa dulce, cada preparación es una manera de acompañar tus momentos especiales.
         </p>
-        <p>
+        <p className="revelar">
           Si algo nos enseñó este camino es que los sueños grandes empiezan en una cocina pequeña. Gracias por dejarnos
           ser parte de los tuyos.
         </p>
       </div>
 
-      <p className="font-serif text-2xl text-terracotta italic">Porque cada ocasión merece algo delicioso.</p>
+      <p className="revelar font-serif text-2xl text-terracotta italic">Porque cada ocasión merece algo delicioso.</p>
 
       <div className="flex flex-wrap gap-3 pt-2">
         <Link

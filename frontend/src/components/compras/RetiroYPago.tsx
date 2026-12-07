@@ -182,6 +182,7 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
           El pago se hace en MercadoPago. Cuando se confirme, vas a ver tu comprobante.
         </p>
         <Boton
+          className="brillo"
           cargando={yendoAPagar}
           disabled={fecha === "" || hora === "" || hayAvisos}
           onClick={() => {

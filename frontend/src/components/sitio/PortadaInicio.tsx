@@ -1,12 +1,33 @@
 import { ArrowRight, Heart } from "lucide-react";
+import type { CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { buttonVariants } from "@/components/primitivos/button";
 import { cn } from "@/lib/utils";
 
+/** Cada palabra entra un poquito después que la anterior. */
+const RETRASO_ENTRE_PALABRAS_S = 0.12;
+
+function Palabras({ texto, desde, className }: { texto: string; desde: number; className?: string }) {
+  return texto.split(" ").map((palabra, indice) => (
+    <span key={palabra}>
+      <span
+        className={cn("aparece inline-block", className)}
+        style={{ "--retraso": `${desde + indice * RETRASO_ENTRE_PALABRAS_S}s` } as CSSProperties}
+      >
+        {palabra}
+      </span>{" "}
+    </span>
+  ));
+}
+
+/** Entra con un retraso fijo, después de que terminó de escribirse el título. */
+const conRetraso = (segundos: number) => ({ "--retraso": `${segundos}s` }) as CSSProperties;
+
 /**
  * Lo primero que se ve: la foto de la portada ocupa casi toda la pantalla, con un degradé
- * beige a la izquierda para que el texto se lea.
+ * rosado a la izquierda para que el texto se lea. Al cargar, el degradé cubre la foto y se va
+ * retirando hasta su lugar, y el título, el texto y los botones entran de a uno.
  */
 export function PortadaInicio() {
   return (
@@ -28,23 +49,32 @@ export function PortadaInicio() {
       </div>
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-rosado-claro/80 md:bg-transparent md:bg-linear-to-r md:from-rosado-claro md:from-40% md:via-rosado-claro/80 md:via-55% md:to-transparent md:to-75% lg:from-25% lg:via-rosado-claro/70 lg:via-38% lg:to-58%"
+        className="portada-degrade absolute inset-0 -z-10 bg-rosado-claro/80 md:bg-transparent md:bg-linear-to-r md:from-rosado-claro md:from-40% md:via-rosado-claro/80 md:via-55% md:to-transparent md:to-75% lg:from-25% lg:via-rosado-claro/70 lg:via-38% lg:to-58%"
       />
 
       <div className="mx-auto w-full max-w-6xl px-4 py-16">
         <div className="flex max-w-xl flex-col items-start gap-5">
-          <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.14em] text-bosque uppercase">
+          <p
+            className="aparece flex items-center gap-2 text-xs font-semibold tracking-[0.14em] text-bosque uppercase"
+            style={conRetraso(0.1)}
+          >
             <Heart aria-hidden="true" className="size-4 text-terracotta" />
             SweetVG · Eldorado, Misiones
           </p>
           <h1 id="titulo-portada" className="font-serif text-5xl leading-[1.1] md:text-6xl">
-            Pasteles deliciosos para <span className="text-terracotta">cada ocasión</span>
+            <Palabras texto="Pasteles deliciosos para" desde={0.25} />
+            <Palabras texto="cada ocasión" desde={0.25 + 3 * RETRASO_ENTRE_PALABRAS_S} className="text-terracotta" />
           </h1>
-          <p className="max-w-sm text-lg text-ink">Hecho a mano con amor, usando los mejores ingredientes.</p>
-          <div className="flex flex-wrap gap-3 pt-2">
+          <p className="aparece max-w-sm text-lg text-ink" style={conRetraso(0.95)}>
+            Hecho a mano con amor, usando los mejores ingredientes.
+          </p>
+          <div className="aparece flex flex-wrap gap-3 pt-2" style={conRetraso(1.15)}>
             <Link
               href="/vidriera"
-              className={cn(buttonVariants({ size: "lg" }), "h-auto min-h-12 gap-2 px-6 py-2 hover:bg-terracotta-dark")}
+              className={cn(
+                buttonVariants({ size: "lg" }),
+                "brillo h-auto min-h-12 gap-2 px-6 py-2 hover:bg-terracotta-dark",
+              )}
             >
               Ver vidriera
               <ArrowRight aria-hidden="true" className="size-4" />

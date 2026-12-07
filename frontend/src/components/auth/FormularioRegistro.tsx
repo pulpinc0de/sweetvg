@@ -169,7 +169,7 @@ export function FormularioRegistro() {
 
       <p className="mt-6 text-center text-sm text-ink-soft">
         ¿Ya tenés cuenta?{" "}
-        <Link href="/ingresar" className="font-semibold text-terracotta-text hover:underline">
+        <Link href="/ingresar" className="font-semibold text-azul hover:underline">
           Ingresar
         </Link>
       </p>

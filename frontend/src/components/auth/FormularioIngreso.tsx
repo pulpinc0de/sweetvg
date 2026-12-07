@@ -65,7 +65,7 @@ export function FormularioIngreso({ superficie }: { superficie: "tienda" | "pane
 
       <form
         noValidate
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-3"
         onSubmit={handleSubmit((valores) => {
           setGenerales([]);
           ingresar.mutate(valores);
@@ -95,20 +95,20 @@ export function FormularioIngreso({ superficie }: { superficie: "tienda" | "pane
         </Boton>
         <Link
           href="/recuperar-contrasena"
-          className="text-center text-sm font-medium text-terracotta-text hover:underline"
+          className="text-center text-sm font-medium text-azul hover:underline"
         >
           ¿Olvidaste tu contraseña?
         </Link>
       </form>
 
-      <div className="mt-6">
+      <div className="mt-4">
         <BotonGoogle superficie={superficie} alExito={irAlDestino} />
       </div>
 
       {superficie === "tienda" && (
-        <p className="mt-6 text-center text-sm text-ink-soft">
+        <p className="mt-4 text-center text-sm text-ink-soft">
           ¿Todavía no tenés cuenta?{" "}
-          <Link href="/registro" className="font-semibold text-terracotta-text hover:underline">
+          <Link href="/registro" className="font-semibold text-azul hover:underline">
             Crear cuenta
           </Link>
         </p>

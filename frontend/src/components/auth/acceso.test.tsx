@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cuerpoEnviado, falla, renderConProveedores, simularApi, sinResponder } from "@/test/utilidades";
@@ -8,7 +8,6 @@ import { FormularioRecuperar } from "./FormularioRecuperar";
 import { MarcoAutenticacion, TituloDePantalla } from "./MarcoAutenticacion";
 import { ReenviarVerificacion } from "./ReenviarVerificacion";
 import { VerificarCorreo } from "./VerificarCorreo";
-import { VideoDeIngreso } from "./VideoDeIngreso";
 
 const recargarEn = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/navegacion", () => ({ recargarEn }));
@@ -204,49 +203,17 @@ it("el marco muestra el contenido con su título", () => {
   expect(screen.getByRole("main")).toHaveTextContent("Detalle");
 });
 
-describe("VideoDeIngreso", () => {
-  const reproducir = vi.fn().mockResolvedValue(undefined);
-  const pausar = vi.fn();
-  beforeEach(() => {
-    reproducir.mockClear();
-    pausar.mockClear();
-    HTMLMediaElement.prototype.play = reproducir;
-    HTMLMediaElement.prototype.pause = pausar;
-  });
-
-  it("el marco acompaña el formulario con un video decorativo, sin sonido y en bucle", () => {
+describe("MarcoAutenticacion", () => {
+  it("acompaña el formulario con la foto de la vidriera, sin sonido ni video", () => {
     const { container } = renderConProveedores(
       <MarcoAutenticacion>
         <p>formulario</p>
       </MarcoAutenticacion>,
     );
 
-    const video = container.querySelector("video")!;
-    expect(video).toHaveAttribute("src", "/login.mp4");
-    expect(video.loop).toBe(true);
-    expect(video.muted).toBe(true);
-    expect(video).toHaveAttribute("aria-hidden", "true");
-  });
-
-  it("el botón pausa el video y lo vuelve a reproducir", async () => {
-    const { container } = renderConProveedores(<VideoDeIngreso />);
-    const video = container.querySelector("video")!;
-    // jsdom no reproduce nada: se simula un video que ya está andando.
-    Object.defineProperty(video, "paused", { value: false, configurable: true });
-
-    await userEvent.click(screen.getByRole("button", { name: "Pausar el video" }));
-    expect(pausar).toHaveBeenCalled();
-    Object.defineProperty(video, "paused", { value: true, configurable: true });
-    fireEvent.pause(video);
-
-    await userEvent.click(screen.getByRole("button", { name: "Reproducir el video" }));
-    expect(reproducir).toHaveBeenCalled();
-  });
-
-  it("si la persona pidió reducir el movimiento, arranca detenido", () => {
-    vi.stubGlobal("matchMedia", () => ({ matches: true }));
-    renderConProveedores(<VideoDeIngreso />);
-
-    expect(pausar).toHaveBeenCalled();
+    expect(screen.getByRole("img", { name: /Croissants y tarta/ })).toBeInTheDocument();
+    expect(container.querySelector("video")).toBeNull();
+    // La foto de fondo es decorativa: no se anuncia.
+    expect(container.querySelector('img[aria-hidden="true"]')).not.toBeNull();
   });
 });

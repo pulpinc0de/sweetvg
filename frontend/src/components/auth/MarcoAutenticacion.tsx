@@ -1,20 +1,33 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
-import { VideoDeIngreso } from "@/components/auth/VideoDeIngreso";
 import { Logo } from "@/components/ui/Logo";
 
 /**
- * Pantalla de ingreso, registro y recuperación de contraseña: una tarjeta partida en dos, con el
- * formulario a la izquierda y un video a la derecha (que no se muestra en pantallas angostas).
+ * Pantalla de ingreso, registro y recuperación de contraseña. De fondo, una foto de la vidriera
+ * con una capa oscura; encima, un panel cuadrado: el formulario (beige, más ancho) a la izquierda
+ * y la misma foto, sin la capa, a la derecha (que no se muestra en pantallas angostas).
  */
 export function MarcoAutenticacion({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-beige px-4 py-10">
-      <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-border bg-card shadow-lg md:grid-cols-2">
-        <main className="flex flex-col gap-8 p-6 md:p-10">
+    <div className="relative isolate flex min-h-screen items-center justify-center px-4 py-10">
+      <Image src="/fondo-ingreso.jpg" alt="" fill priority unoptimized aria-hidden="true" className="-z-20 object-cover" />
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-cafe-noir/60" />
+
+      <div className="grid w-full max-w-5xl shadow-2xl md:grid-cols-[3fr_2fr]">
+        <main className="formulario-auth flex flex-col gap-5 p-8 md:px-12 md:py-9">
           <Logo />
           <div>{children}</div>
         </main>
-        <VideoDeIngreso />
+        <div className="relative hidden md:block">
+          <Image
+            src="/fondo-ingreso.jpg"
+            alt="Croissants y tarta de frambuesas de la vidriera de SweetVG"
+            fill
+            unoptimized
+            sizes="40vw"
+            className="object-cover object-[55%_50%]"
+          />
+        </div>
       </div>
     </div>
   );
@@ -22,8 +35,8 @@ export function MarcoAutenticacion({ children }: { children: ReactNode }) {
 
 export function TituloDePantalla({ children, descripcion }: { children: string; descripcion?: string }) {
   return (
-    <header className="mb-6 flex flex-col gap-2">
-      <span aria-hidden="true" className="h-1 w-10 rounded-full bg-oliva" />
+    <header className="mb-4 flex flex-col gap-1.5">
+      <span aria-hidden="true" className="h-1 w-10 bg-oliva" />
       <h1 className="font-serif text-3xl">{children}</h1>
       {descripcion && <p className="text-ink-soft">{descripcion}</p>}
     </header>

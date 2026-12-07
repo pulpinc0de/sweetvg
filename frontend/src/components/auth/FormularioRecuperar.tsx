@@ -72,7 +72,7 @@ export function FormularioRecuperar() {
       )}
 
       <p className="mt-6 text-center text-sm">
-        <Link href="/ingresar" className="font-semibold text-terracotta-text hover:underline">
+        <Link href="/ingresar" className="font-semibold text-azul hover:underline">
           Volver a ingresar
         </Link>
       </p>

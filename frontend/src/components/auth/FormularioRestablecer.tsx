@@ -28,7 +28,7 @@ function EnlaceInvalido({ mensajes }: { mensajes: string[] }) {
       <Alerta tono="error" mensajes={mensajes} />
       <Link
         href="/recuperar-contrasena"
-        className="text-center font-semibold text-terracotta-text hover:underline"
+        className="text-center font-semibold text-azul hover:underline"
       >
         Pedir un enlace nuevo
       </Link>

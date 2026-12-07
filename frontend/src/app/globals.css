@@ -28,6 +28,8 @@
   --color-rosado-fuerte: #b0695a;
   /* Fondo oscuro de las secciones destacadas de la portada (café noir). */
   --color-cafe-noir: #3b3015;
+  /* Azul de los enlaces del ingreso: la paleta no tenía uno, así que es un azul apagado que va con la tierra. */
+  --color-azul: #2f5d8a;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -268,4 +270,54 @@ dialog::backdrop {
       transition: background-color 0.15s ease;
     }
   }
+}
+
+/*
+ * El formulario de ingreso, registro y recuperación: panel beige, todo en marrón, campos de una
+ * sola línea (sin recuadro ni texto de ejemplo) y esquinas rectas. Va sin `@layer` a propósito:
+ * tiene que ganarle a las clases propias de cada campo y botón.
+ */
+.formulario-auth {
+  background: var(--color-beige);
+  color: var(--color-ink);
+}
+.formulario-auth label {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--color-ink-soft);
+}
+.formulario-auth input:not([type="checkbox"]):not([type="radio"]) {
+  min-height: 2.5rem;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 55%, transparent);
+  border-radius: 0;
+  background: transparent;
+  padding-inline: 0;
+  box-shadow: none;
+}
+.formulario-auth .relative > input {
+  padding-right: 5rem;
+}
+.formulario-auth input:not([type="checkbox"]):not([type="radio"]):focus-visible {
+  border-bottom-color: var(--color-ink);
+  box-shadow: 0 1px 0 0 var(--color-ink);
+}
+.formulario-auth input[aria-invalid="true"] {
+  border-bottom-color: var(--color-error);
+  box-shadow: 0 1px 0 0 var(--color-error);
+}
+.formulario-auth input::placeholder {
+  color: transparent;
+}
+.formulario-auth button {
+  border-radius: 0.125rem;
+}
+.formulario-auth button[type="submit"] {
+  min-height: 2.5rem;
+  background: var(--color-ink);
+  color: var(--color-beige);
+}
+.formulario-auth button[type="submit"]:hover:not(:disabled) {
+  background: var(--color-rosado);
+  color: var(--color-ink);
 }

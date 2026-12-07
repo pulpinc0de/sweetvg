@@ -49,7 +49,7 @@ export function BotonGoogle({ superficie, alExito }: Props) {
         <GoogleOAuthProvider clientId={ID_DE_CLIENTE}>
           <GoogleLogin
             text="continue_with"
-            shape="pill"
+            shape="rectangular"
             width="320"
             onSuccess={({ credential }) => {
               setMensajes([]);

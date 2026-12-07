@@ -480,7 +480,6 @@ describe("histórico de precios: casos particulares", () => {
     renderConProveedores(<HistoricoPrecios />);
     const buscar = async () => {
       await userEvent.type(screen.getByLabelText(/^Nombre del/), "a");
-      await tocar("Buscar");
     };
 
     await buscar();
@@ -502,14 +501,12 @@ describe("histórico de precios: casos particulares", () => {
     simularApi({ "GET historico-precios/productos": motivo("No pude buscar.") });
     const vista = renderConProveedores(<HistoricoPrecios />);
     await userEvent.type(screen.getByLabelText("Nombre del producto"), "a");
-    await tocar("Buscar");
     expect(await screen.findByText("No pude buscar.")).toBeInTheDocument();
     vista.unmount();
 
     simularApi({ "GET historico-precios/productos": [] });
     renderConProveedores(<HistoricoPrecios />);
     await userEvent.type(screen.getByLabelText("Nombre del producto"), "a");
-    await tocar("Buscar");
     expect(await screen.findByText("No se encontraron resultados.")).toBeInTheDocument();
   });
 });

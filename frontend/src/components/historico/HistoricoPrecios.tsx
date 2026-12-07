@@ -6,6 +6,7 @@ import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, X
 import { Boton } from "@/components/ui/Boton";
 import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
+import { useConEspera } from "@/hooks/useConEspera";
 import { useBuscarParaHistorico, useHistorico } from "@/hooks/useHistorico";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearFecha, formatearMomento, formatearPrecio } from "@/lib/formatos";
@@ -119,32 +120,24 @@ export function HistoricoPrecios() {
 
 function Buscador({ tipo, alElegir }: { tipo: Tipo; alElegir: (elegido: Elegido) => void }) {
   const [texto, setTexto] = useState("");
-  const [buscado, setBuscado] = useState("");
   const [producto, setProducto] = useState<ProductoParaHistorico | null>(null);
+  // Busca mientras se escribe, esperando un instante a que la persona deje de teclear.
+  const buscado = useConEspera(texto.trim());
   const resultados = useBuscarParaHistorico(tipo, buscado);
 
   return (
     <div className="flex flex-col gap-3">
-      <form
-        noValidate
-        className="flex flex-wrap items-end gap-3"
-        onSubmit={(evento) => {
-          evento.preventDefault();
+      <CampoTexto
+        etiqueta={tipo === "insumo" ? "Nombre del insumo" : "Nombre del producto"}
+        type="search"
+        autoComplete="off"
+        value={texto}
+        placeholder={tipo === "insumo" ? "Por ejemplo: azúcar" : "Por ejemplo: chocotorta"}
+        onChange={(e) => {
+          setTexto(e.target.value);
           setProducto(null);
-          setBuscado(texto.trim());
         }}
-      >
-        <div className="min-w-64 flex-1">
-          <CampoTexto
-            etiqueta={tipo === "insumo" ? "Nombre del insumo" : "Nombre del producto"}
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-          />
-        </div>
-        <Boton type="submit" variante="secundario" cargando={resultados.isFetching}>
-          Buscar
-        </Boton>
-      </form>
+      />
 
       {resultados.isError && (
         <p role="alert" className="text-sm text-error">

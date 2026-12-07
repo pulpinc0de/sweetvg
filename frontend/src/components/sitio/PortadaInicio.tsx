@@ -12,20 +12,23 @@ export function PortadaInicio() {
   return (
     <section
       aria-labelledby="titulo-portada"
-      className="relative isolate flex min-h-[34rem] items-center overflow-hidden bg-beige md:min-h-[calc(100svh-8rem)] lg:min-h-[calc(100svh-4.5rem)] lg:max-h-[52rem]"
+      className="relative isolate flex min-h-[34rem] items-center overflow-hidden bg-rosado-claro md:min-h-[calc(100svh-8rem)] lg:min-h-[calc(100svh-4.5rem)] lg:max-h-[52rem]"
     >
-      <Image
-        src="/hero.jpg"
-        alt="Torta artesanal de dulce de leche y frutos rojos, con tarta de limón y galletitas"
-        fill
-        priority
-        unoptimized
-        sizes="100vw"
-        className="-z-20 object-cover object-[75%_25%]"
-      />
+      {/* La foto arranca un poco a la derecha: el pastel queda más al costado y el degradé lo tapa menos. */}
+      <div className="absolute inset-y-0 right-0 -z-20 w-full md:left-[36%] lg:left-[20%] md:w-auto">
+        <Image
+          src="/hero.jpg"
+          alt="Torta artesanal de dulce de leche y frutos rojos, con tarta de limón y galletitas"
+          fill
+          priority
+          unoptimized
+          sizes="100vw"
+          className="object-cover object-[75%_25%]"
+        />
+      </div>
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-beige/75 md:bg-transparent md:bg-linear-to-r md:from-beige md:from-30% md:via-beige/85 md:via-50% md:to-transparent md:to-80%"
+        className="absolute inset-0 -z-10 bg-rosado-claro/80 md:bg-transparent md:bg-linear-to-r md:from-rosado-claro md:from-40% md:via-rosado-claro/80 md:via-55% md:to-transparent md:to-75% lg:from-25% lg:via-rosado-claro/70 lg:via-38% lg:to-58%"
       />
 
       <div className="mx-auto w-full max-w-6xl px-4 py-16">

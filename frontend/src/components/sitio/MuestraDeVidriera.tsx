@@ -33,7 +33,7 @@ export function MuestraDeVidriera() {
         accion={
           <Link
             href="/vidriera"
-            className="inline-flex items-center gap-2 font-semibold text-terracotta-text hover:underline"
+            className="inline-flex items-center gap-2 rounded-full px-4 py-2 font-semibold text-terracotta-text no-underline transition-colors hover:bg-secondary focus-visible:bg-secondary"
           >
             Ver todo
             <ArrowRight aria-hidden="true" className="size-4" />

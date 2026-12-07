@@ -14,7 +14,9 @@ import type { UsuarioAutenticado } from '../../../common/guards/usuario-autentic
 import { Roles } from '../../../common/decorators/roles.decorator';
 import type { Pagina } from '../../../common/utils/paginacion';
 import { NombreRol } from '../../seguridad-acceso/empleados/entities/rol.entity';
+import { AgendaInicioService } from './agenda-inicio.service';
 import { ConsultaPedidosService } from './consulta-pedidos.service';
+import type { AgendaDelInicio } from './dto/respuesta-agenda-inicio.dto';
 import { GestionPedidosService } from './gestion-pedidos.service';
 import { AgendaPedidosDto } from './dto/agenda-pedidos.dto';
 import { BuscarPedidosDto } from './dto/buscar-pedidos.dto';
@@ -42,6 +44,7 @@ export class PedidosController {
     private readonly consulta: ConsultaPedidosService,
     private readonly gestion: GestionPedidosService,
     private readonly insumosDelPedido: InsumosDelPedidoService,
+    private readonly agendaInicio: AgendaInicioService,
   ) {}
 
   @Get()
@@ -66,6 +69,12 @@ export class PedidosController {
   @Get('resumen-inicio')
   resumenDelInicio(): Promise<ResumenDelInicio> {
     return this.consulta.resumenDelInicio();
+  }
+
+  /** La agenda del inicio del panel: retiros de la semana y carga de las semanas que vienen. */
+  @Get('agenda-inicio')
+  agendaDelInicio(): Promise<AgendaDelInicio> {
+    return this.agendaInicio.obtener();
   }
 
   /** Los pedidos en curso con insumos faltantes o reservados en lotes que vencen antes del retiro. */

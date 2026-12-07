@@ -15,6 +15,8 @@ import { InsumosModule } from '../../inventario-catalogo/insumos/insumos.module'
 import { ProductosModule } from '../../inventario-catalogo/productos/productos.module';
 import { RecetasModule } from '../../inventario-catalogo/recetas/recetas.module';
 import { InsumosDelPedidoService } from './insumos-del-pedido.service';
+import { VentasModule } from '../../punto-venta/ventas/ventas.module';
+import { AgendaInicioService } from './agenda-inicio.service';
 
 @Module({
   imports: [
@@ -29,11 +31,14 @@ import { InsumosDelPedidoService } from './insumos-del-pedido.service';
     // Para avisarle al cliente que su pedido está listo.
     CorreoModule,
     EmpleadosModule,
+    // Las compras online por retirar, para la agenda del inicio del panel.
+    VentasModule,
   ],
   controllers: [PedidosController],
   providers: [
     PedidosService,
     ConsultaPedidosService,
+    AgendaInicioService,
     GestionPedidosService,
     InsumosDelPedidoService,
     AvisoPedidoListoService,

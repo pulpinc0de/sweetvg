@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, EntityManager, In, Repository } from 'typeorm';
+import { Between, Brackets, EntityManager, In, Repository } from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
 import {
   escaparBusqueda,
@@ -206,6 +206,18 @@ export class VentasService {
         estado: EstadoVenta.PagadoPendienteDeRetiro,
       },
       order: { fechaHoraRetiro: 'ASC' },
+    });
+  }
+
+  /** Las compras online pagadas y sin retirar cuyo retiro cae entre dos instantes. */
+  pendientesDeRetiroEntre(desde: Date, hasta: Date): Promise<Venta[]> {
+    return this.ventas.find({
+      where: {
+        canalOrigen: CanalOrigenVenta.Online,
+        estado: EstadoVenta.PagadoPendienteDeRetiro,
+        fechaHoraRetiro: Between(desde, hasta),
+      },
+      relations: { cliente: { persona: true } },
     });
   }
 

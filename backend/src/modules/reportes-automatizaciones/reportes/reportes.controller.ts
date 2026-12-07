@@ -31,6 +31,7 @@ import type {
   ReporteStock,
 } from './dto/respuesta-reporte-stock.dto';
 import type { ReporteVentas } from './dto/respuesta-reporte-ventas.dto';
+import type { VentasDelInicio } from './dto/respuesta-ventas-inicio.dto';
 import { ReporteCampanaService } from './reporte-campana.service';
 import { ReporteCapacidadService } from './reporte-capacidad.service';
 import { ReporteRentabilidadService } from './reporte-rentabilidad.service';
@@ -72,6 +73,12 @@ export class ReportesController {
       id,
       nombre,
     }));
+  }
+
+  /** Para el inicio del panel. No se audita: se pide cada vez que se abre el panel. */
+  @Get('resumen-inicio')
+  ventasDelInicio(): Promise<VentasDelInicio> {
+    return this.ventas.resumenDelInicio();
   }
 
   @Get('ventas')

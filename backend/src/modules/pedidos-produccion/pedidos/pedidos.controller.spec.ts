@@ -4,6 +4,7 @@ import { validate } from 'class-validator';
 import { RegistrarPedidoPresencialDto } from '../pedidos-presenciales/dto/registrar-pedido-presencial.dto';
 import { AjustarOrdenDto } from '../produccion/dto/ajustar-orden.dto';
 import { RevisarArmadoDto } from '../solicitudes-negocio/dto/revisar-armado.dto';
+import type { AgendaInicioService } from './agenda-inicio.service';
 import type { ConsultaPedidosService } from './consulta-pedidos.service';
 import { AgendaPedidosDto } from './dto/agenda-pedidos.dto';
 import { BuscarPedidosDto } from './dto/buscar-pedidos.dto';
@@ -28,10 +29,12 @@ describe('PedidosController', () => {
     avanzar: jest.fn(),
   };
   const insumos = { pedidosConAvisos: jest.fn() };
+  const agendaInicio = { obtener: jest.fn() };
   const controlador = new PedidosController(
     consulta as unknown as ConsultaPedidosService,
     gestion as unknown as GestionPedidosService,
     insumos as unknown as InsumosDelPedidoService,
+    agendaInicio as unknown as AgendaInicioService,
   );
   const usuario = { id: 'u1' } as never;
   const visto = { estadoVisto: 'Senado' as const };
@@ -43,6 +46,7 @@ describe('PedidosController', () => {
     await controlador.resumenDelInicio();
     await controlador.avisosDeInsumos();
     await controlador.canceladosPorClientes();
+    await controlador.agendaDelInicio();
 
     expect(consulta.buscar).toHaveBeenCalled();
     expect(consulta.agenda).toHaveBeenCalled();
@@ -50,6 +54,7 @@ describe('PedidosController', () => {
     expect(consulta.resumenDelInicio).toHaveBeenCalled();
     expect(insumos.pedidosConAvisos).toHaveBeenCalled();
     expect(consulta.canceladosPorClientes).toHaveBeenCalled();
+    expect(agendaInicio.obtener).toHaveBeenCalled();
   });
 
   it('cada cambio devuelve el detalle actualizado', async () => {

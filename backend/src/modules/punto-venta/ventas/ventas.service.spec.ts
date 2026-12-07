@@ -143,6 +143,7 @@ describe('VentasService', () => {
 
       await servicio.buscarDelCliente('v1', 'c1');
       await servicio.pendientesDeRetiroDelCliente('c1');
+      await servicio.pendientesDeRetiroEntre(new Date(), new Date());
       await servicio.historialDelCliente('c1');
       await servicio.historialCompletoDelCliente('c1');
       await servicio.cargarParaConfirmar(manager, 'v1');
@@ -152,7 +153,7 @@ describe('VentasService', () => {
           where: { id: 'v1', cliente: { id: 'c1' } },
         }),
       );
-      expect(repo.find).toHaveBeenCalledTimes(3);
+      expect(repo.find).toHaveBeenCalledTimes(4);
       expect(repo.findOneOrFail).toHaveBeenCalled();
     });
 

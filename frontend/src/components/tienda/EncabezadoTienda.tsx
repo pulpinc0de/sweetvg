@@ -3,6 +3,7 @@
 import { ShoppingCart, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 import { BotonCerrarSesion } from "@/components/auth/BotonCerrarSesion";
 import { buttonVariants } from "@/components/primitivos/button";
 import { Logo } from "@/components/ui/Logo";
@@ -22,9 +23,8 @@ const SECCIONES = [
   { href: "/nosotros", texto: "Nosotros" },
 ] as const;
 
-/** Las secciones de la tienda, con la que se está viendo resaltada. */
-function Secciones() {
-  const ruta = usePathname() ?? "";
+/** Las secciones de la tienda. `ruta` es la que se está viendo, para resaltarla. */
+function ListaDeSecciones({ ruta }: { ruta: string }) {
   return (
     <nav aria-label="Secciones de la tienda" className="order-3 flex w-full justify-center lg:order-2 lg:w-auto">
       <ul className="flex flex-wrap items-center justify-center gap-1">
@@ -47,6 +47,22 @@ function Secciones() {
         })}
       </ul>
     </nav>
+  );
+}
+
+function SeccionesConRuta() {
+  return <ListaDeSecciones ruta={usePathname() ?? ""} />;
+}
+
+/**
+ * Las secciones de la tienda. La ruta actual se conoce recién en el navegador: mientras tanto
+ * (y al generar la página) se muestran sin resaltar ninguna.
+ */
+function Secciones() {
+  return (
+    <Suspense fallback={<ListaDeSecciones ruta="" />}>
+      <SeccionesConRuta />
+    </Suspense>
   );
 }
 

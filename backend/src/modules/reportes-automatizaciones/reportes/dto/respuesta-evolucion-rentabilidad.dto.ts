@@ -8,7 +8,8 @@ export interface ResultadoDelPeriodo {
   /** Porcentaje sobre lo vendido con costo; nulo si no hay nada con costo. */
   margen: number | null;
   /** Lo pagado por los lotes de insumos ingresados en el período. */
-  comprasInsumos: number;
+  /** Nulo al ver solo una parte: las compras no se pueden repartir. */
+  comprasInsumos: number | null;
 }
 
 export interface MesDeRentabilidad extends ResultadoDelPeriodo {

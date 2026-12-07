@@ -317,6 +317,36 @@ export class ReservasInsumoService {
     return resultado;
   }
 
+  /**
+   * Lo que consumió cada pedido dado, por insumo, valuado al precio de compra del lote del que
+   * salió.
+   */
+  async consumidoPorPedidos(
+    pedidoIds: string[],
+  ): Promise<Map<string, { insumoId: string; costo: number }[]>> {
+    const resultado = new Map<string, { insumoId: string; costo: number }[]>();
+    if (pedidoIds.length === 0) return resultado;
+    const filas = await this.reservas
+      .createQueryBuilder('reserva')
+      .innerJoin('reserva.lote', 'lote')
+      .select('reserva.pedidoId', 'pedidoId')
+      .addSelect('lote.insumoId', 'insumoId')
+      .addSelect('SUM(reserva.cantidad * lote.precioUnitarioCompra)', 'costo')
+      .where('reserva.pedidoId IN (:...pedidoIds)', { pedidoIds })
+      .andWhere('reserva.estado = :consumida', {
+        consumida: EstadoReserva.Consumida,
+      })
+      .groupBy('reserva.pedidoId')
+      .addGroupBy('lote.insumoId')
+      .getRawMany<{ pedidoId: string; insumoId: string; costo: string }>();
+    for (const { pedidoId, insumoId, costo } of filas) {
+      const delPedido = resultado.get(pedidoId) ?? [];
+      delPedido.push({ insumoId, costo: Number(costo) });
+      resultado.set(pedidoId, delPedido);
+    }
+    return resultado;
+  }
+
   /** Las reservas activas o consumidas de un pedido, con su insumo y el vencimiento del lote. */
   async delPedido(pedidoId: string): Promise<ReservaDelPedido[]> {
     const filas = await this.reservas.find({

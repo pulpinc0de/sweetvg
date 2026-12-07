@@ -377,6 +377,7 @@ describe('Reporte de rentabilidad', () => {
     comoPdf,
     comoExcel,
     {} as never,
+    { costoDeInsumosDeTortas: () => Promise.resolve(new Map()) } as never,
   );
   const periodo = { desde: '2026-11-01', hasta: '2026-11-30' };
   const tramo = (costoTotal: number, desde: string, hasta: string | null) => ({
@@ -512,7 +513,9 @@ describe('Reporte de rentabilidad', () => {
     );
 
     expect(vendido.renglones).toHaveLength(1);
-    expect(vendido.tortas).toEqual([{ ingresos: 4400, costo: 10 }]);
+    expect(vendido.tortas).toEqual([
+      { ingresos: 4400, costo: 10, sinInsumos: true },
+    ]);
   });
 });
 

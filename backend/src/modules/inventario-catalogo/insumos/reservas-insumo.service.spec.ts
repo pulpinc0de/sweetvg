@@ -103,6 +103,17 @@ describe('ReservasInsumoService', () => {
       );
     });
 
+    it('valúa lo que consumió cada pedido', async () => {
+      reservado.push({ pedidoId: 'p1', insumoId: 'i1', costo: '250.5' });
+
+      await expect(servicio.consumidoPorPedidos([])).resolves.toEqual(
+        new Map(),
+      );
+      await expect(servicio.consumidoPorPedidos(['p1'])).resolves.toEqual(
+        new Map([['p1', [{ insumoId: 'i1', costo: 250.5 }]]]),
+      );
+    });
+
     it('lo libre es el saldo menos lo reservado, nunca negativo', async () => {
       lotes.vigentesParaConsumir.mockResolvedValue([lote('l1'), lote('l2')]);
       reservado.push({ loteId: 'l1', total: '9' });

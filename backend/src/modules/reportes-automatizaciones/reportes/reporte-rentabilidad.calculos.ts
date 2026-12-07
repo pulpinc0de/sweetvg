@@ -8,7 +8,9 @@ import type {
 } from './dto/respuesta-reporte-rentabilidad.dto';
 
 export const LEYENDA_TORTAS =
-  'Costo parcial: no incluye los ingredientes base.';
+  'El costo suma los insumos usados, la mano de obra y el monto fijo de la cubierta.';
+export const LEYENDA_TORTAS_PARCIAL =
+  'Costo parcial: hay tortas sin insumos registrados.';
 
 /** Un renglón vendido de un producto del catálogo, con lo que se cobró por él. */
 export interface RenglonRentable {
@@ -28,6 +30,8 @@ export interface TortaVendida {
   ingresos: number;
   /** Nulo si el pedido no tiene estimación. */
   costo: number | null;
+  /** No se registró qué insumos consumió: su costo queda incompleto. */
+  sinInsumos?: boolean;
 }
 
 /** Un renglón ya costeado: costo nulo si no había costo registrado a la fecha de la venta. */

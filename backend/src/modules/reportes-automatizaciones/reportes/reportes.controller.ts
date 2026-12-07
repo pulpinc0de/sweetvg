@@ -223,7 +223,11 @@ export class ReportesController {
   rentabilidadMensual(
     @Query() filtros: ConsultarEvolucionRentabilidadDto,
   ): Promise<EvolucionRentabilidad> {
-    return this.rentabilidad.evolucionMensual(filtros.meses);
+    return this.rentabilidad.evolucionMensual(
+      filtros.meses,
+      undefined,
+      filtros.parte,
+    );
   }
 
   @Get('rentabilidad/pdf')

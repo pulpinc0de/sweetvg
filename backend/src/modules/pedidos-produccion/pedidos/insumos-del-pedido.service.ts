@@ -185,6 +185,52 @@ export class InsumosDelPedidoService implements OnModuleInit {
   }
 
   /**
+   * Lo que costaron los insumos de la torta de cada pedido (sin los de su mesa dulce, que ya se
+   * cuentan con el costo de cada producto). Un pedido sin consumos registrados no figura.
+   */
+  async costoDeInsumosDeTortas(
+    pedidos: (PedidoParaInsumos & { id: string })[],
+  ): Promise<Map<string, number>> {
+    const consumido = await this.reservas.consumidoPorPedidos(
+      pedidos.map((p) => p.id),
+    );
+    const costos = new Map<string, number>();
+    for (const pedido of pedidos) {
+      const lineas = consumido.get(pedido.id);
+      if (!lineas) continue;
+      let parteDeLaTorta = (_insumoId: string) => 1;
+      if (pedido.detalles.length > 0) {
+        // Un insumo que usan las dos partes se reparte según lo que pide cada receta.
+        const [torta, mesa] = await Promise.all(
+          [
+            { ...pedido, detalles: [] },
+            { ...pedido, pisos: [] },
+          ].map(
+            async (parte) =>
+              new Map(
+                (await this.necesidades(parte)).map((n) => [
+                  n.insumoId,
+                  n.cantidad,
+                ]),
+              ),
+          ),
+        );
+        parteDeLaTorta = (insumoId) => {
+          const deLaMesa = mesa.get(insumoId) ?? 0;
+          const deLaTorta = torta.get(insumoId) ?? 0;
+          return deLaMesa === 0 ? 1 : deLaTorta / (deLaTorta + deLaMesa);
+        };
+      }
+      const costo = lineas.reduce(
+        (suma, l) => suma + l.costo * parteDeLaTorta(l.insumoId),
+        0,
+      );
+      costos.set(pedido.id, Math.round(costo * 100) / 100);
+    }
+    return costos;
+  }
+
+  /**
    * Reserva los insumos del pedido recién creado, dentro de la misma transacción: si alguno no
    * alcanza, no se toma el pedido y se dice qué falta.
    */

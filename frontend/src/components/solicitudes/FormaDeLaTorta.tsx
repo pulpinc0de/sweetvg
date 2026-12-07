@@ -39,7 +39,6 @@ export function FormaDeLaTorta({ formas, valor, errores, deshabilitado, alCambia
         deshabilitado={deshabilitado}
         alElegir={(forma) => alCambiar({ forma })}
       />
-      <p className="text-sm text-ink-soft">Todos los pisos llevan la misma forma.</p>
       {(valor.forma === "Otra" || valor.forma === "Otro") && (
         <CampoTexto
           etiqueta="¿Qué forma querés?"

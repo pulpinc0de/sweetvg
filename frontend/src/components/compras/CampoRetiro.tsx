@@ -32,6 +32,8 @@ interface Props {
   error?: string;
   /** Por qué hay días bloqueados (por ejemplo, la anticipación que pide el pedido). La escribe el servidor. */
   aclaracion?: string;
+  /** Con las esquinas apenas redondeadas, en el campo y en el desplegable. */
+  recto?: boolean;
 }
 
 /**
@@ -49,6 +51,7 @@ export function CampoRetiro({
   deshabilitado = false,
   error,
   aclaracion,
+  recto = false,
 }: Props) {
   const id = useId();
   const [abierto, setAbierto] = useState(false);
@@ -102,13 +105,18 @@ export function CampoRetiro({
               "flex min-h-11 w-full items-center gap-2 rounded-4xl border border-input bg-card px-4 py-2 text-left text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
               !texto && "text-muted-foreground",
               error && "border-destructive ring-[3px] ring-destructive/20",
+              recto && "rounded-md",
             )}
           >
             <span className="flex-1">{texto || "dd/mm/aaaa hh:mm"}</span>
             <CalendarIcon aria-hidden="true" className="size-4 shrink-0 opacity-60" />
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" contenedor={contenedor} className="w-auto gap-0 p-0">
+        <PopoverContent
+          align="start"
+          contenedor={contenedor}
+          className={cn("w-auto gap-0 p-0", recto && "rounded-md **:data-[slot=button]:rounded-sm")}
+        >
           <div className="sm:flex">
             <Calendar
               mode="single"
@@ -125,7 +133,7 @@ export function CampoRetiro({
                 if (aTexto(dia) !== fecha) alCambiar(aTexto(dia), "");
               }}
               autoFocus
-              className="[--cell-radius:var(--radius-lg)]"
+              className={recto ? "[--cell-radius:var(--radius-sm)]" : "[--cell-radius:var(--radius-lg)]"}
             />
             <div className="flex min-h-24 flex-col justify-center border-t sm:min-w-44 sm:border-t-0 sm:border-l">
               {fecha === "" ? (

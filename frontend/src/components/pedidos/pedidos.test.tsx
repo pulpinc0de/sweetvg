@@ -640,7 +640,7 @@ describe("pedido presencial", () => {
     const llamadas = dibujar();
     await userEvent.click(screen.getByRole("radio", { name: /Torta y mesa dulce/ }));
     await userEvent.click(screen.getByRole("radio", { name: /^Crema/ }));
-    await userEvent.click(screen.getByRole("radio", { name: "Otra" }));
+    await elegir(/^Forma de la torta/, "Otra");
     await escribir(/^¿Qué forma/, "Libro");
     await tocar("Agregar un piso");
     await tocar("Quitar piso 2");

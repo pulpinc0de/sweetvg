@@ -198,22 +198,23 @@ describe("FormularioSolicitud", () => {
     expect(screen.getByRole("button", { name: "Intentar de nuevo" })).toBeInTheDocument();
   });
 
-  it("aclara que cada piso lleva su sabor y relleno, cuál es la base, y la forma se elige una vez por su figura", async () => {
+  it("aclara que cada piso lleva su sabor y relleno, cuál es la base, y la forma se elige una vez y muestra su molde", async () => {
     simularServidor();
     renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
     await screen.findByRole("group", { name: "Piso 1" });
     expect(screen.getByText(/Cada piso lleva su propio sabor de bizcochuelo/)).toBeInTheDocument();
 
-    const formas = screen.getByRole("group", { name: /^Forma de la torta/ });
-    await userEvent.click(within(formas).getByRole("radio", { name: "Redonda" }));
-    expect(within(formas).getByRole("radio", { name: "Redonda" })).toBeChecked();
+    const forma = screen.getByLabelText(/^Forma de la torta/);
+    expect(screen.queryByRole("img", { name: /Bizcochuelo del molde/ })).not.toBeInTheDocument();
+    await userEvent.selectOptions(forma, "Redonda");
+    expect(screen.getByRole("img", { name: "Bizcochuelo del molde: Redonda" })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Agregar un piso" }));
     expect(screen.getByRole("group", { name: "Piso 1 (base)" })).toBeInTheDocument();
     const arriba = screen.getByRole("group", { name: "Piso 2 (arriba)" });
     expect(within(arriba).getByLabelText(/^Sabor del bizcochuelo del piso 2/)).toBeInTheDocument();
-    expect(within(arriba).queryByRole("radio")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("radio", { name: "Redonda" })).toHaveLength(1);
+    expect(within(arriba).queryByLabelText(/^Forma de la torta/)).not.toBeInTheDocument();
+    expect(screen.getAllByLabelText(/^Forma de la torta/)).toHaveLength(1);
   });
 
   it("junto al calendario explica por qué hay días tachados, con el texto del servidor", async () => {
@@ -283,7 +284,7 @@ describe("FormularioSolicitud", () => {
     await screen.findByRole("group", { name: "Piso 1" });
     expect(screen.queryByLabelText(/¿Qué forma querés\?/)).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("radio", { name: "Otra" }));
+    await userEvent.selectOptions(screen.getByLabelText(/^Forma de la torta/), "Otra");
     await userEvent.selectOptions(screen.getByLabelText(/^Sabor del bizcochuelo del piso 1/), "Otro");
     await userEvent.selectOptions(screen.getByLabelText(/^Relleno del piso 1/), "Otro");
 
@@ -398,7 +399,7 @@ describe("FormularioSolicitud", () => {
       await screen.findByRole("group", { name: "Piso 1" });
 
       await userEvent.click(screen.getByRole("radio", { name: /Crema/ }));
-      await userEvent.click(screen.getByRole("radio", { name: "Redonda" }));
+      await userEvent.selectOptions(screen.getByLabelText(/^Forma de la torta/), "Redonda");
       await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 1/), "2.5");
       await userEvent.selectOptions(screen.getByLabelText(/^Sabor del bizcochuelo del piso 1/), "Chocolate");
       await userEvent.selectOptions(screen.getByLabelText(/^Relleno del piso 1/), "DulceDeLeche");
@@ -431,7 +432,7 @@ describe("FormularioSolicitud", () => {
       renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
       await screen.findByRole("group", { name: "Piso 1" });
       await userEvent.click(screen.getByRole("radio", { name: /Crema/ }));
-      await userEvent.click(screen.getByRole("radio", { name: "Redonda" }));
+      await userEvent.selectOptions(screen.getByLabelText(/^Forma de la torta/), "Redonda");
       await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 1/), "2.5");
       await userEvent.selectOptions(screen.getByLabelText(/^Sabor del bizcochuelo del piso 1/), "Chocolate");
       await userEvent.selectOptions(screen.getByLabelText(/^Relleno del piso 1/), "DulceDeLeche");
@@ -455,7 +456,7 @@ describe("FormularioSolicitud", () => {
       await screen.findByRole("group", { name: "Piso 1" });
 
       await userEvent.click(screen.getByRole("radio", { name: /Crema/ }));
-      await userEvent.click(screen.getByRole("radio", { name: "Redonda" }));
+      await userEvent.selectOptions(screen.getByLabelText(/^Forma de la torta/), "Redonda");
       await userEvent.selectOptions(screen.getByLabelText(/^Peso del piso 1/), "2.5");
       await userEvent.selectOptions(screen.getByLabelText(/^Sabor del bizcochuelo del piso 1/), "Chocolate");
       await userEvent.selectOptions(screen.getByLabelText(/^Relleno del piso 1/), "DulceDeLeche");
@@ -504,11 +505,9 @@ describe("FormularioSolicitud", () => {
 
       const arriba = screen.getByRole("group", { name: "Piso 2 (arriba)" });
       expect(await within(arriba).findByText(/no puede pesar más que el piso 1/)).toBeInTheDocument();
-      expect(
-        within(screen.getByRole("group", { name: /^Forma de la torta/ })).getByText(
-          "Todos los pisos de la torta tienen que tener la misma forma.",
-        ),
-      ).toBeInTheDocument();
+      expect(screen.getByLabelText(/^Forma de la torta/)).toHaveAccessibleDescription(
+        "Todos los pisos de la torta tienen que tener la misma forma.",
+      );
     });
 
     it("los errores del servidor se muestran junto a cada campo, incluso dentro de un piso", async () => {

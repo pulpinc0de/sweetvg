@@ -80,6 +80,12 @@ export interface CompraDeCliente {
   comprobante: string;
 }
 
+/** Cuántas unidades se compraron de un producto. */
+export interface UnidadesPorProducto {
+  productoId: string;
+  unidades: number;
+}
+
 export interface UnidadesPorCategoria {
   clienteId: string;
   categoriaId: string;
@@ -473,6 +479,30 @@ export class VentasService {
       fechaHora: new Date(f.fechaHora),
       monto: Number(f.monto),
       comprobante: `Venta N° ${f.numero}`,
+    }));
+  }
+
+  /**
+   * Los productos más comprados desde una fecha, del que más unidades se llevó al que menos
+   * (mostrador y compras online pagadas, sin ventas anuladas). Ante igual cantidad, el más
+   * reciente en venderse va primero.
+   */
+  async productosMasVendidos(desde: Date): Promise<UnidadesPorProducto[]> {
+    const filas = await this.ventas
+      .createQueryBuilder('venta')
+      .innerJoin('venta.detalles', 'detalle')
+      .select('detalle.productoId', 'productoId')
+      .addSelect('SUM(detalle.cantidad)', 'unidades')
+      .addSelect('MAX(venta.fechaHora)', 'ultimaVenta')
+      .where('venta.fechaHora >= :desde', { desde })
+      .andWhere(COMPRAS_VALIDAS)
+      .groupBy('detalle.productoId')
+      .orderBy('SUM(detalle.cantidad)', 'DESC')
+      .addOrderBy('MAX(venta.fechaHora)', 'DESC')
+      .getRawMany<{ productoId: string; unidades: string }>();
+    return filas.map((f) => ({
+      productoId: f.productoId,
+      unidades: Number(f.unidades),
     }));
   }
 

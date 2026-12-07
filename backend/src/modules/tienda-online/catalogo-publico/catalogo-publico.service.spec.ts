@@ -4,6 +4,7 @@ import type { ModalidadProducto } from '../../inventario-catalogo/productos/enti
 import type { Producto } from '../../inventario-catalogo/productos/entities/producto.entity';
 import type { ProductosService } from '../../inventario-catalogo/productos/productos.service';
 import type { StockVidrieraService } from '../../inventario-catalogo/stock-vidriera/stock-vidriera.service';
+import type { VentasService } from '../../punto-venta/ventas/ventas.service';
 import { CatalogoPublicoService } from './catalogo-publico.service';
 
 const TORTAS = { id: 'c-tortas', nombre: 'Tortas', descripcion: null };
@@ -41,6 +42,7 @@ function producto(datos: Partial<Producto> & { id: string; nombre: string }) {
 describe('CatalogoPublicoService', () => {
   let productos: jest.Mocked<Pick<ProductosService, 'listarActivosDeVidriera'>>;
   let stock: jest.Mocked<Pick<StockVidrieraService, 'unidadesDisponibles'>>;
+  let ventas: jest.Mocked<Pick<VentasService, 'productosMasVendidos'>>;
   let servicio: CatalogoPublicoService;
 
   /** Unidades base que informa el servicio de stock para cada producto. */
@@ -53,6 +55,7 @@ describe('CatalogoPublicoService', () => {
   beforeEach(() => {
     productos = { listarActivosDeVidriera: jest.fn() };
     stock = { unidadesDisponibles: jest.fn() };
+    ventas = { productosMasVendidos: jest.fn() };
     servicio = new CatalogoPublicoService(
       productos as unknown as ProductosService,
       stock as unknown as StockVidrieraService,
@@ -60,7 +63,84 @@ describe('CatalogoPublicoService', () => {
         urlFirmada: (ruta: string) =>
           Promise.resolve(`https://firmada/${ruta}`),
       } as unknown as AlmacenamientoService,
+      ventas as unknown as VentasService,
     );
+  });
+
+  describe('más vendidos', () => {
+    const fila = (productoId: string, unidades: number) => ({
+      productoId,
+      unidades,
+    });
+
+    beforeEach(() => {
+      productos.listarActivosDeVidriera.mockResolvedValue(
+        ['a', 'b', 'c', 'd', 'e'].map((id) => producto({ id, nombre: id })),
+      );
+      conUnidades({ a: 8, b: 8, c: 0, d: 8, e: 8 });
+    });
+
+    it('devuelve los 4 más comprados, en el orden del ranking', async () => {
+      ventas.productosMasVendidos.mockResolvedValue([
+        fila('c', 30),
+        fila('a', 20),
+        fila('e', 10),
+        fila('b', 5),
+        fila('d', 1),
+      ]);
+
+      const { productos: lista, conPrecios } = await servicio.masVendidos();
+
+      expect(conPrecios).toBe(true);
+      expect(lista.map((p) => p.id)).toEqual(['c', 'a', 'e', 'b']);
+      expect(lista[0].disponible).toBe(false);
+      expect(lista[1].presentaciones[0].precio).toBe(3000);
+    });
+
+    it('mira los últimos 90 días', async () => {
+      ventas.productosMasVendidos.mockResolvedValue([]);
+      const antes = Date.now();
+
+      await servicio.masVendidos();
+
+      const [desde] = ventas.productosMasVendidos.mock.calls[0];
+      const dias = (antes - desde.getTime()) / (24 * 60 * 60 * 1000);
+      expect(dias).toBeGreaterThanOrEqual(90);
+      expect(dias).toBeLessThan(90.01);
+    });
+
+    it('omite lo que ya no se vende en la vidriera', async () => {
+      ventas.productosMasVendidos.mockResolvedValue([
+        fila('retirado', 99),
+        fila('a', 3),
+      ]);
+
+      const { productos: lista } = await servicio.masVendidos();
+
+      expect(lista.map((p) => p.id)).toEqual(['a']);
+    });
+
+    it('sin ventas no hay nada que mostrar', async () => {
+      ventas.productosMasVendidos.mockResolvedValue([]);
+
+      await expect(servicio.masVendidos()).resolves.toEqual({
+        conPrecios: true,
+        productos: [],
+      });
+    });
+
+    it('sin sesión no informa precios ni disponibilidad', async () => {
+      ventas.productosMasVendidos.mockResolvedValue([fila('a', 3)]);
+
+      const { productos: lista, conPrecios } =
+        await servicio.masVendidos(false);
+
+      expect(conPrecios).toBe(false);
+      expect(lista[0].disponible).toBeNull();
+      expect(lista[0].presentaciones.every((p) => p.precio === null)).toBe(
+        true,
+      );
+    });
   });
 
   describe('disponibilidad', () => {

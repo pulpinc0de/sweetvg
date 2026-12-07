@@ -3,17 +3,25 @@ import { AlmacenamientoService } from '../../../integraciones/almacenamiento/alm
 import { Producto } from '../../inventario-catalogo/productos/entities/producto.entity';
 import { ProductosService } from '../../inventario-catalogo/productos/productos.service';
 import { StockVidrieraService } from '../../inventario-catalogo/stock-vidriera/stock-vidriera.service';
+import { VentasService } from '../../punto-venta/ventas/ventas.service';
 import type { ConsultarCatalogoDto } from './dto/consultar-catalogo.dto';
 import type {
   CategoriaCatalogo,
   ProductoCatalogo,
   RespuestaCatalogo,
+  RespuestaMasVendidos,
 } from './dto/respuesta-catalogo.dto';
 
 /** Minúsculas y sin tildes, para que "porcion" encuentre "Porción". */
 function normalizar(texto: string): string {
   return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
+
+/** Cuánto hacia atrás se miran las compras para decir qué es lo más comprado. */
+export const DIAS_DE_MAS_VENDIDOS = 90;
+/** Cuántos productos se muestran como los más vendidos. */
+export const CANTIDAD_DE_MAS_VENDIDOS = 4;
+const MILISEGUNDOS_POR_DIA = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class CatalogoPublicoService {
@@ -23,6 +31,7 @@ export class CatalogoPublicoService {
     private readonly productos: ProductosService,
     private readonly stockVidriera: StockVidrieraService,
     private readonly almacenamiento: AlmacenamientoService,
+    private readonly ventas: VentasService,
   ) {}
 
   /**
@@ -93,6 +102,36 @@ export class CatalogoPublicoService {
         nombre,
       })),
     };
+  }
+
+  /**
+   * Los productos de la vidriera que más compró la gente en los últimos 90 días (mostrador y
+   * tienda online, sin ventas anuladas). Solo entran los productos que hoy se venden.
+   */
+  async masVendidos(conPrecios = true): Promise<RespuestaMasVendidos> {
+    const desde = new Date(
+      Date.now() - DIAS_DE_MAS_VENDIDOS * MILISEGUNDOS_POR_DIA,
+    );
+    const [ranking, productos] = await Promise.all([
+      this.ventas.productosMasVendidos(desde),
+      this.productos.listarActivosDeVidriera(),
+    ]);
+    const enVenta = new Map(productos.map((p) => [p.id, p]));
+    const elegidos = ranking
+      .map((fila) => enVenta.get(fila.productoId))
+      .filter((producto): producto is Producto => producto !== undefined)
+      .slice(0, CANTIDAD_DE_MAS_VENDIDOS);
+    const unidades = await this.stockVidriera.unidadesDisponibles(elegidos);
+
+    const armados = elegidos.map((producto) =>
+      this.armarProducto(producto, unidades.get(producto.id) ?? 0, conPrecios),
+    );
+    await Promise.all(
+      armados.map(async (producto) => {
+        producto.imagenes = await this.direcciones(producto.imagenes);
+      }),
+    );
+    return { conPrecios, productos: armados };
   }
 
   /** Si una imagen no se puede firmar, se omite: el catálogo se sigue viendo. */

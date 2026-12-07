@@ -317,6 +317,24 @@ describe('VentasService', () => {
       );
     });
 
+    it('ordena los productos por unidades compradas y las pasa a número', async () => {
+      const { servicio, repo } = armar();
+      const consulta = consultar(repo, {
+        getRawMany: [
+          { productoId: 'p2', unidades: '12' },
+          { productoId: 'p1', unidades: '5' },
+        ],
+      });
+      const desde = new Date('2026-09-07T00:00:00Z');
+
+      await expect(servicio.productosMasVendidos(desde)).resolves.toEqual([
+        { productoId: 'p2', unidades: 12 },
+        { productoId: 'p1', unidades: 5 },
+      ]);
+      expect(consulta.textos()).toContain('venta.fechaHora >= :desde');
+      expect(consulta.textos()).toContain('SUM(detalle.cantidad)');
+    });
+
     it('trae las ventas con sus renglones', async () => {
       const { servicio, manager, repo } = armar();
       consultar(repo, { getMany: [{ id: 'v1' }] });

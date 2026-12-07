@@ -1,6 +1,7 @@
 import type { AlmacenamientoService } from '../../../integraciones/almacenamiento/almacenamiento.service';
 import type { ProductosService } from '../../inventario-catalogo/productos/productos.service';
 import type { StockVidrieraService } from '../../inventario-catalogo/stock-vidriera/stock-vidriera.service';
+import type { VentasService } from '../../punto-venta/ventas/ventas.service';
 import { CatalogoPublicoController } from './catalogo-publico.controller';
 import { CatalogoPublicoService } from './catalogo-publico.service';
 
@@ -18,6 +19,23 @@ describe('CatalogoPublicoController', () => {
 
     expect(consultar).toHaveBeenCalledWith({}, conPrecios);
   });
+
+  it.each([
+    [undefined, false],
+    [{ id: 'u1' }, true],
+  ])(
+    'los más vendidos, con usuario %j: precios %s',
+    async (usuario, conPrecios) => {
+      const masVendidos = jest.fn();
+      const controlador = new CatalogoPublicoController({
+        masVendidos,
+      } as unknown as CatalogoPublicoService);
+
+      await controlador.masVendidos(usuario as never);
+
+      expect(masVendidos).toHaveBeenCalledWith(conPrecios);
+    },
+  );
 });
 
 describe('Imágenes del catálogo', () => {
@@ -43,6 +61,7 @@ describe('Imágenes del catálogo', () => {
             ? Promise.reject(new Error('no está'))
             : Promise.resolve(`https://x.test/${ruta}`),
       } as unknown as AlmacenamientoService,
+      {} as unknown as VentasService,
     );
 
     const respuesta = await servicio.consultar({});

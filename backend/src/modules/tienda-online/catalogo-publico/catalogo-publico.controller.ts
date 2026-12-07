@@ -4,7 +4,10 @@ import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorat
 import type { UsuarioAutenticado } from '../../../common/guards/usuario-autenticado';
 import { CatalogoPublicoService } from './catalogo-publico.service';
 import { ConsultarCatalogoDto } from './dto/consultar-catalogo.dto';
-import type { RespuestaCatalogo } from './dto/respuesta-catalogo.dto';
+import type {
+  RespuestaCatalogo,
+  RespuestaMasVendidos,
+} from './dto/respuesta-catalogo.dto';
 
 @Controller('catalogo')
 export class CatalogoPublicoController {
@@ -21,5 +24,17 @@ export class CatalogoPublicoController {
     @UsuarioActual() usuario: UsuarioAutenticado | undefined,
   ): Promise<RespuestaCatalogo> {
     return this.catalogo.consultar(filtros, usuario !== undefined);
+  }
+
+  /**
+   * Los productos que más compra la gente, para la portada y la página "Más vendidos". Lo puede
+   * ver cualquiera: sin sesión no se informan precios.
+   */
+  @Publico()
+  @Get('mas-vendidos')
+  masVendidos(
+    @UsuarioActual() usuario: UsuarioAutenticado | undefined,
+  ): Promise<RespuestaMasVendidos> {
+    return this.catalogo.masVendidos(usuario !== undefined);
   }
 }

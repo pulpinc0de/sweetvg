@@ -33,3 +33,10 @@ export interface RespuestaCatalogo {
   /** Todas las categorías que tienen productos, para armar los filtros sin importar la búsqueda. */
   categoriasDisponibles: { id: string; nombre: string }[];
 }
+
+export interface RespuestaMasVendidos {
+  /** Los precios y la disponibilidad solo se informan a quien ingresó con su cuenta. */
+  conPrecios: boolean;
+  /** Los productos que más compra la gente, del primero al último. Vacío si todavía no hay ventas. */
+  productos: ProductoCatalogo[];
+}

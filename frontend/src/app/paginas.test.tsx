@@ -8,8 +8,9 @@ import { Providers } from "./providers";
 
 // Las tipografías las descarga Next al compilar: acá solo importan sus variables.
 vi.mock("next/font/google", () => ({
-  Figtree: () => ({ variable: "fuente-figtree" }),
-  Young_Serif: () => ({ variable: "fuente-young" }),
+  Crimson_Text: () => ({ variable: "fuente-crimson" }),
+  Aboreto: () => ({ variable: "fuente-aboreto" }),
+  Arizonia: () => ({ variable: "fuente-arizonia" }),
 }));
 
 type Pantalla = ComponentType<Record<string, unknown>> | (() => Promise<ReactNode>);
@@ -40,7 +41,7 @@ describe("páginas y diseños", () => {
     const html = renderToStaticMarkup(<Componente>hola</Componente>);
 
     expect(html).toContain('lang="es"');
-    expect(html).toContain("fuente-figtree fuente-young");
+    expect(html).toContain("fuente-crimson fuente-aboreto fuente-arizonia");
   });
 });
 

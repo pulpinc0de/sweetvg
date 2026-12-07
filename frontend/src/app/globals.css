@@ -48,8 +48,10 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: var(--font-figtree), sans-serif;
-  --font-serif: var(--font-young-serif), serif;
+  --font-sans: var(--font-crimson), serif;
+  --font-serif: var(--font-crimson), serif;
+  --font-destacada: var(--font-aboreto), serif;
+  --font-manuscrita: var(--font-arizonia), cursive;
 }
 
 /* Variables que usan los componentes de shadcn (src/components/primitivos). */
@@ -82,12 +84,27 @@
   ::before {
     border-color: var(--color-border);
   }
+
+  /* Los títulos van en seminegrita, como el de la portada. */
+  h1,
+  h2,
+  h3 {
+    font-weight: 600;
+  }
 }
 
 body {
   background: var(--color-background);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  /* Crimson Text es de letra baja: se agranda el dibujo para que se lea bien, sin mover el diseño. */
+  font-size-adjust: 0.47;
+}
+
+/* Aboreto (toda en mayúsculas) y la manuscrita no necesitan ese ajuste. */
+.font-destacada,
+.font-manuscrita {
+  font-size-adjust: none;
 }
 
 :focus-visible {

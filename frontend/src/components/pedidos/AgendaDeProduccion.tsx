@@ -16,11 +16,34 @@ import type { EstadoDeLaAgenda, OrdenDeLaAgenda } from "@/types/pedidos";
 import { BotonAvanzar } from "./BotonAvanzar";
 import { Telefono } from "./compartido";
 
-const SECCIONES: { estado: EstadoDeLaAgenda; titulo: string; vacio: string }[] = [
-  { estado: "Senado", titulo: "Por empezar", vacio: "No hay pedidos esperando para empezar." },
-  { estado: "EnProduccion", titulo: "En producción", vacio: "No hay pedidos en preparación." },
-  { estado: "ListoParaEntrega", titulo: "Listos para entregar", vacio: "No hay pedidos esperando el retiro." },
+// Cada etapa tiene su color en la línea de tiempo: el del punto y el del tramo que baja.
+const SECCIONES: { estado: EstadoDeLaAgenda; titulo: string; vacio: string; punto: string; tramo: string }[] = [
+  {
+    estado: "Senado",
+    titulo: "Por empezar",
+    vacio: "No hay pedidos esperando para empezar.",
+    punto: "bg-terracotta",
+    tramo: "from-terracotta",
+  },
+  {
+    estado: "EnProduccion",
+    titulo: "En producción",
+    vacio: "No hay pedidos en preparación.",
+    punto: "bg-oliva",
+    tramo: "from-oliva",
+  },
+  {
+    estado: "ListoParaEntrega",
+    titulo: "Listos para entregar",
+    vacio: "No hay pedidos esperando el retiro.",
+    punto: "bg-bosque",
+    tramo: "from-bosque",
+  },
 ];
+
+/** Las franjas rayadas que enmarcan cada línea de tiempo. */
+const FRANJA =
+  "w-3 shrink-0 border-x border-border bg-[repeating-linear-gradient(315deg,var(--color-rosado)_0,var(--color-rosado)_1px,transparent_1px,transparent_7px)] md:w-6";
 
 /**
  * Consultar Agenda de Producción: la vista de la cocina. Las órdenes en curso por etapa, del día
@@ -70,19 +93,34 @@ export function AgendaDeProduccion() {
         {SECCIONES.map((seccion) => {
           const delEstado = ordenes.filter((o) => o.estado === seccion.estado);
           return (
-            <section key={seccion.estado} aria-labelledby={`seccion-${seccion.estado}`} className="flex flex-col gap-3">
-              <h2 id={`seccion-${seccion.estado}`} className="font-serif text-2xl">
-                {seccion.titulo} <span className="text-base text-ink-soft">({delEstado.length})</span>
-              </h2>
-              {delEstado.length === 0 ? (
-                <p className="text-sm text-ink-soft">{seccion.vacio}</p>
-              ) : (
-                <ul className="grid gap-3 md:grid-cols-2">
-                  {delEstado.map((orden) => (
-                    <Tarjeta key={orden.ordenId} orden={orden} esAdministrador={esAdministrador} alAvanzar={setAviso} />
-                  ))}
-                </ul>
-              )}
+            <section
+              key={seccion.estado}
+              aria-labelledby={`seccion-${seccion.estado}`}
+              className="flex overflow-hidden rounded-lg border border-border bg-card shadow-sm"
+            >
+              <span aria-hidden="true" className={FRANJA} />
+              <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-8">
+                <h2 id={`seccion-${seccion.estado}`} className="font-serif text-2xl">
+                  {seccion.titulo} <span className="text-base text-ink-soft">({delEstado.length})</span>
+                </h2>
+                {delEstado.length === 0 ? (
+                  <p className="text-sm text-ink-soft">{seccion.vacio}</p>
+                ) : (
+                  <ol className="flex flex-col gap-8">
+                    {delEstado.map((orden, i) => (
+                      <Hito
+                        key={orden.ordenId}
+                        orden={orden}
+                        punto={seccion.punto}
+                        tramo={i === delEstado.length - 1 ? null : seccion.tramo}
+                        esAdministrador={esAdministrador}
+                        alAvanzar={setAviso}
+                      />
+                    ))}
+                  </ol>
+                )}
+              </div>
+              <span aria-hidden="true" className={FRANJA} />
             </section>
           );
         })}
@@ -127,77 +165,103 @@ function CargaSemanal({ semanas }: { semanas: { desde: string; hasta: string; pe
   );
 }
 
-function Tarjeta({
+/** Un pedido en la línea de tiempo de su etapa. */
+function Hito({
   orden,
+  punto,
+  tramo,
   esAdministrador,
   alAvanzar,
 }: {
   orden: OrdenDeLaAgenda;
+  punto: string;
+  /** El color del tramo que une con el pedido de abajo; el último no tiene. */
+  tramo: string | null;
   esAdministrador: boolean;
   alAvanzar: (mensaje: string) => void;
 }) {
   const [ajustando, setAjustando] = useState(false);
   return (
-    <li
-      className={`flex flex-col gap-2 rounded-2xl border p-4 ${orden.enRiesgo ? "border-error" : "border-border"} ${
-        orden.estado === "EnProduccion" ? "bg-muted" : "bg-card"
-      }`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href={`/panel/pedidos/${orden.pedidoId}`} className="font-semibold text-terracotta-text hover:underline">
-          Pedido N° {orden.numero}
-        </Link>
-        {orden.enRiesgo && <Insignia tono="aviso">Atrasado</Insignia>}
-      </div>
-      <p>
-        {orden.cliente} · <Telefono numero={orden.telefono} />
-      </p>
-      <p className="text-sm">
-        {orden.tipoPedidoEtiqueta}
-        {orden.descripcion && <span className="text-ink-soft"> · {orden.descripcion}</span>}
-      </p>
-      <dl className="grid grid-cols-2 gap-1 text-sm">
-        <dt className="text-ink-soft">Empezar el</dt>
-        <dd>{formatearFecha(orden.fechaInicioSugerida)}</dd>
-        <dt className="text-ink-soft">Retiro</dt>
-        <dd>{formatearMomento(orden.fechaRetiro)} hs</dd>
-        <dt className="text-ink-soft">Días de trabajo</dt>
-        <dd>
-          {orden.diasDeTrabajo}
-          {orden.ajusteManual !== 0 && (
-            <span className="text-ink-soft">
-              {" "}
-              (ajustado {orden.ajusteManual > 0 ? "+" : ""}
-              {orden.ajusteManual})
-            </span>
-          )}
-        </dd>
-        {orden.estado === "ListoParaEntrega" && orden.saldoPendiente > 0 && (
-          <>
-            <dt className="text-ink-soft">Saldo a cobrar</dt>
-            <dd className="font-semibold">{formatearPrecio(orden.saldoPendiente)}</dd>
-          </>
-        )}
-      </dl>
-      <div className="flex flex-wrap gap-2">
-        <BotonAvanzar
-          pedido={{
-            id: orden.pedidoId,
-            numero: orden.numero,
-            estado: orden.estado,
-            siguienteEstado: orden.siguienteEstado,
-            saldoPendiente: orden.saldoPendiente,
-          }}
-          alAvanzar={alAvanzar}
+    <li className="group relative flex gap-4 md:gap-6">
+      {tramo && (
+        <span
+          aria-hidden="true"
+          className={`absolute top-7 -bottom-9 left-3 w-0.5 -translate-x-1/2 bg-linear-to-b to-beige ${tramo}`}
         />
-        {/* Mostrar el ajuste solo al Administrador es comodidad: el servidor decide el permiso. */}
-        {esAdministrador && orden.ajustable && (
-          <Boton variante="secundario" onClick={() => setAjustando(true)}>
-            Ajustar días
-          </Boton>
-        )}
+      )}
+      <span
+        aria-hidden="true"
+        className={`relative mt-1 flex size-6 shrink-0 items-center justify-center rounded-full shadow-md transition-transform duration-300 motion-safe:group-hover:scale-125 ${
+          orden.enRiesgo ? "bg-error" : punto
+        }`}
+      >
+        <span className="size-2.5 rounded-full bg-card" />
+      </span>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-2 transition-transform duration-300 motion-safe:group-hover:translate-x-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h3 className="text-lg">
+            <Link href={`/panel/pedidos/${orden.pedidoId}`} className="text-terracotta-text hover:underline">
+              Pedido N° {orden.numero}
+            </Link>
+          </h3>
+          <span className="rounded-full bg-rosado-claro px-3 py-0.5 text-sm font-semibold">
+            Empezar el {formatearFecha(orden.fechaInicioSugerida)}
+          </span>
+          {orden.enRiesgo && <Insignia tono="aviso">Atrasado</Insignia>}
+        </div>
+        <p className="font-semibold">
+          {orden.cliente} · <Telefono numero={orden.telefono} />
+        </p>
+        <p className="rounded-lg bg-muted p-3 text-sm transition-colors duration-300 group-hover:bg-secondary">
+          {orden.tipoPedidoEtiqueta}
+          {orden.descripcion && <span className="text-ink-soft"> · {orden.descripcion}</span>}
+        </p>
+        <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+          <div>
+            <dt className="text-ink-soft">Retiro</dt>
+            <dd>{formatearMomento(orden.fechaRetiro)} hs</dd>
+          </div>
+          <div>
+            <dt className="text-ink-soft">Días de trabajo</dt>
+            <dd>
+              {orden.diasDeTrabajo}
+              {orden.ajusteManual !== 0 && (
+                <span className="text-ink-soft">
+                  {" "}
+                  (ajustado {orden.ajusteManual > 0 ? "+" : ""}
+                  {orden.ajusteManual})
+                </span>
+              )}
+            </dd>
+          </div>
+          {orden.estado === "ListoParaEntrega" && orden.saldoPendiente > 0 && (
+            <div>
+              <dt className="text-ink-soft">Saldo a cobrar</dt>
+              <dd className="font-semibold">{formatearPrecio(orden.saldoPendiente)}</dd>
+            </div>
+          )}
+        </dl>
+        <div className="flex flex-wrap gap-2">
+          <BotonAvanzar
+            pedido={{
+              id: orden.pedidoId,
+              numero: orden.numero,
+              estado: orden.estado,
+              siguienteEstado: orden.siguienteEstado,
+              saldoPendiente: orden.saldoPendiente,
+            }}
+            alAvanzar={alAvanzar}
+          />
+          {/* Mostrar el ajuste solo al Administrador es comodidad: el servidor decide el permiso. */}
+          {esAdministrador && orden.ajustable && (
+            <Boton variante="secundario" onClick={() => setAjustando(true)}>
+              Ajustar días
+            </Boton>
+          )}
+        </div>
+        {ajustando && <DialogoAjuste orden={orden} alCerrar={() => setAjustando(false)} />}
       </div>
-      {ajustando && <DialogoAjuste orden={orden} alCerrar={() => setAjustando(false)} />}
     </li>
   );
 }

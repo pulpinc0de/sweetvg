@@ -31,6 +31,7 @@ export function MuestraDeVidriera() {
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-14 lg:px-6">
         <EncabezadoDeSeccion
           sobreFondoOscuro
+          destacado
           frase="Un antojo irresistible"
           titulo="En nuestra vidriera"
           id="titulo-muestra"

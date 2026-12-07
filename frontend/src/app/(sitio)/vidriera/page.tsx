@@ -25,7 +25,7 @@ export default function Vidriera() {
         <div className="absolute inset-0 bg-beige/28" />
       </div>
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-10">
-        <EncabezadoDeSeccion sobreOliva frase="Un antojo irresistible" titulo="Nuestra vidriera" nivel={1} />
+        <EncabezadoDeSeccion sobreOliva destacado frase="Un antojo irresistible" titulo="Nuestra vidriera" nivel={1} />
         <CatalogoTienda conTitulo={false} />
       </div>
     </div>

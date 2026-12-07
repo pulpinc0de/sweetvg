@@ -106,7 +106,7 @@ export function MasVendidosCarrusel() {
   const encabezado = (
     <div className="flex flex-col gap-2">
       <p className="text-xs font-semibold tracking-[0.14em] text-rosado uppercase">Las preferidas de todos</p>
-      <h2 id="titulo-mas-vendidos" className="font-serif text-3xl text-beige md:text-4xl">
+      <h2 id="titulo-mas-vendidos" className="font-destacada text-3xl text-beige md:text-4xl">
         Los más vendidos
       </h2>
     </div>

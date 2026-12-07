@@ -23,7 +23,7 @@ import { formatearMomento, formatearPrecio } from "@/lib/formatos";
 import type { PedidoPropio } from "@/types/solicitudes";
 
 const ENLACE =
-  "inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2 text-sm font-semibold transition-colors";
+  "inline-flex min-h-11 items-center justify-center rounded-lg px-5 py-2 text-sm font-semibold transition-colors";
 const ENLACE_PRIMARIO = `${ENLACE} bg-terracotta text-white hover:bg-terracotta-dark`;
 const ENLACE_SECUNDARIO = `${ENLACE} border border-input bg-card text-ink hover:bg-secondary`;
 
@@ -101,7 +101,7 @@ function Contenido({
             {pedido.estadoEtiqueta}
           </Insignia>
         </div>
-        <p className="text-sm text-ink-soft">{pedido.tipoEtiqueta}</p>
+        <p className="text-sm text-beige/80">{pedido.tipoEtiqueta}</p>
         {pedido.descripcion && <p className="font-semibold">{pedido.descripcion}</p>}
         {pedido.mensaje && <Alerta tono={cancelado ? "error" : "info"}>{pedido.mensaje}</Alerta>}
       </div>
@@ -220,7 +220,7 @@ function PagoDeSena({
           <p className="text-sm text-ink-soft">
             El pago se hace en MercadoPago. Cuando se confirme, vas a ver tu pedido señado.
           </p>
-          <Boton onClick={() => setConfirmando(true)}>Pagar la seña</Boton>
+          <Boton className="bg-ink text-beige hover:bg-ink-soft" onClick={() => setConfirmando(true)}>Pagar la seña</Boton>
         </div>
       ) : (
         <Alerta tono="error">El plazo para pagar la seña venció.</Alerta>
@@ -301,7 +301,11 @@ function PagoDeSaldo({
         <p className="text-sm text-ink-soft">
           Podés pagarlo ahora en MercadoPago o al retirarlo en el local (efectivo, transferencia o QR).
         </p>
-        {saldo.puedePagar && <Boton onClick={() => setConfirmando(true)}>Pagar el saldo</Boton>}
+        {saldo.puedePagar && (
+          <Boton className="bg-ink text-beige hover:bg-ink-soft" onClick={() => setConfirmando(true)}>
+            Pagar el saldo
+          </Boton>
+        )}
       </div>
 
       <Dialogo

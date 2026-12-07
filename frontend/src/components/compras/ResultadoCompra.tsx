@@ -12,7 +12,7 @@ import { formatearMomento, formatearPrecio } from "@/lib/formatos";
 import type { Compra } from "@/types/compras";
 
 const ENLACE =
-  "inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2 text-sm font-semibold transition-colors";
+  "inline-flex min-h-11 items-center justify-center rounded-lg px-5 py-2 text-sm font-semibold transition-colors";
 const ENLACE_PRIMARIO = `${ENLACE} bg-terracotta text-white hover:bg-terracotta-dark`;
 const ENLACE_SECUNDARIO = `${ENLACE} border border-input bg-card text-ink hover:bg-secondary`;
 

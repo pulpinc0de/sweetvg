@@ -21,7 +21,7 @@ const entra = (segundos: number) => ({ "--retraso": `${segundos}s` }) as CSSProp
 export function MiPerfil() {
   const sesion = useSesion();
 
-  if (sesion.isPending) return <Cargando texto="Cargando tu perfil…" />;
+  if (sesion.isPending) return <Cargando texto="Cargando tu perfil…" sobreFondoOscuro />;
   if (sesion.isError || !sesion.data) {
     return (
       <EstadoError
@@ -43,7 +43,7 @@ export function MiPerfil() {
         <h1 id="titulo-perfil" className="font-serif text-3xl">
           Mi perfil
         </h1>
-        <p className="text-ink-soft">Hola, {perfil.nombre}. Desde acá seguís tus pedidos y tus compras.</p>
+        <p className="text-beige/80">Hola, {perfil.nombre}. Desde acá seguís tus pedidos y tus compras.</p>
       </header>
 
       <div

@@ -11,7 +11,7 @@ import { formatearMomento, formatearPrecio } from "@/lib/formatos";
 import type { PedidoPropio } from "@/types/solicitudes";
 
 const ENLACE_PRIMARIO =
-  "inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2 text-sm font-semibold bg-terracotta text-white hover:bg-terracotta-dark";
+  "inline-flex min-h-11 items-center justify-center rounded-lg px-5 py-2 text-sm font-semibold bg-ink text-beige hover:bg-ink-soft";
 
 type Tono = "ok" | "apagado" | "aviso";
 
@@ -49,7 +49,7 @@ export function MisPedidos() {
 function ListaDeMisPedidos({ orden }: { orden: OrdenDeLista }) {
   const consulta = useMisPedidos(orden);
 
-  if (consulta.isPending) return <Cargando texto="Buscando tus pedidos…" />;
+  if (consulta.isPending) return <Cargando texto="Buscando tus pedidos…" sobreFondoOscuro />;
   if (consulta.isError) {
     return (
       <EstadoError

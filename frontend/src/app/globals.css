@@ -335,3 +335,59 @@ dialog::backdrop {
   background: var(--color-rosado);
   color: var(--color-ink);
 }
+
+/* El efecto aurora: el degradé es más ancho que el texto y se desliza de un lado a otro. */
+.aurora-texto {
+  display: inline-block;
+  background-size: 200% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes aurora {
+    0%,
+    100% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+  }
+  .aurora-texto {
+    animation: aurora 10s ease-in-out infinite;
+  }
+}
+
+/* El fondo ancho de pantalla de algunas pantallas no debe sumar una barra horizontal. */
+body {
+  overflow-x: clip;
+}
+
+/*
+ * Pantallas de la cuenta del cliente sobre fondo marrón: el texto suelto va en beige y todo lo que
+ * es una tarjeta o un recuadro (con fondo claro, o solo con borde) vuelve a ser claro con texto
+ * marrón. Está en `@layer components` para que las clases de color de cada elemento sigan mandando.
+ */
+@layer components {
+  .fondo-cafe {
+    color: var(--color-beige);
+  }
+  .fondo-cafe
+    :is(
+      [class*="bg-card"],
+      [class*="bg-muted"],
+      [class*="bg-secondary"],
+      [class*="bg-error-bg"],
+      [class*="bg-ok-bg"],
+      [class*="bg-butter"],
+      dialog
+    ),
+  .fondo-cafe [class*="border-border"]:not([class*="bg-"]):not([class*="border-t"]):not([class*="border-b"]) {
+    color: var(--color-ink);
+  }
+  .fondo-cafe [class*="border-border"]:not([class*="bg-"]):not([class*="border-t"]):not([class*="border-b"]) {
+    background: var(--color-card);
+  }
+}

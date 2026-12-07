@@ -8,7 +8,7 @@ export default function CambiarContrasena() {
     <section className="mx-auto flex max-w-md flex-col gap-6">
       <header className="flex flex-col gap-2">
         <h1 className="font-serif text-3xl">Cambiar contraseña</h1>
-        <p className="text-ink-soft">
+        <p className="text-beige/80">
           Por seguridad, al cambiarla se cierran tus sesiones abiertas en otros dispositivos.
         </p>
       </header>

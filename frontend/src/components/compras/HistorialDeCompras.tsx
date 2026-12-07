@@ -25,7 +25,7 @@ export function HistorialDeCompras() {
 function ListaDeCompras({ orden }: { orden: OrdenDeLista }) {
   const consulta = useHistorialDeCompras(orden);
 
-  if (consulta.isPending) return <Cargando texto="Buscando tus compras…" />;
+  if (consulta.isPending) return <Cargando texto="Buscando tus compras…" sobreFondoOscuro />;
   if (consulta.isError) {
     return (
       <EstadoError

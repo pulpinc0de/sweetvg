@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { buttonVariants } from "@/components/primitivos/button";
+import { AuroraTexto } from "@/components/ui/AuroraTexto";
 import { cn } from "@/lib/utils";
 
 /** Cada palabra entra un poquito después que la anterior. */
@@ -63,7 +64,12 @@ export function PortadaInicio() {
           </p>
           <h1 id="titulo-portada" className="font-serif text-5xl leading-[1.1] md:text-6xl">
             <Palabras texto="Pasteles deliciosos para" desde={0.25} />
-            <Palabras texto="cada ocasión" desde={0.25 + 3 * RETRASO_ENTRE_PALABRAS_S} className="text-terracotta" />
+            <span
+              className="aparece inline-block"
+              style={{ "--retraso": `${0.25 + 3 * RETRASO_ENTRE_PALABRAS_S}s` } as CSSProperties}
+            >
+              <AuroraTexto>cada ocasión</AuroraTexto>
+            </span>
           </h1>
           <p className="aparece max-w-sm text-lg text-ink" style={conRetraso(0.95)}>
             Hecho a mano con amor, usando los mejores ingredientes.
@@ -73,7 +79,7 @@ export function PortadaInicio() {
               href="/vidriera"
               className={cn(
                 buttonVariants({ size: "lg" }),
-                "brillo h-auto min-h-12 gap-2 px-6 py-2 hover:bg-terracotta-dark",
+                "brillo h-auto min-h-12 gap-2 bg-ink px-6 py-2 text-beige hover:bg-ink-soft",
               )}
             >
               Ver vidriera

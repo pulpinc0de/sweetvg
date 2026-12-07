@@ -16,8 +16,8 @@ import type { FiltrosCatalogo } from "@/types/catalogo";
 const ESPERA_AL_ESCRIBIR_MS = 300;
 
 const CHIP_BASE =
-  "min-h-11 rounded-full border px-5 py-2 text-sm font-semibold transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50";
-const CHIP_ACTIVO = "border-primary bg-primary text-primary-foreground";
+  "min-h-11 rounded-lg border px-5 py-2 text-sm font-semibold transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50";
+const CHIP_ACTIVO = "border-ink bg-ink text-beige";
 const CHIP_INACTIVO = "border-input bg-card text-ink hover:bg-secondary";
 
 /** Catálogo de la tienda: lo ve cualquiera, con búsqueda y filtro por categoría resueltos por el servidor. */
@@ -138,7 +138,7 @@ export function CatalogoTienda({ conTitulo = true }: { conTitulo?: boolean }) {
                   {categoria.nombre}
                 </h3>
                 {categoria.descripcion && (
-                  <p className="text-ink-soft">{categoria.descripcion}</p>
+                  <p className="text-ink">{categoria.descripcion}</p>
                 )}
               </header>
               <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

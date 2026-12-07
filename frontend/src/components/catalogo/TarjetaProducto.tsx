@@ -63,7 +63,7 @@ export function TarjetaProducto({
               <div
                 role="radiogroup"
                 aria-label={`Presentación de ${producto.nombre}`}
-                className="flex w-fit max-w-full flex-wrap gap-1 rounded-full border border-border bg-card p-1"
+                className="flex w-fit max-w-full flex-wrap gap-1 rounded-lg border border-border bg-card p-0.5"
               >
                 {producto.presentaciones.map((opcion, indice) => (
                   <button
@@ -73,7 +73,7 @@ export function TarjetaProducto({
                     aria-checked={indice === elegida}
                     onClick={() => setElegida(indice)}
                     className={cn(
-                      "min-h-8 rounded-full px-3 text-sm font-medium transition-colors",
+                      "min-h-7 rounded-md px-5 text-[0.8rem] font-medium transition-colors",
                       indice === elegida
                         ? "bg-rosado-claro text-terracotta-text"
                         : "text-ink hover:bg-secondary",

@@ -56,7 +56,10 @@ export function MuestraDeVidriera() {
           <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {muestra.map((producto) => (
               <li key={producto.id} className="revelar">
-                <TarjetaProducto producto={producto} puedeComprar={puedeComprar} />
+                {/* El zoom va en un envoltorio: la animación de aparición de la <li> dejaría fija su transformación. */}
+                <div className="relative h-full transition-transform duration-300 ease-out hover:z-10 motion-safe:hover:scale-[1.06]">
+                  <TarjetaProducto producto={producto} puedeComprar={puedeComprar} />
+                </div>
               </li>
             ))}
           </ul>

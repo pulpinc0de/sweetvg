@@ -10,7 +10,7 @@ export default function PaginaHistorial() {
         <h1 id="titulo-historial" className="font-serif text-3xl">
           Historial de compras
         </h1>
-        <p className="text-ink-soft">Tus compras ya retiradas, de la más reciente a la más antigua.</p>
+        <p className="text-beige/80">Tus compras ya retiradas, de la más reciente a la más antigua.</p>
       </header>
       <HistorialDeCompras />
     </section>

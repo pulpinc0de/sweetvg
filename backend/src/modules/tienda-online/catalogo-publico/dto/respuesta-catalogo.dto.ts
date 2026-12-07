@@ -39,7 +39,7 @@ export interface RespuestaCatalogo {
 export interface RespuestaMasVendidos {
   /** Los precios y la disponibilidad solo se informan a quien ingresó con su cuenta. */
   conPrecios: boolean;
-  /** Las tortas que más compra la gente, de la primera a la última; las que no se vendieron van al final. */
+  /** Las tortas y tartas que más compra la gente, de la primera a la última; las que no se vendieron van al final. */
   productos: ProductoCatalogo[];
 }
 

@@ -22,11 +22,11 @@ function normalizar(texto: string): string {
 /** Cuánto hacia atrás se miran las compras para decir qué es lo más comprado. */
 export const DIAS_DE_MAS_VENDIDOS = 90;
 /** Cuántos productos se muestran como los más vendidos. */
-export const CANTIDAD_DE_MAS_VENDIDOS = 4;
+export const CANTIDAD_DE_MAS_VENDIDOS = 8;
 /** Cuántos productos se muestran en "Tus favoritos". */
 export const CANTIDAD_DE_FAVORITOS = 4;
-/** Las categorías cuyo nombre lleva esto (Tortas, Mini tortas…) son las de los más vendidos. */
-const CATEGORIA_DE_TORTAS = 'torta';
+/** Las categorías cuyo nombre lleva alguna de estas palabras (Tortas, Mini tortas, Tartas…) son las de los más vendidos. */
+const CATEGORIAS_DE_MAS_VENDIDOS = ['torta', 'tarta'];
 const MILISEGUNDOS_POR_DIA = 24 * 60 * 60 * 1000;
 
 @Injectable()
@@ -112,9 +112,9 @@ export class CatalogoPublicoService {
   }
 
   /**
-   * Las tortas de la vidriera que más compró la gente en los últimos 90 días (mostrador y tienda
-   * online, sin ventas anuladas). Solo entran las que hoy se venden. Si hay menos de las que se
-   * muestran, se completa con las tortas que todavía no se vendieron: la lista no queda vacía.
+   * Las tortas y tartas de la vidriera que más compró la gente en los últimos 90 días (mostrador
+   * y tienda online, sin ventas anuladas). Solo entran las que hoy se venden. Si hay menos de las
+   * que se muestran, se completa con las que todavía no se vendieron: la lista no queda vacía.
    */
   async masVendidos(conPrecios = true): Promise<RespuestaMasVendidos> {
     const desde = new Date(
@@ -124,9 +124,12 @@ export class CatalogoPublicoService {
       this.ventas.productosMasVendidos(desde),
       this.productos.listarActivosDeVidriera(),
     ]);
-    const tortas = productos.filter((p) =>
-      normalizar(p.categoria.nombre).includes(CATEGORIA_DE_TORTAS),
-    );
+    const tortas = productos.filter((p) => {
+      const categoria = normalizar(p.categoria.nombre);
+      return CATEGORIAS_DE_MAS_VENDIDOS.some((palabra) =>
+        categoria.includes(palabra),
+      );
+    });
     const enVenta = new Map(tortas.map((p) => [p.id, p]));
     const vendidas = ranking
       .map((fila) => enVenta.get(fila.productoId))

@@ -95,7 +95,7 @@ describe('CatalogoPublicoService', () => {
       conUnidades({ a: 8, b: 8, c: 0, d: 8, e: 8 });
     });
 
-    it('devuelve los 4 más comprados, en el orden del ranking', async () => {
+    it('devuelve los más comprados, en el orden del ranking', async () => {
       ventas.productosMasVendidos.mockResolvedValue([
         fila('c', 30),
         fila('a', 20),
@@ -107,7 +107,7 @@ describe('CatalogoPublicoService', () => {
       const { productos: lista, conPrecios } = await servicio.masVendidos();
 
       expect(conPrecios).toBe(true);
-      expect(lista.map((p) => p.id)).toEqual(['c', 'a', 'e', 'b']);
+      expect(lista.map((p) => p.id)).toEqual(['c', 'a', 'e', 'b', 'd']);
       expect(lista[0].disponible).toBe(false);
       expect(lista[1].presentaciones[0].precio).toBe(3000);
     });
@@ -141,10 +141,10 @@ describe('CatalogoPublicoService', () => {
 
       const { productos: lista } = await servicio.masVendidos();
 
-      expect(lista.map((p) => p.id)).toEqual(['a', 'b', 'c', 'd']);
+      expect(lista.map((p) => p.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
     });
 
-    it('solo muestra tortas: lo demás no entra aunque se venda más', async () => {
+    it('solo muestra tortas y tartas: lo demás no entra aunque se venda más', async () => {
       productos.listarActivosDeVidriera.mockResolvedValue([
         producto({
           id: 'caja',
@@ -163,6 +163,38 @@ describe('CatalogoPublicoService', () => {
       expect(lista.map((p) => p.id)).toEqual(['torta']);
     });
 
+    it('las tartas también entran entre los más vendidos', async () => {
+      productos.listarActivosDeVidriera.mockResolvedValue([
+        producto({
+          id: 'tarta',
+          nombre: 'Tarta de limón',
+          categoria: { id: 'c-tartas', nombre: 'Tartas' } as CategoriaProducto,
+        }),
+        producto({ id: 'torta', nombre: 'Torta' }),
+      ]);
+      ventas.productosMasVendidos.mockResolvedValue([
+        fila('tarta', 9),
+        fila('torta', 1),
+      ]);
+
+      const { productos: lista } = await servicio.masVendidos();
+
+      expect(lista.map((p) => p.id)).toEqual(['tarta', 'torta']);
+    });
+
+    it('muestra hasta 8 productos', async () => {
+      productos.listarActivosDeVidriera.mockResolvedValue(
+        Array.from({ length: 12 }, (_, i) =>
+          producto({ id: `t${i}`, nombre: `Torta ${i}` }),
+        ),
+      );
+      ventas.productosMasVendidos.mockResolvedValue([]);
+
+      const { productos: lista } = await servicio.masVendidos();
+
+      expect(lista).toHaveLength(8);
+    });
+
     it('las tortas que se vendieron van antes que las que no', async () => {
       ventas.productosMasVendidos.mockResolvedValue([
         fila('d', 4),
@@ -171,7 +203,7 @@ describe('CatalogoPublicoService', () => {
 
       const { productos: lista } = await servicio.masVendidos();
 
-      expect(lista.map((p) => p.id)).toEqual(['d', 'b', 'a', 'c']);
+      expect(lista.map((p) => p.id)).toEqual(['d', 'b', 'a', 'c', 'e']);
     });
 
     it('sin sesión no informa precios ni disponibilidad', async () => {

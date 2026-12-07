@@ -322,7 +322,7 @@ describe('Catálogo público (e2e)', () => {
         .expect(200);
 
       expect(body.conPrecios).toBe(false);
-      expect(body.productos.length).toBeLessThanOrEqual(4);
+      expect(body.productos.length).toBeLessThanOrEqual(8);
       expect(body.productos[0]).toMatchObject({
         nombre: `${PREFIJO} Con stock`,
         disponible: null,

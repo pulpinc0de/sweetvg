@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import type {
   CategoriaDeReporte,
   DetalleSolicitudCotizacion,
+  EvolucionRentabilidad,
   FiltrosHistorialCotizaciones,
   FiltrosReporteCampana,
   FiltrosReporteCapacidad,
@@ -48,6 +49,11 @@ export function useVentasDelInicio() {
     queryKey: ["reportes", "resumen-inicio"] as const,
     queryFn: ({ signal }) => api<VentasDelInicio>("reportes/resumen-inicio", { signal }),
   });
+}
+
+/** La ganancia mes a mes de los últimos `meses` meses. */
+export function useEvolucionRentabilidad(meses: number) {
+  return useQuery(consultarReporte<EvolucionRentabilidad>("rentabilidad/mensual", { meses: String(meses) }));
 }
 
 export function useReporteVentas(filtros: FiltrosReporteVentas) {

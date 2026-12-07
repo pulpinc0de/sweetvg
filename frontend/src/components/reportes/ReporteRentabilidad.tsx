@@ -16,6 +16,8 @@ import type {
   ReporteRentabilidad as Reporte,
 } from "@/types/reportes";
 import { ENLACE_DESCARGA, FiltroDeCategoria, Indicador, mesEnCurso } from "./comunes";
+import { EvolucionDeRentabilidad } from "./EvolucionDeRentabilidad";
+import { BarrasHorizontales } from "./graficos";
 
 const SIN_COSTO = "Sin costo registrado";
 
@@ -43,6 +45,8 @@ export function ReporteRentabilidad() {
           que costó elaborarlo.
         </p>
       </header>
+
+      <EvolucionDeRentabilidad />
 
       <form
         noValidate
@@ -207,6 +211,7 @@ function ContenidoDelReporte({ reporte }: { reporte: Reporte }) {
         )}
       </section>
 
+      {reporte.categorias.some((c) => c.ganancia !== null) && <GananciaPorCategoria reporte={reporte} />}
       {reporte.categorias.length > 0 && <TablaDeCategorias reporte={reporte} />}
       {reporte.productos.length > 0 && <TablaDeProductos productos={reporte.productos} />}
       {reporte.tortas && <LineaDeTortas tortas={reporte.tortas} />}
@@ -214,6 +219,27 @@ function ContenidoDelReporte({ reporte }: { reporte: Reporte }) {
         <SenasRetenidas senas={reporte.senasRetenidas} />
       )}
     </div>
+  );
+}
+
+function GananciaPorCategoria({ reporte }: { reporte: Reporte }) {
+  return (
+    <section aria-labelledby="titulo-ganancia-categoria" className="flex flex-col gap-3">
+      <h2 id="titulo-ganancia-categoria" className="font-serif text-2xl">
+        Ganancia por categoría
+      </h2>
+      <BarrasHorizontales
+        nombre="Ganancia por categoría"
+        barras={reporte.categorias
+          .filter((c) => c.ganancia !== null)
+          .map((c) => ({
+            clave: c.categoriaId,
+            etiqueta: c.nombre,
+            valor: c.ganancia as number,
+            texto: formatearPrecio(c.ganancia as number),
+          }))}
+      />
+    </section>
   );
 }
 

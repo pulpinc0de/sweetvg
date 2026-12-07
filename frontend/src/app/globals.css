@@ -245,7 +245,18 @@ dialog::backdrop {
     }
   }
 
+  @keyframes se-extiende {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
   @layer components {
+    /* Las barras acostadas de los reportes crecen desde la izquierda. */
+    .se-extiende {
+      transform-origin: left;
+      animation: se-extiende 0.8s cubic-bezier(0.22, 0.8, 0.3, 1) backwards;
+    }
     /* Las barras del inicio del panel suben desde la base. */
     .crece {
       transform-origin: bottom;

@@ -153,6 +153,7 @@ describe("reporte de rentabilidad: casos particulares", () => {
       { id: "p2", nombre: "Alfajor", categoriaId: "c2" },
     ],
     [ruta]: respuesta,
+    "GET reportes/rentabilidad/mensual": { meses: [], total: { vendido: 0, sinCosto: 0, costo: 0, ganancia: 0, margen: null, comprasInsumos: 0 }, avisoTortas: null },
   });
 
   it("filtra por todo y no inventa los costos que faltan", async () => {
@@ -199,6 +200,7 @@ describe("reporte de rentabilidad: casos particulares", () => {
 describe("reporte de capacidad: casos particulares", () => {
   const ruta = "GET reportes/pedidos-capacidad";
   const reporte = (cambios: Record<string, unknown> = {}) => ({
+    porDia: [{ fecha: "2026-11-09", cantidad: 0 }],
     semana: { desde: "2026-11-09", hasta: "2026-11-15", esLaActual: false },
     filtros: {},
     capacidad: {

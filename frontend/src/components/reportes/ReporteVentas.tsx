@@ -12,6 +12,7 @@ import { formatearFecha, formatearPrecio } from "@/lib/formatos";
 import type { ClienteResumen } from "@/types/clientes";
 import type { FiltrosReporteVentas, ProductoVendido, ReporteVentas as Reporte } from "@/types/reportes";
 import { ENLACE_DESCARGA, FiltroDeCategoria, FiltroDeCliente, Indicador, mesEnCurso } from "./comunes";
+import { BarrasHorizontales, Largo } from "./graficos";
 
 /** Reporte de Ventas por Período: filtros, indicadores, gráfico y detalle con corte de control. */
 export function ReporteVentas() {
@@ -142,6 +143,7 @@ function ContenidoDelReporte({ reporte }: { reporte: Reporte }) {
                 {canal.cantidad} {canal.cantidad === 1 ? "transacción" : "transacciones"} · {canal.porcentaje}{" "}
                 %
               </span>
+              <Largo ancho={`${canal.porcentaje}%`} />
             </li>
           ))}
         </ul>
@@ -173,11 +175,13 @@ function ContenidoDelReporte({ reporte }: { reporte: Reporte }) {
           titulo="Los 5 más vendidos por unidades"
           productos={reporte.masVendidosPorUnidades}
           valor={(p) => `${p.cantidad} u.`}
+          medida={(p) => p.cantidad}
         />
         <MasVendidos
           titulo="Los 5 más vendidos por monto"
           productos={reporte.masVendidosPorMonto}
           valor={(p) => formatearPrecio(p.monto)}
+          medida={(p) => p.monto}
         />
       </div>
 
@@ -190,24 +194,25 @@ function MasVendidos({
   titulo,
   productos,
   valor,
+  medida,
 }: {
   titulo: string;
   productos: ProductoVendido[];
   valor: (producto: ProductoVendido) => string;
+  medida: (producto: ProductoVendido) => number;
 }) {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="font-serif text-xl">{titulo}</h2>
-      <ol className="flex flex-col gap-2">
-        {productos.map((producto, i) => (
-          <li key={producto.descripcion} className="flex justify-between gap-3 rounded-xl bg-muted px-4 py-2">
-            <span>
-              {i + 1}. {producto.descripcion}
-            </span>
-            <span className="font-semibold">{valor(producto)}</span>
-          </li>
-        ))}
-      </ol>
+      <BarrasHorizontales
+        nombre={titulo}
+        barras={productos.map((producto, i) => ({
+          clave: producto.descripcion,
+          etiqueta: `${i + 1}. ${producto.descripcion}`,
+          valor: medida(producto),
+          texto: valor(producto),
+        }))}
+      />
     </section>
   );
 }

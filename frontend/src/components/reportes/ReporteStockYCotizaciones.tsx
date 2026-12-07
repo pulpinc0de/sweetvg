@@ -147,6 +147,37 @@ function PanelDeStock() {
   );
 }
 
+/** Una sola barra con qué parte de los insumos está agotada, crítica o normal. */
+function RepartoDelStock({ resumen }: { resumen: ReporteStock["resumen"] }) {
+  if (resumen.total === 0) return null;
+  const partes = [
+    { nombre: "agotados", cantidad: resumen.agotado, color: "bg-error" },
+    { nombre: "críticos", cantidad: resumen.critico, color: "bg-[#c48a2e]" },
+    { nombre: "normales", cantidad: resumen.normal, color: "bg-[#4f6b22]" },
+  ].filter((parte) => parte.cantidad > 0);
+  return (
+    <figure className="flex flex-col gap-2">
+      <div
+        role="img"
+        aria-label={`Reparto del stock: ${partes.map((p) => `${p.cantidad} ${p.nombre}`).join(", ")}`}
+        className="se-extiende flex h-4 gap-0.5 overflow-hidden rounded-sm"
+      >
+        {partes.map((parte) => (
+          <span key={parte.nombre} className={parte.color} style={{ flexGrow: parte.cantidad }} />
+        ))}
+      </div>
+      <figcaption aria-hidden="true" className="flex flex-wrap gap-x-4 text-sm text-ink-soft">
+        {partes.map((parte) => (
+          <span key={parte.nombre} className="flex items-center gap-1.5">
+            <span className={`size-3 rounded-sm ${parte.color}`} />
+            {parte.cantidad} {parte.nombre}
+          </span>
+        ))}
+      </figcaption>
+    </figure>
+  );
+}
+
 function ContenidoDelStock({ reporte }: { reporte: ReporteStock }) {
   if (!reporte.hayInsumos) {
     return (
@@ -170,6 +201,7 @@ function ContenidoDelStock({ reporte }: { reporte: ReporteStock }) {
         <Indicador etiqueta="Críticos (bajo el mínimo)" valor={String(resumen.critico)} />
         <Indicador etiqueta="Normales" valor={String(resumen.normal)} />
       </dl>
+      <RepartoDelStock resumen={resumen} />
       {reporte.insumos.length === 0 ? (
         <EstadoVacio titulo="Ningún insumo coincide con los filtros." texto="Probá con otro estado o proveedor." />
       ) : (

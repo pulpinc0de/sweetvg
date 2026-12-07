@@ -16,6 +16,7 @@ import type {
   ReporteCapacidad as Reporte,
 } from "@/types/reportes";
 import { ENLACE_DESCARGA, FiltroDeCliente, Indicador } from "./comunes";
+import { BarrasHorizontales } from "./graficos";
 
 const OPCIONES_DE_ESTADO: { valor: EstadoActivoDelReporte; etiqueta: string }[] = [
   { valor: "PendienteDeSena", etiqueta: "Pendiente de seña" },
@@ -154,6 +155,7 @@ function ContenidoDelReporte({ reporte }: { reporte: Reporte }) {
   return (
     <div className="flex flex-col gap-8">
       <IndicadorDeCapacidad capacidad={reporte.capacidad} />
+      {reporte.pedidos.length > 0 && <PedidosPorDia dias={reporte.porDia} />}
       {reporte.pedidos.length === 0 ? (
         <EstadoVacio
           titulo="Sin pedidos activos para el período seleccionado."
@@ -218,6 +220,28 @@ function IndicadorDeCapacidad({ capacidad }: { capacidad: Reporte["capacidad"] }
         Se cuentan todos los pedidos no cancelados que se retiran en la semana. Alerta desde el{" "}
         {capacidad.porcentajeAlerta} %. Es solo informativo: no impide tomar pedidos.
       </p>
+    </section>
+  );
+}
+
+const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+
+/** Cómo se reparten en la semana los pedidos listados. */
+function PedidosPorDia({ dias }: { dias: Reporte["porDia"] }) {
+  return (
+    <section aria-labelledby="titulo-por-dia" className="flex flex-col gap-3">
+      <h2 id="titulo-por-dia" className="font-serif text-2xl">
+        Retiros por día
+      </h2>
+      <BarrasHorizontales
+        nombre="Retiros por día"
+        barras={dias.map((dia, i) => ({
+          clave: dia.fecha,
+          etiqueta: DIAS[i],
+          valor: dia.cantidad,
+          texto: String(dia.cantidad),
+        }))}
+      />
     </section>
   );
 }

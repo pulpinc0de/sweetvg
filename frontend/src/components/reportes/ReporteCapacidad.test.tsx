@@ -29,6 +29,7 @@ const reporte = (cambios: Partial<Reporte> = {}): Reporte => ({
     },
   ],
   totales: { cantidad: 1, montoTotal: 48000 },
+  porDia: [{ fecha: "2026-11-12", cantidad: 1 }],
   ...cambios,
 });
 

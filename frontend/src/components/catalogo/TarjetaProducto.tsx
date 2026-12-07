@@ -30,7 +30,7 @@ export function TarjetaProducto({
 
   return (
     <article className="h-full">
-      <Card className="h-full gap-0 overflow-hidden py-0">
+      <Card className="h-full gap-0 overflow-hidden py-0 transition-shadow duration-300 hover:shadow-lg">
         <div className="relative aspect-[4/3] bg-secondary">
           <Image
             src={imagen}

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { TarjetaProducto } from "@/components/catalogo/TarjetaProducto";
 import { AvisoVisitante } from "@/components/sitio/AvisoVisitante";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
+import { Tarjeta3D } from "@/components/ui/Tarjeta3D";
 import { useMasVendidos } from "@/hooks/useMasVendidos";
 import { useSesion } from "@/hooks/useSesion";
 import { comoErrorDeApi } from "@/lib/errores";
@@ -78,11 +79,13 @@ function Pista({
         ref={lista}
         onScroll={medir}
         aria-label="Los más vendidos"
-        className="-mx-1 flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth px-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-mx-3 -my-3 flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth px-3 py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {productos.map((producto) => (
           <li key={producto.id} className="w-64 shrink-0 snap-start sm:w-72">
-            <TarjetaProducto producto={producto} puedeComprar={puedeComprar} />
+            <Tarjeta3D>
+              <TarjetaProducto producto={producto} puedeComprar={puedeComprar} />
+            </Tarjeta3D>
           </li>
         ))}
       </ul>

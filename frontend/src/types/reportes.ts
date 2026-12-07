@@ -308,3 +308,14 @@ export interface FiltrosReporteCampana {
   hasta: string;
   ejecucionId: string;
 }
+
+export interface VentasDelInicio {
+  desde: string;
+  hasta: string;
+  total: number;
+  cantidad: number;
+  totalAnterior: number;
+  /** En porcentaje; nulo si en el período anterior no hubo ventas. */
+  variacion: number | null;
+  evolucion: { desde: string; etiqueta: string; cantidad: number; total: number }[];
+}

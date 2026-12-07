@@ -17,7 +17,7 @@ export function AvisoDeStockBajo() {
   return (
     <Link
       href="/panel/insumos?bajoStock=1"
-      className="flex flex-col gap-1 rounded-2xl border border-error/40 bg-error-bg p-5"
+      className="flex flex-col gap-1 rounded-md border border-error/40 bg-error-bg p-5"
     >
       <span className="font-serif text-xl text-error">
         {data.bajoMinimo === 1 ? "1 insumo con stock bajo" : `${data.bajoMinimo} insumos con stock bajo`}

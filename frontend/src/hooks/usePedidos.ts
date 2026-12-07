@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { api } from "@/lib/api";
 import type { Pagina } from "@/types/empleados";
 import type {
+  AgendaDelInicio,
   AgendaDeProduccion,
   CambiosDePedido,
   DetalleDePedidoNegocio,
@@ -34,6 +35,15 @@ export function useResumenDelInicio() {
   return useQuery({
     queryKey: ["pedidos", "resumen-inicio"] as const,
     queryFn: ({ signal }) => api<ResumenDelInicio>("pedidos/resumen-inicio", { signal }),
+  });
+}
+
+/** Los retiros de los próximos días y la carga de las semanas que vienen. */
+export function useAgendaDelInicio() {
+  return useQuery({
+    queryKey: ["pedidos", "agenda-inicio"] as const,
+    queryFn: ({ signal }) => api<AgendaDelInicio>("pedidos/agenda-inicio", { signal }),
+    refetchInterval: 60_000,
   });
 }
 

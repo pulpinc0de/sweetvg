@@ -19,6 +19,7 @@ import type {
   ReporteRentabilidad,
   ReporteStock,
   ReporteVentas,
+  VentasDelInicio,
 } from "@/types/reportes";
 
 type Filtros = Record<string, string | boolean>;
@@ -39,6 +40,14 @@ function consultarReporte<T>(ruta: string, filtros: Filtros) {
       api<T>(`reportes/${ruta}?${armarConsulta(filtros)}`, { signal }),
     placeholderData: keepPreviousData,
   };
+}
+
+/** Las ventas recientes del inicio del panel (solo el Administrador). */
+export function useVentasDelInicio() {
+  return useQuery({
+    queryKey: ["reportes", "resumen-inicio"] as const,
+    queryFn: ({ signal }) => api<VentasDelInicio>("reportes/resumen-inicio", { signal }),
+  });
 }
 
 export function useReporteVentas(filtros: FiltrosReporteVentas) {

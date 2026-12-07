@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BLOQUE, entrada } from "@/components/panel/Bloque";
 import { useResumenVencimientos } from "@/hooks/useInsumos";
 import { useResumenDelInicio } from "@/hooks/usePedidos";
+import { cn } from "@/lib/utils";
 
 type Tono = "normal" | "aviso" | "peligro";
 
@@ -39,7 +41,7 @@ function Tarjeta({
     <Link
       href={href}
       aria-busy={estado === "cargando"}
-      className="flex h-full flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-sm transition-shadow hover:border-primary hover:shadow-md"
+      className={cn(BLOQUE, "flex h-full flex-col gap-3 p-5 hover:border-primary")}
     >
       <span className="font-serif text-xl">{titulo}</span>
       {estado === "cargando" ? (
@@ -85,8 +87,9 @@ export function ResumenDelInicio() {
   const semana = produccion?.semana;
 
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Resumen">
-      <li>
+    // `contents`: cada tarjeta es una pieza más de la grilla del inicio.
+    <ul className="contents" aria-label="Resumen">
+      <li className="aparece xl:col-span-2" style={entrada(1)}>
         <Tarjeta
           titulo="Pedidos"
           descripcion="La agenda de los pedidos en curso y la búsqueda de cualquier pedido."
@@ -107,7 +110,7 @@ export function ResumenDelInicio() {
           }
         />
       </li>
-      <li>
+      <li className="aparece xl:col-span-2" style={entrada(2)}>
         <Tarjeta
           titulo="Producción"
           descripcion="Las órdenes de producción y la carga de cada semana."
@@ -133,7 +136,7 @@ export function ResumenDelInicio() {
           }
         />
       </li>
-      <li>
+      <li className="aparece sm:col-span-2 xl:col-span-2" style={entrada(3)}>
         <Tarjeta
           titulo="Lotes de insumos"
           descripcion="Los lotes que vencen pronto y los vencidos para dar de baja."

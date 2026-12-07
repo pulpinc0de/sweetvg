@@ -15,7 +15,7 @@ export function AvisoDeInsumos() {
   return (
     <section
       aria-labelledby="titulo-avisos-insumos"
-      className="flex flex-col gap-3 rounded-2xl border border-amber-text/40 bg-butter p-5 sm:col-span-2"
+      className="flex flex-col gap-3 rounded-md border border-amber-text/40 bg-butter p-5 sm:col-span-2"
     >
       <div className="flex flex-col gap-0.5">
         <h2 id="titulo-avisos-insumos" className="font-serif text-xl">

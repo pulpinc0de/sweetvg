@@ -239,7 +239,18 @@ dialog::backdrop {
     }
   }
 
+  @keyframes crece {
+    from {
+      transform: scaleY(0);
+    }
+  }
+
   @layer components {
+    /* Las barras del inicio del panel suben desde la base. */
+    .crece {
+      transform-origin: bottom;
+      animation: crece 0.8s cubic-bezier(0.22, 0.8, 0.3, 1) 0.35s backwards;
+    }
     /* Cada pantalla nueva entra con un fundido y un leve ascenso (sin quedar con transformación después). */
     .pagina-entra {
       animation: pagina-entra 0.5s cubic-bezier(0.22, 0.8, 0.3, 1) backwards;

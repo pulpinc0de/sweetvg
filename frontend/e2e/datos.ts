@@ -362,7 +362,7 @@ export async function crearInsumoConLoteVencido(): Promise<void> {
     );
     await db.query(
       `INSERT INTO lote_insumo ("fechaIngreso", "fechaVencimiento", "cantidadInicial", "cantidadRestante", "precioUnitarioCompra", estado, "insumoId")
-       VALUES (now() - interval '10 days', current_date - 1, 3, 3, 500, 'Vigente', $1)`,
+       VALUES (now() - interval '10 days', current_date - 2, 3, 3, 500, 'Vigente', $1)`,
       [insumo.rows[0].id],
     );
   });

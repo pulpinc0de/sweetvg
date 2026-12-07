@@ -298,13 +298,27 @@ dialog::backdrop {
 .formulario-auth .relative > input {
   padding-right: 5rem;
 }
+/* Al escribir, solo se oscurece la línea: sin contorno naranja ni recuadro. */
+.formulario-auth input:not([type="checkbox"]):not([type="radio"]):focus,
 .formulario-auth input:not([type="checkbox"]):not([type="radio"]):focus-visible {
+  outline: none;
+  background: transparent;
   border-bottom-color: var(--color-ink);
-  box-shadow: 0 1px 0 0 var(--color-ink);
+  box-shadow: none;
 }
-.formulario-auth input[aria-invalid="true"] {
+.formulario-auth input[aria-invalid="true"],
+.formulario-auth input[aria-invalid="true"]:focus-visible {
   border-bottom-color: var(--color-error);
-  box-shadow: 0 1px 0 0 var(--color-error);
+  box-shadow: none;
+}
+/* Lo que completa el navegador (correos guardados) conserva el fondo beige del formulario. */
+.formulario-auth input:-webkit-autofill,
+.formulario-auth input:-webkit-autofill:hover,
+.formulario-auth input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 100px var(--color-beige) inset;
+  -webkit-text-fill-color: var(--color-ink);
+  caret-color: var(--color-ink);
+  transition: background-color 9999s ease-out;
 }
 .formulario-auth input::placeholder {
   color: transparent;

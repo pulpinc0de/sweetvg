@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { TarjetaProducto } from "@/components/catalogo/TarjetaProducto";
+import { TusFavoritos } from "@/components/catalogo/TusFavoritos";
 import { AvisoVisitante } from "@/components/sitio/AvisoVisitante";
 import { Boton } from "@/components/ui/Boton";
 import { CampoTexto } from "@/components/ui/Campo";
@@ -110,6 +111,8 @@ export function CatalogoTienda({ conTitulo = true }: { conTitulo?: boolean }) {
           </button>
         ))}
       </div>
+
+      {!hayFiltros && <TusFavoritos />}
 
       {categorias.length === 0 ? (
         <EstadoVacio

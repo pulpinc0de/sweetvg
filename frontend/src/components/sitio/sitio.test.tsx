@@ -138,11 +138,11 @@ describe("ListaMasVendidos", () => {
     ]);
   });
 
-  it("todavía sin ventas, explica que no hay ranking", async () => {
+  it("sin tortas para mostrar, lo explica", async () => {
     simularRespuestas({ status: 200, cuerpo: { conPrecios: false, productos: [] } });
     renderConProveedores(<ListaMasVendidos />);
 
-    expect(await screen.findByText("Todavía no tenemos un ranking.")).toBeInTheDocument();
+    expect(await screen.findByText("Todavía no hay tortas para mostrar.")).toBeInTheDocument();
   });
 
   it("si falla, muestra el error del servidor", async () => {

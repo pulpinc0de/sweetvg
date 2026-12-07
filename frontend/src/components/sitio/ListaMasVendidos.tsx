@@ -7,14 +7,14 @@ import { useMasVendidos } from "@/hooks/useMasVendidos";
 import { useSesion } from "@/hooks/useSesion";
 import { comoErrorDeApi } from "@/lib/errores";
 
-/** Los productos que más compra la gente. El orden y la lista los decide el servidor. */
+/** Las tortas que más compra la gente. El orden y la lista los decide el servidor. */
 export function ListaMasVendidos() {
   const sesion = useSesion();
   const consulta = useMasVendidos(sesion.data?.id ?? null, !sesion.isPending);
   const puedeComprar = sesion.data?.rol === "Cliente";
   const esVisitante = !sesion.isPending && sesion.data === null;
 
-  if (sesion.isPending || consulta.isPending) return <Cargando texto="Cargando los más vendidos…" />;
+  if (sesion.isPending || consulta.isPending) return <Cargando texto="Cargando las tortas más vendidas…" />;
   if (consulta.isError) {
     return (
       <EstadoError mensajes={comoErrorDeApi(consulta.error).mensajes} alReintentar={() => void consulta.refetch()} />
@@ -25,8 +25,8 @@ export function ListaMasVendidos() {
   if (productos.length === 0) {
     return (
       <EstadoVacio
-        titulo="Todavía no tenemos un ranking."
-        texto="Cuando haya más compras, acá vas a ver lo que más eligen nuestros clientes."
+        titulo="Todavía no hay tortas para mostrar."
+        texto="Apenas tengamos tortas en la vidriera, acá vas a ver las que más eligen nuestros clientes."
       />
     );
   }

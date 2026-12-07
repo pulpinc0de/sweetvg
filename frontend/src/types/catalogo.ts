@@ -39,9 +39,16 @@ export interface FiltrosCatalogo {
   categoriaId: string;
 }
 
-/** Lo que devuelve `GET /api/catalogo/mas-vendidos`: lo que más compra la gente, calculado por el servidor. */
+/** Lo que devuelve `GET /api/catalogo/mas-vendidos`: las tortas que más compra la gente, calculadas por el servidor. */
 export interface RespuestaMasVendidos {
   conPrecios: boolean;
-  /** Del más comprado al menos comprado. Vacío si todavía no hay ventas. */
+  /** De la más comprada a la menos comprada; las que todavía no se vendieron van al final. */
+  productos: ProductoCatalogo[];
+}
+
+/** Lo que devuelve `GET /api/catalogo/favoritos`: lo que más compró el cliente y lo que le gusta. */
+export interface RespuestaFavoritos {
+  conPrecios: boolean;
+  /** Vacío si el cliente todavía no compró. */
   productos: ProductoCatalogo[];
 }

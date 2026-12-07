@@ -16,6 +16,8 @@ import {
   ConsultarHistorialCotizacionesDto,
   ConsultarReporteStockDto,
 } from './dto/consultar-reporte-stock.dto';
+import { ConsultarEvolucionRentabilidadDto } from './dto/consultar-evolucion-rentabilidad.dto';
+import type { EvolucionRentabilidad } from './dto/respuesta-evolucion-rentabilidad.dto';
 import { ConsultarReporteRentabilidadDto } from './dto/consultar-reporte-rentabilidad.dto';
 import { ConsultarReporteVentasDto } from './dto/consultar-reporte-ventas.dto';
 import type {
@@ -214,6 +216,14 @@ export class ReportesController {
     @Query() filtros: ConsultarReporteRentabilidadDto,
   ): Promise<ReporteRentabilidad> {
     return this.rentabilidad.generar(filtros);
+  }
+
+  @Get('rentabilidad/mensual')
+  @ConsultaAuditada('Reporte de rentabilidad')
+  rentabilidadMensual(
+    @Query() filtros: ConsultarEvolucionRentabilidadDto,
+  ): Promise<EvolucionRentabilidad> {
+    return this.rentabilidad.evolucionMensual(filtros.meses);
   }
 
   @Get('rentabilidad/pdf')

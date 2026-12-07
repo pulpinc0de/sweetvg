@@ -154,6 +154,24 @@ describe('LotesService', () => {
     expect(consulta.llamadas).toEqual([]);
   });
 
+  it('calcula lo pagado por cada lote ingresado en el período', async () => {
+    const { servicio, repo } = armar();
+    const ingreso = new Date('2026-11-05T12:00:00Z');
+    Object.assign(repo, {
+      find: jest.fn().mockResolvedValue([
+        {
+          fechaIngreso: ingreso,
+          cantidadInicial: 2.5,
+          precioUnitarioCompra: 100.1,
+        },
+      ]),
+    });
+
+    await expect(servicio.comprasEntre(ingreso, ingreso)).resolves.toEqual([
+      { fechaIngreso: ingreso, monto: 250.25 },
+    ]);
+  });
+
   it('convierte a número el stock y el precio', async () => {
     const { servicio } = armar({
       getRawMany: [{ insumoId: 'i1', stock: '2.500', precio: '10.50' }],

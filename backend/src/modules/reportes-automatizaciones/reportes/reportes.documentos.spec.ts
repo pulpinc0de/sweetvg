@@ -376,6 +376,7 @@ describe('Reporte de rentabilidad', () => {
     precios as unknown as PreciosService,
     comoPdf,
     comoExcel,
+    {} as never,
   );
   const periodo = { desde: '2026-11-01', hasta: '2026-11-30' };
   const tramo = (costoTotal: number, desde: string, hasta: string | null) => ({

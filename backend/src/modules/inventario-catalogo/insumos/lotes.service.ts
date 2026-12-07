@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { type EntityManager, Repository } from 'typeorm';
+import { Between, type EntityManager, Repository } from 'typeorm';
 import { sumarCantidades } from './cantidades';
 import { EstadoLote, LoteInsumo } from './entities/lote-insumo.entity';
 import { MovimientoInsumo } from './entities/movimiento-insumo.entity';
@@ -68,6 +68,22 @@ export class LotesService {
       .addOrderBy('lote.fechaIngreso', 'DESC')
       .getRawMany<{ insumoId: string; precio: string }>();
     return new Map(filas.map((f) => [f.insumoId, Number(f.precio)]));
+  }
+
+  /** Lo comprado entre dos instantes: cada lote ingresado, con lo que se pagó por él. */
+  async comprasEntre(
+    desde: Date,
+    hasta: Date,
+  ): Promise<{ fechaIngreso: Date; monto: number }[]> {
+    const lotes = await this.lotes.find({
+      where: { fechaIngreso: Between(desde, hasta) },
+    });
+    return lotes.map((lote) => ({
+      fechaIngreso: lote.fechaIngreso,
+      monto:
+        Math.round(lote.cantidadInicial * lote.precioUnitarioCompra * 100) /
+        100,
+    }));
   }
 
   async tieneLotes(insumoId: string): Promise<boolean> {

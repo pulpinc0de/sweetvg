@@ -56,4 +56,6 @@ export interface ReporteCapacidad {
   capacidad: IndicadorCapacidad;
   pedidos: PedidoDelReporte[];
   totales: { cantidad: number; montoTotal: number };
+  /** Cuántos de los pedidos listados se retiran cada día, de lunes a domingo. */
+  porDia: { fecha: string; cantidad: number }[];
 }

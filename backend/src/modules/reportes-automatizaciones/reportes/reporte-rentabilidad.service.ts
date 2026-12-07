@@ -14,6 +14,7 @@ import {
   type GrupoPdf,
   PdfService,
 } from '../../../integraciones/pdf/pdf.service';
+import { LotesService } from '../../inventario-catalogo/insumos/lotes.service';
 import { PreciosService } from '../../inventario-catalogo/precios/precios.service';
 import { ProductosService } from '../../inventario-catalogo/productos/productos.service';
 import { NombreEstadoPedido } from '../../pedidos-produccion/pedidos/entities/estado-pedido.entity';
@@ -26,6 +27,10 @@ import {
 } from '../../punto-venta/ventas/entities/venta.entity';
 import { VentasService } from '../../punto-venta/ventas/ventas.service';
 import type { ConsultarReporteRentabilidadDto } from './dto/consultar-reporte-rentabilidad.dto';
+import type {
+  EvolucionRentabilidad,
+  ResultadoDelPeriodo,
+} from './dto/respuesta-evolucion-rentabilidad.dto';
 import type {
   OpcionProducto,
   ReporteRentabilidad,
@@ -51,6 +56,29 @@ import { fechaCorta } from './reportes.formato';
 export const SIN_VENTAS = 'Sin ventas en el período seleccionado.';
 export const SIN_COSTO = 'Sin costo registrado';
 
+const MESES_CORTOS = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
+
+/** Los `cantidad` meses (`AAAA-MM`) que terminan en el de `hoy`, del más viejo al actual. */
+function ultimosMeses(hoy: string, cantidad: number): string[] {
+  const [anio, mes] = hoy.split('-').map(Number);
+  return Array.from({ length: cantidad }, (_, i) =>
+    new Date(Date.UTC(anio, mes - cantidad + i, 1)).toISOString().slice(0, 7),
+  );
+}
+
 const nombreDe = (persona?: { nombre: string; apellido: string } | null) =>
   persona ? `${persona.nombre} ${persona.apellido}` : 'Consumidor final';
 
@@ -70,6 +98,7 @@ export class ReporteRentabilidadService {
     private readonly precios: PreciosService,
     private readonly pdf: PdfService,
     private readonly excel: ExcelService,
+    private readonly lotes: LotesService,
   ) {}
 
   /** Los productos del catálogo (también los desactivados, que pueden tener ventas). */
@@ -139,6 +168,73 @@ export class ReporteRentabilidadService {
       totalProductos: total,
       tortas: tortas ? { ...tortas, leyenda: LEYENDA_TORTAS } : null,
       senasRetenidas,
+    };
+  }
+
+  /**
+   * La ganancia mes a mes, con el mismo criterio que el reporte (cada venta con el costo que tenía
+   * ese día), junto a lo que se compró de insumos en cada mes.
+   */
+  async evolucionMensual(
+    cantidad = 6,
+    hoy = fechaLocalISO(),
+  ): Promise<EvolucionRentabilidad> {
+    const meses = ultimosMeses(hoy, cantidad);
+    const inicio = instanteLocal(`${meses[0]}-01`, '00:00');
+    const fin = new Date(
+      instanteLocal(sumarDias(hoy, 1), '00:00').getTime() - 1,
+    );
+    const [ventas, entregados, compras] = await Promise.all([
+      this.ventas.paraReporte(inicio, fin),
+      this.pedidos.entregadosEntre(inicio, fin),
+      this.lotes.comprasEntre(inicio, fin),
+    ]);
+    const historial = await this.precios.historialDePresentaciones([
+      ...new Set(
+        separar(ventas, entregados).renglones.map((r) => r.modalidadId),
+      ),
+    ]);
+
+    const resultado = (
+      delPeriodo: (momento: Date) => boolean,
+    ): ResultadoDelPeriodo => {
+      const vendido = separar(
+        ventas.filter((v) => delPeriodo(momentoDeLaVenta(v))),
+        entregados.filter((p) =>
+          delPeriodo(momentoDelEstado(p, NombreEstadoPedido.Entregado)),
+        ),
+      );
+      const { total } = calcularRentabilidad(
+        vendido.renglones,
+        historial,
+        inicio,
+        fin,
+      );
+      const resumen = resumenDelPeriodo(
+        total,
+        vendido.tortas.length > 0 ? rentabilidadDeTortas(vendido.tortas) : null,
+      );
+      return {
+        vendido: resumen.ingresos,
+        sinCosto: resumen.ingresosSinCosto,
+        costo: resumen.costo ?? 0,
+        ganancia: resumen.ganancia ?? 0,
+        margen: resumen.margen,
+        comprasInsumos: sumarMontos(
+          compras.filter((c) => delPeriodo(c.fechaIngreso)).map((c) => c.monto),
+        ),
+      };
+    };
+
+    return {
+      meses: meses.map((mes) => ({
+        mes,
+        etiqueta: `${MESES_CORTOS[Number(mes.slice(5)) - 1]} ${mes.slice(2, 4)}`,
+        ...resultado((momento) => fechaLocalISO(momento).startsWith(mes)),
+      })),
+      total: resultado(() => true),
+      avisoTortas:
+        separar(ventas, entregados).tortas.length > 0 ? LEYENDA_TORTAS : null,
     };
   }
 
@@ -392,6 +488,13 @@ export class ReporteRentabilidadService {
   }
 }
 
+/** Una compra online cuenta por la fecha de su pago; el mostrador, por la de la venta. */
+function momentoDeLaVenta(venta: Venta): Date {
+  return venta.canalOrigen === CanalOrigenVenta.Online && venta.pago
+    ? venta.pago.fechaHora
+    : venta.fechaHora;
+}
+
 /** El momento en que el pedido pasó al estado indicado (el último, si pasó más de una vez). */
 function momentoDelEstado(pedido: Pedido, estado: NombreEstadoPedido): Date {
   const cambios = (pedido.cambios ?? [])
@@ -412,8 +515,7 @@ export function separar(
   const renglones: VendidoEnElPeriodo['renglones'] = [];
   for (const venta of ventas) {
     const esOnline = venta.canalOrigen === CanalOrigenVenta.Online;
-    const momento =
-      esOnline && venta.pago ? venta.pago.fechaHora : venta.fechaHora;
+    const momento = momentoDeLaVenta(venta);
     const detalles = venta.detalles ?? [];
     const montos = repartirTotal(
       detalles.map((d) => d.cantidad * d.precioUnitario),

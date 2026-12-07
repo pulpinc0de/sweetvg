@@ -66,9 +66,9 @@ function Enlace({
       aria-current={activo ? "page" : undefined}
       onClick={alNavegar}
       className={cn(
-        "flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors",
+        "flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-semibold transition-colors",
         plegado && "justify-center px-0",
-        activo ? "bg-primary text-primary-foreground" : "text-ink hover:bg-card/70",
+        activo ? "bg-primary text-primary-foreground" : "text-beige hover:bg-beige/10",
       )}
     >
       <Icono aria-hidden="true" className="size-5 shrink-0" />
@@ -91,9 +91,9 @@ function Grupo({
 }) {
   return (
     <div role="group" aria-label={titulo} className="flex flex-col gap-0.5">
-      {!primero && plegado && <span aria-hidden="true" className="mx-3 mb-2 mt-1 h-px bg-border" />}
+      {!primero && plegado && <span aria-hidden="true" className="mx-3 mb-2 mt-1 h-px bg-rosado/50" />}
       {!plegado && (
-        <p className={cn("px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-soft", !primero && "pt-4")}>
+        <p className={cn("px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-rosado", !primero && "pt-4")}>
           {titulo}
         </p>
       )}
@@ -164,10 +164,11 @@ function LogoDelPanel({ plegado }: { plegado: boolean }) {
     <Link
       href={RUTAS.panel.inicio}
       aria-label="SweetVG, pastelería artesanal: ir al inicio del panel"
-      className="flex h-16 shrink-0 items-center justify-center border-b border-border px-3"
+      className="flex h-16 shrink-0 items-center justify-center border-b border-beige/15 px-3"
     >
+      {/* El logo tiene verde y marrón oscuros: va sobre una placa beige para que se lea. */}
       {plegado ? (
-        <span aria-hidden="true" className="relative block size-11 overflow-hidden">
+        <span aria-hidden="true" className="relative block size-11 overflow-hidden rounded-md bg-beige">
           <Image
             src="/logo.png"
             alt=""
@@ -177,7 +178,9 @@ function LogoDelPanel({ plegado }: { plegado: boolean }) {
           />
         </span>
       ) : (
-        <Image src="/logo.png" alt="" width={900} height={300} priority className="h-12 w-auto" />
+        <span className="rounded-md bg-beige px-3 py-1">
+          <Image src="/logo.png" alt="" width={900} height={300} priority className="h-11 w-auto" />
+        </span>
       )}
     </Link>
   );
@@ -229,7 +232,7 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen bg-background bg-[url(/olive.jpg)] bg-cover bg-fixed bg-center">
       {conMenu && (
         <>
           {desplegado && (
@@ -243,7 +246,7 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
           )}
           <aside
             className={cn(
-              "fixed inset-y-0 left-0 z-40 flex flex-col border-r border-border bg-beige transition-[width,transform] duration-200 md:sticky md:top-0 md:h-screen md:translate-x-0 md:shrink-0",
+              "fixed inset-y-0 left-0 z-40 flex flex-col border-r border-ink bg-ink text-beige transition-[width,transform] duration-200 md:sticky md:top-0 md:h-screen md:translate-x-0 md:shrink-0",
               desplegado ? "w-64" : "w-[4.5rem] -translate-x-full",
             )}
           >
@@ -255,7 +258,7 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
         </>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-beige px-4">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-ink bg-ink px-4 text-beige">
           <div className="flex items-center gap-3">
             {conMenu && (
               <button
@@ -263,7 +266,7 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
                 aria-label={desplegado ? "Plegar el menú" : "Desplegar el menú"}
                 aria-expanded={desplegado}
                 onClick={() => setDesplegado((actual) => !actual)}
-                className={cn(buttonVariants({ variant: "ghost", size: "icon-lg" }), "hover:bg-card/70")}
+                className={cn(buttonVariants({ variant: "ghost", size: "icon-lg" }), "hover:bg-beige/10 hover:text-beige aria-expanded:bg-transparent aria-expanded:text-beige")}
               >
                 <IconoMenu aria-hidden="true" className="size-5" />
               </button>
@@ -279,14 +282,17 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
               title={`${perfil.nombre} ${perfil.apellido} · ${perfil.rol}`}
               className={cn(
                 buttonVariants({ variant: "ghost" }),
-                "h-auto min-h-11 gap-2 px-4 text-sm font-semibold text-ink hover:bg-card/70",
+                "h-auto min-h-11 gap-2 px-4 text-sm font-semibold text-beige hover:bg-beige/10 hover:text-beige",
               )}
             >
               <UserRound aria-hidden="true" className="size-5" />
               Mi perfil
             </Link>
-            <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />
-            <BotonCerrarSesion variante="discreto" conIcono />
+            <span aria-hidden="true" className="mx-1 h-6 w-px bg-beige/25" />
+            {/* El botón es compartido con la tienda: acá solo se le cambian los colores. */}
+            <span className="[&>button]:text-beige [&>button:hover]:bg-beige/10 [&>button:hover]:text-beige">
+              <BotonCerrarSesion variante="discreto" conIcono />
+            </span>
           </div>
         </header>
         <main className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 py-6 md:px-8">{children}</main>

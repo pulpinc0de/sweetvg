@@ -8,6 +8,20 @@ import { CLAVE } from "./datos";
 export const campo = (page: Page, etiqueta: string | RegExp) =>
   page.getByLabel(etiqueta).filter({ visible: true });
 
+/** Elige una fecha (`AAAA-MM-DD`) en el calendario de un campo de fecha: abre, elige año y mes, y toca el día. */
+export async function elegirFecha(page: Page, etiqueta: string | RegExp, fecha: string) {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  await campo(page, etiqueta).click();
+  const calendario = page.locator('[data-slot="popover-content"]');
+  await calendario.getByRole("combobox", { name: "Elegir el año" }).selectOption(String(anio));
+  await calendario.getByRole("combobox", { name: "Elegir el mes" }).selectOption(String(mes - 1));
+  const nombre = new Intl.DateTimeFormat("es", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(Date.UTC(anio, mes - 1, dia)),
+  );
+  await calendario.getByRole("button", { name: new RegExp(`(^| )${nombre}(,|$)`) }).click();
+  await expect(calendario).toBeHidden();
+}
+
 /**
  * Antes de guardar, cerrar sesión o enviar una solicitud, la aplicación pide confirmar en un diálogo:
  * se pulsa el botón de confirmación del diálogo (no el de la pantalla, que puede llamarse igual).
@@ -44,15 +58,18 @@ export async function enOtraSesion(browser: Browser, baseURL: string | undefined
   return { page: await contexto.newPage(), cerrar: () => contexto.close() };
 }
 
-/** Elige el primer día y la primera hora que ofrece el calendario. */
+/** Elige el primer día y la primera hora que ofrece el selector de retiro. */
 export async function elegirPrimerRetiro(page: Page) {
-  const dia = page
-    .getByRole("group", { name: "Día de retiro" })
-    .getByRole("button", { name: /, \d+ de \w+ de \d{4}/, disabled: false })
-    .first();
+  await campo(page, /^Día y hora de retiro/).click();
+  const selector = page.locator('[data-slot="popover-content"]');
+  // Los días se llaman "lunes, 2 de noviembre de 2026"; las flechas de mes no.
+  const dia = selector.getByRole("button", { name: /\d+ de \w+ de \d{4}/, disabled: false }).first();
   await expect(dia).toBeVisible();
   await dia.click();
-  await page.getByRole("group", { name: "Hora de retiro" }).locator("button:enabled").first().click();
+  // Al tocar la primera hora, el selector elige su primer minuto libre.
+  await selector.getByRole("group", { name: "Horas" }).locator("button:enabled").first().click();
+  await selector.getByRole("button", { name: "Listo" }).click();
+  await expect(selector).toBeHidden();
 }
 
 /** El checkout de MercadoPago es simulado: una página de mentira. */

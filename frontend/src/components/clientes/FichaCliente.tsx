@@ -119,7 +119,7 @@ function DatosDeLaFicha({ ficha }: { ficha: ClienteFicha }) {
   ];
 
   return (
-    <dl className="grid max-w-2xl gap-x-6 gap-y-3 rounded-xl border border-line bg-paper p-5 sm:grid-cols-[11rem_1fr]">
+    <dl className="grid max-w-2xl gap-x-6 gap-y-3 rounded-2xl border border-border bg-muted p-5 sm:grid-cols-[11rem_1fr]">
       {datos.map(([titulo, valor]) => (
         <div key={titulo} className="contents">
           <dt className="text-sm font-semibold text-ink-soft">{titulo}</dt>
@@ -261,7 +261,7 @@ function Historial({ id }: { id: string }) {
     contenido = (
       <ul className="flex flex-col gap-3">
         {consulta.data.map((movimiento) => (
-          <li key={`${movimiento.tipo}-${movimiento.id}`} className="rounded-xl border border-line p-4">
+          <li key={`${movimiento.tipo}-${movimiento.id}`} className="rounded-2xl border border-border p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="font-semibold">
                 {movimiento.tipo === "Pedido" ? (

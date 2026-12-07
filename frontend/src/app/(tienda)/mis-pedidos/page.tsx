@@ -11,10 +11,10 @@ export default function PaginaMisPedidos() {
         <h1 id="titulo-mis-pedidos" className="font-serif text-3xl">
           Mis pedidos
         </h1>
-        <p className="text-ink-soft">
+        <p className="text-beige/80">
           Tus pedidos y compras en curso: arriba, lo último que pediste. Podés ordenarlos por fecha de compra o de retiro, y elegir si ver primero lo más reciente o lo más antiguo. Lo que ya retiraste
           está en tu{" "}
-          <Link href="/cuenta/historial" className="font-semibold text-terracotta-text underline">
+          <Link href="/cuenta/historial" className="font-semibold text-rosado underline">
             historial de compras
           </Link>
           .

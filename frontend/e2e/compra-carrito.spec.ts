@@ -36,12 +36,11 @@ test.describe("compra de productos de vidriera", () => {
     await simularMercadoPago(page);
     await ingresarComoCliente(page, email, "Sofia");
 
-    // 1. Agrega una porción desde la tienda y suma otra en el carrito.
-    await page.goto("/");
-    await page.getByRole("button", { name: `Agregar una unidad de ${ETIQUETA}` }).click();
+    // 1. Agrega una porción desde la tienda y suma otra en el carrito lateral.
+    await page.goto("/vidriera");
     await page.getByRole("button", { name: `Agregar al carrito: ${ETIQUETA}` }).click();
     await expect(page.getByText("Producto agregado al carrito.")).toBeVisible();
-    await page.goto("/carrito");
+    await page.getByRole("button", { name: /^Carrito/ }).click();
     await page.getByRole("button", { name: `Agregar una unidad de ${ETIQUETA}` }).click();
     await expect(visible(page.getByText("(2 unidades)"))).toBeVisible();
 
@@ -100,11 +99,10 @@ test.describe("compra de productos de vidriera", () => {
     await ingresarComoCliente(page, email, "Lucia");
     const antes = await stockDeVidriera(PRODUCTO);
 
-    await page.goto("/");
-    await page.getByRole("button", { name: `Agregar una unidad de ${ETIQUETA}` }).click();
+    await page.goto("/vidriera");
     await page.getByRole("button", { name: `Agregar al carrito: ${ETIQUETA}` }).click();
     await expect(page.getByText("Producto agregado al carrito.")).toBeVisible();
-    await page.goto("/carrito");
+    await page.getByRole("button", { name: /^Carrito/ }).click();
     await elegirPrimerRetiro(page);
     await page.getByRole("button", { name: "Proceder al pago" }).click();
     await confirmar(page, "Confirmar e ir a pagar");

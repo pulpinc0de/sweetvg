@@ -5,7 +5,9 @@ import { type ReactNode, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Boton } from "@/components/ui/Boton";
 import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
+import { useConEspera } from "@/hooks/useConEspera";
 import { useBuscarParaHistorico, useHistorico } from "@/hooks/useHistorico";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearFecha, formatearMomento, formatearPrecio } from "@/lib/formatos";
@@ -49,7 +51,7 @@ export function HistoricoPrecios() {
         </p>
       </header>
 
-      <section className="flex flex-col gap-4 rounded-xl border border-line p-5">
+      <section className="flex flex-col gap-4 rounded-2xl border border-border p-5">
         <fieldset className="flex flex-wrap gap-4">
           <legend className="mb-2 text-sm font-semibold">¿Qué querés consultar?</legend>
           {(["producto", "insumo"] as const).map((opcion) => (
@@ -74,20 +76,18 @@ export function HistoricoPrecios() {
             setPeriodo(borrador);
           }}
         >
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Desde"
-            type="date"
             ayuda="Sin fechas: los últimos 12 meses."
             value={borrador.desde}
             error={error?.errores.desde?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, desde: e.target.value })}
+            onChange={(valor) => setBorrador({ ...borrador, desde: valor })}
           />
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Hasta"
-            type="date"
             value={borrador.hasta}
             error={error?.errores.hasta?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, hasta: e.target.value })}
+            onChange={(valor) => setBorrador({ ...borrador, hasta: valor })}
           />
           <div className="flex items-end pb-6">
             <Boton type="submit" disabled={!elegido} cargando={consulta.isFetching}>
@@ -119,32 +119,24 @@ export function HistoricoPrecios() {
 
 function Buscador({ tipo, alElegir }: { tipo: Tipo; alElegir: (elegido: Elegido) => void }) {
   const [texto, setTexto] = useState("");
-  const [buscado, setBuscado] = useState("");
   const [producto, setProducto] = useState<ProductoParaHistorico | null>(null);
+  // Busca mientras se escribe, esperando un instante a que la persona deje de teclear.
+  const buscado = useConEspera(texto.trim());
   const resultados = useBuscarParaHistorico(tipo, buscado);
 
   return (
     <div className="flex flex-col gap-3">
-      <form
-        noValidate
-        className="flex flex-wrap items-end gap-3"
-        onSubmit={(evento) => {
-          evento.preventDefault();
+      <CampoTexto
+        etiqueta={tipo === "insumo" ? "Nombre del insumo" : "Nombre del producto"}
+        type="search"
+        autoComplete="off"
+        value={texto}
+        placeholder={tipo === "insumo" ? "Por ejemplo: azúcar" : "Por ejemplo: chocotorta"}
+        onChange={(e) => {
+          setTexto(e.target.value);
           setProducto(null);
-          setBuscado(texto.trim());
         }}
-      >
-        <div className="min-w-64 flex-1">
-          <CampoTexto
-            etiqueta={tipo === "insumo" ? "Nombre del insumo" : "Nombre del producto"}
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-          />
-        </div>
-        <Boton type="submit" variante="secundario" cargando={resultados.isFetching}>
-          Buscar
-        </Boton>
-      </form>
+      />
 
       {resultados.isError && (
         <p role="alert" className="text-sm text-error">
@@ -237,7 +229,7 @@ function Encabezado({
   children: ReactNode;
 }) {
   return (
-    <section aria-label="Resumen" className="flex flex-col gap-2 rounded-xl border border-line bg-paper p-5">
+    <section aria-label="Resumen" className="flex flex-col gap-2 rounded-2xl border border-border bg-muted p-5">
       <h2 className="font-serif text-2xl">{titulo}</h2>
       <p className="text-sm text-ink-soft">
         Período: {formatearFecha(periodo.desde)} al {formatearFecha(periodo.hasta)}
@@ -269,10 +261,10 @@ function Grafico({
       <h2 id="titulo-evolucion" className="font-serif text-2xl">
         Evolución
       </h2>
-      <div className="h-72 w-full rounded-xl border border-line p-3">
+      <div className="h-72 w-full rounded-2xl border border-border p-3">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={datos}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
             <XAxis dataKey="fecha" tick={{ fontSize: 12 }} />
             <YAxis tick={{ fontSize: 12 }} tickFormatter={(v: number) => formatearPrecio(v)} width={90} />
             <Tooltip formatter={(v) => formatearPrecio(Number(v))} />
@@ -392,9 +384,9 @@ function Tabla({ encabezados, filas }: { encabezados: string[]; filas: string[][
         Cambios
       </h2>
       <p className="text-sm text-ink-soft">Del más reciente al más antiguo.</p>
-      <div className="overflow-x-auto rounded-xl border border-line">
+      <div className="overflow-x-auto rounded-2xl border border-border">
         <table className="w-full text-left text-sm">
-          <thead className="bg-paper text-ink-soft">
+          <thead className="bg-muted text-ink-soft">
             <tr>
               {encabezados.map((e) => (
                 <th key={e} className="px-4 py-3 font-semibold">
@@ -403,7 +395,7 @@ function Tabla({ encabezados, filas }: { encabezados: string[]; filas: string[][
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-border">
             {filas.map((fila, i) => (
               <tr key={i}>
                 {fila.map((celda, j) => (

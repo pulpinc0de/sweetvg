@@ -115,7 +115,7 @@ export function ConfirmarCompra({
       )}
 
       {total !== null && sena !== null ? (
-        <dl aria-label="Pago" className="flex flex-col gap-1 border-t border-line pt-3">
+        <dl aria-label="Pago" className="flex flex-col gap-1 border-t border-border pt-3">
           <div className="flex justify-between gap-4 text-lg font-semibold">
             <dt>Total</dt>
             <dd>{formatearPrecio(total)}</dd>

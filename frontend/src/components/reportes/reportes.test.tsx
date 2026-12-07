@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cuerpoEnviado, falla, renderConProveedores, simularApi } from "@/test/utilidades";
+import { cuerpoEnviado, elegirFecha, falla, renderConProveedores, simularApi } from "@/test/utilidades";
 import { IndiceDeReportes } from "./IndiceDeReportes";
 import { ReporteCampana } from "./ReporteCampana";
 import { ReporteCapacidad } from "./ReporteCapacidad";
@@ -107,10 +107,8 @@ describe("reporte de ventas: casos particulares", () => {
     renderConProveedores(<ReporteVentas />);
     expect(await screen.findByText(/2 transacciones ·/)).toBeInTheDocument();
 
-    await userEvent.clear(screen.getByLabelText(/^Desde/));
-    await escribir(/^Desde/, "2026-10-01");
-    await userEvent.clear(screen.getByLabelText(/^Hasta/));
-    await escribir(/^Hasta/, "2026-10-31");
+    await elegirFecha(/^Desde/, "2026-10-01");
+    await elegirFecha(/^Hasta/, "2026-10-31");
     await elegir(/^Categoría/, "c1");
     await tocar("Generar reporte");
 
@@ -155,6 +153,7 @@ describe("reporte de rentabilidad: casos particulares", () => {
       { id: "p2", nombre: "Alfajor", categoriaId: "c2" },
     ],
     [ruta]: respuesta,
+    "GET reportes/rentabilidad/mensual": { meses: [], total: { vendido: 0, sinCosto: 0, costo: 0, ganancia: 0, margen: null, comprasInsumos: 0 }, avisoTortas: null },
   });
 
   it("filtra por todo y no inventa los costos que faltan", async () => {
@@ -163,10 +162,8 @@ describe("reporte de rentabilidad: casos particulares", () => {
     expect((await screen.findAllByText("Sin costo registrado")).length).toBeGreaterThan(1);
     expect(screen.getByText(/corresponden a tortas sin estimación/)).toBeInTheDocument();
 
-    await userEvent.clear(screen.getByLabelText(/^Desde/));
-    await escribir(/^Desde/, "2026-10-01");
-    await userEvent.clear(screen.getByLabelText(/^Hasta/));
-    await escribir(/^Hasta/, "2026-10-31");
+    await elegirFecha(/^Desde/, "2026-10-01");
+    await elegirFecha(/^Hasta/, "2026-10-31");
     await elegir(/^Canal/, "Mostrador");
     await elegir(/^Categoría/, "c1");
     await elegir(/^Producto/, "p1");
@@ -203,6 +200,7 @@ describe("reporte de rentabilidad: casos particulares", () => {
 describe("reporte de capacidad: casos particulares", () => {
   const ruta = "GET reportes/pedidos-capacidad";
   const reporte = (cambios: Record<string, unknown> = {}) => ({
+    porDia: [{ fecha: "2026-11-09", cantidad: 0 }],
     semana: { desde: "2026-11-09", hasta: "2026-11-15", esLaActual: false },
     filtros: {},
     capacidad: {
@@ -301,8 +299,8 @@ describe("stock y cotizaciones: casos particulares", () => {
     await userEvent.selectOptions(proveedorStock, "pr1");
     await userEvent.selectOptions(estadoHistorial, "ErrorEnvio");
     await userEvent.selectOptions(proveedorHistorial, "pr1");
-    await escribir(/^Desde/, "2026-11-01");
-    await escribir(/^Hasta/, "2026-11-30");
+    await elegirFecha(/^Desde/, "2026-11-01");
+    await elegirFecha(/^Hasta/, "2026-11-30");
     await tocar("Filtrar");
     await waitFor(() => expect(direcciones(llamadas)).toContain("hasta=2026-11-30"));
 
@@ -418,10 +416,8 @@ describe("reporte de la campaña: casos particulares", () => {
     expect(await screen.findByText(/Usado en la venta N° 5/)).toBeInTheDocument();
     expect(screen.getAllByText("—").length).toBeGreaterThan(1);
 
-    await userEvent.clear(screen.getByLabelText(/^Desde/));
-    await escribir(/^Desde/, "2026-10-01");
-    await userEvent.clear(screen.getByLabelText(/^Hasta/));
-    await escribir(/^Hasta/, "2026-12-31");
+    await elegirFecha(/^Desde/, "2026-10-01");
+    await elegirFecha(/^Hasta/, "2026-12-31");
     await tocar("Generar reporte");
     await waitFor(() => expect(direcciones(llamadas)).toContain("hasta=2026-12-31"));
     await elegir(/^Ejecución/, "e1");

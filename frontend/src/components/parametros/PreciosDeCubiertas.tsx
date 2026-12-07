@@ -79,7 +79,7 @@ function FilaDeCubierta({ precio }: { precio: PrecioDeCubierta }) {
   }
 
   return (
-    <li className="flex flex-wrap items-end gap-3 rounded-xl border border-line p-4">
+    <li className="flex flex-wrap items-end gap-3 rounded-2xl border border-border p-4">
       <div className="min-w-48 flex-1">
         <CampoTexto
           etiqueta={`${precio.etiqueta} ($ por kilo)`}

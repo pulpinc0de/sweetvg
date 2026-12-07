@@ -5,7 +5,9 @@ import {
   elegirPorcentaje,
   generarCodigoCupon,
   leTocaCorrer,
+  listaEnCastellano,
   normalizarCodigoCupon,
+  productosPreferidos,
   proximaEjecucion,
   tipoMensajeDe,
   VARIABLES_SIN_COMPRAS,
@@ -256,6 +258,56 @@ describe('Campaña: plantillas y correo', () => {
       urlTienda: 'http://tienda.test',
     });
     expect(correo.texto).toContain('Mirá nuestros productos');
+  });
+
+  it('nombra los productos favoritos del cliente, hasta tres', () => {
+    const correo = (productosFavoritos: string[]) =>
+      armarCorreo({
+        plantilla: 'Te gustan {productos_favoritos}.',
+        tipo: 'Inactivo',
+        nombre: 'Ana',
+        categoriaFavorita: 'Tortas',
+        productosFavoritos,
+        cupon,
+        urlTienda: 'http://tienda.test',
+      }).texto;
+
+    expect(correo(['Torta Oreo'])).toContain('Te gustan Torta Oreo.');
+    expect(correo(['Torta Oreo', 'Rogel'])).toContain('Torta Oreo y Rogel.');
+    expect(correo(['Torta Oreo', 'Rogel', 'Chocotorta', 'Tarta'])).toContain(
+      'Torta Oreo, Rogel y Chocotorta.',
+    );
+  });
+
+  it('sin productos favoritos usa "nuestros productos"', () => {
+    const correo = armarCorreo({
+      plantilla: 'Te gustan {productos_favoritos}.',
+      tipo: 'Inactivo',
+      nombre: 'Ana',
+      categoriaFavorita: null,
+      cupon,
+      urlTienda: 'http://tienda.test',
+    });
+    expect(correo.texto).toContain('Te gustan nuestros productos.');
+  });
+
+  it('arma la lista en castellano y se queda con los primeros productos de cada cliente', () => {
+    expect(listaEnCastellano([])).toBe('');
+    expect(listaEnCastellano(['A', 'B', 'C'])).toBe('A, B y C');
+    expect(
+      productosPreferidos([
+        { clienteId: 'c1', producto: 'A' },
+        { clienteId: 'c2', producto: 'X' },
+        { clienteId: 'c1', producto: 'B' },
+        { clienteId: 'c1', producto: 'C' },
+        { clienteId: 'c1', producto: 'D' },
+      ]),
+    ).toEqual(
+      new Map([
+        ['c1', ['A', 'B', 'C']],
+        ['c2', ['X']],
+      ]),
+    );
   });
 
   it('el recordatorio dice el código y hasta cuándo vale', () => {

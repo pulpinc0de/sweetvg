@@ -25,7 +25,7 @@ export function ResumenDeSolicitud({
   return (
     <section
       aria-labelledby="titulo-resumen"
-      className="flex flex-col gap-3 rounded-xl border border-line bg-paper p-5"
+      className="flex flex-col gap-3 rounded-2xl border border-border bg-muted p-5"
     >
       <h2 id="titulo-resumen" className="font-serif text-2xl">
         Resumen
@@ -87,7 +87,7 @@ export function ResumenDeSolicitud({
                 </li>
               ))}
               {estimacion.subtotalMesaDulce !== null && (
-                <li className="flex justify-between gap-4 border-t border-line pt-1">
+                <li className="flex justify-between gap-4 border-t border-border pt-1">
                   <span className="text-ink-soft">Subtotal de mesa dulce</span>
                   <span className="font-semibold whitespace-nowrap">
                     {formatearPrecio(estimacion.subtotalMesaDulce)}
@@ -98,7 +98,7 @@ export function ResumenDeSolicitud({
           )}
 
           {estimacion.totalEstimado !== null && (
-            <div className="flex items-baseline justify-between gap-4 border-t-2 border-line-strong pt-3">
+            <div className="flex items-baseline justify-between gap-4 border-t-2 border-input pt-3">
               <span className="font-semibold">Total</span>
               <span className="font-serif text-2xl">
                 {formatearPrecio(estimacion.totalEstimado)}

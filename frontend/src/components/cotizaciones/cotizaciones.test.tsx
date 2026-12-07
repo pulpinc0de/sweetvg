@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HistoricoPrecios } from "@/components/historico/HistoricoPrecios";
-import { cuerpoEnviado, falla, renderConProveedores, simularApi, sinResponder } from "@/test/utilidades";
+import { cuerpoEnviado, elegirFecha, falla, renderConProveedores, simularApi, sinResponder } from "@/test/utilidades";
 import { CotizacionProveedor, CotizacionProveedorPorRuta } from "./CotizacionProveedor";
 import { DetalleRonda, DetalleRondaPorRuta } from "./DetalleRonda";
 import { ListadoRondas } from "./ListadoRondas";
@@ -445,8 +445,8 @@ describe("histórico de precios: casos particulares", () => {
     });
     renderConProveedores(<HistoricoPrecios />);
 
-    await userEvent.type(screen.getByLabelText("Desde"), "2026-12-01");
-    await userEvent.type(screen.getByLabelText("Hasta"), "2026-01-01");
+    await elegirFecha("Desde", "2026-12-01");
+    await elegirFecha("Hasta", "2026-01-01");
     await tocar("Ver el período");
 
     expect(await screen.findByText("Desde posterior.")).toBeInTheDocument();
@@ -480,7 +480,6 @@ describe("histórico de precios: casos particulares", () => {
     renderConProveedores(<HistoricoPrecios />);
     const buscar = async () => {
       await userEvent.type(screen.getByLabelText(/^Nombre del/), "a");
-      await tocar("Buscar");
     };
 
     await buscar();
@@ -502,14 +501,12 @@ describe("histórico de precios: casos particulares", () => {
     simularApi({ "GET historico-precios/productos": motivo("No pude buscar.") });
     const vista = renderConProveedores(<HistoricoPrecios />);
     await userEvent.type(screen.getByLabelText("Nombre del producto"), "a");
-    await tocar("Buscar");
     expect(await screen.findByText("No pude buscar.")).toBeInTheDocument();
     vista.unmount();
 
     simularApi({ "GET historico-precios/productos": [] });
     renderConProveedores(<HistoricoPrecios />);
     await userEvent.type(screen.getByLabelText("Nombre del producto"), "a");
-    await tocar("Buscar");
     expect(await screen.findByText("No se encontraron resultados.")).toBeInTheDocument();
   });
 });

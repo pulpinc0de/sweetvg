@@ -42,10 +42,10 @@ export function LotesPorVencer() {
     );
   } else {
     resultados = (
-      <div className="overflow-x-auto rounded-xl border border-line" aria-busy={consulta.isFetching}>
+      <div className="overflow-x-auto rounded-2xl border border-border" aria-busy={consulta.isFetching}>
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Lotes vencidos y por vencer</caption>
-          <thead className="bg-paper text-ink-soft">
+          <thead className="bg-muted text-ink-soft">
             <tr>
               <th scope="col" className="px-4 py-3 font-semibold">
                 Insumo
@@ -67,7 +67,7 @@ export function LotesPorVencer() {
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-border">
             {consulta.data.map((lote) => (
               <tr key={lote.loteId} className={lote.situacion === "Vencido" ? "bg-error-bg/40" : undefined}>
                 <td className="px-4 py-3">

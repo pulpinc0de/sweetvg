@@ -20,6 +20,11 @@ export interface DatosDeCobro {
   items: ItemDeCobro[];
   /** A dónde vuelve el cliente después de pagar. */
   urlRetorno: string;
+  /**
+   * A dónde vuelve el cliente si deja el pago sin completar (botón "volver al sitio" del
+   * checkout). Si no se indica, vuelve a `urlRetorno`.
+   */
+  urlSinPago?: string;
   /** Correo del cliente, para que MercadoPago lo identifique. */
   emailComprador?: string | null;
 }
@@ -100,7 +105,7 @@ export class MercadoPagoService {
       config: {
         online: {
           success_url: retorno,
-          failure_url: retorno,
+          failure_url: datos.urlSinPago ?? retorno,
           pending_url: retorno,
           // Volver solo al sitio después de pagar requiere una dirección https.
           ...(retorno.startsWith('https://')

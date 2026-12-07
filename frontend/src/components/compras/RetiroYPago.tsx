@@ -13,8 +13,7 @@ import { useCuponDeLaCompra, useHorariosDeRetiro, useIniciarCompra } from "@/hoo
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearFechaLarga, formatearPrecio } from "@/lib/formatos";
 import type { Carrito } from "@/types/carrito";
-import { CalendarioDeRetiro } from "./CalendarioDeRetiro";
-import { SelectorDeHora } from "./SelectorDeHora";
+import { CampoRetiro } from "./CampoRetiro";
 
 interface Props {
   /** El carrito como lo devolvió el servidor, para el resumen de la confirmación. */
@@ -70,7 +69,6 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
     );
   }
 
-  const diaElegido = dias.find((dia) => dia.fecha === fecha);
   const error = iniciar.error ? comoErrorDeApi(iniciar.error) : null;
   const yendoAPagar = iniciar.isPending || iniciar.isSuccess;
   // El cupón se ofrece solo si el servidor dice que descuenta algo en este carrito.
@@ -97,7 +95,7 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
   return (
     <section
       aria-labelledby="titulo-retiro"
-      className="flex flex-col gap-4 rounded-xl border border-line bg-paper p-5"
+      className="@container flex flex-col gap-4 rounded-2xl border border-border bg-muted p-5"
     >
       <div className="flex flex-col gap-1">
         <h2 id="titulo-retiro" className="font-serif text-2xl">
@@ -109,37 +107,23 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
-        <CalendarioDeRetiro
-          etiqueta="Día de retiro"
-          dias={dias}
-          hoy={hoy}
-          valor={fecha}
-          deshabilitado={yendoAPagar}
-          error={error?.errores.fecha?.[0]}
-          alElegir={(elegida) => {
-            iniciar.reset();
-            setFecha(elegida);
-            setHora("");
-          }}
-        />
-        <SelectorDeHora
-          etiqueta="Hora de retiro"
-          horas={diaElegido?.horas ?? []}
-          horasPasadas={diaElegido?.horasPasadas ?? []}
-          valor={hora}
-          sinDia={fecha === ""}
-          deshabilitado={yendoAPagar}
-          error={error?.errores.hora?.[0]}
-          alElegir={(elegida) => {
-            iniciar.reset();
-            setHora(elegida);
-          }}
-        />
-      </div>
+      <CampoRetiro
+        etiqueta="Día y hora de retiro"
+        dias={dias}
+        hoy={hoy}
+        fecha={fecha}
+        hora={hora}
+        deshabilitado={yendoAPagar}
+        error={error?.errores.fecha?.[0] ?? error?.errores.hora?.[0]}
+        alCambiar={(nuevaFecha, nuevaHora) => {
+          iniciar.reset();
+          setFecha(nuevaFecha);
+          setHora(nuevaHora);
+        }}
+      />
 
       {datosCupon && datosCupon.cupon && (
-        <div className="flex flex-col gap-2 rounded-lg border border-line bg-white p-4">
+        <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
           <p className="font-semibold">Tenés un cupón: {datosCupon.cupon.codigo}</p>
           <p className="text-sm text-ink-soft">{datosCupon.cupon.descripcion}. Se usa en una sola compra.</p>
           {datosCupon.montoDescuento > 0 ? (
@@ -177,11 +161,12 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
         </p>
       )}
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 @lg:flex-row @lg:items-center @lg:justify-between">
         <p className="text-sm text-ink-soft">
           El pago se hace en MercadoPago. Cuando se confirme, vas a ver tu comprobante.
         </p>
         <Boton
+          className="brillo"
           cargando={yendoAPagar}
           disabled={fecha === "" || hora === "" || hayAvisos}
           onClick={() => {
@@ -210,12 +195,12 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
           ))}
         </ul>
         {conCupon && datosCupon && (
-          <p className="flex justify-between border-t border-line pt-3">
+          <p className="flex justify-between border-t border-border pt-3">
             <span>Cupón {datosCupon.cupon?.codigo}</span>
             <span className="whitespace-nowrap">− {formatearPrecio(datosCupon.montoDescuento)}</span>
           </p>
         )}
-        <p className="flex justify-between border-t border-line pt-3 text-xl font-semibold">
+        <p className="flex justify-between border-t border-border pt-3 text-xl font-semibold">
           <span>Total a pagar</span>
           <span>{formatearPrecio(conCupon && datosCupon ? datosCupon.totalConCupon : carrito.total)}</span>
         </p>

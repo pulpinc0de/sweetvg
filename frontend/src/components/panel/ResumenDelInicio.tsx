@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BLOQUE, entrada } from "@/components/panel/Bloque";
 import { useResumenVencimientos } from "@/hooks/useInsumos";
 import { useResumenDelInicio } from "@/hooks/usePedidos";
+import { cn } from "@/lib/utils";
 
 type Tono = "normal" | "aviso" | "peligro";
 
@@ -39,7 +41,7 @@ function Tarjeta({
     <Link
       href={href}
       aria-busy={estado === "cargando"}
-      className="flex h-full flex-col gap-3 rounded-xl border border-line bg-paper p-5 hover:border-terracotta"
+      className={cn(BLOQUE, "flex h-full flex-col gap-3 p-5 hover:border-primary")}
     >
       <span className="font-serif text-xl">{titulo}</span>
       {estado === "cargando" ? (
@@ -49,11 +51,17 @@ function Tarjeta({
       ) : estado === "error" ? (
         <span className="text-sm text-ink-soft">{descripcion}</span>
       ) : (
-        <dl className="grid grid-cols-2 gap-3">
-          {numeros.map((numero) => (
-            <div key={numero.etiqueta} className="flex flex-col-reverse">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+          {numeros.map((numero, indice) => (
+            // Si la cantidad de números es impar, el último ocupa todo el ancho y no queda un hueco.
+            <div
+              key={numero.etiqueta}
+              className={`flex flex-col-reverse justify-end ${
+                numeros.length % 2 === 1 && indice === numeros.length - 1 ? "col-span-2" : ""
+              }`}
+            >
               <dt className="text-sm text-ink-soft">{numero.etiqueta}</dt>
-              <dd className={`font-serif text-3xl ${COLOR_DEL_NUMERO[numero.tono ?? "normal"]}`}>
+              <dd className={`font-serif text-2xl ${COLOR_DEL_NUMERO[numero.tono ?? "normal"]}`}>
                 {numero.valor}
               </dd>
             </div>
@@ -79,8 +87,9 @@ export function ResumenDelInicio() {
   const semana = produccion?.semana;
 
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Resumen">
-      <li>
+    // `contents`: cada tarjeta es una pieza más de la grilla del inicio.
+    <ul className="contents" aria-label="Resumen">
+      <li className="aparece xl:col-span-2" style={entrada(1)}>
         <Tarjeta
           titulo="Pedidos"
           descripcion="La agenda de los pedidos en curso y la búsqueda de cualquier pedido."
@@ -101,7 +110,7 @@ export function ResumenDelInicio() {
           }
         />
       </li>
-      <li>
+      <li className="aparece xl:col-span-2" style={entrada(2)}>
         <Tarjeta
           titulo="Producción"
           descripcion="Las órdenes de producción y la carga de cada semana."
@@ -127,7 +136,7 @@ export function ResumenDelInicio() {
           }
         />
       </li>
-      <li>
+      <li className="aparece sm:col-span-2 xl:col-span-2" style={entrada(3)}>
         <Tarjeta
           titulo="Lotes de insumos"
           descripcion="Los lotes que vencen pronto y los vencidos para dar de baja."

@@ -62,7 +62,9 @@ function simularApi(...reportes: Reporte[]) {
   const pendientes = [...reportes];
   const simulado = vi.fn((ruta: string) => {
     const texto = String(ruta);
-    const cuerpo = texto.includes("reportes/categorias")
+    const cuerpo = texto.includes("rentabilidad/mensual")
+      ? { meses: [], total: { vendido: 0, sinCosto: 0, costo: 0, ganancia: 0, margen: null, comprasInsumos: 0 }, avisoTortas: null }
+      : texto.includes("reportes/categorias")
       ? [{ id: "c1", nombre: "Tortas" }]
       : texto.includes("reportes/productos")
         ? [

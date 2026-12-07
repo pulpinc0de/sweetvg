@@ -290,3 +290,26 @@ export interface PedidoCanceladoPorCliente {
   conSena: boolean;
   montoRetenido: number;
 }
+
+export interface RetiroDelDia {
+  tipo: "Pedido" | "CompraOnline";
+  /** Del pedido o de la venta, según el tipo. */
+  id: string;
+  numero: number;
+  cliente: string;
+  hora: string;
+  detalle: string;
+  estadoEtiqueta: string;
+}
+
+export interface DiaDeRetiros {
+  fecha: string;
+  noLaborable: string | null;
+  retiros: RetiroDelDia[];
+}
+
+export interface AgendaDelInicio {
+  dias: DiaDeRetiros[];
+  semanas: SemanaDeProduccion[];
+  umbralAlerta: number;
+}

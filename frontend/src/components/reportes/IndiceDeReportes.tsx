@@ -38,7 +38,7 @@ export function IndiceDeReportes() {
           <li key={reporte.href}>
             <Link
               href={reporte.href}
-              className="flex h-full flex-col gap-1 rounded-xl border border-line p-5 hover:bg-paper"
+              className="flex h-full flex-col gap-1 rounded-2xl border border-border p-5 hover:bg-secondary"
             >
               <span className="font-serif text-xl text-terracotta-text">{reporte.titulo}</span>
               <span className="text-sm text-ink-soft">{reporte.texto}</span>

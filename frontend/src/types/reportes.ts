@@ -76,6 +76,7 @@ export type NivelCapacidad = "Normal" | "Alerta" | "Excedida" | "NoConfigurada";
 export type EstadoActivoDelReporte = "PendienteDeSena" | "Senado" | "EnProduccion" | "ListoParaEntrega";
 
 export interface ReporteCapacidad {
+  porDia: { fecha: string; cantidad: number }[];
   semana: { desde: string; hasta: string; esLaActual: boolean };
   filtros: { estado: string; cliente: string; incluirTerminados: boolean };
   capacidad: {
@@ -307,4 +308,36 @@ export interface FiltrosReporteCampana {
   desde: string;
   hasta: string;
   ejecucionId: string;
+}
+
+export interface VentasDelInicio {
+  desde: string;
+  hasta: string;
+  total: number;
+  cantidad: number;
+  totalAnterior: number;
+  /** En porcentaje; nulo si en el período anterior no hubo ventas. */
+  variacion: number | null;
+  evolucion: { desde: string; etiqueta: string; cantidad: number; total: number }[];
+}
+
+export interface ResultadoDelPeriodo {
+  vendido: number;
+  sinCosto: number;
+  costo: number;
+  ganancia: number;
+  margen: number | null;
+  /** Nulo al ver solo una parte: las compras no se pueden repartir. */
+  comprasInsumos: number | null;
+}
+
+export interface MesDeRentabilidad extends ResultadoDelPeriodo {
+  mes: string;
+  etiqueta: string;
+}
+
+export interface EvolucionRentabilidad {
+  meses: MesDeRentabilidad[];
+  total: ResultadoDelPeriodo;
+  avisoTortas: string | null;
 }

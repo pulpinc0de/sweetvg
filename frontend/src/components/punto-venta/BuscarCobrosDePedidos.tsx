@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Alerta } from "@/components/ui/Alerta";
 import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Paginador } from "@/components/ui/Paginador";
 import { useBuscarCobrosDePedidos, VENTAS_POR_PAGINA } from "@/hooks/usePuntoDeVenta";
@@ -51,7 +52,7 @@ export function BuscarCobrosDePedidos() {
         Las señas y los saldos que se cobraron de los pedidos personalizados, online o en el local. Tocá el número
         para ver el pedido.
       </p>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         <CampoTexto
           etiqueta="Número de pedido"
           inputMode="numeric"
@@ -67,19 +68,17 @@ export function BuscarCobrosDePedidos() {
           error={error?.errores.cliente?.[0]}
           onChange={(e) => setEscrito({ ...escrito, cliente: e.target.value })}
         />
-        <CampoTexto
+        <CampoFechaHora
           etiqueta="Desde"
-          type="date"
           value={filtros.desde}
           error={error?.errores.desde?.[0]}
-          onChange={(e) => cambiar({ desde: e.target.value })}
+          onChange={(valor) => cambiar({ desde: valor })}
         />
-        <CampoTexto
+        <CampoFechaHora
           etiqueta="Hasta"
-          type="date"
           value={filtros.hasta}
           error={error?.errores.hasta?.[0]}
-          onChange={(e) => cambiar({ hasta: e.target.value })}
+          onChange={(valor) => cambiar({ hasta: valor })}
         />
         <CampoSeleccion
           etiqueta="Concepto"
@@ -139,10 +138,10 @@ function Resultados({
 
   return (
     <div className="flex flex-col gap-4" aria-busy={consulta.isFetching}>
-      <div className="overflow-x-auto rounded-xl border border-line">
+      <div className="overflow-x-auto rounded-2xl border border-border">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Cobros de pedidos encontrados</caption>
-          <thead className="bg-paper text-ink-soft">
+          <thead className="bg-muted text-ink-soft">
             <tr>
               <th scope="col" className="px-4 py-3 font-semibold">Pedido</th>
               <th scope="col" className="px-4 py-3 font-semibold">Fecha</th>
@@ -152,9 +151,9 @@ function Resultados({
               <th scope="col" className="px-4 py-3 text-right font-semibold">Monto</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-border">
             {items.map((cobro) => (
-              <tr key={cobro.id} className="hover:bg-paper">
+              <tr key={cobro.id} className="hover:bg-secondary">
                 <td className="px-4 py-3">
                   <Link
                     href={`/panel/pedidos/${cobro.pedidoId}`}

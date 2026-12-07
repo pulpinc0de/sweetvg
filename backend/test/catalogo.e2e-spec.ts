@@ -12,6 +12,12 @@ import {
   Producto,
   TipoProducto,
 } from '../src/modules/inventario-catalogo/productos/entities/producto.entity';
+import {
+  CanalOrigenVenta,
+  EstadoVenta,
+  Venta,
+} from '../src/modules/punto-venta/ventas/entities/venta.entity';
+import { DetalleVenta } from '../src/modules/punto-venta/ventas/entities/detalle-venta.entity';
 import { StockVidriera } from '../src/modules/inventario-catalogo/stock-vidriera/entities/stock-vidriera.entity';
 import { Persona } from '../src/modules/seguridad-acceso/empleados/entities/persona.entity';
 import { Rol } from '../src/modules/seguridad-acceso/empleados/entities/rol.entity';
@@ -44,6 +50,10 @@ describe('Catálogo público (e2e)', () => {
 
   async function limpiar() {
     const productos = `SELECT "id" FROM "producto" WHERE "nombre" LIKE '${PREFIJO}%'`;
+    // Las ventas de prueba son del cliente de prueba; borrarlas borra sus renglones.
+    await dataSource.query(
+      `DELETE FROM "venta" WHERE "clienteId" IN (${personas})`,
+    );
     await dataSource.query(
       `DELETE FROM "stock_vidriera" WHERE "productoId" IN (${productos})`,
     );
@@ -113,14 +123,12 @@ describe('Catálogo público (e2e)', () => {
 
     await limpiar();
     await limpiarCliente();
-    const persona = await dataSource
-      .getRepository(Persona)
-      .save({
-        nombre: 'Cata',
-        apellido: APELLIDO,
-        telefono: null,
-        email: CORREO_CLIENTE,
-      });
+    const persona = await dataSource.getRepository(Persona).save({
+      nombre: 'Cata',
+      apellido: APELLIDO,
+      telefono: null,
+      email: CORREO_CLIENTE,
+    });
     await dataSource.getRepository(Usuario).save({
       persona,
       rol: await dataSource
@@ -262,5 +270,86 @@ describe('Catálogo público (e2e)', () => {
       .query({ categoriaId: 'no-es-un-id' })
       .expect(400);
     expect(body.errores.categoriaId).toBeDefined();
+  });
+  describe('más vendidos', () => {
+    /** Registra una venta del mostrador con una sola línea. */
+    async function venderDe(
+      producto: Producto,
+      cantidad: number,
+      estado: EstadoVenta = EstadoVenta.Activa,
+    ) {
+      const [{ siguiente }] = await dataSource.query<{ siguiente: number }[]>(
+        `SELECT COALESCE(MAX("numeroVenta"), 0) + 1 AS siguiente FROM "venta"`,
+      );
+      const venta = await dataSource.getRepository(Venta).save({
+        numeroVenta: siguiente,
+        fechaHora: new Date(),
+        montoTotal: 3000 * cantidad,
+        canalOrigen: CanalOrigenVenta.Presencial,
+        estado,
+        cliente: await dataSource
+          .getRepository(Cliente)
+          .findOneByOrFail({ persona: { apellido: APELLIDO } }),
+      });
+      const modalidad = await dataSource
+        .getRepository(ModalidadProducto)
+        .findOneByOrFail({ producto: { id: producto.id } });
+      await dataSource.getRepository(DetalleVenta).save({
+        cantidad,
+        precioUnitario: 3000,
+        venta,
+        producto,
+        modalidad,
+      });
+    }
+
+    it('lista primero lo más comprado, sin contar ventas anuladas, y sin sesión no da precios', async () => {
+      const masComprado = await dataSource
+        .getRepository(Producto)
+        .findOneByOrFail({ nombre: `${PREFIJO} Con stock` });
+      const anulada = await dataSource
+        .getRepository(Producto)
+        .findOneByOrFail({ nombre: `${PREFIJO} Sin stock` });
+      const caja = await dataSource
+        .getRepository(Producto)
+        .findOneByOrFail({ nombre: `${PREFIJO} Caja` });
+      await venderDe(masComprado, 900000);
+      await venderDe(caja, 2);
+      await venderDe(anulada, 990000, EstadoVenta.Anulada);
+
+      const { body } = await http()
+        .get('/api/catalogo/mas-vendidos')
+        .expect(200);
+
+      expect(body.conPrecios).toBe(false);
+      expect(body.productos.length).toBeLessThanOrEqual(8);
+      expect(body.productos[0]).toMatchObject({
+        nombre: `${PREFIJO} Con stock`,
+        disponible: null,
+      });
+      expect(body.productos[0].presentaciones[0].precio).toBeNull();
+      // La venta anulada (990000 unidades) no cuenta: el segundo es la caja, que sí se vendió.
+      expect(body.productos[1].id).toBe(caja.id);
+      expect(body.productos[1].id).not.toBe(anulada.id);
+
+      const conSesion = await http()
+        .get('/api/catalogo/mas-vendidos')
+        .set({ Authorization: `Bearer ${tokenCliente}` })
+        .expect(200);
+      expect(conSesion.body.productos[0].presentaciones[0].precio).toBe(3000);
+    });
+
+    it('"Tus favoritos" es solo para clientes con sesión y muestra lo que más compraron', async () => {
+      await http().get('/api/catalogo/favoritos').expect(401);
+
+      const { body } = await http()
+        .get('/api/catalogo/favoritos')
+        .set({ Authorization: `Bearer ${tokenCliente}` })
+        .expect(200);
+
+      expect(body.conPrecios).toBe(true);
+      expect(body.productos[0]).toMatchObject({ nombre: `${PREFIJO} Con stock` });
+      expect(body.productos[0].presentaciones[0].precio).toBe(3000);
+    });
   });
 });

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cuerpoEnviado, falla, renderConProveedores, simularApi, sinResponder } from "@/test/utilidades";
+import { cuerpoEnviado, elegirFecha, falla, renderConProveedores, simularApi, sinResponder } from "@/test/utilidades";
 import { AltaDeInsumo } from "./AltaDeInsumo";
 import { AvisoDeStockBajo } from "./AvisoDeStockBajo";
 import { formatearCantidad, validarCantidad } from "./cantidades";
@@ -475,7 +475,7 @@ describe("entrada de lote", () => {
     await completar();
     await waitFor(() => expect(screen.getByLabelText(/^Proveedor/)).toBeEnabled());
     await userEvent.selectOptions(screen.getByLabelText(/^Proveedor/), "p1");
-    await escribir(/^Fecha de vencimiento/, "2027-01-31");
+    await elegirFecha(/^Fecha de vencimiento/, "2027-01-31");
     await userEvent.click(boton("Guardar entrada de lote"));
     await tocar("Volver");
     await userEvent.click(boton("Guardar entrada de lote"));

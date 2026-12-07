@@ -110,7 +110,7 @@ export function ImagenesDeReferencia({ imagenes, maximo, deshabilitado, error, a
               <img
                 src={imagen.url}
                 alt={`Imagen de referencia ${indice + 1}`}
-                className="aspect-square w-full rounded-lg border border-line object-cover"
+                className="aspect-square w-full rounded-xl border border-border object-cover"
               />
               <Boton
                 variante="texto"

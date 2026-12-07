@@ -23,7 +23,7 @@ import type { RondaDetalle, SolicitudDeLaRonda } from "@/types/cotizaciones";
 import { TONO_RONDA } from "./ListadoRondas";
 
 const ENLACE =
-  "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold border border-line-strong bg-white text-ink hover:bg-paper";
+  "inline-flex min-h-11 items-center justify-center rounded-4xl px-5 py-2 text-sm font-semibold border border-input bg-card text-ink hover:bg-secondary";
 
 export function DetalleRondaPorRuta() {
   const { id } = useParams<{ id: string }>();
@@ -75,10 +75,10 @@ function Contenido({ ronda }: { ronda: RondaDetalle }) {
               · se piden {formatearCantidad(insumo.cantidadSolicitada, insumo.unidad)}
             </span>
           </h2>
-          <div className="overflow-x-auto rounded-xl border border-line">
+          <div className="overflow-x-auto rounded-2xl border border-border">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Lo que cotizó cada proveedor para {insumo.nombre}</caption>
-              <thead className="bg-paper text-ink-soft">
+              <thead className="bg-muted text-ink-soft">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-semibold">Proveedor</th>
                   <th scope="col" className="px-4 py-3 text-right font-semibold">Precio unitario</th>
@@ -87,7 +87,7 @@ function Contenido({ ronda }: { ronda: RondaDetalle }) {
                   <th scope="col" className="px-4 py-3 text-right font-semibold">Se le encarga</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="divide-y divide-border">
                 {insumo.ofertas.map((oferta) => (
                   <tr key={oferta.solicitudId} className={oferta.cantidadEncargada ? "bg-ok-bg" : undefined}>
                     <td className="px-4 py-3 font-semibold">{oferta.proveedor}</td>
@@ -153,7 +153,7 @@ function Acciones({ ronda }: { ronda: RondaDetalle }) {
 
   if (!ronda.acciones.cerrar && !ronda.acciones.encargar) return null;
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-paper p-4">
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-muted p-4">
       <p className="min-w-0 flex-1 text-sm text-ink-soft">
         {ronda.acciones.cerrar
           ? "Se cierra sola cuando respondan todos o venza el plazo. Si ya tenés lo que necesitás, podés cerrarla ahora."
@@ -223,7 +223,7 @@ function Solicitud({ rondaId, solicitud }: { rondaId: string; solicitud: Solicit
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-xl border border-line p-4">
+    <li className="flex flex-col gap-2 rounded-2xl border border-border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">
           {solicitud.proveedor} · Solicitud N° {solicitud.numeroSdc}

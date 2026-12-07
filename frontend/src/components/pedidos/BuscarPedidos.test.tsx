@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
+import { elegirFecha, errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
 import { BuscarPedidos } from "./BuscarPedidos";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/panel/pedidos/buscar" }));
@@ -69,7 +69,7 @@ describe("BuscarPedidos", () => {
 
     await userEvent.selectOptions(screen.getByLabelText("Estado"), "Cancelado");
     await waitFor(() => expect(ultimaUrl(simulado)).toContain("estado=Cancelado"));
-    await userEvent.type(screen.getByLabelText("Retiro desde"), "2026-12-01");
+    await elegirFecha("Retiro desde", "2026-12-01");
 
     await waitFor(() => expect(ultimaUrl(simulado)).toContain("desde=2026-12-01"));
   });

@@ -11,7 +11,7 @@ import { formatearMomento, formatearPrecio } from "@/lib/formatos";
 import type { PedidoPropio } from "@/types/solicitudes";
 
 const ENLACE_PRIMARIO =
-  "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold bg-terracotta text-white hover:bg-terracotta-dark";
+  "inline-flex min-h-11 items-center justify-center rounded-lg px-5 py-2 text-sm font-semibold bg-ink text-beige hover:bg-ink-soft";
 
 type Tono = "ok" | "apagado" | "aviso";
 
@@ -49,7 +49,7 @@ export function MisPedidos() {
 function ListaDeMisPedidos({ orden }: { orden: OrdenDeLista }) {
   const consulta = useMisPedidos(orden);
 
-  if (consulta.isPending) return <Cargando texto="Buscando tus pedidos…" />;
+  if (consulta.isPending) return <Cargando texto="Buscando tus pedidos…" sobreFondoOscuro />;
   if (consulta.isError) {
     return (
       <EstadoError
@@ -77,10 +77,10 @@ function ListaDeMisPedidos({ orden }: { orden: OrdenDeLista }) {
   return (
     <ul className="flex flex-col gap-3" aria-busy={consulta.isFetching}>
       {pedidos.map((pedido) => (
-        <li key={`${pedido.tipo}-${pedido.id}`} className="rounded-xl border border-line bg-white">
+        <li key={`${pedido.tipo}-${pedido.id}`} className="rounded-2xl border border-border bg-card">
           <Link
             href={destinoDe(pedido)}
-            className="flex flex-col gap-3 rounded-xl p-4 hover:bg-paper"
+            className="flex flex-col gap-3 rounded-2xl p-4 hover:bg-secondary"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-serif text-xl">

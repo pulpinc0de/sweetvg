@@ -76,12 +76,12 @@ function Lista({
 }) {
   const delTipo = opciones.filter((o) => o.tipo === tipo);
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-line p-5">
+    <div className="flex flex-col gap-3 rounded-2xl border border-border p-5">
       <h3 className="font-serif text-xl">{titulo}</h3>
       {delTipo.length === 0 ? (
         <p className="text-sm text-ink-soft">Todavía no hay opciones: agregá la primera.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-line">
+        <ul className="flex flex-col divide-y divide-border">
           {delTipo.map((opcion) => (
             <FilaDeOpcion key={opcion.id} opcion={opcion} cantidadDeInsumos={insumosPorOpcion.get(opcion.id)} />
           ))}

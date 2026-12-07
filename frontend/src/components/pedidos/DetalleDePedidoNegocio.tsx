@@ -78,7 +78,7 @@ export function DetalleDePedidoNegocio({ id }: { id: string }) {
 function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
   const id = `bloque-${titulo.toLowerCase().replace(/\s+/g, "-")}`;
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3 rounded-xl border border-line p-5">
+    <section aria-labelledby={id} className="flex flex-col gap-3 rounded-2xl border border-border p-5">
       <h2 id={id} className="font-serif text-2xl">
         {titulo}
       </h2>
@@ -154,10 +154,10 @@ function BloqueTorta({ torta }: { torta: NonNullable<Detalle["torta"]> }) {
           <Dato etiqueta="Cubierta">{torta.cubierta}</Dato>
         </dl>
       )}
-      <div className="overflow-x-auto rounded-lg border border-line">
+      <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Pisos de la torta</caption>
-          <thead className="bg-paper text-ink-soft">
+          <thead className="bg-muted text-ink-soft">
             <tr>
               <th scope="col" className="px-4 py-3 font-semibold">Piso</th>
               <th scope="col" className="px-4 py-3 font-semibold">Forma</th>
@@ -168,7 +168,7 @@ function BloqueTorta({ torta }: { torta: NonNullable<Detalle["torta"]> }) {
           </thead>
           <tbody>
             {torta.pisos.map((piso) => (
-              <tr key={piso.numeroPiso} className="border-t border-line">
+              <tr key={piso.numeroPiso} className="border-t border-border">
                 <td className="px-4 py-3">{piso.numeroPiso}</td>
                 <td className="px-4 py-3">
                   {piso.forma}
@@ -182,7 +182,7 @@ function BloqueTorta({ torta }: { torta: NonNullable<Detalle["torta"]> }) {
             ))}
           </tbody>
           <tfoot>
-            <tr className="border-t-2 border-line-strong bg-paper">
+            <tr className="border-t-2 border-input bg-muted">
               <th scope="row" colSpan={2} className="px-4 py-3 text-right font-semibold">
                 Total
               </th>
@@ -243,10 +243,10 @@ function BloqueMesaDulce({ mesaDulce }: { mesaDulce: NonNullable<Detalle["mesaDu
       {mesaDulce.items.length === 0 ? (
         <p className="text-sm text-ink-soft">Sin productos cargados.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line">
+        <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Productos de la mesa dulce</caption>
-            <thead className="bg-paper text-ink-soft">
+            <thead className="bg-muted text-ink-soft">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold">Producto</th>
                 <th scope="col" className="px-4 py-3 text-right font-semibold">Unidades</th>
@@ -256,7 +256,7 @@ function BloqueMesaDulce({ mesaDulce }: { mesaDulce: NonNullable<Detalle["mesaDu
             </thead>
             <tbody>
               {mesaDulce.items.map((item) => (
-                <tr key={item.nombre} className="border-t border-line">
+                <tr key={item.nombre} className="border-t border-border">
                   <td className="px-4 py-3">{item.nombre}</td>
                   <td className="px-4 py-3 text-right">{item.cantidad}</td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -269,7 +269,7 @@ function BloqueMesaDulce({ mesaDulce }: { mesaDulce: NonNullable<Detalle["mesaDu
               ))}
             </tbody>
             <tfoot>
-              <tr className="border-t-2 border-line-strong bg-paper">
+              <tr className="border-t-2 border-input bg-muted">
                 <th scope="row" colSpan={3} className="px-4 py-3 text-right font-semibold">
                   Subtotal de la mesa dulce
                 </th>
@@ -309,7 +309,7 @@ function BloqueInsumos({ insumos }: { insumos: NonNullable<Detalle["insumos"]> }
                 <th scope="col" className="py-2 text-right font-semibold">Falta</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-border">
               {insumos.insumos.map((i) => (
                 <tr key={i.insumoId}>
                   <td className="py-2">
@@ -356,7 +356,7 @@ function BloqueDiseno({ pedido }: { pedido: Detalle }) {
                 <img
                   src={imagen.url}
                   alt={`Imagen de referencia ${indice + 1}`}
-                  className="aspect-square w-full rounded-lg border border-line object-cover"
+                  className="aspect-square w-full rounded-xl border border-border object-cover"
                 />
               </a>
             </li>
@@ -414,7 +414,7 @@ function BloqueControl({ pedido }: { pedido: Detalle }) {
 
       <div className="flex flex-col gap-2">
         <h3 className="font-semibold">Historial de estados</h3>
-        <ol className="flex flex-col gap-2 border-l-2 border-line pl-4">
+        <ol className="flex flex-col gap-2 border-l-2 border-border pl-4">
           {control.historial.map((cambio) => (
             <li key={`${cambio.estado}-${cambio.fechaHora}`} className="text-sm">
               <span className="font-semibold">{cambio.estadoEtiqueta}</span>
@@ -434,10 +434,10 @@ function BloqueControl({ pedido }: { pedido: Detalle }) {
         {control.pagos.length === 0 ? (
           <p className="text-sm text-ink-soft">Todavía no hay pagos registrados.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-line">
+          <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Pagos del pedido</caption>
-              <thead className="bg-paper text-ink-soft">
+              <thead className="bg-muted text-ink-soft">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-semibold">Fecha</th>
                   <th scope="col" className="px-4 py-3 font-semibold">Concepto</th>
@@ -448,7 +448,7 @@ function BloqueControl({ pedido }: { pedido: Detalle }) {
               </thead>
               <tbody>
                 {control.pagos.map((pago) => (
-                  <tr key={`${pago.fechaHora}-${pago.monto}`} className="border-t border-line">
+                  <tr key={`${pago.fechaHora}-${pago.monto}`} className="border-t border-border">
                     <td className="px-4 py-3 whitespace-nowrap">{formatearMomento(pago.fechaHora)} hs</td>
                     <td className="px-4 py-3">{pago.tipoEtiqueta}</td>
                     <td className="px-4 py-3">

@@ -110,10 +110,10 @@ function Resultados({
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-line" aria-busy={consulta.isFetching}>
+    <div className="overflow-x-auto rounded-2xl border border-border" aria-busy={consulta.isFetching}>
       <table className="w-full text-left text-sm">
         <caption className="sr-only">Pedidos en curso, ordenados por fecha de retiro</caption>
-        <thead className="bg-paper text-ink-soft">
+        <thead className="bg-muted text-ink-soft">
           <tr>
             <th scope="col" className="px-4 py-3 font-semibold">Retiro</th>
             <th scope="col" className="px-4 py-3 font-semibold">Pedido</th>
@@ -123,9 +123,9 @@ function Resultados({
             <th scope="col" className="px-4 py-3 text-right font-semibold">Saldo</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody className="divide-y divide-border">
           {pedidos.map((pedido) => (
-            <tr key={pedido.id} className="hover:bg-paper">
+            <tr key={pedido.id} className="hover:bg-secondary">
               <td className="px-4 py-3 whitespace-nowrap">{formatearMomento(pedido.fechaRetiro)} hs</td>
               <td className="px-4 py-3">
                 <Link

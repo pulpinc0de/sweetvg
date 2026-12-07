@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CampoTexto } from "@/components/ui/Campo";
+import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
 import type { ErrorDeApi } from "@/lib/errores";
 import type { EstadoDePago, EstadoPedido, FiltrosDeFecha } from "@/types/pedidos";
 
@@ -42,7 +42,7 @@ const PESTANAS = [
 export function NavegacionPedidos() {
   const ruta = usePathname();
   return (
-    <nav aria-label="Vistas de pedidos" className="flex gap-2 border-b border-line">
+    <nav aria-label="Vistas de pedidos" className="flex gap-2 border-b border-border">
       {PESTANAS.map((pestana) => {
         const actual = ruta === pestana.href;
         return (
@@ -76,19 +76,17 @@ export function CamposDeFecha({
 }) {
   return (
     <>
-      <CampoTexto
+      <CampoFechaHora
         etiqueta="Retiro desde"
-        type="date"
         value={filtros.desde}
         error={error?.errores.desde?.[0]}
-        onChange={(evento) => alCambiar({ desde: evento.target.value })}
+        onChange={(valor) => alCambiar({ desde: valor })}
       />
-      <CampoTexto
+      <CampoFechaHora
         etiqueta="Retiro hasta"
-        type="date"
         value={filtros.hasta}
         error={error?.errores.hasta?.[0]}
-        onChange={(evento) => alCambiar({ hasta: evento.target.value })}
+        onChange={(valor) => alCambiar({ hasta: valor })}
       />
     </>
   );

@@ -127,7 +127,7 @@ function Datos({ ficha }: { ficha: ProductoFicha }) {
     ["Descripción", comoTexto(ficha.descripcion, "Sin descripción")],
   ];
   return (
-    <dl className="grid gap-x-6 gap-y-3 rounded-xl border border-line bg-paper p-5 sm:grid-cols-[10rem_1fr]">
+    <dl className="grid gap-x-6 gap-y-3 rounded-2xl border border-border bg-muted p-5 sm:grid-cols-[10rem_1fr]">
       {datos.map(([titulo, valor]) => (
         <div key={titulo} className="contents">
           <dt className="text-sm font-semibold text-ink-soft">{titulo}</dt>
@@ -155,7 +155,7 @@ function Receta({ ficha }: { ficha: ProductoFicha }) {
             <details
               key={escala.unidadesRinde}
               open={escala.esReferencia}
-              className="rounded-xl border border-line p-4"
+              className="rounded-2xl border border-border p-4"
             >
               <summary className="cursor-pointer font-semibold">
                 Rinde {escala.unidadesRinde} {ficha.unidadBase} · {escala.tiempoElaboracionHoras} h

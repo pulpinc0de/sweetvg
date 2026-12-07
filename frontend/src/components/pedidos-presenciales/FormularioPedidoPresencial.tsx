@@ -1,8 +1,7 @@
 "use client";
 
 import { type FormEvent, useMemo, useState } from "react";
-import { CalendarioDeRetiro } from "@/components/compras/CalendarioDeRetiro";
-import { SelectorDeHora } from "@/components/compras/SelectorDeHora";
+import { CampoRetiro } from "@/components/compras/CampoRetiro";
 import { type BorradorDePiso, nuevoPiso, PISO_VACIO, PisoDeTorta } from "@/components/solicitudes/PisoDeTorta";
 import { erroresDeLaForma, FormaDeLaTorta } from "@/components/solicitudes/FormaDeLaTorta";
 import { SeccionMesaDulce } from "@/components/solicitudes/SeccionMesaDulce";
@@ -169,7 +168,6 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
   }
 
   const dias = horarios.data?.dias ?? [];
-  const diaElegido = dias.find((dia) => dia.fecha === fecha);
   const listoParaCobrar = presupuesto !== undefined && fecha !== "" && hora !== "" && cobro.medioPago !== "";
 
   return (
@@ -183,8 +181,8 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
             {opciones.tipos.map((opcion) => (
               <label
                 key={opcion.valor}
-                className={`flex cursor-pointer flex-col gap-0.5 rounded-xl border p-4 ${
-                  tipo === opcion.valor ? "border-terracotta bg-paper" : "border-line-strong bg-white"
+                className={`flex cursor-pointer flex-col gap-0.5 rounded-2xl border p-4 ${
+                  tipo === opcion.valor ? "border-rosado bg-rosado-claro" : "border-input bg-card"
                 }`}
               >
                 <span className="flex items-center gap-2 font-semibold">
@@ -216,8 +214,8 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
               {opciones.cubiertas.map((opcion) => (
                 <label
                   key={opcion.valor}
-                  className={`flex cursor-pointer flex-col gap-0.5 rounded-xl border p-4 ${
-                    cubierta === opcion.valor ? "border-terracotta bg-paper" : "border-line-strong bg-white"
+                  className={`flex cursor-pointer flex-col gap-0.5 rounded-2xl border p-4 ${
+                    cubierta === opcion.valor ? "border-rosado bg-rosado-claro" : "border-input bg-card"
                   }`}
                 >
                   <span className="flex items-center gap-2 font-semibold">
@@ -360,32 +358,21 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
           ) : horarios.isError ? (
             <EstadoError mensajes={comoErrorDeApi(horarios.error).mensajes} alReintentar={() => void horarios.refetch()} />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
-              <CalendarioDeRetiro
-                etiqueta="Día de retiro"
-                dias={dias}
-                hoy={horarios.data.hoy}
-                aclaracion={horarios.data.aclaracion}
-                valor={fecha}
-                deshabilitado={enCurso}
-                error={errorDe("fecha")}
-                alElegir={(elegida) => {
-                  registrar.reset();
-                  setFecha(elegida);
-                  setHora("");
-                }}
-              />
-              <SelectorDeHora
-                etiqueta="Hora de retiro"
-                horas={diaElegido?.horas ?? []}
-                horasPasadas={diaElegido?.horasPasadas ?? []}
-                valor={hora}
-                sinDia={fecha === ""}
-                deshabilitado={enCurso}
-                error={errorDe("hora")}
-                alElegir={cambiar(setHora)}
-              />
-            </div>
+            <CampoRetiro
+              etiqueta="Día y hora de retiro"
+              dias={dias}
+              hoy={horarios.data.hoy}
+              aclaracion={horarios.data.aclaracion}
+              fecha={fecha}
+              hora={hora}
+              deshabilitado={enCurso}
+              error={errorDe("fecha") ?? errorDe("hora")}
+              alCambiar={(nuevaFecha, nuevaHora) => {
+                registrar.reset();
+                setFecha(nuevaFecha);
+                setHora(nuevaHora);
+              }}
+            />
           )}
           {capacidad.data?.alerta && capacidad.data.mensaje && <Alerta tono="info">{capacidad.data.mensaje}</Alerta>}
         </section>
@@ -395,7 +382,7 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
         <ResumenPresencial presupuesto={presupuesto} calculando={calculando} conTorta={conTorta} />
         <Alerta tono="error" mensajes={avisoDelPresupuesto} />
 
-        <section aria-labelledby="titulo-cobro" className="flex flex-col gap-3 rounded-xl border border-line p-5">
+        <section aria-labelledby="titulo-cobro" className="flex flex-col gap-3 rounded-2xl border border-border p-5">
           <h2 id="titulo-cobro" className="font-serif text-2xl">
             Cobro de la seña
           </h2>
@@ -469,7 +456,7 @@ function ResumenPresencial({
   conTorta: boolean;
 }) {
   return (
-    <section aria-labelledby="titulo-resumen" className="flex flex-col gap-3 rounded-xl border border-line bg-paper p-5">
+    <section aria-labelledby="titulo-resumen" className="flex flex-col gap-3 rounded-2xl border border-border bg-muted p-5">
       <h2 id="titulo-resumen" className="font-serif text-2xl">
         Resumen
       </h2>
@@ -497,7 +484,7 @@ function ResumenPresencial({
             </>
           )}
           {presupuesto.subtotalMesaDulce !== null && <Linea etiqueta="Mesa dulce" monto={presupuesto.subtotalMesaDulce} />}
-          <div className="my-1 border-t border-line" />
+          <div className="my-1 border-t border-border" />
           <Linea etiqueta="Total" monto={presupuesto.total} fuerte />
           <Linea etiqueta={`Seña (${presupuesto.porcentajeSena}%) a cobrar ahora`} monto={presupuesto.sena} fuerte />
           <Linea etiqueta="Saldo al retirar" monto={presupuesto.saldo} />

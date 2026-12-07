@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Funnel, FunnelChart, LabelList, ResponsiveContainer, Tooltip } from "recharts";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
-import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { CampoSeleccion } from "@/components/ui/Campo";
+import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
 import { ConfirmarAccion } from "@/components/ui/ConfirmarAccion";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
@@ -27,7 +28,7 @@ const TONO_ESTADO: Record<string, "ok" | "aviso" | "apagado"> = {
   NoRespondio: "apagado",
 };
 
-const COLORES_EMBUDO = ["var(--color-terracotta)", "var(--color-ok)", "var(--color-line-strong)"];
+const COLORES_EMBUDO = ["var(--color-terracotta)", "var(--color-ok)", "var(--color-input)"];
 
 const tasa = (valor: number | null) => (valor === null ? "—" : `${valor.toLocaleString("es-AR")} %`);
 const porcentaje = (valor: number) => `${valor.toLocaleString("es-AR")}%`;
@@ -63,26 +64,24 @@ export function ReporteCampana() {
 
       <form
         noValidate
-        className="flex flex-col gap-4 rounded-xl border border-line p-5"
+        className="flex flex-col gap-4 rounded-2xl border border-border p-5"
         onSubmit={(evento) => {
           evento.preventDefault();
           setAplicados(borrador);
         }}
       >
         <div className="grid gap-4 sm:grid-cols-3">
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Desde"
-            type="date"
             value={borrador.desde}
             error={error?.errores.desde?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, desde: e.target.value, ejecucionId: "" })}
+            onChange={(valor) => setBorrador({ ...borrador, desde: valor, ejecucionId: "" })}
           />
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Hasta"
-            type="date"
             value={borrador.hasta}
             error={error?.errores.hasta?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, hasta: e.target.value, ejecucionId: "" })}
+            onChange={(valor) => setBorrador({ ...borrador, hasta: valor, ejecucionId: "" })}
           />
           <CampoSeleccion
             etiqueta="Ejecución"
@@ -195,7 +194,7 @@ function ContenidoDelReporte({ reporte }: { reporte: Reporte }) {
           </h2>
           <ul className="grid gap-4 md:grid-cols-3">
             {reporte.porSegmento.map((grupo) => (
-              <li key={grupo.segmento} className="flex flex-col gap-2 rounded-xl border border-line p-5">
+              <li key={grupo.segmento} className="flex flex-col gap-2 rounded-2xl border border-border p-5">
                 <p className="font-serif text-xl">{grupo.etiqueta}</p>
                 <p className="text-sm text-ink-soft">{DESCRIPCION_GRUPO[grupo.segmento]}</p>
                 <p>
@@ -234,7 +233,7 @@ function Embudo({ efectividad }: { efectividad: EfectividadCampana }) {
         Embudo
       </h2>
       <p className="sr-only">{datos.map((d) => `${d.etapa}: ${d.cantidad}`).join(". ")}</p>
-      <div className="h-64 w-full max-w-xl rounded-xl border border-line p-3" aria-hidden="true">
+      <div className="h-64 w-full max-w-xl rounded-2xl border border-border p-3" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <FunnelChart>
             <Tooltip />
@@ -255,13 +254,13 @@ function TablaDeClientes({ contactos }: { contactos: Reporte["contactos"] }) {
         Clientes contactados
       </h2>
       {contactos.length === 0 ? (
-        <p className="rounded-lg bg-paper px-4 py-3 text-sm text-ink-soft">
+        <p className="rounded-xl bg-muted px-4 py-3 text-sm text-ink-soft">
           En las ejecuciones elegidas ningún cliente cumplía las condiciones para recibir el correo.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line">
+        <div className="overflow-x-auto rounded-2xl border border-border">
           <table className="w-full text-left text-sm">
-            <thead className="bg-paper text-ink-soft">
+            <thead className="bg-muted text-ink-soft">
               <tr>
                 <th className="px-4 py-3 font-semibold">Cliente</th>
                 <th className="px-4 py-3 font-semibold">Grupo</th>
@@ -272,7 +271,7 @@ function TablaDeClientes({ contactos }: { contactos: Reporte["contactos"] }) {
                 <th className="px-4 py-3 font-semibold">Cupón</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-border">
               {contactos.map((c) => (
                 <tr key={`${c.cliente}-${c.fechaContacto}`}>
                   <td className="px-4 py-3 font-semibold">{c.cliente}</td>
@@ -332,12 +331,12 @@ function ComparacionDeCupones({ grupos, minimo }: { grupos: ComparacionDeGrupo[]
       {aviso && <Alerta tono="exito">{aviso}</Alerta>}
       {usar.isError && <Alerta tono="error" mensajes={comoErrorDeApi(usar.error).mensajes} />}
       {grupos.map((grupo) => (
-        <div key={grupo.segmento} className="flex flex-col gap-3 rounded-xl border border-line p-5">
+        <div key={grupo.segmento} className="flex flex-col gap-3 rounded-2xl border border-border p-5">
           <p className="font-serif text-xl">{grupo.etiqueta}</p>
-          <div className="overflow-x-auto rounded-lg border border-line">
+          <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Porcentajes del cupón para {grupo.etiqueta.toLowerCase()}</caption>
-              <thead className="bg-paper text-ink-soft">
+              <thead className="bg-muted text-ink-soft">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Cupón</th>
                   <th className="px-4 py-3 text-right font-semibold">Contactados</th>
@@ -348,7 +347,7 @@ function ComparacionDeCupones({ grupos, minimo }: { grupos: ComparacionDeGrupo[]
                   <th className="px-4 py-3 text-right font-semibold">Ganancia por contactado</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="divide-y divide-border">
                 {grupo.porcentajes.map((p) => (
                   <tr key={p.porcentaje}>
                     <td className="px-4 py-3 font-semibold">
@@ -379,7 +378,7 @@ function ComparacionDeCupones({ grupos, minimo }: { grupos: ComparacionDeGrupo[]
             </p>
           )}
           {grupo.recomendacion ? (
-            <div className="flex flex-col gap-2 rounded-lg bg-paper p-4">
+            <div className="flex flex-col gap-2 rounded-xl bg-muted p-4">
               <p>
                 <strong>Recomendación:</strong> {grupo.recomendacion.mensaje}
               </p>

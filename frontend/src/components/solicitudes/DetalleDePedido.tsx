@@ -23,9 +23,9 @@ import { formatearMomento, formatearPrecio } from "@/lib/formatos";
 import type { PedidoPropio } from "@/types/solicitudes";
 
 const ENLACE =
-  "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold";
+  "inline-flex min-h-11 items-center justify-center rounded-lg px-5 py-2 text-sm font-semibold transition-colors";
 const ENLACE_PRIMARIO = `${ENLACE} bg-terracotta text-white hover:bg-terracotta-dark`;
-const ENLACE_SECUNDARIO = `${ENLACE} border border-line-strong bg-white text-ink hover:bg-paper`;
+const ENLACE_SECUNDARIO = `${ENLACE} border border-input bg-card text-ink hover:bg-secondary`;
 
 const irA = (url: string) => window.location.assign(url);
 
@@ -101,12 +101,12 @@ function Contenido({
             {pedido.estadoEtiqueta}
           </Insignia>
         </div>
-        <p className="text-sm text-ink-soft">{pedido.tipoEtiqueta}</p>
+        <p className="text-sm text-beige/80">{pedido.tipoEtiqueta}</p>
         {pedido.descripcion && <p className="font-semibold">{pedido.descripcion}</p>}
         {pedido.mensaje && <Alerta tono={cancelado ? "error" : "info"}>{pedido.mensaje}</Alerta>}
       </div>
 
-      <dl className="grid gap-4 rounded-xl border border-line bg-paper p-5 sm:grid-cols-2">
+      <dl className="grid gap-4 rounded-2xl border border-border bg-muted p-5 sm:grid-cols-2">
         <div>
           <dt className="text-sm text-ink-soft">Retiro en el local</dt>
           <dd className="text-lg font-semibold">
@@ -143,7 +143,7 @@ function Contenido({
       {pedido.saldo && <PagoDeSaldo pedido={pedido} saldo={pedido.saldo} alRedirigir={alRedirigir} />}
       {/* Con la seña pagada, cancelar es posible solo dentro del plazo: lo decide el servidor. */}
       {!sena && pedido.cancelacion && (
-        <div className="flex flex-col gap-2 rounded-xl border border-line p-5">
+        <div className="flex flex-col gap-2 rounded-2xl border border-border p-5">
           <h2 className="font-serif text-2xl">¿Necesitás cancelar el pedido?</h2>
           <p className="text-ink-soft">{pedido.cancelacion.aviso}</p>
           <CancelarPedido pedido={pedido} cancelacion={pedido.cancelacion} />
@@ -186,7 +186,7 @@ function PagoDeSena({
 
   if (sena.esperandoConfirmacion) {
     return (
-      <div className="flex flex-col items-center gap-4 rounded-xl border border-line p-6 text-center">
+      <div className="flex flex-col items-center gap-4 rounded-2xl border border-border p-6 text-center">
         <Cargando texto="Estamos esperando la confirmación de tu pago…" />
         <p className="max-w-md text-ink-soft">
           No cierres esta página: apenas MercadoPago nos avise, vas a ver tu pedido confirmado.
@@ -205,7 +205,7 @@ function PagoDeSena({
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-line p-5">
+    <div className="flex flex-col gap-4 rounded-2xl border border-border p-5">
       <div className="flex flex-col gap-1">
         <h2 className="font-serif text-2xl">Seña para reservar tu pedido</h2>
         <p className="text-ink-soft">
@@ -220,7 +220,7 @@ function PagoDeSena({
           <p className="text-sm text-ink-soft">
             El pago se hace en MercadoPago. Cuando se confirme, vas a ver tu pedido señado.
           </p>
-          <Boton onClick={() => setConfirmando(true)}>Pagar la seña</Boton>
+          <Boton className="bg-ink text-beige hover:bg-ink-soft" onClick={() => setConfirmando(true)}>Pagar la seña</Boton>
         </div>
       ) : (
         <Alerta tono="error">El plazo para pagar la seña venció.</Alerta>
@@ -276,7 +276,7 @@ function PagoDeSaldo({
 
   if (saldo.esperandoConfirmacion) {
     return (
-      <div className="flex flex-col items-center gap-4 rounded-xl border border-line p-6 text-center">
+      <div className="flex flex-col items-center gap-4 rounded-2xl border border-border p-6 text-center">
         <Cargando texto="Estamos esperando la confirmación del pago del saldo…" />
         <p className="max-w-md text-ink-soft">
           Apenas MercadoPago nos avise, vas a ver tu pedido pago por completo.
@@ -290,7 +290,7 @@ function PagoDeSaldo({
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-line p-5">
+    <div className="flex flex-col gap-4 rounded-2xl border border-border p-5">
       <div className="flex flex-col gap-1">
         <h2 className="font-serif text-2xl">Saldo para retirar tu pedido</h2>
         <p className="text-ink-soft">
@@ -301,7 +301,11 @@ function PagoDeSaldo({
         <p className="text-sm text-ink-soft">
           Podés pagarlo ahora en MercadoPago o al retirarlo en el local (efectivo, transferencia o QR).
         </p>
-        {saldo.puedePagar && <Boton onClick={() => setConfirmando(true)}>Pagar el saldo</Boton>}
+        {saldo.puedePagar && (
+          <Boton className="bg-ink text-beige hover:bg-ink-soft" onClick={() => setConfirmando(true)}>
+            Pagar el saldo
+          </Boton>
+        )}
       </div>
 
       <Dialogo

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { TarjetaProducto } from "@/components/catalogo/TarjetaProducto";
+import { TusFavoritos } from "@/components/catalogo/TusFavoritos";
+import { AvisoVisitante } from "@/components/sitio/AvisoVisitante";
 import { Boton } from "@/components/ui/Boton";
 import { CampoTexto } from "@/components/ui/Campo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
@@ -14,12 +16,12 @@ import type { FiltrosCatalogo } from "@/types/catalogo";
 const ESPERA_AL_ESCRIBIR_MS = 300;
 
 const CHIP_BASE =
-  "min-h-11 rounded-full border px-4 py-2 text-sm font-semibold transition-colors";
-const CHIP_ACTIVO = "border-terracotta bg-terracotta text-white";
-const CHIP_INACTIVO = "border-line-strong bg-white text-ink hover:bg-paper";
+  "min-h-11 rounded-lg border px-5 py-2 text-sm font-semibold transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50";
+const CHIP_ACTIVO = "border-ink bg-ink text-beige";
+const CHIP_INACTIVO = "border-input bg-card text-ink hover:bg-secondary";
 
 /** Catálogo de la tienda: lo ve cualquiera, con búsqueda y filtro por categoría resueltos por el servidor. */
-export function CatalogoTienda() {
+export function CatalogoTienda({ conTitulo = true }: { conTitulo?: boolean }) {
   const [escrito, setEscrito] = useState("");
   const [filtros, setFiltros] = useState<FiltrosCatalogo>({ busqueda: "", categoriaId: "" });
 
@@ -66,23 +68,17 @@ export function CatalogoTienda() {
 
   return (
     <section aria-labelledby="titulo-catalogo" className="flex flex-col gap-6">
-      <h2 id="titulo-catalogo" className="font-serif text-3xl">
-        Nuestros productos
-      </h2>
-
-      {esVisitante && (
-        <p className="text-ink-soft">
-          Para ver precios y disponibilidad y para comprar,{" "}
-          <Link href="/ingresar" className="font-semibold text-terracotta-text underline">
-            ingresá
-          </Link>{" "}
-          o{" "}
-          <Link href="/registro" className="font-semibold text-terracotta-text underline">
-            creá tu cuenta
-          </Link>
-          .
-        </p>
+      {conTitulo ? (
+        <h2 id="titulo-catalogo" className="font-serif text-3xl">
+          Nuestros productos
+        </h2>
+      ) : (
+        <h2 id="titulo-catalogo" className="sr-only">
+          Productos de la vidriera
+        </h2>
       )}
+
+      {esVisitante && <AvisoVisitante />}
 
       <CampoTexto
         etiqueta="Buscar un producto"
@@ -116,6 +112,8 @@ export function CatalogoTienda() {
         ))}
       </div>
 
+      {!hayFiltros && <TusFavoritos />}
+
       {categorias.length === 0 ? (
         <EstadoVacio
           titulo="No encontramos productos"
@@ -135,14 +133,15 @@ export function CatalogoTienda() {
               className="flex flex-col gap-4"
             >
               <header className="flex flex-col gap-1">
-                <h3 id={`categoria-${categoria.id}`} className="font-serif text-2xl">
+                <h3 id={`categoria-${categoria.id}`} className="flex items-center gap-3 font-serif text-2xl">
+                  <span aria-hidden="true" className="h-6 w-1 rounded-full bg-oliva" />
                   {categoria.nombre}
                 </h3>
                 {categoria.descripcion && (
-                  <p className="text-ink-soft">{categoria.descripcion}</p>
+                  <p className="text-ink">{categoria.descripcion}</p>
                 )}
               </header>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {categoria.productos.map((producto) => (
                   <TarjetaProducto key={producto.id} producto={producto} puedeComprar={puedeComprar} />
                 ))}

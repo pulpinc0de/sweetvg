@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
 import { ConfirmarAccion, ResumenDeDatos } from "@/components/ui/ConfirmarAccion";
 import { useRegistrarEntradaLote } from "@/hooks/useInsumos";
 import { useProveedoresActivos } from "@/hooks/useProveedores";
@@ -52,6 +53,7 @@ export function FormularioEntradaLote({
   });
   const {
     register,
+    control,
     formState: { errors },
   } = formulario;
   const sigla = ficha.unidad.sigla;
@@ -125,14 +127,19 @@ export function FormularioEntradaLote({
             </option>
           ))}
         </CampoSeleccion>
-        <CampoTexto
-          etiqueta={ficha.esPerecedero ? "Fecha de vencimiento" : "Fecha de vencimiento (opcional)"}
-          type="date"
-          required={ficha.esPerecedero}
-          error={errors.fechaVencimiento?.message}
-          {...register("fechaVencimiento", {
-            required: ficha.esPerecedero ? "Ingresá la fecha de vencimiento." : false,
-          })}
+        <Controller
+          control={control}
+          name="fechaVencimiento"
+          rules={{ required: ficha.esPerecedero ? "Ingresá la fecha de vencimiento." : false }}
+          render={({ field }) => (
+            <CampoFechaHora
+              etiqueta={ficha.esPerecedero ? "Fecha de vencimiento" : "Fecha de vencimiento (opcional)"}
+              required={ficha.esPerecedero}
+              error={errors.fechaVencimiento?.message}
+              value={field.value}
+              onChange={field.onChange}
+            />
+          )}
         />
       </div>
       <div className="flex flex-wrap gap-3">

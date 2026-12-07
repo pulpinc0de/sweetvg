@@ -14,9 +14,11 @@ import {
   type GrupoPdf,
   PdfService,
 } from '../../../integraciones/pdf/pdf.service';
+import { LotesService } from '../../inventario-catalogo/insumos/lotes.service';
 import { PreciosService } from '../../inventario-catalogo/precios/precios.service';
 import { ProductosService } from '../../inventario-catalogo/productos/productos.service';
 import { NombreEstadoPedido } from '../../pedidos-produccion/pedidos/entities/estado-pedido.entity';
+import { InsumosDelPedidoService } from '../../pedidos-produccion/pedidos/insumos-del-pedido.service';
 import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.entity';
 import { PedidosService } from '../../pedidos-produccion/pedidos/pedidos.service';
 import { EstadoPago } from '../../punto-venta/pagos/entities/pago.entity';
@@ -25,7 +27,12 @@ import {
   type Venta,
 } from '../../punto-venta/ventas/entities/venta.entity';
 import { VentasService } from '../../punto-venta/ventas/ventas.service';
+import { SOLO_TORTAS } from './dto/consultar-evolucion-rentabilidad.dto';
 import type { ConsultarReporteRentabilidadDto } from './dto/consultar-reporte-rentabilidad.dto';
+import type {
+  EvolucionRentabilidad,
+  ResultadoDelPeriodo,
+} from './dto/respuesta-evolucion-rentabilidad.dto';
 import type {
   OpcionProducto,
   ReporteRentabilidad,
@@ -39,6 +46,7 @@ import {
 import {
   calcularRentabilidad,
   LEYENDA_TORTAS,
+  LEYENDA_TORTAS_PARCIAL,
   type RenglonRentable,
   rentabilidadDeTortas,
   resumenDelPeriodo,
@@ -50,6 +58,29 @@ import { fechaCorta } from './reportes.formato';
 
 export const SIN_VENTAS = 'Sin ventas en el período seleccionado.';
 export const SIN_COSTO = 'Sin costo registrado';
+
+const MESES_CORTOS = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
+
+/** Los `cantidad` meses (`AAAA-MM`) que terminan en el de `hoy`, del más viejo al actual. */
+function ultimosMeses(hoy: string, cantidad: number): string[] {
+  const [anio, mes] = hoy.split('-').map(Number);
+  return Array.from({ length: cantidad }, (_, i) =>
+    new Date(Date.UTC(anio, mes - cantidad + i, 1)).toISOString().slice(0, 7),
+  );
+}
 
 const nombreDe = (persona?: { nombre: string; apellido: string } | null) =>
   persona ? `${persona.nombre} ${persona.apellido}` : 'Consumidor final';
@@ -70,6 +101,8 @@ export class ReporteRentabilidadService {
     private readonly precios: PreciosService,
     private readonly pdf: PdfService,
     private readonly excel: ExcelService,
+    private readonly lotes: LotesService,
+    private readonly insumosDelPedido: InsumosDelPedidoService,
   ) {}
 
   /** Los productos del catálogo (también los desactivados, que pueden tener ventas). */
@@ -102,7 +135,8 @@ export class ReporteRentabilidadService {
       this.ventas.paraReporte(inicio, fin),
       this.pedidos.entregadosEntre(inicio, fin),
     ]);
-    const vendido = separar(ventas, entregados);
+    const insumos = await this.insumosDeTortas(entregados);
+    const vendido = separar(ventas, entregados, insumos);
     const renglones = vendido.renglones.filter(
       (r) =>
         (!datos.canal || r.canal === datos.canal) &&
@@ -137,9 +171,109 @@ export class ReporteRentabilidadService {
       productos,
       categorias,
       totalProductos: total,
-      tortas: tortas ? { ...tortas, leyenda: LEYENDA_TORTAS } : null,
+      tortas: tortas ? { ...tortas, leyenda: leyendaDe(vendido.tortas) } : null,
       senasRetenidas,
     };
+  }
+
+  /**
+   * La ganancia mes a mes, con el mismo criterio que el reporte (cada venta con el costo que tenía
+   * ese día). Se puede ver todo, una categoría o las tortas personalizadas; las compras de insumos
+   * solo acompañan a todo, porque no se pueden repartir.
+   */
+  async evolucionMensual(
+    cantidad = 6,
+    hoy = fechaLocalISO(),
+    parte?: string,
+  ): Promise<EvolucionRentabilidad> {
+    const meses = ultimosMeses(hoy, cantidad);
+    const inicio = instanteLocal(`${meses[0]}-01`, '00:00');
+    const fin = new Date(
+      instanteLocal(sumarDias(hoy, 1), '00:00').getTime() - 1,
+    );
+    const [ventas, entregados, compras] = await Promise.all([
+      this.ventas.paraReporte(inicio, fin),
+      this.pedidos.entregadosEntre(inicio, fin),
+      parte ? null : this.lotes.comprasEntre(inicio, fin),
+    ]);
+    const insumos = await this.insumosDeTortas(entregados);
+    const elegido = (
+      delPeriodo: (momento: Date) => boolean,
+    ): VendidoEnElPeriodo => {
+      const { renglones, tortas } = separar(
+        ventas.filter((v) => delPeriodo(momentoDeLaVenta(v))),
+        entregados.filter((p) =>
+          delPeriodo(momentoDelEstado(p, NombreEstadoPedido.Entregado)),
+        ),
+        insumos,
+      );
+      return {
+        renglones: parte
+          ? renglones.filter((r) => r.categoriaId === parte)
+          : renglones,
+        tortas: !parte || parte === SOLO_TORTAS ? tortas : [],
+      };
+    };
+    const deTodoElPeriodo = elegido(() => true);
+    const historial = await this.precios.historialDePresentaciones([
+      ...new Set(deTodoElPeriodo.renglones.map((r) => r.modalidadId)),
+    ]);
+
+    const resultado = (
+      delPeriodo: (momento: Date) => boolean,
+    ): ResultadoDelPeriodo => {
+      const vendido = elegido(delPeriodo);
+      const { total } = calcularRentabilidad(
+        vendido.renglones,
+        historial,
+        inicio,
+        fin,
+      );
+      const resumen = resumenDelPeriodo(
+        total,
+        vendido.tortas.length > 0 ? rentabilidadDeTortas(vendido.tortas) : null,
+      );
+      return {
+        vendido: resumen.ingresos,
+        sinCosto: resumen.ingresosSinCosto,
+        costo: resumen.costo ?? 0,
+        ganancia: resumen.ganancia ?? 0,
+        margen: resumen.margen,
+        comprasInsumos:
+          compras &&
+          sumarMontos(
+            compras
+              .filter((c) => delPeriodo(c.fechaIngreso))
+              .map((c) => c.monto),
+          ),
+      };
+    };
+
+    return {
+      meses: meses.map((mes) => ({
+        mes,
+        etiqueta: `${MESES_CORTOS[Number(mes.slice(5)) - 1]} ${mes.slice(2, 4)}`,
+        ...resultado((momento) => fechaLocalISO(momento).startsWith(mes)),
+      })),
+      total: resultado(() => true),
+      avisoTortas: deTodoElPeriodo.tortas.some((t) => t.sinInsumos)
+        ? LEYENDA_TORTAS_PARCIAL
+        : null,
+    };
+  }
+
+  /** Lo que costaron los insumos de las tortas entregadas, por pedido. */
+  private insumosDeTortas(entregados: Pedido[]): Promise<Map<string, number>> {
+    return this.insumosDelPedido.costoDeInsumosDeTortas(
+      entregados
+        .filter((p) => (p.pisos?.length ?? 0) > 0)
+        .map((p) => ({
+          id: p.id,
+          cubierta: p.cubierta,
+          pisos: p.pisos,
+          detalles: p.detalles ?? [],
+        })),
+    );
   }
 
   async pdfDelReporte(
@@ -271,6 +405,8 @@ export class ReporteRentabilidadService {
     ];
     const porProducto: HojaExcel = {
       nombre: 'Por producto',
+      titulo: 'Reporte de rentabilidad · Por producto',
+      lineas: lineasDeFiltros(reporte.filtros),
       columnas: [
         { titulo: 'Categoría', ancho: 22 },
         { titulo: 'Producto', ancho: 28 },
@@ -301,6 +437,8 @@ export class ReporteRentabilidadService {
     };
     const porCategoria: HojaExcel = {
       nombre: 'Por categoría',
+      titulo: 'Reporte de rentabilidad · Por categoría',
+      lineas: lineasDeFiltros(reporte.filtros),
       columnas: [{ titulo: 'Categoría', ancho: 26 }, ...columnasRentabilidad],
       filas: [
         ...reporte.categorias.map((c) => [c.nombre, ...valores(c)]),
@@ -311,6 +449,8 @@ export class ReporteRentabilidadService {
     if (reporte.senasRetenidas) {
       hojas.push({
         nombre: 'Señas retenidas',
+        titulo: 'Reporte de rentabilidad · Señas retenidas',
+        lineas: lineasDeFiltros(reporte.filtros),
         columnas: [
           { titulo: 'Pedido', ancho: 16 },
           { titulo: 'Cliente', ancho: 28 },
@@ -386,6 +526,13 @@ export class ReporteRentabilidadService {
   }
 }
 
+/** Una compra online cuenta por la fecha de su pago; el mostrador, por la de la venta. */
+function momentoDeLaVenta(venta: Venta): Date {
+  return venta.canalOrigen === CanalOrigenVenta.Online && venta.pago
+    ? venta.pago.fechaHora
+    : venta.fechaHora;
+}
+
 /** El momento en que el pedido pasó al estado indicado (el último, si pasó más de una vez). */
 function momentoDelEstado(pedido: Pedido, estado: NombreEstadoPedido): Date {
   const cambios = (pedido.cambios ?? [])
@@ -402,12 +549,12 @@ function momentoDelEstado(pedido: Pedido, estado: NombreEstadoPedido): Date {
 export function separar(
   ventas: Venta[],
   entregados: Pedido[],
+  insumosDeTortas: Map<string, number> = new Map(),
 ): VendidoEnElPeriodo {
   const renglones: VendidoEnElPeriodo['renglones'] = [];
   for (const venta of ventas) {
     const esOnline = venta.canalOrigen === CanalOrigenVenta.Online;
-    const momento =
-      esOnline && venta.pago ? venta.pago.fechaHora : venta.fechaHora;
+    const momento = momentoDeLaVenta(venta);
     const detalles = venta.detalles ?? [];
     const montos = repartirTotal(
       detalles.map((d) => d.cantidad * d.precioUnitario),
@@ -453,10 +600,13 @@ export function separar(
     const torta = sumarMontos([pedido.montoTotal, -sumarMontos(montos)]);
     if (torta > 0) {
       const e = pedido.estimacion;
+      const insumos = insumosDeTortas.get(pedido.id);
       tortas.push({
+        sinInsumos: insumos === undefined,
         ingresos: torta,
         costo: e
           ? sumarMontos([
+              insumos ?? 0,
               e.costoDiseno ?? 0,
               e.montoInsumosEspeciales ?? 0,
               e.montoFijoCubiertaAplicado ?? 0,
@@ -468,6 +618,9 @@ export function separar(
   }
   return { renglones, tortas };
 }
+
+const leyendaDe = (tortas: TortaVendida[]) =>
+  tortas.some((t) => t.sinInsumos) ? LEYENDA_TORTAS_PARCIAL : LEYENDA_TORTAS;
 
 function lineasDeFiltros(filtros: ReporteRentabilidad['filtros']): string[] {
   return [

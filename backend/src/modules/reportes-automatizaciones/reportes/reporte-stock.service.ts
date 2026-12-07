@@ -274,6 +274,11 @@ export class ReporteStockService {
     const reporte = await this.stock(filtros);
     const hoja: HojaExcel = {
       nombre: 'Stock de insumos',
+      titulo: 'Stock de insumos',
+      lineas: [
+        `Estado: ${reporte.filtros.estado}`,
+        `Proveedor: ${reporte.filtros.proveedor}`,
+      ],
       columnas: [
         { titulo: 'Insumo', ancho: 32 },
         { titulo: 'Unidad', ancho: 8 },
@@ -349,6 +354,8 @@ export class ReporteStockService {
     const historial = await this.historial(filtros);
     const hoja: HojaExcel = {
       nombre: 'Solicitudes de cotización',
+      titulo: 'Historial de solicitudes de cotización',
+      lineas: lineasDelHistorial(historial.filtros),
       columnas: [
         { titulo: 'N°', ancho: 8, formato: 'numero' },
         { titulo: 'Fecha y hora', ancho: 18 },

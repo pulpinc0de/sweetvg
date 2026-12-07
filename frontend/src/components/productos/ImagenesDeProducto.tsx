@@ -32,12 +32,12 @@ export function ImagenesDeProducto({ ficha }: { ficha: ProductoFicha }) {
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {ficha.imagenes.map((imagen, i) => (
-            <li key={imagen.ruta} className="flex flex-col gap-2 rounded-xl border border-line p-2">
+            <li key={imagen.ruta} className="flex flex-col gap-2 rounded-2xl border border-border p-2">
               {/* eslint-disable-next-line @next/next/no-img-element -- direcciones firmadas que vencen */}
               <img
                 src={imagen.url}
                 alt={`Imagen ${i + 1} de ${ficha.nombre}`}
-                className="aspect-square w-full rounded-lg object-cover"
+                className="aspect-square w-full rounded-xl object-cover"
               />
               <Boton
                 variante="secundario"
@@ -104,7 +104,7 @@ export function ImagenesDeProducto({ ficha }: { ficha: ProductoFicha }) {
         {porQuitar && (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- direcciones firmadas que vencen */}
-            <img src={porQuitar.url} alt="" className="mx-auto h-32 w-32 rounded-lg object-cover" />
+            <img src={porQuitar.url} alt="" className="mx-auto h-32 w-32 rounded-xl object-cover" />
             <p>Deja de mostrarse en el catálogo. Para volver a tenerla hay que subirla de nuevo.</p>
           </>
         )}

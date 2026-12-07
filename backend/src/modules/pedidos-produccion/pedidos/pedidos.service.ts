@@ -421,6 +421,7 @@ export class PedidosService {
         pagos: { medioPago: true },
         cambios: { estado: true },
         estimacion: true,
+        pisos: true,
       },
       order: { numeroPedido: 'ASC' },
     });

@@ -114,7 +114,7 @@ function Formulario({ token, cotizacion }: { token: string; cotizacion: Cotizaci
             const fila = filas[item.detalleId];
             const deshabilitado = !cotizacion.abierta || responder.isPending;
             return (
-              <li key={item.detalleId} className="flex flex-col gap-3 rounded-xl border border-line bg-white p-4">
+              <li key={item.detalleId} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="font-semibold">{item.insumo}</span>
                   <span className="text-sm text-ink-soft">

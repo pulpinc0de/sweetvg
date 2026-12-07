@@ -112,6 +112,16 @@ describe("MarcoPanel", () => {
     );
   });
 
+  it("el botón del menú pliega y despliega el menú sin perder los nombres de las secciones", async () => {
+    simularRespuestas({ status: 200, cuerpo: perfil() });
+    dibujar();
+    await userEvent.click(await screen.findByRole("button", { name: "Plegar el menú" }));
+    // Plegado: quedan los íconos, pero cada enlace sigue teniendo su nombre.
+    expect(screen.getByRole("link", { name: "Pedidos" })).toHaveAttribute("href", "/panel/pedidos");
+    await userEvent.click(screen.getByRole("button", { name: "Desplegar el menú" }));
+    expect(screen.getByRole("button", { name: "Plegar el menú" })).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("un empleado no ve la sección de usuarios", async () => {
     simularRespuestas({ status: 200, cuerpo: perfil({ rol: "Empleado" }) });
     dibujar();

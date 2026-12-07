@@ -202,3 +202,18 @@ it("el marco muestra el contenido con su título", () => {
 
   expect(screen.getByRole("main")).toHaveTextContent("Detalle");
 });
+
+describe("MarcoAutenticacion", () => {
+  it("acompaña el formulario con la foto de la vidriera, sin sonido ni video", () => {
+    const { container } = renderConProveedores(
+      <MarcoAutenticacion>
+        <p>formulario</p>
+      </MarcoAutenticacion>,
+    );
+
+    expect(screen.getByRole("img", { name: /Croissants y tarta/ })).toBeInTheDocument();
+    expect(container.querySelector("video")).toBeNull();
+    // La foto de fondo es decorativa: no se anuncia.
+    expect(container.querySelector('img[aria-hidden="true"]')).not.toBeNull();
+  });
+});

@@ -182,11 +182,7 @@ export class ReporteCampanaService {
     const { resumen, filtros } = reporte;
     const archivo = await this.pdf.reporte({
       titulo: 'Efectividad de la campaña de reactivación',
-      filtros: [
-        `Período: ${fechaCorta(filtros.desde)} al ${fechaCorta(filtros.hasta)}`,
-        `Ejecución: ${filtros.ejecucion}`,
-        `Plazo de seguimiento y del cupón: ${plural(reporte.diasSeguimiento, 'día', 'días')}`,
-      ],
+      filtros: lineasDeLaCampana(reporte),
       indicadores: indicadores(resumen),
       secciones: [
         ...reporte.porSegmento.map((grupo) => ({
@@ -247,6 +243,8 @@ export class ReporteCampanaService {
     const reporte = await this.generar(datos);
     const resumen: HojaExcel = {
       nombre: 'Resumen',
+      titulo: 'Efectividad de la campaña de reactivación · Resumen',
+      lineas: lineasDeLaCampana(reporte),
       columnas: [
         { titulo: 'Grupo', ancho: 24 },
         { titulo: 'Contactados', ancho: 12, formato: 'numero' },
@@ -268,6 +266,8 @@ export class ReporteCampanaService {
     };
     const cupones: HojaExcel = {
       nombre: 'Cupones',
+      titulo: 'Efectividad de la campaña de reactivación · Cupones',
+      lineas: lineasDeLaCampana(reporte),
       columnas: [
         { titulo: 'Grupo', ancho: 16 },
         { titulo: 'Porcentaje', ancho: 11, formato: 'numero' },
@@ -301,6 +301,8 @@ export class ReporteCampanaService {
     };
     const detalle: HojaExcel = {
       nombre: 'Clientes',
+      titulo: 'Efectividad de la campaña de reactivación · Clientes',
+      lineas: lineasDeLaCampana(reporte),
       columnas: [
         { titulo: 'Cliente', ancho: 28 },
         { titulo: 'Grupo', ancho: 16 },
@@ -445,5 +447,15 @@ function filaDeEfectividad(nombre: string, e: EfectividadCampana) {
     e.usaronCupon,
     e.ventasConCupon,
     e.descuentoOtorgado,
+  ];
+}
+
+/** Los datos del período, como los lee una persona: los comparten el PDF y el Excel. */
+function lineasDeLaCampana(reporte: ReporteCampana): string[] {
+  const { filtros } = reporte;
+  return [
+    `Período: ${fechaCorta(filtros.desde)} al ${fechaCorta(filtros.hasta)}`,
+    `Ejecución: ${filtros.ejecucion}`,
+    `Plazo de seguimiento y del cupón: ${plural(reporte.diasSeguimiento, 'día', 'días')}`,
   ];
 }

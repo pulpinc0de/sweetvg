@@ -548,7 +548,7 @@ export class ConsultaPedidosService {
    * Cuántos pedidos se retiran en la semana que empieza el lunes dado, frente a la capacidad
    * semanal. Cuentan todos menos los cancelados y los que el cliente todavía está pagando.
    */
-  private async cargaDeLaSemana(
+  async cargaDeLaSemana(
     desde: string,
     config: ConfiguracionSistema,
   ): Promise<SemanaDeProduccion> {

@@ -1,15 +1,19 @@
 import type { ButtonHTMLAttributes } from "react";
+import { Button } from "@/components/primitivos/button";
+import { cn } from "@/lib/utils";
 
-type Variante = "primario" | "secundario" | "peligro" | "texto";
+type Variante = "primario" | "secundario" | "peligro" | "texto" | "discreto";
 
-const BASE =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60";
+// Cada variante propia se apoya en una variante del botón de shadcn y le ajusta los colores.
+const BASE = "min-h-11 h-auto gap-2 px-5 py-2 text-sm font-semibold";
 
-const VARIANTES: Record<Variante, string> = {
-  primario: "bg-terracotta text-white hover:bg-terracotta-dark",
-  secundario: "border border-line-strong bg-white text-ink hover:bg-paper",
-  peligro: "bg-error text-white hover:opacity-90",
-  texto: "px-1 text-terracotta-text underline-offset-2 hover:underline",
+const VARIANTES: Record<Variante, { variante: "default" | "outline" | "link" | "ghost"; clases: string }> = {
+  primario: { variante: "default", clases: "hover:bg-terracotta-dark" },
+  secundario: { variante: "outline", clases: "bg-card hover:bg-secondary" },
+  // Fondo sólido y oscuro, en el tono de la terracota, para que el texto blanco se lea bien.
+  peligro: { variante: "default", clases: "bg-terracotta-dark text-white hover:bg-terracotta-text" },
+  texto: { variante: "link", clases: "px-1 text-terracotta-text" },
+  discreto: { variante: "ghost", clases: "text-ink hover:bg-card/70" },
 };
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -30,11 +34,12 @@ export function Boton({
   ...resto
 }: Props) {
   return (
-    <button
+    <Button
       type={type}
+      variant={VARIANTES[variante].variante}
       disabled={disabled || cargando}
       aria-busy={cargando || undefined}
-      className={`${BASE} ${VARIANTES[variante]} ${anchoCompleto ? "w-full" : ""} ${className}`}
+      className={cn(BASE, VARIANTES[variante].clases, cargando && "disabled:opacity-90", anchoCompleto && "w-full", className)}
       {...resto}
     >
       {cargando && (
@@ -44,6 +49,6 @@ export function Boton({
         />
       )}
       {children}
-    </button>
+    </Button>
   );
 }

@@ -16,6 +16,7 @@ import type {
   ReporteCapacidad as Reporte,
 } from "@/types/reportes";
 import { ENLACE_DESCARGA, FiltroDeCliente, Indicador } from "./comunes";
+import { BarrasHorizontales } from "./graficos";
 
 const OPCIONES_DE_ESTADO: { valor: EstadoActivoDelReporte; etiqueta: string }[] = [
   { valor: "PendienteDeSena", etiqueta: "Pendiente de seña" },
@@ -29,7 +30,7 @@ const ESTILO_NIVEL: Record<NivelCapacidad, { caja: string; barra: string }> = {
   Normal: { caja: "border-ok/40 bg-ok-bg text-ok", barra: "bg-ok" },
   Alerta: { caja: "border-amber-text/40 bg-butter text-amber-text", barra: "bg-amber-text" },
   Excedida: { caja: "border-error/40 bg-error-bg text-error", barra: "bg-error" },
-  NoConfigurada: { caja: "border-line bg-paper text-ink-soft", barra: "bg-line-strong" },
+  NoConfigurada: { caja: "border-border bg-muted text-ink-soft", barra: "bg-input" },
 };
 
 /** Suma días a una fecha `AAAA-MM-DD`, para pasar a la semana anterior o a la siguiente. */
@@ -60,7 +61,7 @@ export function ReporteCapacidad() {
         </p>
       </header>
 
-      <div className="flex flex-col gap-4 rounded-xl border border-line p-5">
+      <div className="flex flex-col gap-4 rounded-2xl border border-border p-5">
         <div className="flex flex-wrap items-center gap-3">
           <Boton
             variante="secundario"
@@ -154,6 +155,7 @@ function ContenidoDelReporte({ reporte }: { reporte: Reporte }) {
   return (
     <div className="flex flex-col gap-8">
       <IndicadorDeCapacidad capacidad={reporte.capacidad} />
+      {reporte.pedidos.length > 0 && <PedidosPorDia dias={reporte.porDia} />}
       {reporte.pedidos.length === 0 ? (
         <EstadoVacio
           titulo="Sin pedidos activos para el período seleccionado."
@@ -176,7 +178,7 @@ function IndicadorDeCapacidad({ capacidad }: { capacidad: Reporte["capacidad"] }
   const estilo = ESTILO_NIVEL[capacidad.nivel];
   if (capacidad.porcentaje === null) {
     return (
-      <section className={`flex flex-col gap-2 rounded-xl border p-5 ${estilo.caja}`}>
+      <section className={`flex flex-col gap-2 rounded-2xl border p-5 ${estilo.caja}`}>
         <h2 className="font-semibold">Capacidad semanal</h2>
         <p>{capacidad.mensaje}</p>
         <Link href="/panel/parametros" className="font-semibold underline">
@@ -188,7 +190,7 @@ function IndicadorDeCapacidad({ capacidad }: { capacidad: Reporte["capacidad"] }
   return (
     <section
       aria-labelledby="titulo-capacidad"
-      className={`flex flex-col gap-3 rounded-xl border p-5 ${estilo.caja}`}
+      className={`flex flex-col gap-3 rounded-2xl border p-5 ${estilo.caja}`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="titulo-capacidad" className="font-semibold">
@@ -203,7 +205,7 @@ function IndicadorDeCapacidad({ capacidad }: { capacidad: Reporte["capacidad"] }
         aria-valuemax={100}
         aria-valuenow={Math.min(100, capacidad.porcentaje)}
         aria-valuetext={`${capacidad.porcentaje} %`}
-        className="h-3 w-full overflow-hidden rounded-full bg-white/70"
+        className="h-3 w-full overflow-hidden rounded-full bg-card/70"
       >
         <div
           className={`h-full rounded-full ${estilo.barra}`}
@@ -222,11 +224,33 @@ function IndicadorDeCapacidad({ capacidad }: { capacidad: Reporte["capacidad"] }
   );
 }
 
+const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+
+/** Cómo se reparten en la semana los pedidos listados. */
+function PedidosPorDia({ dias }: { dias: Reporte["porDia"] }) {
+  return (
+    <section aria-labelledby="titulo-por-dia" className="flex flex-col gap-3">
+      <h2 id="titulo-por-dia" className="font-serif text-2xl">
+        Retiros por día
+      </h2>
+      <BarrasHorizontales
+        nombre="Retiros por día"
+        barras={dias.map((dia, i) => ({
+          clave: dia.fecha,
+          etiqueta: DIAS[i],
+          valor: dia.cantidad,
+          texto: String(dia.cantidad),
+        }))}
+      />
+    </section>
+  );
+}
+
 function TablaDePedidos({ pedidos }: { pedidos: Reporte["pedidos"] }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-line">
+    <div className="overflow-x-auto rounded-2xl border border-border">
       <table className="w-full text-left text-sm">
-        <thead className="bg-paper text-ink-soft">
+        <thead className="bg-muted text-ink-soft">
           <tr>
             <th className="px-4 py-3 font-semibold">N°</th>
             <th className="px-4 py-3 font-semibold">Cliente</th>
@@ -236,9 +260,9 @@ function TablaDePedidos({ pedidos }: { pedidos: Reporte["pedidos"] }) {
             <th className="px-4 py-3 text-right font-semibold">Monto total</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody className="divide-y divide-border">
           {pedidos.map((pedido) => (
-            <tr key={pedido.id} className="hover:bg-paper">
+            <tr key={pedido.id} className="hover:bg-secondary">
               <td className="px-4 py-3">
                 <Link
                   href={`/panel/pedidos/${pedido.id}`}

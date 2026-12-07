@@ -103,7 +103,7 @@ function CajaCerrada({ cierre, recienCerrada }: { cierre: CierreRegistrado; reci
         <a
           href={rutaDelPdfDelCierre(cierre.id)}
           download
-          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line-strong bg-white px-4 py-2 font-semibold hover:bg-paper"
+          className="inline-flex min-h-11 items-center justify-center rounded-4xl border border-input bg-card px-5 py-2 text-sm font-semibold hover:bg-secondary"
         >
           Descargar comprobante (PDF)
         </a>
@@ -127,7 +127,7 @@ function Resumen({ resumen }: { resumen: ResumenDeCaja }) {
         </Alerta>
       )}
 
-      <section aria-labelledby="titulo-medios" className="rounded-xl border border-line bg-white p-5">
+      <section aria-labelledby="titulo-medios" className="rounded-2xl border border-border bg-card p-5">
         <h2 id="titulo-medios" className="mb-3 font-serif text-xl">
           Por medio de pago
         </h2>
@@ -138,15 +138,15 @@ function Resumen({ resumen }: { resumen: ResumenDeCaja }) {
           <dd className="text-right">{formatearPrecio(resumen.totalTransferencia)}</dd>
           <dt>QR</dt>
           <dd className="text-right">{formatearPrecio(resumen.totalQR)}</dd>
-          <dt className="border-t border-line pt-2 text-xl font-semibold">Total cobrado</dt>
-          <dd className="border-t border-line pt-2 text-right text-xl font-semibold">
+          <dt className="border-t border-border pt-2 text-xl font-semibold">Total cobrado</dt>
+          <dd className="border-t border-border pt-2 text-right text-xl font-semibold">
             {formatearPrecio(resumen.totalGeneral)}
           </dd>
         </dl>
       </section>
 
       {resumen.conceptos.length > 0 && (
-        <section aria-labelledby="titulo-conceptos" className="rounded-xl border border-line bg-white p-5">
+        <section aria-labelledby="titulo-conceptos" className="rounded-2xl border border-border bg-card p-5">
           <h2 id="titulo-conceptos" className="mb-3 font-serif text-xl">
             Por concepto
           </h2>
@@ -163,7 +163,7 @@ function Resumen({ resumen }: { resumen: ResumenDeCaja }) {
         </section>
       )}
 
-      <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2 rounded-xl bg-paper p-5 text-sm">
+      <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2 rounded-2xl bg-muted p-5 text-sm">
         <dt>Descuentos aplicados en ventas</dt>
         <dd className="text-right">{formatearPrecio(resumen.totalDescuentos)}</dd>
         <dt>

@@ -32,6 +32,7 @@ import {
   type FiltrosAplicados,
   type ReporteVentas,
 } from './dto/respuesta-reporte-ventas.dto';
+import type { VentasDelInicio } from './dto/respuesta-ventas-inicio.dto';
 import {
   calcularReporteVentas,
   type CriteriosReporte,
@@ -44,6 +45,8 @@ import { fechaCorta, horaCorta, plural } from './reportes.formato';
 
 /** Un período de hasta un año: más largo, el reporte deja de ser útil y se vuelve pesado. */
 const MAXIMO_DIAS = 366;
+/** Cuántos días muestra el inicio del panel. */
+const DIAS_DEL_INICIO = 30;
 export const SIN_REGISTROS = 'Sin registros para el período seleccionado.';
 
 const nombreDe = (persona?: { nombre: string; apellido: string } | null) =>
@@ -74,6 +77,35 @@ export class ReporteVentasService {
     ]);
     const transacciones = [...ventas.map(deVenta), ...pedidos.map(dePedido)];
     return { filtros, ...calcularReporteVentas(transacciones, criterios) };
+  }
+
+  /**
+   * Los últimos 30 días (contando hoy) comparados con los 30 anteriores, con el mismo criterio que
+   * el reporte: ventas, compras online pagadas y pedidos entregados.
+   */
+  async resumenDelInicio(hoy = fechaLocalISO()): Promise<VentasDelInicio> {
+    const desde = sumarDias(hoy, 1 - DIAS_DEL_INICIO);
+    const [actual, anterior] = await Promise.all([
+      this.generar({ desde, hasta: hoy }),
+      this.generar({
+        desde: sumarDias(desde, -DIAS_DEL_INICIO),
+        hasta: sumarDias(desde, -1),
+      }),
+    ]);
+    const { total, cantidad } = actual.resumen;
+    const totalAnterior = anterior.resumen.total;
+    return {
+      desde,
+      hasta: hoy,
+      total,
+      cantidad,
+      totalAnterior,
+      variacion:
+        totalAnterior === 0
+          ? null
+          : Math.round(((total - totalAnterior) / totalAnterior) * 1000) / 10,
+      evolucion: actual.evolucion,
+    };
   }
 
   async pdfDelReporte(
@@ -157,6 +189,7 @@ export class ReporteVentasService {
     const { filtros, resumen } = reporte;
     const resumenHoja: HojaExcel = {
       nombre: 'Resumen',
+      titulo: 'Reporte de ventas · Resumen',
       columnas: [
         { titulo: 'Concepto', ancho: 40 },
         { titulo: 'Valor', ancho: 22 },
@@ -192,6 +225,8 @@ export class ReporteVentasService {
     };
     const detalleHoja: HojaExcel = {
       nombre: 'Detalle',
+      titulo: 'Reporte de ventas · Detalle',
+      lineas: lineasDeFiltros(filtros),
       columnas: [
         { titulo: 'Fecha', ancho: 12 },
         { titulo: 'Hora', ancho: 8 },

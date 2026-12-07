@@ -16,6 +16,8 @@ import {
   ConsultarHistorialCotizacionesDto,
   ConsultarReporteStockDto,
 } from './dto/consultar-reporte-stock.dto';
+import { ConsultarEvolucionRentabilidadDto } from './dto/consultar-evolucion-rentabilidad.dto';
+import type { EvolucionRentabilidad } from './dto/respuesta-evolucion-rentabilidad.dto';
 import { ConsultarReporteRentabilidadDto } from './dto/consultar-reporte-rentabilidad.dto';
 import { ConsultarReporteVentasDto } from './dto/consultar-reporte-ventas.dto';
 import type {
@@ -31,6 +33,7 @@ import type {
   ReporteStock,
 } from './dto/respuesta-reporte-stock.dto';
 import type { ReporteVentas } from './dto/respuesta-reporte-ventas.dto';
+import type { VentasDelInicio } from './dto/respuesta-ventas-inicio.dto';
 import { ReporteCampanaService } from './reporte-campana.service';
 import { ReporteCapacidadService } from './reporte-capacidad.service';
 import { ReporteRentabilidadService } from './reporte-rentabilidad.service';
@@ -72,6 +75,12 @@ export class ReportesController {
       id,
       nombre,
     }));
+  }
+
+  /** Para el inicio del panel. No se audita: se pide cada vez que se abre el panel. */
+  @Get('resumen-inicio')
+  ventasDelInicio(): Promise<VentasDelInicio> {
+    return this.ventas.resumenDelInicio();
   }
 
   @Get('ventas')
@@ -207,6 +216,18 @@ export class ReportesController {
     @Query() filtros: ConsultarReporteRentabilidadDto,
   ): Promise<ReporteRentabilidad> {
     return this.rentabilidad.generar(filtros);
+  }
+
+  @Get('rentabilidad/mensual')
+  @ConsultaAuditada('Reporte de rentabilidad')
+  rentabilidadMensual(
+    @Query() filtros: ConsultarEvolucionRentabilidadDto,
+  ): Promise<EvolucionRentabilidad> {
+    return this.rentabilidad.evolucionMensual(
+      filtros.meses,
+      undefined,
+      filtros.parte,
+    );
   }
 
   @Get('rentabilidad/pdf')

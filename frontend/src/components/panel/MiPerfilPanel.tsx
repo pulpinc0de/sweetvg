@@ -9,7 +9,7 @@ import { comoTexto } from "@/lib/formularios";
 import { RUTAS } from "@/lib/rutas";
 
 const ENLACE =
-  "inline-flex min-h-11 items-center justify-center rounded-lg border border-line-strong px-4 py-2 font-semibold hover:bg-paper";
+  "inline-flex min-h-11 items-center justify-center rounded-4xl border border-input px-5 py-2 text-sm font-semibold hover:bg-secondary";
 
 /**
  * Mi perfil del personal: sus datos, el cambio de contraseña y el cierre de sesión. El
@@ -41,7 +41,7 @@ export function MiPerfilPanel() {
       <h1 id="titulo-perfil" className="font-serif text-3xl">
         Mi perfil
       </h1>
-      <dl className="grid max-w-2xl gap-x-6 gap-y-3 rounded-xl border border-line bg-paper p-5 sm:grid-cols-[11rem_1fr]">
+      <dl className="grid max-w-2xl gap-x-6 gap-y-3 rounded-2xl border border-border bg-muted p-5 sm:grid-cols-[11rem_1fr]">
         {datos.map(([titulo, valor]) => (
           <div key={titulo} className="contents">
             <dt className="text-sm font-semibold text-ink-soft">{titulo}</dt>

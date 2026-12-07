@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Boton } from "@/components/ui/Boton";
-import { CampoSeleccion, CampoTexto } from "@/components/ui/Campo";
+import { CampoSeleccion } from "@/components/ui/Campo";
+import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
 import { Insignia } from "@/components/ui/Insignia";
 import { rutaDeArchivo, useProductosDeReporte, useReporteRentabilidad } from "@/hooks/useReportes";
@@ -15,6 +16,8 @@ import type {
   ReporteRentabilidad as Reporte,
 } from "@/types/reportes";
 import { ENLACE_DESCARGA, FiltroDeCategoria, Indicador, mesEnCurso } from "./comunes";
+import { EvolucionDeRentabilidad } from "./EvolucionDeRentabilidad";
+import { BarrasHorizontales } from "./graficos";
 
 const SIN_COSTO = "Sin costo registrado";
 
@@ -43,28 +46,28 @@ export function ReporteRentabilidad() {
         </p>
       </header>
 
+      <EvolucionDeRentabilidad />
+
       <form
         noValidate
-        className="flex flex-col gap-4 rounded-xl border border-line p-5"
+        className="flex flex-col gap-4 rounded-2xl border border-border p-5"
         onSubmit={(evento) => {
           evento.preventDefault();
           setAplicados(borrador);
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Desde"
-            type="date"
             value={borrador.desde}
             error={error?.errores.desde?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, desde: e.target.value })}
+            onChange={(valor) => setBorrador({ ...borrador, desde: valor })}
           />
-          <CampoTexto
+          <CampoFechaHora
             etiqueta="Hasta"
-            type="date"
             value={borrador.hasta}
             error={error?.errores.hasta?.[0]}
-            onChange={(e) => setBorrador({ ...borrador, hasta: e.target.value })}
+            onChange={(valor) => setBorrador({ ...borrador, hasta: valor })}
           />
           <CampoSeleccion
             etiqueta="Canal"
@@ -201,13 +204,14 @@ function ContenidoDelReporte({ reporte }: { reporte: Reporte }) {
           del producto, que se calcula sobre el costo.
         </p>
         {resumen.ingresosSinCosto > 0 && (
-          <p className="rounded-lg bg-butter px-4 py-3 text-sm text-amber-text">
+          <p className="rounded-xl bg-butter px-4 py-3 text-sm text-amber-text">
             {formatearPrecio(resumen.ingresosSinCosto)} de ingresos corresponden a ventas sin costo registrado:
             se cuentan en los ingresos, pero no en el costo ni en el margen.
           </p>
         )}
       </section>
 
+      <GananciaPorCategoria reporte={reporte} />
       {reporte.categorias.length > 0 && <TablaDeCategorias reporte={reporte} />}
       {reporte.productos.length > 0 && <TablaDeProductos productos={reporte.productos} />}
       {reporte.tortas && <LineaDeTortas tortas={reporte.tortas} />}
@@ -215,6 +219,26 @@ function ContenidoDelReporte({ reporte }: { reporte: Reporte }) {
         <SenasRetenidas senas={reporte.senasRetenidas} />
       )}
     </div>
+  );
+}
+
+/** Para comparar: cada categoría y, aparte, las tortas personalizadas. */
+function GananciaPorCategoria({ reporte }: { reporte: Reporte }) {
+  const partes = [
+    ...reporte.categorias.map((c) => ({ clave: c.categoriaId, etiqueta: c.nombre, ganancia: c.ganancia })),
+    { clave: "tortas", etiqueta: "Tortas personalizadas", ganancia: reporte.tortas?.ganancia ?? null },
+  ];
+  const barras = partes.flatMap(({ clave, etiqueta, ganancia }) =>
+    ganancia === null ? [] : [{ clave, etiqueta, valor: ganancia, texto: formatearPrecio(ganancia) }],
+  );
+  if (barras.length === 0) return null;
+  return (
+    <section aria-labelledby="titulo-ganancia-categoria" className="flex flex-col gap-3">
+      <h2 id="titulo-ganancia-categoria" className="font-serif text-2xl">
+        Ganancia por categoría
+      </h2>
+      <BarrasHorizontales nombre="Ganancia por categoría" barras={barras} />
+    </section>
   );
 }
 
@@ -246,16 +270,16 @@ function TablaDeCategorias({ reporte }: { reporte: Reporte }) {
       <h2 id="titulo-categorias" className="font-serif text-2xl">
         Por categoría
       </h2>
-      <div className="overflow-x-auto rounded-xl border border-line">
+      <div className="overflow-x-auto rounded-2xl border border-border">
         <table className="w-full text-left text-sm">
-          <thead className="bg-paper text-ink-soft">
+          <thead className="bg-muted text-ink-soft">
             <tr>
               <th className="px-4 py-3 font-semibold">Categoría</th>
               <th className="px-4 py-3 text-right font-semibold">Productos</th>
               {ENCABEZADOS_DE_RENTABILIDAD}
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-border">
             {reporte.categorias.map((categoria) => (
               <tr key={categoria.categoriaId}>
                 <td className="px-4 py-3 font-semibold">{categoria.nombre}</td>
@@ -264,7 +288,7 @@ function TablaDeCategorias({ reporte }: { reporte: Reporte }) {
               </tr>
             ))}
           </tbody>
-          <tfoot className="border-t-2 border-line-strong bg-paper font-semibold">
+          <tfoot className="border-t-2 border-input bg-muted font-semibold">
             <tr>
               <td className="px-4 py-3">Total productos</td>
               <td className="px-4 py-3 text-right">{reporte.productos.length}</td>
@@ -285,7 +309,7 @@ function TablaDeProductos({ productos }: { productos: ProductoRentable[] }) {
       </h2>
       <p className="text-sm text-ink-soft">De mayor a menor margen. Desplegá un producto para ver sus presentaciones.</p>
       {productos.map((producto) => (
-        <details key={producto.productoId} className="rounded-xl border border-line">
+        <details key={producto.productoId} className="rounded-2xl border border-border">
           <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3">
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">{producto.nombre}</span>
@@ -308,7 +332,7 @@ function TablaDeProductos({ productos }: { productos: ProductoRentable[] }) {
                   {ENCABEZADOS_DE_RENTABILIDAD}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="divide-y divide-border">
                 {producto.presentaciones.map((p) => (
                   <tr key={p.modalidadId}>
                     <td className="px-4 py-3">
@@ -332,11 +356,11 @@ function TablaDeProductos({ productos }: { productos: ProductoRentable[] }) {
 
 function LineaDeTortas({ tortas }: { tortas: NonNullable<Reporte["tortas"]> }) {
   return (
-    <section aria-labelledby="titulo-tortas" className="flex flex-col gap-3 rounded-xl border border-line p-5">
+    <section aria-labelledby="titulo-tortas" className="flex flex-col gap-3 rounded-2xl border border-border p-5">
       <h2 id="titulo-tortas" className="font-serif text-2xl">
         Tortas personalizadas
       </h2>
-      <p className="text-sm text-amber-text">{tortas.leyenda}</p>
+      <p className="text-sm text-ink-soft">{tortas.leyenda}</p>
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Indicador etiqueta="Tortas entregadas" valor={String(tortas.unidades)} />
         <Indicador etiqueta="Ingresos" valor={formatearPrecio(tortas.ingresos)} />
@@ -367,7 +391,7 @@ function SenasRetenidas({ senas }: { senas: NonNullable<Reporte["senasRetenidas"
       </p>
       <ul className="flex flex-col gap-2">
         {senas.pedidos.map((sena) => (
-          <li key={sena.pedido} className="flex flex-wrap justify-between gap-2 rounded-lg bg-paper px-4 py-2">
+          <li key={sena.pedido} className="flex flex-wrap justify-between gap-2 rounded-xl bg-muted px-4 py-2">
             <span>
               {sena.pedido} · {sena.cliente} · cancelado el {formatearFecha(sena.fecha)}
             </span>
@@ -375,7 +399,7 @@ function SenasRetenidas({ senas }: { senas: NonNullable<Reporte["senasRetenidas"
           </li>
         ))}
       </ul>
-      <p className="flex justify-between rounded-lg bg-paper px-4 py-3 font-semibold">
+      <p className="flex justify-between rounded-xl bg-muted px-4 py-3 font-semibold">
         <span>Total de señas retenidas</span>
         <span>{formatearPrecio(senas.total)}</span>
       </p>

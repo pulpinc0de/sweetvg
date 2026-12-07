@@ -151,7 +151,7 @@ export function DialogoCategoria({ abierto, categoria = null, alCerrar, alGuarda
           ) : (
             <>
               <p>Vas a crear esta categoría del catálogo:</p>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg bg-paper p-4 text-sm">
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-xl bg-muted p-4 text-sm">
                 <dt className="font-semibold">Nombre</dt>
                 <dd>{datos.nombre}</dd>
                 <dt className="font-semibold">Descripción</dt>
@@ -177,7 +177,7 @@ export function DialogoCategoria({ abierto, categoria = null, alCerrar, alGuarda
 function Resumen({ filas }: { filas: [string, string, string][] }) {
   const cambiadas = filas.filter(([, antes, despues]) => antes !== despues);
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg bg-paper p-4 text-sm">
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-xl bg-muted p-4 text-sm">
       {cambiadas.map(([etiqueta, antes, despues]) => (
         <div key={etiqueta} className="contents">
           <dt className="font-semibold">{etiqueta}</dt>

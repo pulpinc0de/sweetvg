@@ -38,7 +38,7 @@ export function BotonGoogle({ superficie, alExito }: Props) {
   return (
     <div className="flex flex-col items-center gap-3" aria-busy={ingresar.isPending}>
       <div className="flex w-full items-center gap-3 text-sm text-ink-soft" aria-hidden="true">
-        <span className="h-px flex-1 bg-line" />o<span className="h-px flex-1 bg-line" />
+        <span className="h-px flex-1 bg-border" />o<span className="h-px flex-1 bg-border" />
       </div>
       <Alerta tono="error" mensajes={mensajes} className="w-full" />
       {ingresar.isPending ? (

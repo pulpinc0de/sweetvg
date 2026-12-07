@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderConProveedores, volverConAtras } from "@/test/utilidades";
+import { elegirRetiro, renderConProveedores, volverConAtras } from "@/test/utilidades";
 import { FormularioSolicitud } from "./FormularioSolicitud";
 
 const redirigir = vi.fn();
@@ -220,7 +220,7 @@ describe("FormularioSolicitud", () => {
     simularServidor();
     renderConProveedores(<FormularioSolicitud tipoInicial="Torta" alRedirigir={redirigir} />);
 
-    expect(await screen.findByRole("group", { name: "Día de retiro" })).toHaveAccessibleDescription(
+    expect(await screen.findByLabelText("Día y hora de retiro")).toHaveAccessibleDescription(
       horarios.aclaracion,
     );
   });
@@ -379,10 +379,7 @@ describe("FormularioSolicitud", () => {
 
   describe("comprar", () => {
     async function completarRetiro() {
-      await userEvent.click(
-        await screen.findByRole("button", { name: /, 6 de noviembre de 2026/ }),
-      );
-      await userEvent.click(screen.getByRole("button", { name: "08:30 hs" }));
+      await elegirRetiro("2026-11-06", "08:30");
     }
 
     it("hasta que no se elige día y hora, el botón no se habilita", async () => {

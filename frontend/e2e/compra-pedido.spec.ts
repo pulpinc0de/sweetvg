@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { avisos, campo, confirmar } from "./ayudas";
+import { avisos, campo, confirmar, elegirPrimerRetiro } from "./ayudas";
 import { borrarDatosDePrueba, CLAVE, crearCuenta } from "./datos";
 
 /**
@@ -18,22 +18,6 @@ async function ingresarComoCliente(page: Page) {
   await campo(page, /^Contraseña/).fill(CLAVE);
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
   await expect(page.getByText("Hola, Sofia")).toBeVisible();
-}
-
-/** Elige el primer día y la primera hora que ofrece el calendario. */
-async function elegirPrimerRetiro(page: Page) {
-  const dia = page
-    .getByRole("group", { name: "Día de retiro" })
-    // Los casilleros de día se llaman "lunes, 2 de noviembre de 2026"; las flechas de mes no.
-    .getByRole("button", { name: /, \d+ de \w+ de \d{4}/, disabled: false })
-    .first();
-  await expect(dia).toBeVisible();
-  await dia.click();
-  await page
-    .getByRole("group", { name: "Hora de retiro" })
-    .locator("button:enabled")
-    .first()
-    .click();
 }
 
 /** Elige la cubierta, la forma y el primer piso. El peso se puede dejar sin elegir. */
@@ -67,12 +51,13 @@ test.describe("comprar torta personalizada y mesa dulce", () => {
   test("desde la portada se llega a las dos opciones, y quien no tiene sesión pasa por el ingreso", async ({
     page,
   }) => {
-    for (const [enlace, destino] of [
-      [/Comprar torta personalizada/, /\/ingresar\?siguiente=%2Fpedir-torta/],
-      [/Comprar mesa dulce/, /\/ingresar\?siguiente=%2Fpedir-mesa-dulce/],
+    for (const [pantalla, enlace, destino] of [
+      ["/", "Torta personalizada", /\/ingresar\?siguiente=%2Fpedir-torta/],
+      ["/tortas", "Torta personalizada", /\/ingresar\?siguiente=%2Fpedir-torta/],
+      ["/tortas", "Armá tu mesa dulce", /\/ingresar\?siguiente=%2Fpedir-mesa-dulce/],
     ] as const) {
-      await page.goto("/");
-      await page.getByRole("link", { name: enlace }).click();
+      await page.goto(pantalla);
+      await page.getByRole("link", { name: enlace }).first().click();
       await expect(page).toHaveURL(destino);
     }
   });
@@ -87,8 +72,8 @@ test.describe("comprar torta personalizada y mesa dulce", () => {
       }
     });
     await ingresarComoCliente(page);
-    await page.goto("/");
-    await page.getByRole("link", { name: /Comprar torta personalizada/ }).click();
+    await page.goto("/tortas");
+    await page.getByRole("link", { name: /Torta personalizada/ }).first().click();
     await expect(page.getByRole("heading", { name: "Pedí tu torta personalizada" })).toBeVisible();
 
     await armarPrimerPiso(page, "2");

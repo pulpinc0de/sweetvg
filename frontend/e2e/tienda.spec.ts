@@ -6,6 +6,46 @@ test.beforeEach(borrarDatosDePrueba);
 test.afterAll(borrarDatosDePrueba);
 
 test.describe("tienda online", () => {
+  test("un visitante recorre la portada y las secciones de la tienda", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Pasteles deliciosos para cada ocasión");
+    // Una muestra de la vidriera, sin precios para quien no ingresó.
+    await expect(page.getByRole("heading", { name: "En nuestra vidriera" })).toBeVisible();
+    await expect(page.getByRole("article").first()).toBeVisible();
+    await expect(page.getByText(/Para ver precios y disponibilidad/).first()).toBeVisible();
+
+    const menu = page.getByRole("navigation", { name: "Secciones de la tienda" });
+    await menu.getByRole("link", { name: "Vidriera" }).click();
+    await expect(page.getByRole("heading", { name: "Nuestra vidriera" })).toBeVisible();
+    await expect(page.getByRole("searchbox", { name: "Buscar un producto" })).toBeVisible();
+
+    // Más vendidos y Nosotros son secciones de la portada: el menú vuelve a ella y baja hasta la sección.
+    await menu.getByRole("link", { name: "Más vendidos" }).click();
+    await expect(page).toHaveURL(/\/#mas-vendidos$/);
+    await expect(page.getByRole("heading", { name: "Los más vendidos" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ver los siguientes" })).toBeVisible();
+
+    await menu.getByRole("link", { name: "Nosotros" }).click();
+    await expect(page).toHaveURL(/\/#nosotros$/);
+    await expect(page.getByRole("heading", { name: "SweetVG, hecho con amor" })).toBeVisible();
+
+    // Los enlaces de antes llevan a la sección correspondiente.
+    await page.goto("/mas-vendidos");
+    await expect(page).toHaveURL(/\/#mas-vendidos$/);
+
+    // "Descubrir tortas" de la portada lleva a la invitación a pedir la torta.
+    await page.goto("/");
+    await page.getByRole("link", { name: /Descubrir tortas/ }).click();
+    await expect(page).toHaveURL("/tortas");
+    await expect(page.getByText("Contanos la fecha y cómo imaginás tu torta.")).toBeVisible();
+
+    // El pie oscuro lleva los datos de contacto.
+    const pie = page.getByRole("contentinfo");
+    await expect(pie).toContainText("(3751) 000-0000");
+    await expect(pie).toContainText("@sweetvg");
+    await expect(pie).toContainText("Av. Libertad 1234, Eldorado, Misiones");
+  });
+
   test("un cliente nuevo se registra, queda con la sesión iniciada y puede cerrarla", async ({ page }) => {
     await page.goto("/registro");
     await expect(page.getByRole("heading", { name: "Crear cuenta" })).toBeVisible();

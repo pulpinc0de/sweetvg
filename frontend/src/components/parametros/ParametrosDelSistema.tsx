@@ -123,7 +123,7 @@ function Formulario({ parametros }: { parametros: Parametro[] }) {
 
       <form noValidate onSubmit={handleSubmit(alEnviar)} className="flex max-w-3xl flex-col gap-8">
         {agruparPorGrupo(parametros).map(([grupo, delGrupo]) => (
-          <fieldset key={grupo} className="flex flex-col gap-4 rounded-xl border border-line p-5">
+          <fieldset key={grupo} className="flex flex-col gap-4 rounded-2xl border border-border p-5">
             <legend className="px-2 font-serif text-xl">{grupo}</legend>
             {delGrupo.map((parametro) => (
               <CampoDeParametro
@@ -208,7 +208,7 @@ function CampoDeParametro({
         {...registro}
       />
       {parametro.nota && (
-        <p className="rounded-lg bg-paper px-3 py-2 text-sm font-medium text-ink">{parametro.nota}</p>
+        <p className="rounded-xl bg-muted px-3 py-2 text-sm font-medium text-ink">{parametro.nota}</p>
       )}
     </div>
   );

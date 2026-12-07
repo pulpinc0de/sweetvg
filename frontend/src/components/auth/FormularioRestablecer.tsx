@@ -28,7 +28,7 @@ function EnlaceInvalido({ mensajes }: { mensajes: string[] }) {
       <Alerta tono="error" mensajes={mensajes} />
       <Link
         href="/recuperar-contrasena"
-        className="text-center font-semibold text-terracotta-text hover:underline"
+        className="text-center font-semibold text-azul hover:underline"
       >
         Pedir un enlace nuevo
       </Link>
@@ -105,7 +105,7 @@ export function FormularioRestablecer() {
           <Alerta tono="exito" mensajes={[restablecer.data.mensaje]} />
           <Link
             href={destino}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-terracotta px-4 py-2 font-semibold text-white hover:bg-terracotta-dark"
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-terracotta px-5 py-2 text-sm font-semibold text-white hover:bg-terracotta-dark"
           >
             Ir a iniciar sesión
           </Link>

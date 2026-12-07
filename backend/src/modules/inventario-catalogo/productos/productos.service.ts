@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, type EntityManager, In, Repository } from 'typeorm';
+import { registrosASaltear } from '../../../common/utils/paginacion';
 import {
-  escaparBusqueda,
-  registrosASaltear,
-} from '../../../common/utils/paginacion';
+  columnaSinTildes,
+  patronDeBusqueda,
+} from '../../../common/utils/busqueda';
 import { CategoriaProducto } from './entities/categoria-producto.entity';
 import { ComponenteProducto } from './entities/componente-producto.entity';
 import { ModalidadProducto } from './entities/modalidad-producto.entity';
@@ -180,8 +181,8 @@ export class ProductosService {
         ),
       );
     if (criterio.texto) {
-      consulta.andWhere('producto.nombre ILIKE :texto', {
-        texto: `%${escaparBusqueda(criterio.texto)}%`,
+      consulta.andWhere(`${columnaSinTildes('producto.nombre')} LIKE :texto`, {
+        texto: patronDeBusqueda(criterio.texto),
       });
     }
     if (criterio.categoriaId) {
@@ -211,8 +212,8 @@ export class ProductosService {
     return this.productos
       .createQueryBuilder('producto')
       .leftJoinAndSelect('producto.modalidades', 'modalidad')
-      .where('producto.nombre ILIKE :texto', {
-        texto: `%${escaparBusqueda(texto)}%`,
+      .where(`${columnaSinTildes('producto.nombre')} LIKE :texto`, {
+        texto: patronDeBusqueda(texto),
       })
       .orderBy('producto.nombre', 'ASC')
       .addOrderBy('modalidad.nombre', 'ASC')

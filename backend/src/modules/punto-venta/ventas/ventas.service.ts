@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, EntityManager, In, Repository } from 'typeorm';
+import { Between, Brackets, EntityManager, In, Repository } from 'typeorm';
 import { ErrorDeNegocio } from '../../../common/errores/excepciones';
 import {
   escaparBusqueda,
@@ -78,6 +78,18 @@ export interface CompraDeCliente {
   monto: number;
   /** "Venta N° 41" o "Pedido N° 15". */
   comprobante: string;
+}
+
+/** Cuántas unidades se compraron de un producto. */
+export interface UnidadesPorProducto {
+  productoId: string;
+  unidades: number;
+}
+
+export interface UnidadesPorProductoDeCliente extends UnidadesPorProducto {
+  clienteId: string;
+  /** El nombre del producto. */
+  producto: string;
 }
 
 export interface UnidadesPorCategoria {
@@ -194,6 +206,18 @@ export class VentasService {
         estado: EstadoVenta.PagadoPendienteDeRetiro,
       },
       order: { fechaHoraRetiro: 'ASC' },
+    });
+  }
+
+  /** Las compras online pagadas y sin retirar cuyo retiro cae entre dos instantes. */
+  pendientesDeRetiroEntre(desde: Date, hasta: Date): Promise<Venta[]> {
+    return this.ventas.find({
+      where: {
+        canalOrigen: CanalOrigenVenta.Online,
+        estado: EstadoVenta.PagadoPendienteDeRetiro,
+        fechaHoraRetiro: Between(desde, hasta),
+      },
+      relations: { cliente: { persona: true } },
     });
   }
 
@@ -474,6 +498,65 @@ export class VentasService {
       monto: Number(f.monto),
       comprobante: `Venta N° ${f.numero}`,
     }));
+  }
+
+  /**
+   * Los productos más comprados desde una fecha, del que más unidades se llevó al que menos
+   * (mostrador y compras online pagadas, sin ventas anuladas). Ante igual cantidad, el más
+   * reciente en venderse va primero.
+   */
+  async productosMasVendidos(desde: Date): Promise<UnidadesPorProducto[]> {
+    const filas = await this.ventas
+      .createQueryBuilder('venta')
+      .innerJoin('venta.detalles', 'detalle')
+      .select('detalle.productoId', 'productoId')
+      .addSelect('SUM(detalle.cantidad)', 'unidades')
+      .addSelect('MAX(venta.fechaHora)', 'ultimaVenta')
+      .where('venta.fechaHora >= :desde', { desde })
+      .andWhere(COMPRAS_VALIDAS)
+      .groupBy('detalle.productoId')
+      .orderBy('SUM(detalle.cantidad)', 'DESC')
+      .addOrderBy('MAX(venta.fechaHora)', 'DESC')
+      .getRawMany<{ productoId: string; unidades: string }>();
+    return filas.map((f) => ({
+      productoId: f.productoId,
+      unidades: Number(f.unidades),
+    }));
+  }
+
+  /**
+   * Para los productos favoritos: cuántas unidades compró cada cliente de cada producto que hoy
+   * se vende en la vidriera, de más a menos (mostrador y compras online pagadas, sin ventas
+   * anuladas).
+   */
+  async unidadesPorProductoDeClientes(
+    clienteIds: string[],
+  ): Promise<UnidadesPorProductoDeCliente[]> {
+    if (clienteIds.length === 0) return [];
+    const filas = await this.ventas
+      .createQueryBuilder('venta')
+      .innerJoin('venta.detalles', 'detalle')
+      .innerJoin('detalle.producto', 'producto')
+      .select('venta.clienteId', 'clienteId')
+      .addSelect('detalle.productoId', 'productoId')
+      .addSelect('producto.nombre', 'producto')
+      .addSelect('SUM(detalle.cantidad)', 'unidades')
+      .where('venta.clienteId IN (:...clienteIds)', { clienteIds })
+      .andWhere(COMPRAS_VALIDAS)
+      .andWhere('producto.activo = true')
+      .andWhere('producto.vendeEnVidriera = true')
+      .groupBy('venta.clienteId')
+      .addGroupBy('detalle.productoId')
+      .addGroupBy('producto.nombre')
+      .orderBy('SUM(detalle.cantidad)', 'DESC')
+      .addOrderBy('MAX(venta.fechaHora)', 'DESC')
+      .getRawMany<{
+        clienteId: string;
+        productoId: string;
+        producto: string;
+        unidades: string;
+      }>();
+    return filas.map((f) => ({ ...f, unidades: Number(f.unidades) }));
   }
 
   /** Para la categoría favorita: cuántas unidades compró cada cliente de cada categoría. */

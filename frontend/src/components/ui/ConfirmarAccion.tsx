@@ -54,7 +54,7 @@ const textoDe = (valor: ReactNode): ReactNode =>
 /** Los datos que se van a registrar, como etiqueta y valor. */
 export function ResumenDeDatos({ filas }: { filas: [string, ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg bg-paper p-4 text-sm">
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-xl bg-muted p-4 text-sm">
       {filas.map(([etiqueta, valor]) => (
         <div key={etiqueta} className="contents">
           <dt className="font-semibold">{etiqueta}</dt>
@@ -69,10 +69,10 @@ export function ResumenDeDatos({ filas }: { filas: [string, ReactNode][] }) {
 export function ResumenDeCambios({ filas }: { filas: [string, string, string][] }) {
   const cambiadas = filas.filter(([, antes, despues]) => antes !== despues);
   if (cambiadas.length === 0) {
-    return <p className="rounded-lg bg-paper p-4 text-sm">No cambiaste ningún dato.</p>;
+    return <p className="rounded-xl bg-muted p-4 text-sm">No cambiaste ningún dato.</p>;
   }
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg bg-paper p-4 text-sm">
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-xl bg-muted p-4 text-sm">
       {cambiadas.map(([etiqueta, antes, despues]) => (
         <div key={etiqueta} className="contents">
           <dt className="font-semibold">{etiqueta}</dt>

@@ -1,8 +1,7 @@
 "use client";
 
 import { type FormEvent, useMemo, useState } from "react";
-import { CalendarioDeRetiro } from "@/components/compras/CalendarioDeRetiro";
-import { SelectorDeHora } from "@/components/compras/SelectorDeHora";
+import { CampoRetiro } from "@/components/compras/CampoRetiro";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoCasilla, CampoTexto } from "@/components/ui/Campo";
@@ -200,7 +199,6 @@ function Formulario({
 
   const cubiertaElegida = opciones.cubiertas.find((c) => c.valor === cubierta);
   const dias = horarios.data?.dias ?? [];
-  const diaElegido = dias.find((dia) => dia.fecha === fecha);
 
   return (
     <form
@@ -222,10 +220,10 @@ function Formulario({
               {opciones.cubiertas.map((opcion) => (
                 <label
                   key={opcion.valor}
-                  className={`flex cursor-pointer flex-col gap-0.5 rounded-xl border p-4 ${
+                  className={`flex cursor-pointer flex-col gap-0.5 rounded-2xl border p-4 ${
                     cubierta === opcion.valor
-                      ? "border-terracotta bg-paper"
-                      : "border-line-strong bg-white"
+                      ? "border-rosado bg-rosado-claro"
+                      : "border-input bg-card"
                   }`}
                 >
                   <span className="flex items-center gap-2 font-semibold">
@@ -371,7 +369,7 @@ function Formulario({
               value={tematica}
               disabled={enCurso}
               onChange={(e) => setTematica(e.target.value)}
-              className={`w-full rounded-lg border bg-white px-3 py-2 ${errorDe("tematica") ? "border-error" : "border-line-strong"}`}
+              className={`w-full rounded-xl border bg-card px-3 py-2 ${errorDe("tematica") ? "border-error" : "border-input"}`}
             />
             {errorDe("tematica") && (
               <span role="alert" className="text-sm font-medium text-error">
@@ -421,35 +419,21 @@ function Formulario({
               alReintentar={() => void horarios.refetch()}
             />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
-              <CalendarioDeRetiro
-                etiqueta="Día de retiro"
-                dias={dias}
-                hoy={horarios.data.hoy}
-                aclaracion={horarios.data.aclaracion}
-                valor={fecha}
-                deshabilitado={enCurso}
-                error={errorDe("fecha")}
-                alElegir={(elegida) => {
-                  compra.reset();
-                  setFecha(elegida);
-                  setHora("");
-                }}
-              />
-              <SelectorDeHora
-                etiqueta="Hora de retiro"
-                horas={diaElegido?.horas ?? []}
-                horasPasadas={diaElegido?.horasPasadas ?? []}
-                valor={hora}
-                sinDia={fecha === ""}
-                deshabilitado={enCurso}
-                error={errorDe("hora")}
-                alElegir={(elegida) => {
-                  compra.reset();
-                  setHora(elegida);
-                }}
-              />
-            </div>
+            <CampoRetiro
+              etiqueta="Día y hora de retiro"
+              dias={dias}
+              hoy={horarios.data.hoy}
+              aclaracion={horarios.data.aclaracion}
+              fecha={fecha}
+              hora={hora}
+              deshabilitado={enCurso}
+              error={errorDe("fecha") ?? errorDe("hora")}
+              alCambiar={(nuevaFecha, nuevaHora) => {
+                compra.reset();
+                setFecha(nuevaFecha);
+                setHora(nuevaHora);
+              }}
+            />
           )}
         </section>
       </div>
@@ -466,7 +450,7 @@ function Formulario({
         {tipo === "MesaDulce" && (
           <section
             aria-labelledby="titulo-terminos"
-            className="flex flex-col gap-3 rounded-xl border border-line p-4"
+            className="flex flex-col gap-3 rounded-2xl border border-border p-4"
           >
             <h2 id="titulo-terminos" className="font-semibold">
               Términos y condiciones

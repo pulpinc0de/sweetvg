@@ -112,7 +112,6 @@ describe("HistoricoPrecios", () => {
     renderConProveedores(<HistoricoPrecios />);
 
     await userEvent.type(screen.getByLabelText("Nombre del producto"), "choco");
-    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
     await userEvent.click(await screen.findByRole("button", { name: "Chocotorta" }));
     await userEvent.selectOptions(screen.getByLabelText("Presentación de Chocotorta"), "m1");
 

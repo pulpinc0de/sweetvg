@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ErrorDeCampo } from '../../../common/errores/excepciones';
 import { formatearMonto, sumarMontos } from '../../../common/utils/dinero';
-import { fechaLocalISO } from '../../../common/utils/fechas';
+import { fechaLocalISO, sumarDias } from '../../../common/utils/fechas';
 import {
   type GrupoPdf,
   PdfService,
@@ -97,6 +97,15 @@ export class ReporteCapacidadService {
         cantidad: lista.length,
         montoTotal: sumarMontos(lista.map((p) => p.montoTotal)),
       },
+      porDia: Array.from({ length: 7 }, (_, i) => {
+        const fecha = sumarDias(desde, i);
+        return {
+          fecha,
+          cantidad: encontrados.filter(
+            (p) => fechaLocalISO(p.fechaEntregaComprometida) === fecha,
+          ).length,
+        };
+      }),
     };
   }
 

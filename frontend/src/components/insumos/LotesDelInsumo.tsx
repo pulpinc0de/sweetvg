@@ -16,10 +16,10 @@ export function LotesDelInsumo({ ficha }: { ficha: InsumoFicha }) {
           No hay lotes con saldo. Registrá una entrada de lote para cargar stock.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line">
+        <div className="overflow-x-auto rounded-2xl border border-border">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Lotes del insumo</caption>
-            <thead className="bg-paper text-ink-soft">
+            <thead className="bg-muted text-ink-soft">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold">
                   Ingreso
@@ -38,7 +38,7 @@ export function LotesDelInsumo({ ficha }: { ficha: InsumoFicha }) {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-border">
               {ficha.lotes.map((lote) => (
                 <tr key={lote.id} className={lote.situacion === "Vencido" ? "bg-error-bg/40" : undefined}>
                   <td className="px-4 py-3">{formatearMomento(lote.fechaIngreso)}</td>

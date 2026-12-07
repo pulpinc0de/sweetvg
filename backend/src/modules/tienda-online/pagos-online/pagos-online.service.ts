@@ -95,6 +95,8 @@ export class PagosOnlineService {
       lineas,
       `${this.urlFrontend}/compra/${venta.id}`,
       emailComprador,
+      // Si vuelve sin pagar, lo más útil es el carrito: la compra sigue armada para reintentar.
+      `${this.urlFrontend}/carrito`,
     );
   }
 
@@ -143,6 +145,7 @@ export class PagosOnlineService {
     lineas: LineaDeCobro[],
     urlRetorno: string,
     emailComprador: string | null,
+    urlSinPago?: string,
   ): Promise<string> {
     if (pago.idOperacionExterno) {
       await this.mercadoPago.cancelarOrden(pago.idOperacionExterno);
@@ -152,6 +155,7 @@ export class PagosOnlineService {
       referenciaExterna: pago.id,
       items: lineas,
       urlRetorno,
+      urlSinPago,
       emailComprador,
     });
     await this.pagos.registrarOrdenExterna(pago.id, idOrden);

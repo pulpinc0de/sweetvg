@@ -8,11 +8,15 @@ import {
 } from 'typeorm';
 import { ReglaCupon } from './regla-cupon.entity';
 
-/** Mensaje para quien hace tiempo no compra. Variables: {nombre_cliente} y {categoria_favorita}. */
+/**
+ * Mensaje para quien hace tiempo no compra. Variables: {nombre_cliente}, {categoria_favorita} y
+ * {productos_favoritos} (hasta tres de los productos que más compró).
+ */
 export const PLANTILLA_INACTIVOS =
   'Hola {nombre_cliente}:\n\n' +
-  'Hace un tiempo que no pasás por SweetVG y te extrañamos. Tenemos novedades en ' +
-  '{categoria_favorita} y en toda la vidriera, recién hechas.\n\n' +
+  'Hace un tiempo que no pasás por SweetVG y te extrañamos. Sabemos que te gustan ' +
+  '{productos_favoritos}: tenemos novedades en {categoria_favorita} y en toda la vidriera, ' +
+  'recién hechas.\n\n' +
   'Te esperamos en el local o en la tienda online. ¡Gracias por elegirnos!';
 
 /** Mensaje para quien se registró y todavía no compró. Variable: {nombre_cliente}. */

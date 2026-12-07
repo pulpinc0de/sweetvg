@@ -278,7 +278,7 @@ function Formulario({ ficha, alGuardar, alCancelar, opciones }: Props & { opcion
               {...register("descripcionElaboracion")}
             />
             {escalas.fields.map((campo, i) => (
-              <div key={campo.id} className="flex flex-col gap-3 rounded-xl border border-line p-4">
+              <div key={campo.id} className="flex flex-col gap-3 rounded-2xl border border-border p-4">
                 <div className="grid items-end gap-3 sm:grid-cols-[9rem_9rem_1fr_auto]">
                   <CampoTexto
                     etiqueta="Rinde (unid. base)"
@@ -515,7 +515,7 @@ function Seccion({
   children: React.ReactNode;
 }) {
   return (
-    <fieldset className="flex flex-col gap-4 rounded-xl border border-line p-5">
+    <fieldset className="flex flex-col gap-4 rounded-2xl border border-border p-5">
       <legend className="px-1 font-serif text-xl">{titulo}</legend>
       <Alerta tono="error" mensajes={errores} />
       {children}

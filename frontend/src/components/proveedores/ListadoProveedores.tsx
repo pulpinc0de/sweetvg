@@ -15,7 +15,7 @@ import type { EstadoRegistro, FiltrosProveedores } from "@/types/inventario";
 const ESPERA_AL_ESCRIBIR_MS = 300;
 
 export const ENLACE_PRINCIPAL =
-  "inline-flex min-h-11 items-center justify-center rounded-lg bg-terracotta px-4 py-2 font-semibold text-white hover:bg-terracotta-dark";
+  "inline-flex min-h-11 items-center justify-center rounded-4xl bg-terracotta px-5 py-2 text-sm font-semibold text-white hover:bg-terracotta-dark";
 
 function BotonNuevoProveedor() {
   // Mostrar u ocultar según el rol es solo comodidad: el servidor decide los permisos.
@@ -78,10 +78,10 @@ export function ListadoProveedores() {
     const { items, total, pagina, limite } = consulta.data;
     resultados = (
       <div className="flex flex-col gap-4" aria-busy={consulta.isFetching}>
-        <div className="overflow-x-auto rounded-xl border border-line">
+        <div className="overflow-x-auto rounded-2xl border border-border">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Proveedores encontrados</caption>
-            <thead className="bg-paper text-ink-soft">
+            <thead className="bg-muted text-ink-soft">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold">
                   Nombre
@@ -97,9 +97,9 @@ export function ListadoProveedores() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-border">
               {items.map((proveedor) => (
-                <tr key={proveedor.id} className="hover:bg-paper">
+                <tr key={proveedor.id} className="hover:bg-secondary">
                   <td className="px-4 py-3">
                     <Link
                       href={`/panel/proveedores/${proveedor.id}`}

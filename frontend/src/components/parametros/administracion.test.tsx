@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConsultaAuditoria } from "@/components/auditoria/ConsultaAuditoria";
 import { ConfiguracionCampana } from "@/components/campana/ConfiguracionCampana";
 import { PeriodosNoLaborables } from "@/components/periodos/PeriodosNoLaborables";
-import { cuerpoEnviado, falla, renderConProveedores, simularApi } from "@/test/utilidades";
+import { cuerpoEnviado, elegirFecha, falla, renderConProveedores, simularApi } from "@/test/utilidades";
 import { CotizacionAutomatica } from "./CotizacionAutomatica";
 import { ParametrosDelSistema } from "./ParametrosDelSistema";
 import { PreciosDeCubiertas } from "./PreciosDeCubiertas";
@@ -333,8 +333,8 @@ describe("días no laborables: casos particulares", () => {
   const lista = "GET periodos-no-laborables";
   const alta = "POST periodos-no-laborables";
   const cargar = async () => {
-    await escribir(/^Desde/, "2026-12-24");
-    await escribir(/^Hasta/, "2026-12-24");
+    await elegirFecha(/^Desde/, "2026-12-24");
+    await elegirFecha(/^Hasta/, "2026-12-24");
     await escribir(/^Motivo/, "Feriado");
     await tocar("Guardar período");
     await tocar("Sí, guardar período");
@@ -563,8 +563,8 @@ describe("auditoría: casos particulares", () => {
     await screen.findByRole("table");
     const direcciones = () => llamadas.mock.calls.map(([url]) => String(url)).join(" ");
 
-    await escribir(/^Desde/, "2026-11-01");
-    await escribir(/^Hasta/, "2026-11-30");
+    await elegirFecha(/^Desde/, "2026-11-01");
+    await elegirFecha(/^Hasta/, "2026-11-30");
     await userEvent.selectOptions(screen.getByLabelText(/^Usuario/), "u1");
     await userEvent.selectOptions(screen.getByLabelText(/^Tipo de acción/), "Alta");
     await userEvent.selectOptions(screen.getByLabelText(/^Entidad/), "Pedido");

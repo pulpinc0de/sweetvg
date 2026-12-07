@@ -65,7 +65,7 @@ describe("AccionesDelPedido", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Modificar pedido" }));
     expect(screen.queryByLabelText(/^Dedicatoria/)).not.toBeInTheDocument();
-    expect(screen.queryByText("Día de retiro")).not.toBeInTheDocument();
+    expect(screen.queryByText("Día y hora de retiro")).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/^Notas de producción/), "Sin nueces");
     await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await userEvent.click(await screen.findByRole("button", { name: "Sí, guardar cambios" }));

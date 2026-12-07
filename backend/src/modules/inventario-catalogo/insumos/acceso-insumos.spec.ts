@@ -74,8 +74,8 @@ describe('InsumosService', () => {
     expect(consulta.textos()).toEqual(
       expect.arrayContaining([
         'insumo.activo = :activo',
-        'insumo.nombre ILIKE :texto',
-        'proveedor.nombre ILIKE :texto',
+        "translate(lower(insumo.nombre), 'áéíóúü', 'aeiouu') LIKE :texto",
+        "translate(lower(proveedor.nombre), 'áéíóúü', 'aeiouu') LIKE :texto",
       ]),
     );
   });
@@ -152,6 +152,24 @@ describe('LotesService', () => {
       servicio.alertasDeVencimiento([], 'hoy', 'limite'),
     ).resolves.toEqual(new Map());
     expect(consulta.llamadas).toEqual([]);
+  });
+
+  it('calcula lo pagado por cada lote ingresado en el período', async () => {
+    const { servicio, repo } = armar();
+    const ingreso = new Date('2026-11-05T12:00:00Z');
+    Object.assign(repo, {
+      find: jest.fn().mockResolvedValue([
+        {
+          fechaIngreso: ingreso,
+          cantidadInicial: 2.5,
+          precioUnitarioCompra: 100.1,
+        },
+      ]),
+    });
+
+    await expect(servicio.comprasEntre(ingreso, ingreso)).resolves.toEqual([
+      { fechaIngreso: ingreso, monto: 250.25 },
+    ]);
   });
 
   it('convierte a número el stock y el precio', async () => {

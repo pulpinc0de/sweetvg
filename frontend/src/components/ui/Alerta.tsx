@@ -4,8 +4,8 @@ type Tono = "error" | "exito" | "info";
 
 const TONOS: Record<Tono, string> = {
   error: "border-error/40 bg-error-bg text-error",
-  exito: "border-ok/40 bg-ok-bg text-ok",
-  info: "border-line-strong bg-paper text-ink",
+  exito: "border-oliva/50 bg-oliva-claro text-bosque",
+  info: "border-border bg-secondary text-ink",
 };
 
 interface Props {
@@ -22,7 +22,7 @@ export function Alerta({ tono, mensajes = [], children, className = "" }: Props)
   return (
     <div
       role={tono === "error" ? "alert" : "status"}
-      className={`rounded-lg border px-4 py-3 text-sm font-medium ${TONOS[tono]} ${className}`}
+      className={`rounded-2xl border px-4 py-3 text-sm font-medium ${TONOS[tono]} ${className}`}
     >
       {mensajes.length > 1 ? (
         <ul className="list-disc pl-5">

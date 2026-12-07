@@ -1,5 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
-import { aMonto, campo, confirmar, ingresarAlPanel, visible } from "./ayudas";
+import { aMonto, campo, confirmar, elegirFecha, ingresarAlPanel, visible } from "./ayudas";
 import {
   borrarCatalogoDePrueba,
   borrarDatosDePrueba,
@@ -35,8 +35,8 @@ test.beforeEach(borrarDatosDePrueba);
 /** Genera el reporte de hoy para el mostrador y devuelve sus indicadores. */
 async function ventasDeHoy(page: Page): Promise<{ total: number; cantidad: number }> {
   await page.goto("/panel/reportes/ventas");
-  await campo(page, /^Desde/).fill(HOY);
-  await campo(page, /^Hasta/).fill(HOY);
+  await elegirFecha(page, /^Desde/, HOY);
+  await elegirFecha(page, /^Hasta/, HOY);
   await campo(page, /^Canal/).selectOption("Mostrador");
   const respuesta = page.waitForResponse((r) => r.url().includes("/api/reportes/ventas") && r.url().includes("Mostrador"));
   await page.getByRole("button", { name: "Generar reporte" }).click();
@@ -83,8 +83,8 @@ test.describe("reportes", () => {
     }
 
     await page.goto("/panel/reportes/rentabilidad");
-    await campo(page, /^Desde/).fill(HOY);
-    await campo(page, /^Hasta/).fill(HOY);
+    await elegirFecha(page, /^Desde/, HOY);
+    await elegirFecha(page, /^Hasta/, HOY);
     await page.getByRole("button", { name: "Generar reporte" }).click();
     await expect(visible(page.getByRole("heading", { name: "Por producto", exact: true }))).toBeVisible();
     await expect(visible(page.locator("summary").filter({ hasText: PRODUCTO }))).toBeVisible();

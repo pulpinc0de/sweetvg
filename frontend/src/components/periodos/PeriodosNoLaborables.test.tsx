@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
+import { elegirFecha, errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
 import { PeriodosNoLaborables } from "./PeriodosNoLaborables";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -17,8 +17,8 @@ const periodo = (cambios = {}) => ({
 });
 
 async function completar(desde: string, hasta: string, motivo: string) {
-  await userEvent.type(screen.getByLabelText(/Desde/), desde);
-  await userEvent.type(screen.getByLabelText(/Hasta/), hasta);
+  await elegirFecha(/Desde/, desde);
+  await elegirFecha(/Hasta/, hasta);
   await userEvent.type(screen.getByLabelText(/Motivo/), motivo);
   await userEvent.click(screen.getByRole("button", { name: "Guardar período" }));
   await userEvent.click(await screen.findByRole("button", { name: "Sí, guardar período" }));

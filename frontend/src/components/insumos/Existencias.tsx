@@ -47,7 +47,7 @@ export function Existencias() {
         </p>
       </header>
 
-      <div role="tablist" aria-label="Qué existencias ver" className="flex gap-2 border-b border-line">
+      <div role="tablist" aria-label="Qué existencias ver" className="flex gap-2 border-b border-border">
         {(
           [
             ["productos", "Productos terminados"],
@@ -147,7 +147,7 @@ function ProductosTerminados({ busqueda, semaforo }: { busqueda: string; semafor
 function FilaProducto({ producto }: { producto: ExistenciaProducto }) {
   const desglose = producto.desglose.map((d) => `${d.cantidad} × ${d.presentacion}`).join(" y ");
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4">
+    <li className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border p-4">
       <div className="flex flex-col">
         <span className="font-semibold">{producto.nombre}</span>
         <span className="text-sm text-ink-soft">
@@ -194,7 +194,7 @@ function MateriasPrimas({ busqueda, semaforo }: { busqueda: string; semaforo: st
 function FilaInsumo({ insumo }: { insumo: ExistenciaInsumo }) {
   const color = COLOR[insumo.semaforo];
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4">
+    <li className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border p-4">
       <div className="flex flex-col">
         <Link
           href={`/panel/insumos/${insumo.id}`}

@@ -1,7 +1,12 @@
 import { ErrorDeCampo } from '../../../common/errores/excepciones';
 import type { Pedido } from '../../pedidos-produccion/pedidos/entities/pedido.entity';
 import type { Venta } from '../../punto-venta/ventas/entities/venta.entity';
-import { completarPeriodo, dePedido, deVenta } from './reporte-ventas.service';
+import {
+  completarPeriodo,
+  dePedido,
+  deVenta,
+  ReporteVentasService,
+} from './reporte-ventas.service';
 
 const producto = (nombre: string, categoria: string) => ({
   nombre,
@@ -136,5 +141,60 @@ describe('completarPeriodo', () => {
     expect(() =>
       completarPeriodo({ desde: '2025-01-01', hasta: '2026-06-01' }),
     ).toThrow('El período puede abarcar hasta un año.');
+  });
+});
+
+describe('Ventas del inicio del panel', () => {
+  const venta = (fecha: string, monto: number) => ({
+    numeroVenta: 1,
+    canalOrigen: 'Presencial',
+    fechaHora: new Date(`${fecha}T12:00:00-03:00`),
+    montoTotal: monto,
+    detalles: [],
+  });
+
+  const armar = (actual: object[], anterior: object[]) => {
+    const ventas = {
+      paraReporte: jest
+        .fn()
+        .mockResolvedValueOnce(actual)
+        .mockResolvedValueOnce(anterior),
+    };
+    const pedidos = { entregadosEntre: jest.fn().mockResolvedValue([]) };
+    return new ReporteVentasService(
+      ventas as never,
+      pedidos as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+  };
+
+  it('compara los últimos 30 días con los 30 anteriores, día por día', async () => {
+    const servicio = armar(
+      [venta('2026-11-20', 1500)],
+      [venta('2026-10-01', 1000)],
+    );
+
+    const resumen = await servicio.resumenDelInicio('2026-11-20');
+
+    expect(resumen).toMatchObject({
+      desde: '2026-10-22',
+      hasta: '2026-11-20',
+      total: 1500,
+      cantidad: 1,
+      totalAnterior: 1000,
+      variacion: 50,
+    });
+    expect(resumen.evolucion).toHaveLength(30);
+  });
+
+  it('sin ventas en el período anterior no hay variación', async () => {
+    const servicio = armar([venta('2026-11-20', 1500)], []);
+
+    await expect(
+      servicio.resumenDelInicio('2026-11-20'),
+    ).resolves.toMatchObject({ variacion: null });
   });
 });

@@ -1,9 +1,8 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EncabezadoTienda } from "@/components/tienda/EncabezadoTienda";
 import { MiPerfil } from "@/components/tienda/MiPerfil";
-import { PedidosPersonalizados } from "@/components/tienda/PedidosPersonalizados";
 import { falla, renderConProveedores, simularApi, sinResponder } from "@/test/utilidades";
 import { CambioDeContrasenaDelPanel } from "./CambioObligatorio";
 import { InicioDelPanel } from "./InicioDelPanel";
@@ -91,6 +90,21 @@ describe("encabezado de la tienda", () => {
     expect(await screen.findByRole("link", { name: "Crear cuenta" })).toBeInTheDocument();
   });
 
+  it("lleva a las secciones de la tienda y marca la actual", () => {
+    mostrar(falla(401));
+
+    const secciones = screen.getByRole("navigation", { name: "Secciones de la tienda" });
+    expect(within(secciones).getAllByRole("link").map((enlace) => enlace.textContent)).toEqual([
+      "Inicio",
+      "Vidriera",
+      "Tortas",
+      "Más vendidos",
+      "Nosotros",
+    ]);
+    expect(within(secciones).getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
+    expect(within(secciones).getByRole("link", { name: "Tortas" })).toHaveAttribute("href", "/tortas");
+  });
+
   it("mientras no sabe quién es no ofrece nada", () => {
     mostrar(sinResponder);
 
@@ -112,12 +126,6 @@ describe("encabezado de la tienda", () => {
     expect(await screen.findByRole("link", { name: "Ir al panel" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeInTheDocument();
   });
-});
-
-it("ofrece las dos compras personalizadas", () => {
-  renderConProveedores(<PedidosPersonalizados />);
-
-  expect(screen.getAllByRole("link")).toHaveLength(2);
 });
 
 describe("cambio de contraseña del panel", () => {

@@ -2,6 +2,7 @@
 
 import { ShoppingCart, UserRound } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { BotonCerrarSesion } from "@/components/auth/BotonCerrarSesion";
 import { buttonVariants } from "@/components/primitivos/button";
 import { Logo } from "@/components/ui/Logo";
@@ -13,6 +14,42 @@ import { esDelPanel } from "@/types/auth";
 
 const ENLACE = cn(buttonVariants({ variant: "ghost" }), "h-auto gap-2 px-4 py-2 font-semibold text-terracotta-text hover:bg-card/70");
 
+const SECCIONES = [
+  { href: "/", texto: "Inicio" },
+  { href: "/vidriera", texto: "Vidriera" },
+  { href: "/tortas", texto: "Tortas" },
+  { href: "/mas-vendidos", texto: "Más vendidos" },
+  { href: "/nosotros", texto: "Nosotros" },
+] as const;
+
+/** Las secciones de la tienda, con la que se está viendo resaltada. */
+function Secciones() {
+  const ruta = usePathname() ?? "";
+  return (
+    <nav aria-label="Secciones de la tienda" className="order-3 flex w-full justify-center lg:order-2 lg:w-auto">
+      <ul className="flex flex-wrap items-center justify-center gap-1">
+        {SECCIONES.map(({ href, texto }) => {
+          const actual = href === "/" ? ruta === "/" : ruta.startsWith(href);
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={actual ? "page" : undefined}
+                className={cn(
+                  "inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold transition-colors",
+                  actual ? "bg-card text-terracotta-text shadow-sm" : "text-ink hover:bg-card/70",
+                )}
+              >
+                {texto}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
 /** Encabezado de la tienda: según haya sesión o no, ofrece ingresar o el menú de la persona. */
 export function EncabezadoTienda() {
   const sesion = useSesion();
@@ -23,10 +60,13 @@ export function EncabezadoTienda() {
 
 
   return (
-    <header className="border-b border-border bg-beige">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-        <Logo />
-        <nav aria-label="Cuenta" className="flex items-center gap-1">
+    <header className="sticky top-0 z-30 border-b border-border bg-beige">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 lg:flex-nowrap">
+        <span className="order-1">
+          <Logo />
+        </span>
+        <Secciones />
+        <nav aria-label="Cuenta" className="order-2 flex items-center gap-1 lg:order-3">
           {sesion.isPending ? null : perfil ? (
             <>
               <span className="mr-2 hidden text-sm text-ink-soft md:inline">

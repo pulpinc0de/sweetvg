@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { TarjetaProducto } from "@/components/catalogo/TarjetaProducto";
+import { AvisoVisitante } from "@/components/sitio/AvisoVisitante";
 import { Boton } from "@/components/ui/Boton";
 import { CampoTexto } from "@/components/ui/Campo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
@@ -19,7 +20,7 @@ const CHIP_ACTIVO = "border-primary bg-primary text-primary-foreground";
 const CHIP_INACTIVO = "border-input bg-card text-ink hover:bg-secondary";
 
 /** Catálogo de la tienda: lo ve cualquiera, con búsqueda y filtro por categoría resueltos por el servidor. */
-export function CatalogoTienda() {
+export function CatalogoTienda({ conTitulo = true }: { conTitulo?: boolean }) {
   const [escrito, setEscrito] = useState("");
   const [filtros, setFiltros] = useState<FiltrosCatalogo>({ busqueda: "", categoriaId: "" });
 
@@ -66,23 +67,17 @@ export function CatalogoTienda() {
 
   return (
     <section aria-labelledby="titulo-catalogo" className="flex flex-col gap-6">
-      <h2 id="titulo-catalogo" className="font-serif text-3xl">
-        Nuestros productos
-      </h2>
-
-      {esVisitante && (
-        <p className="text-ink-soft">
-          Para ver precios y disponibilidad y para comprar,{" "}
-          <Link href="/ingresar" className="font-semibold text-terracotta-text underline">
-            ingresá
-          </Link>{" "}
-          o{" "}
-          <Link href="/registro" className="font-semibold text-terracotta-text underline">
-            creá tu cuenta
-          </Link>
-          .
-        </p>
+      {conTitulo ? (
+        <h2 id="titulo-catalogo" className="font-serif text-3xl">
+          Nuestros productos
+        </h2>
+      ) : (
+        <h2 id="titulo-catalogo" className="sr-only">
+          Productos de la vidriera
+        </h2>
       )}
+
+      {esVisitante && <AvisoVisitante />}
 
       <CampoTexto
         etiqueta="Buscar un producto"

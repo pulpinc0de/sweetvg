@@ -1,0 +1,62 @@
+"use client";
+
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
+import { TarjetaProducto } from "@/components/catalogo/TarjetaProducto";
+import { AvisoVisitante } from "@/components/sitio/AvisoVisitante";
+import { EncabezadoDeSeccion } from "@/components/sitio/EncabezadoDeSeccion";
+import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
+import { useCatalogo } from "@/hooks/useCatalogo";
+import { useSesion } from "@/hooks/useSesion";
+import { comoErrorDeApi } from "@/lib/errores";
+
+const SIN_FILTROS = { busqueda: "", categoriaId: "" };
+const MAXIMO_DE_PRODUCTOS = 4;
+
+/** Una muestra de la vidriera en la portada: un producto de cada categoría (tartas, medialunas, tortas…). */
+export function MuestraDeVidriera() {
+  const sesion = useSesion();
+  const consulta = useCatalogo(SIN_FILTROS, sesion.data?.id ?? null, !sesion.isPending);
+  const puedeComprar = sesion.data?.rol === "Cliente";
+  const esVisitante = !sesion.isPending && sesion.data === null;
+
+  const muestra = (consulta.data?.categorias ?? [])
+    .flatMap((categoria) => categoria.productos.slice(0, 1))
+    .slice(0, MAXIMO_DE_PRODUCTOS);
+
+  return (
+    <section aria-labelledby="titulo-muestra" className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-14">
+      <EncabezadoDeSeccion
+        frase="Un antojo irresistible"
+        titulo="En nuestra vidriera"
+        id="titulo-muestra"
+        accion={
+          <Link
+            href="/vidriera"
+            className="inline-flex items-center gap-2 font-semibold text-terracotta-text hover:underline"
+          >
+            Ver todo
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
+        }
+      />
+      {esVisitante && <AvisoVisitante />}
+
+      {sesion.isPending || consulta.isPending ? (
+        <Cargando texto="Cargando la vidriera…" />
+      ) : consulta.isError ? (
+        <EstadoError mensajes={comoErrorDeApi(consulta.error).mensajes} alReintentar={() => void consulta.refetch()} />
+      ) : muestra.length === 0 ? (
+        <EstadoVacio titulo="Todavía no hay productos en la vidriera." texto="Volvé en un rato: estamos horneando." />
+      ) : (
+        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {muestra.map((producto) => (
+            <li key={producto.id}>
+              <TarjetaProducto producto={producto} puedeComprar={puedeComprar} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

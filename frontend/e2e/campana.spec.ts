@@ -89,7 +89,7 @@ test.describe("campaña de reactivación con cupón", () => {
       await clienta.getByRole("button", { name: "Ingresar", exact: true }).click();
       await expect(clienta.getByText("Hola, Marta")).toBeVisible();
 
-      await clienta.goto("/");
+      await clienta.goto("/vidriera");
       await clienta.getByRole("button", { name: /^Agregar una unidad de/ }).first().click();
       await clienta.getByRole("button", { name: /^Agregar al carrito:/ }).first().click();
       await expect(clienta.getByText("Producto agregado al carrito.")).toBeVisible();

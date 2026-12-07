@@ -96,7 +96,7 @@ test.describe("inventario y catálogo", () => {
       await ingresarComoCliente(tienda.page, clienta.email, "Sofia");
 
       await test.step("el producto aparece en la tienda, todavía sin stock", async () => {
-        await tienda.page.goto("/");
+        await tienda.page.goto("/vidriera");
         await expect(tarjeta).toContainText("1.000");
         await expect(tarjeta).toContainText("Sin stock");
       });
@@ -114,7 +114,7 @@ test.describe("inventario y catálogo", () => {
 
         await page.goto(urlDelInsumo);
         await expect(dato(page, "Stock actual")).toContainText("8 kg");
-        await tienda.page.goto("/");
+        await tienda.page.goto("/vidriera");
         await expect(tarjeta).not.toContainText("Sin stock");
       });
 
@@ -145,7 +145,7 @@ test.describe("inventario y catálogo", () => {
         await page.getByRole("button", { name: "Confirmar actualización" }).click();
         await confirmar(page, "Actualizar precios");
         await expect(page.getByText("Se actualizaron 1 precios.")).toBeVisible();
-        await tienda.page.goto("/");
+        await tienda.page.goto("/vidriera");
         await expect(tarjeta).toContainText(nuevo.toLocaleString("es-AR"));
       });
 
@@ -154,7 +154,7 @@ test.describe("inventario y catálogo", () => {
         await page.getByRole("button", { name: "Desactivar de la venta" }).click();
         await confirmar(page, "Confirmar desactivación");
         await expect(page.getByText("El producto se desactivó.")).toBeVisible();
-        await tienda.page.goto("/");
+        await tienda.page.goto("/vidriera");
         await expect(tienda.page.getByRole("article").first()).toBeVisible();
         await expect(tarjeta).toHaveCount(0);
       });

@@ -67,12 +67,12 @@ test.describe("comprar torta personalizada y mesa dulce", () => {
   test("desde la portada se llega a las dos opciones, y quien no tiene sesión pasa por el ingreso", async ({
     page,
   }) => {
-    for (const [enlace, destino] of [
-      [/Comprar torta personalizada/, /\/ingresar\?siguiente=%2Fpedir-torta/],
-      [/Comprar mesa dulce/, /\/ingresar\?siguiente=%2Fpedir-mesa-dulce/],
+    for (const [pantalla, enlace, destino] of [
+      ["/", "Torta personalizada", /\/ingresar\?siguiente=%2Fpedir-torta/],
+      ["/tortas", "Torta personalizada", /\/ingresar\?siguiente=%2Fpedir-torta/],
+      ["/tortas", "Armá tu mesa dulce", /\/ingresar\?siguiente=%2Fpedir-mesa-dulce/],
     ] as const) {
-      await page.goto("/");
-      // La portada tiene un botón y una tarjeta hacia la misma pantalla: se usa el primero que aparezca.
+      await page.goto(pantalla);
       await page.getByRole("link", { name: enlace }).first().click();
       await expect(page).toHaveURL(destino);
     }
@@ -88,8 +88,8 @@ test.describe("comprar torta personalizada y mesa dulce", () => {
       }
     });
     await ingresarComoCliente(page);
-    await page.goto("/");
-    await page.getByRole("link", { name: /Comprar torta personalizada/ }).first().click();
+    await page.goto("/tortas");
+    await page.getByRole("link", { name: /Torta personalizada/ }).first().click();
     await expect(page.getByRole("heading", { name: "Pedí tu torta personalizada" })).toBeVisible();
 
     await armarPrimerPiso(page, "2");

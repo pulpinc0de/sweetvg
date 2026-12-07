@@ -179,6 +179,8 @@ describe('PagosOnlineService', () => {
         expect.objectContaining({
           referenciaExterna: ID_PAGO,
           urlRetorno: `https://sweetvg.test/compra/${ID_VENTA}`,
+          // Si vuelve sin pagar, el cliente cae en el carrito.
+          urlSinPago: 'https://sweetvg.test/carrito',
         }),
       );
       expect(pagos.registrarOrdenExterna).toHaveBeenCalledWith(

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
@@ -15,8 +16,27 @@ const ENLACE =
 const ENLACE_PRIMARIO = `${ENLACE} bg-terracotta text-white hover:bg-terracotta-dark`;
 const ENLACE_SECUNDARIO = `${ENLACE} border border-input bg-card text-ink hover:bg-secondary`;
 
+/**
+ * MercadoPago agrega a la dirección de vuelta los datos del pago. Si el cliente toca "volver al
+ * sitio" sin haber pagado, esos datos llegan vacíos (el texto "null").
+ */
+export function volvioSinPagar(parametros: Pick<URLSearchParams, "get">): boolean {
+  return ["payment_id", "collection_id", "status", "collection_status"].some(
+    (nombre) => parametros.get(nombre) === "null",
+  );
+}
+
 export function ResultadoCompraPorRuta() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const sinPagar = volvioSinPagar(useSearchParams());
+
+  // No hubo ningún pago que esperar: se lo lleva al carrito, que sigue como estaba.
+  useEffect(() => {
+    if (sinPagar) router.replace("/carrito");
+  }, [sinPagar, router]);
+
+  if (sinPagar) return <Cargando texto="Volviendo a tu carrito…" />;
   return <ResultadoCompra id={id} />;
 }
 

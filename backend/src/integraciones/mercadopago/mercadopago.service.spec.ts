@@ -194,6 +194,24 @@ describe('MercadoPagoService', () => {
       });
     });
 
+    it('si se indica una dirección para el pago sin completar, es la de failure_url', async () => {
+      const llamada = simularRespuesta(201, respuestaOk);
+      const servicio = crearServicio();
+
+      await servicio.crearCobro({
+        ...datos,
+        urlSinPago: 'https://tienda.example.org/carrito',
+      });
+
+      const [, opciones] = llamada.mock.calls[0];
+      const { config } = JSON.parse((opciones as RequestInit).body as string);
+      expect(config.online).toMatchObject({
+        success_url: datos.urlRetorno,
+        failure_url: 'https://tienda.example.org/carrito',
+        pending_url: datos.urlRetorno,
+      });
+    });
+
     it('cada pedido lleva una clave de idempotencia distinta, para que un reintento no duplique la orden', async () => {
       const llamada = simularRespuesta(201, respuestaOk);
       const servicio = crearServicio();

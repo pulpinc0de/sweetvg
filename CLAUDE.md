@@ -208,7 +208,13 @@ Fijos (no configurables): el aviso de días no laborables aparece en la tienda 1
 
 **Pedidos:** estados PendienteDeSena, Senado, EnProduccion, ListoParaEntrega, Entregado y Cancelado. Los avances son secuenciales. Una compra online cuya seña no se paga a tiempo se descarta (no queda pedido). Al marcarse "Listo para entrega" se le avisa al cliente por correo con el saldo; si tiene cuenta en la tienda, puede pagarlo online (billetera virtual) desde ese momento, o al retirarlo en el local. Mientras un pago online del saldo espera confirmación, no se cobra el saldo en el local. Un pedido entregado sale de Mis pedidos y pasa al historial de compras del cliente, con la seña y el saldo y el medio de cada uno. Los cobros de los pedidos (señas y saldos) se ven en Ventas del panel, aparte de las ventas: siguen siendo pagos del pedido.
 
-**Inicio del panel** (Empleado y Administrador): tarjetas con números que calcula el servidor. Pedidos (en curso, listos para entregar, se retiran esta semana), Producción (por empezar, en producción, en riesgo, carga de la semana frente a la capacidad) y Lotes de insumos (por vencer y vencidos). Debajo, los avisos de cancelaciones, insumos de pedidos y stock bajo, solo cuando hay algo. Usuarios y Parámetros están solo en el menú.
+**Inicio del panel** (Empleado y Administrador): grilla de tarjetas de distinto tamaño, con datos que calcula el servidor.
+- **Retiros de la semana:** los próximos 7 días (contando hoy), con los pedidos en curso y las compras online pagadas sin retirar de cada día, y los días no laborables marcados.
+- **Pedidos** (en curso, listos para entregar, se retiran esta semana), **Producción** (por empezar, en producción, en riesgo, carga de la semana frente a la capacidad) y **Lotes de insumos** (por vencer y vencidos).
+- **Carga que viene:** pedidos de esta semana y las 3 siguientes frente a la capacidad y al porcentaje de alerta.
+- **Ventas de los últimos 30 días** (solo Administrador): total, cantidad, comparación con los 30 días anteriores y gráfico por día, con el mismo criterio que el reporte de ventas. No se audita.
+
+Debajo, los avisos de cancelaciones, insumos de pedidos y stock bajo, solo cuando hay algo. Usuarios y Parámetros están solo en el menú.
 
 **Mesa dulce:** cantidades siempre en **múltiplos de 6** (mínimo 6). Las recetas tienen escalas de 6 en 6 hasta un máximo por producto (60 por defecto); para cantidades mayores se combinan escalas.
 

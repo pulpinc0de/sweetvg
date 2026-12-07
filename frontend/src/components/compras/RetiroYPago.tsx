@@ -97,7 +97,7 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
   return (
     <section
       aria-labelledby="titulo-retiro"
-      className="flex flex-col gap-4 rounded-2xl border border-border bg-muted p-5"
+      className="@container flex flex-col gap-4 rounded-2xl border border-border bg-muted p-5"
     >
       <div className="flex flex-col gap-1">
         <h2 id="titulo-retiro" className="font-serif text-2xl">
@@ -109,7 +109,7 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+      <div className="grid gap-4 @lg:grid-cols-2 @lg:items-start">
         <CalendarioDeRetiro
           etiqueta="Día de retiro"
           dias={dias}
@@ -177,7 +177,7 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
         </p>
       )}
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 @lg:flex-row @lg:items-center @lg:justify-between">
         <p className="text-sm text-ink-soft">
           El pago se hace en MercadoPago. Cuando se confirme, vas a ver tu comprobante.
         </p>

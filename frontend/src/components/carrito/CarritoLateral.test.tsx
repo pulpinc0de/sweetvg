@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorDelServidor, renderConProveedores, simularRespuestas } from "@/test/utilidades";
-import { PantallaCarrito } from "./PantallaCarrito";
+import { ContenidoDelCarrito } from "./CarritoLateral";
 
 // El retiro y el pago tienen sus propias pruebas: acá solo interesa que el carrito lo muestre
 // y le avise si hay productos con problemas.
@@ -46,37 +46,53 @@ const carrito = (items: unknown[], total: number) => ({
   },
 });
 
-const fila = (nombre: RegExp) => screen.getByRole("row", { name: nombre });
+const alSeguirMirando = vi.fn();
 
-afterEach(() => vi.unstubAllGlobals());
+/** La fila de un producto de la lista del carrito. */
+const fila = (nombre: RegExp) => {
+  const lista = screen.getByRole("list", { name: "Productos del carrito" });
+  const encontrada = within(lista)
+    .getAllByRole("listitem")
+    .find((li) => nombre.test(li.textContent ?? ""));
+  if (!encontrada) throw new Error(`No hay una fila ${nombre}`);
+  return encontrada;
+};
+const filaCuandoEsta = (nombre: RegExp) => waitFor(() => fila(nombre));
+/** La línea del total. */
+const total = () => screen.getByText(/^Total/).closest("p")!;
 
-describe("PantallaCarrito", () => {
+afterEach(() => {
+  vi.unstubAllGlobals();
+  alSeguirMirando.mockClear();
+});
+
+describe("ContenidoDelCarrito", () => {
   it("muestra el estado de carga y después cada producto con su precio, subtotal y el total", async () => {
     simularRespuestas(carrito([item(), entera()], 21400));
-    renderConProveedores(<PantallaCarrito />);
+    renderConProveedores(<ContenidoDelCarrito alSeguirMirando={alSeguirMirando} />);
 
     expect(screen.getByRole("status")).toHaveTextContent("Cargando tu carrito");
-    const chocotorta = await screen.findByRole("row", { name: /Chocotorta/ });
+    const chocotorta = await filaCuandoEsta(/Chocotorta/);
 
-    expect(within(chocotorta).getByText("Porción")).toBeInTheDocument();
+    expect(within(chocotorta).getByText(/Porción/)).toBeInTheDocument();
     // Precio individual, cantidad y subtotal de cada producto, tal como los calculó el servidor.
     expect(within(chocotorta).getByText(/3\.200/)).toBeInTheDocument();
     expect(within(chocotorta).getByRole("textbox")).toHaveValue("2");
     expect(within(chocotorta).getByText(/6\.400/)).toBeInTheDocument();
     expect(within(fila(/Tarta de Limón/)).getAllByText(/15\.000/)).toHaveLength(2);
 
-    const total = fila(/^Total/);
-    expect(within(total).getByText(/21\.400/)).toBeInTheDocument();
-    expect(total).toHaveTextContent("3 unidades");
+    expect(within(total()).getByText(/21\.400/)).toBeInTheDocument();
+    expect(total()).toHaveTextContent("3 unidades");
   });
 
   it("sin productos muestra el carrito vacío con un camino al catálogo", async () => {
     simularRespuestas(carrito([], 0));
-    renderConProveedores(<PantallaCarrito />);
+    renderConProveedores(<ContenidoDelCarrito alSeguirMirando={alSeguirMirando} />);
 
     expect(await screen.findByText("Tu carrito está vacío")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ver productos" })).toHaveAttribute("href", "/");
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Seguir mirando productos" }));
+    expect(alSeguirMirando).toHaveBeenCalled();
+    expect(screen.queryByRole("list", { name: "Productos del carrito" })).not.toBeInTheDocument();
   });
 
   it("si falla la carga, muestra el motivo y permite reintentar", async () => {
@@ -87,12 +103,12 @@ describe("PantallaCarrito", () => {
       }),
       carrito([item()], 6400),
     );
-    renderConProveedores(<PantallaCarrito />);
+    renderConProveedores(<ContenidoDelCarrito alSeguirMirando={alSeguirMirando} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos conectarnos");
     await userEvent.click(screen.getByRole("button", { name: "Intentar de nuevo" }));
 
-    expect(await screen.findByRole("row", { name: /Chocotorta/ })).toBeInTheDocument();
+    expect(await filaCuandoEsta(/Chocotorta/)).toBeInTheDocument();
     expect(simulado).toHaveBeenCalledTimes(2);
   });
 
@@ -101,14 +117,14 @@ describe("PantallaCarrito", () => {
       carrito([item()], 6400),
       carrito([item({ cantidad: 3, subtotal: 9600 })], 9600),
     );
-    renderConProveedores(<PantallaCarrito />);
-    await screen.findByRole("row", { name: /Chocotorta/ });
+    renderConProveedores(<ContenidoDelCarrito alSeguirMirando={alSeguirMirando} />);
+    await filaCuandoEsta(/Chocotorta/);
 
     await userEvent.click(screen.getByRole("button", { name: "Agregar una unidad de Chocotorta, Porción" }));
 
     await waitFor(() => expect(within(fila(/Chocotorta/)).getByRole("textbox")).toHaveValue("3"));
     expect(within(fila(/Chocotorta/)).getAllByText(/9\.600/).length).toBeGreaterThan(0);
-    expect(within(fila(/^Total/)).getByText(/9\.600/)).toBeInTheDocument();
+    expect(within(total()).getByText(/9\.600/)).toBeInTheDocument();
 
     const [ruta, opciones] = simulado.mock.calls[1];
     expect(ruta).toBe("/api/carrito/items/i1");
@@ -121,8 +137,8 @@ describe("PantallaCarrito", () => {
       carrito([item()], 6400),
       carrito([item({ cantidad: 1, subtotal: 3200 })], 3200),
     );
-    renderConProveedores(<PantallaCarrito />);
-    await screen.findByRole("row", { name: /Chocotorta/ });
+    renderConProveedores(<ContenidoDelCarrito alSeguirMirando={alSeguirMirando} />);
+    await filaCuandoEsta(/Chocotorta/);
 
     await userEvent.click(screen.getByRole("button", { name: "Descontar una unidad de Chocotorta, Porción" }));
 
@@ -137,8 +153,8 @@ describe("PantallaCarrito", () => {
         errores: { cantidad: ["Sin stock suficiente. La cantidad máxima es 2."] },
       }),
     );
-    renderConProveedores(<PantallaCarrito />);
-    await screen.findByRole("row", { name: /Chocotorta/ });
+    renderConProveedores(<ContenidoDelCarrito alSeguirMirando={alSeguirMirando} />);
+    await filaCuandoEsta(/Chocotorta/);
 
     await userEvent.click(screen.getByRole("button", { name: "Agregar una unidad de Chocotorta, Porción" }));
 
@@ -154,13 +170,13 @@ describe("PantallaCarrito", () => {
       carrito([item(), entera()], 21400),
       carrito([entera()], 15000),
     );
-    renderConProveedores(<PantallaCarrito />);
-    await screen.findByRole("row", { name: /Chocotorta/ });
+    renderConProveedores(<ContenidoDelCarrito alSeguirMirando={alSeguirMirando} />);
+    await filaCuandoEsta(/Chocotorta/);
 
     await userEvent.click(screen.getByRole("button", { name: "Eliminar Chocotorta, Porción del carrito" }));
 
-    await waitFor(() => expect(screen.queryByRole("row", { name: /Chocotorta/ })).not.toBeInTheDocument());
-    expect(within(fila(/^Total/)).getByText(/15\.000/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Chocotorta")).not.toBeInTheDocument());
+    expect(within(total()).getByText(/15\.000/)).toBeInTheDocument();
     expect(simulado.mock.calls[1][0]).toBe("/api/carrito/items/i1");
     expect(simulado.mock.calls[1][1].method).toBe("DELETE");
   });
@@ -168,8 +184,8 @@ describe("PantallaCarrito", () => {
   describe("bajar la cantidad a cero", () => {
     it("pregunta antes de sacar el producto y no hace nada si se cancela", async () => {
       const simulado = simularRespuestas(carrito([item({ cantidad: 1, subtotal: 3200 })], 3200));
-      renderConProveedores(<PantallaCarrito />);
-      await screen.findByRole("row", { name: /Chocotorta/ });
+      renderConProveedores(<ContenidoDelCarrito alSeguirMirando={alSeguirMirando} />);
+      await filaCuandoEsta(/Chocotorta/);
 
       await userEvent.click(screen.getByRole("button", { name: /Descontar/ }));
 
@@ -178,7 +194,7 @@ describe("PantallaCarrito", () => {
       await userEvent.click(within(dialogo).getByRole("button", { name: "No, dejarlo" }));
 
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      expect(screen.getByRole("row", { name: /Chocotorta/ })).toBeInTheDocument();
+      expect(fila(/Chocotorta/)).toBeInTheDocument();
       expect(simulado).toHaveBeenCalledTimes(1);
     });
 
@@ -187,8 +203,8 @@ describe("PantallaCarrito", () => {
         carrito([item({ cantidad: 1, subtotal: 3200 })], 3200),
         carrito([], 0),
       );
-      renderConProveedores(<PantallaCarrito />);
-      await screen.findByRole("row", { name: /Chocotorta/ });
+      renderConProveedores(<ContenidoDelCarrito alSeguirMirando={alSeguirMirando} />);
+      await filaCuandoEsta(/Chocotorta/);
 
       await userEvent.click(screen.getByRole("button", { name: /Descontar/ }));
       await userEvent.click(
@@ -204,9 +220,9 @@ describe("PantallaCarrito", () => {
     simularRespuestas(
       carrito([item({ aviso: "No hay stock suficiente. Podés llevar hasta 1." })], 6400),
     );
-    renderConProveedores(<PantallaCarrito />);
+    renderConProveedores(<ContenidoDelCarrito alSeguirMirando={alSeguirMirando} />);
 
-    const chocotorta = await screen.findByRole("row", { name: /Chocotorta/ });
+    const chocotorta = await filaCuandoEsta(/Chocotorta/);
 
     expect(within(chocotorta).getByText("No hay stock suficiente. Podés llevar hasta 1.")).toBeInTheDocument();
     expect(screen.getByText(/Revisá los productos marcados/)).toBeInTheDocument();
@@ -214,7 +230,7 @@ describe("PantallaCarrito", () => {
 
   it("debajo de los productos ofrece elegir el retiro y pagar, y le avisa si hay productos con problemas", async () => {
     simularRespuestas(carrito([item({ aviso: "Sin stock disponible." })], 6400));
-    renderConProveedores(<PantallaCarrito />);
+    renderConProveedores(<ContenidoDelCarrito alSeguirMirando={alSeguirMirando} />);
 
     const retiro = await screen.findByTestId("retiro-y-pago");
 
@@ -223,7 +239,7 @@ describe("PantallaCarrito", () => {
 
   it("con el carrito vacío no ofrece pagar", async () => {
     simularRespuestas(carrito([], 0));
-    renderConProveedores(<PantallaCarrito />);
+    renderConProveedores(<ContenidoDelCarrito alSeguirMirando={alSeguirMirando} />);
 
     await screen.findByText("Tu carrito está vacío");
 

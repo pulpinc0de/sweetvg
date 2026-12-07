@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { CarritoLateralProvider } from "@/components/carrito/CarritoLateral";
 import { ErrorDeApi } from "@/lib/errores";
 
 let clienteDelNavegador: QueryClient | undefined;
@@ -29,7 +30,7 @@ function obtenerCliente(): QueryClient {
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={obtenerCliente()}>
-      {children}
+      <CarritoLateralProvider>{children}</CarritoLateralProvider>
     </QueryClientProvider>
   );
 }

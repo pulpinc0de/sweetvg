@@ -8,6 +8,7 @@ import { BotonCerrarSesion } from "@/components/auth/BotonCerrarSesion";
 import { buttonVariants } from "@/components/primitivos/button";
 import { Logo } from "@/components/ui/Logo";
 import { cn } from "@/lib/utils";
+import { useCarritoLateral } from "@/components/carrito/CarritoLateral";
 import { useCarrito } from "@/hooks/useCarrito";
 import { useSesion } from "@/hooks/useSesion";
 import { RUTAS } from "@/lib/rutas";
@@ -73,6 +74,7 @@ export function EncabezadoTienda() {
   const esCliente = perfil?.rol === "Cliente";
   const carrito = useCarrito(esCliente);
   const unidades = carrito.data?.cantidadTotal ?? 0;
+  const { abrir: abrirCarrito } = useCarritoLateral();
 
 
   return (
@@ -94,7 +96,7 @@ export function EncabezadoTienda() {
                 </Link>
               )}
               {esCliente && (
-                <Link href="/carrito" className={ENLACE}>
+                <button type="button" onClick={abrirCarrito} aria-haspopup="dialog" className={ENLACE}>
                   <ShoppingCart aria-hidden="true" className="size-5" />
                   Carrito
                   {unidades > 0 && (
@@ -105,7 +107,7 @@ export function EncabezadoTienda() {
                       {unidades}
                     </span>
                   )}
-                </Link>
+                </button>
               )}
               {esCliente ? (
                 // Mis pedidos, el historial, la contraseña y el cierre de sesión están en Mi perfil.

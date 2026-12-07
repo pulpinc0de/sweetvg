@@ -228,6 +228,7 @@ export class CatalogoPublicoService {
       id: producto.id,
       nombre: producto.nombre,
       descripcion: producto.descripcion,
+      categoria: producto.categoria.nombre,
       imagenes: producto.imagenes,
       disponible: conPrecios ? presentaciones.some((p) => p.disponible) : null,
       presentaciones,

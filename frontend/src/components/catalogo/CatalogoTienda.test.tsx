@@ -83,8 +83,22 @@ describe("CatalogoTienda", () => {
     expect(await screen.findByRole("heading", { name: "Chocotorta" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Tortas" })).toBeInTheDocument();
     expect(screen.getByText("Con dulce de leche")).toBeInTheDocument();
+    // Se ve el precio de la presentación elegida (la primera) y, al cambiarla, el de la otra.
     expect(screen.getByText(/3\.200/)).toBeInTheDocument();
+    expect(screen.getByText("por porción")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Entera" }));
     expect(screen.getByText(/24\.000/)).toBeInTheDocument();
+    expect(screen.getByText("por entera")).toBeInTheDocument();
+  });
+
+  it("muestra la categoría del producto y no ofrece un botón de detalles", async () => {
+    simularRespuestas(catalogo([producto({ categoria: "Tortas" })]));
+    renderConProveedores(<CatalogoTienda />);
+
+    await screen.findByRole("heading", { name: "Chocotorta" });
+
+    expect(screen.getAllByText("Tortas").length).toBeGreaterThan(1);
+    expect(screen.queryByRole("button", { name: /Detalle/ })).not.toBeInTheDocument();
   });
 
   it("marca como 'Sin stock' lo que el servidor informa como no disponible", async () => {
@@ -108,7 +122,10 @@ describe("CatalogoTienda", () => {
     renderConProveedores(<CatalogoTienda />);
 
     await screen.findByRole("heading", { name: "Torta Oreo" });
-    // Una presentación sin stock, más el producto completo sin stock (su etiqueta y la de su presentación).
+    // El producto sin stock lleva la etiqueta sobre su foto y la de su presentación elegida.
+    expect(screen.getAllByText("Sin stock")).toHaveLength(2);
+    // La presentación sin stock se ve tachada al elegirla.
+    await userEvent.click(screen.getAllByRole("radio", { name: "Entera" })[0]);
     expect(screen.getAllByText("Sin stock")).toHaveLength(3);
   });
 
@@ -193,7 +210,7 @@ describe("CatalogoTienda", () => {
       expect(screen.getByRole("link", { name: "creá tu cuenta" })).toHaveAttribute("href", "/registro");
     });
 
-    it("a un cliente con sesión le muestra agregar al carrito en cada presentación, con la cantidad en cero", async () => {
+    it("a un cliente con sesión le muestra agregar al carrito la presentación elegida", async () => {
       sesion.data = { rol: "Cliente", nombre: "Ana" };
       simularRespuestas(catalogo());
       renderConProveedores(<CatalogoTienda />);
@@ -202,12 +219,11 @@ describe("CatalogoTienda", () => {
       expect(
         screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Porción" }),
       ).toBeInTheDocument();
+      // Al elegir otra presentación, el botón agrega esa.
+      await userEvent.click(screen.getByRole("radio", { name: "Entera" }));
       expect(
         screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Entera" }),
       ).toBeInTheDocument();
-      for (const campo of screen.getAllByRole("textbox", { name: /^Cantidad de Chocotorta/ })) {
-        expect(campo).toHaveValue("0");
-      }
       expect(screen.queryByRole("link", { name: "ingresá" })).not.toBeInTheDocument();
     });
 
@@ -226,12 +242,9 @@ describe("CatalogoTienda", () => {
       renderConProveedores(<CatalogoTienda />);
       await screen.findByRole("heading", { name: "Chocotorta" });
 
-      expect(
-        screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Entera" }),
-      ).toBeDisabled();
-      // Sin stock tampoco se puede elegir cantidad; con stock sí.
-      expect(screen.getByRole("textbox", { name: "Cantidad de Chocotorta, Entera" })).toBeDisabled();
-      expect(screen.getByRole("textbox", { name: "Cantidad de Chocotorta, Porción" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Porción" })).toBeEnabled();
+      await userEvent.click(screen.getByRole("radio", { name: "Entera" }));
+      expect(screen.getByRole("button", { name: "Agregar al carrito: Chocotorta, Entera" })).toBeDisabled();
     });
 
     it("el personal del panel no ve opciones de compra", async () => {

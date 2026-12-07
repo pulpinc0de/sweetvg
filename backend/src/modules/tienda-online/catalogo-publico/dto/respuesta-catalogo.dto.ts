@@ -12,6 +12,8 @@ export interface ProductoCatalogo {
   id: string;
   nombre: string;
   descripcion: string | null;
+  /** Nombre de la categoría en la que se clasifica el producto. */
+  categoria: string;
   imagenes: string[];
   /** Falso cuando ninguna presentación se puede vender: el producto se muestra "Sin stock". `null` sin sesión. */
   disponible: boolean | null;

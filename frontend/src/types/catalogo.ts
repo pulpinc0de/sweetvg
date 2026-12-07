@@ -13,6 +13,8 @@ export interface ProductoCatalogo {
   id: string;
   nombre: string;
   descripcion: string | null;
+  /** Nombre de la categoría del producto. */
+  categoria?: string;
   imagenes: string[];
   disponible: boolean | null;
   presentaciones: PresentacionCatalogo[];

@@ -1,13 +1,21 @@
+"use client";
+
 import Image from "next/image";
-import { Card } from "@/components/primitivos/card";
+import { useState } from "react";
 import { AgregarAlCarrito } from "@/components/carrito/AgregarAlCarrito";
+import { Card } from "@/components/primitivos/card";
 import { Insignia } from "@/components/ui/Insignia";
 import { formatearPrecio } from "@/lib/formatos";
+import { cn } from "@/lib/utils";
 import type { ProductoCatalogo } from "@/types/catalogo";
 
 const IMAGEN_POR_DEFECTO = "/catalogo/sin-imagen.svg";
 
-/** Un producto del catálogo: imagen, descripción y cada presentación con su precio y disponibilidad. */
+/**
+ * Un producto del catálogo: foto 4:3, categoría, nombre y descripción, las presentaciones para
+ * elegir (unidad / docena, unidad / pack, porción / entera…) con su precio, y el botón para
+ * agregarlo al carrito.
+ */
 export function TarjetaProducto({
   producto,
   puedeComprar = false,
@@ -17,10 +25,12 @@ export function TarjetaProducto({
   puedeComprar?: boolean;
 }) {
   const imagen = producto.imagenes[0] ?? IMAGEN_POR_DEFECTO;
+  const [elegida, setElegida] = useState(0);
+  const presentacion = producto.presentaciones[elegida] ?? producto.presentaciones[0];
 
   return (
     <article className="h-full">
-      <Card className="h-full gap-0 py-0">
+      <Card className="h-full gap-0 overflow-hidden py-0">
         <div className="relative aspect-[4/3] bg-secondary">
           <Image
             src={imagen}
@@ -41,35 +51,61 @@ export function TarjetaProducto({
 
         <div className="flex flex-1 flex-col gap-3 p-4">
           <div className="flex flex-col gap-1">
+            {producto.categoria && (
+              <p className="text-xs font-semibold tracking-wide text-terracotta-text">{producto.categoria}</p>
+            )}
             <h3 className="font-serif text-xl">{producto.nombre}</h3>
             {producto.descripcion && <p className="text-sm text-ink-soft">{producto.descripcion}</p>}
           </div>
 
-          <ul className="mt-auto flex flex-col divide-y divide-border border-t border-border">
-            {producto.presentaciones.map((presentacion) => (
-              <li key={presentacion.id} className="py-2 text-sm">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="font-medium">{presentacion.nombre}</span>
-                  <span className="flex items-center gap-2">
-                    {presentacion.disponible === false && <Insignia tono="apagado">Sin stock</Insignia>}
-                    {/* Sin sesión el servidor no informa el precio. */}
-                    {presentacion.precio !== null && (
-                      <span className="font-bold text-terracotta-text">{formatearPrecio(presentacion.precio)}</span>
+          {presentacion && (
+            <div className="mt-auto flex flex-col gap-3">
+              <div
+                role="radiogroup"
+                aria-label={`Presentación de ${producto.nombre}`}
+                className="flex w-fit max-w-full flex-wrap gap-1 rounded-full border border-border bg-card p-1"
+              >
+                {producto.presentaciones.map((opcion, indice) => (
+                  <button
+                    key={opcion.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={indice === elegida}
+                    onClick={() => setElegida(indice)}
+                    className={cn(
+                      "min-h-8 rounded-full px-3 text-sm font-medium transition-colors",
+                      indice === elegida
+                        ? "bg-rosado-claro text-terracotta-text"
+                        : "text-ink hover:bg-secondary",
+                      opcion.disponible === false && "line-through decoration-1",
                     )}
-                  </span>
-                </div>
-                {puedeComprar && (
-                  <div className="mt-2">
-                    <AgregarAlCarrito
-                      modalidadId={presentacion.id}
-                      etiqueta={`${producto.nombre}, ${presentacion.nombre}`}
-                      disponible={presentacion.disponible === true}
-                    />
+                  >
+                    {opcion.nombre}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-end justify-between gap-3 border-t border-border pt-3">
+                {/* Sin sesión el servidor no informa el precio. */}
+                {presentacion.precio !== null && (
+                  <div className="flex flex-col">
+                    <span className="text-xl font-bold">{formatearPrecio(presentacion.precio)}</span>
+                    <span className="text-sm text-ink-soft">por {presentacion.nombre.toLowerCase()}</span>
                   </div>
                 )}
-              </li>
-            ))}
-          </ul>
+                {presentacion.disponible === false && <Insignia tono="apagado">Sin stock</Insignia>}
+              </div>
+
+              {puedeComprar && (
+                <AgregarAlCarrito
+                  key={presentacion.id}
+                  modalidadId={presentacion.id}
+                  etiqueta={`${producto.nombre}, ${presentacion.nombre}`}
+                  disponible={presentacion.disponible === true}
+                />
+              )}
+            </div>
+          )}
         </div>
       </Card>
     </article>

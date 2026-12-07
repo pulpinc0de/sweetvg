@@ -56,13 +56,13 @@ export function PortadaInicio() {
       <div className="mx-auto w-full max-w-6xl px-4 py-16">
         <div className="flex max-w-xl flex-col items-start gap-5">
           <p
-            className="aparece flex items-center gap-2 text-xs font-semibold tracking-[0.14em] text-bosque uppercase"
+            className="aparece font-destacada flex items-center gap-2 text-sm font-semibold tracking-[0.14em] text-bosque uppercase"
             style={conRetraso(0.1)}
           >
             <Heart aria-hidden="true" className="size-4 text-terracotta" />
             SweetVG · Eldorado, Misiones
           </p>
-          <h1 id="titulo-portada" className="font-serif text-5xl leading-[1.1] md:text-6xl">
+          <h1 id="titulo-portada" className="font-serif text-5xl leading-[1.1] [font-size-adjust:none] md:text-7xl">
             <Palabras texto="Pasteles deliciosos para" desde={0.25} />
             <span
               className="aparece inline-block"

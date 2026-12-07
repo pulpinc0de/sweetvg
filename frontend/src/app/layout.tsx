@@ -1,15 +1,25 @@
 import type { Metadata } from "next";
-import { Figtree, Young_Serif } from "next/font/google";
+import { Aboreto, Arizonia, Crimson_Text } from "next/font/google";
 import { Providers } from "./providers";
 import "./globals.css";
 
-const figtree = Figtree({
-  variable: "--font-figtree",
+// La letra de todo el sistema.
+const crimson = Crimson_Text({
+  variable: "--font-crimson",
   subsets: ["latin"],
+  weight: ["400", "600", "700"],
 });
 
-const youngSerif = Young_Serif({
-  variable: "--font-young-serif",
+// La de los títulos destacados de la tienda.
+const aboreto = Aboreto({
+  variable: "--font-aboreto",
+  subsets: ["latin"],
+  weight: "400",
+});
+
+// Manuscrita, para la frase que cierra "Sobre nosotros".
+const arizonia = Arizonia({
+  variable: "--font-arizonia",
   subsets: ["latin"],
   weight: "400",
 });
@@ -24,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="es"
-      className={`${figtree.variable} ${youngSerif.variable} antialiased`}
+      className={`${crimson.variable} ${aboreto.variable} ${arizonia.variable} antialiased`}
     >
       <body className="min-h-screen bg-background text-ink">
         <Providers>{children}</Providers>

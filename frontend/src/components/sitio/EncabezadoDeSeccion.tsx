@@ -9,6 +9,7 @@ export function EncabezadoDeSeccion({
   accion,
   sobreFondoOscuro = false,
   sobreOliva = false,
+  destacado = false,
 }: {
   frase: string;
   titulo: string;
@@ -18,6 +19,8 @@ export function EncabezadoDeSeccion({
   sobreFondoOscuro?: boolean;
   /** Sobre el fondo verde oliva de la vidriera: la frase va en verde oscuro para que se lea. */
   sobreOliva?: boolean;
+  /** El título va con la fuente destacada (los de la vidriera). */
+  destacado?: boolean;
 }) {
   const Titulo = nivel === 1 ? "h1" : "h2";
   return (
@@ -28,7 +31,7 @@ export function EncabezadoDeSeccion({
         >
           {frase}
         </p>
-        <Titulo id={id} className={`font-serif text-3xl md:text-4xl ${sobreFondoOscuro ? "text-beige" : ""}`}>
+        <Titulo id={id} className={`${destacado ? "font-destacada" : "font-serif"} text-3xl md:text-4xl ${sobreFondoOscuro ? "text-beige" : ""}`}>
           {titulo}
         </Titulo>
       </div>

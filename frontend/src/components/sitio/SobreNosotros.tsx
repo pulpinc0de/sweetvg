@@ -27,7 +27,7 @@ export function SobreNosotros() {
               cada preparación es una manera de acompañar tus momentos especiales.
             </p>
           </div>
-          <p className="font-serif text-2xl text-rosado-fuerte italic">Porque cada ocasión merece algo delicioso.</p>
+          <p className="font-manuscrita text-4xl text-rosado-fuerte md:text-5xl">Porque cada ocasión merece algo delicioso.</p>
         </div>
 
         <div className="revelar relative aspect-[4/5] overflow-hidden rounded-3xl shadow-md md:aspect-[3/4]">

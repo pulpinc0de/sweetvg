@@ -2,10 +2,11 @@ import type { Proveedor } from '../proveedores/entities/proveedor.entity';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, type EntityManager, In, Repository } from 'typeorm';
+import { registrosASaltear } from '../../../common/utils/paginacion';
 import {
-  escaparBusqueda,
-  registrosASaltear,
-} from '../../../common/utils/paginacion';
+  columnaSinTildes,
+  patronDeBusqueda,
+} from '../../../common/utils/busqueda';
 import { Insumo } from './entities/insumo.entity';
 import { UnidadMedida } from './entities/unidad-medida.entity';
 
@@ -91,10 +92,10 @@ export class InsumosService {
       consulta.andWhere(
         new Brackets((condiciones) =>
           condiciones
-            .where('insumo.nombre ILIKE :texto')
-            .orWhere('proveedor.nombre ILIKE :texto'),
+            .where(`${columnaSinTildes('insumo.nombre')} LIKE :texto`)
+            .orWhere(`${columnaSinTildes('proveedor.nombre')} LIKE :texto`),
         ),
-        { texto: `%${escaparBusqueda(criterio.texto)}%` },
+        { texto: patronDeBusqueda(criterio.texto) },
       );
     }
     const [filas, total] = await consulta

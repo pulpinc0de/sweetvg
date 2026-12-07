@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type EntityManager, Repository } from 'typeorm';
+import { registrosASaltear } from '../../../common/utils/paginacion';
 import {
-  escaparBusqueda,
-  registrosASaltear,
-} from '../../../common/utils/paginacion';
+  columnaSinTildes,
+  patronDeBusqueda,
+} from '../../../common/utils/busqueda';
 import { Proveedor } from './entities/proveedor.entity';
 
 export interface CriterioProveedores {
@@ -61,8 +62,8 @@ export class ProveedoresService {
       });
     }
     if (criterio.texto) {
-      consulta.andWhere('proveedor.nombre ILIKE :texto', {
-        texto: `%${escaparBusqueda(criterio.texto)}%`,
+      consulta.andWhere(`${columnaSinTildes('proveedor.nombre')} LIKE :texto`, {
+        texto: patronDeBusqueda(criterio.texto),
       });
     }
     const [filas, total] = await consulta

@@ -83,7 +83,7 @@ describe('ProductosService', () => {
     await servicio.buscarPorNombre('x');
     await servicio.buscarConPresentaciones('torta', 5);
 
-    expect(consulta.textos()).toContain('producto.nombre ILIKE :texto');
+    expect(consulta.textos()).toContain("translate(lower(producto.nombre), 'áéíóúü', 'aeiouu') LIKE :texto");
   });
 
   it.each([

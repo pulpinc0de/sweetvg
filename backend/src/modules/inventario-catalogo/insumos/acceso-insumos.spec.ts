@@ -74,8 +74,8 @@ describe('InsumosService', () => {
     expect(consulta.textos()).toEqual(
       expect.arrayContaining([
         'insumo.activo = :activo',
-        'insumo.nombre ILIKE :texto',
-        'proveedor.nombre ILIKE :texto',
+        "translate(lower(insumo.nombre), 'áéíóúü', 'aeiouu') LIKE :texto",
+        "translate(lower(proveedor.nombre), 'áéíóúü', 'aeiouu') LIKE :texto",
       ]),
     );
   });

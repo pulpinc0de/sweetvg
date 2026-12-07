@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CampoSeleccion } from "@/components/ui/Campo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
-import { useEvolucionRentabilidad } from "@/hooks/useReportes";
+import { useCategoriasDeReporte, useEvolucionRentabilidad } from "@/hooks/useReportes";
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearPrecio } from "@/lib/formatos";
 import type { EvolucionRentabilidad, MesDeRentabilidad } from "@/types/reportes";
@@ -35,7 +35,9 @@ const enMiles = (valor: number) =>
 /** Cuánto se vendió, cuánto costó y cuánto quedó, mes a mes, en el período que se elija. */
 export function EvolucionDeRentabilidad() {
   const [meses, setMeses] = useState(6);
-  const consulta = useEvolucionRentabilidad(meses);
+  const [parte, setParte] = useState("");
+  const categorias = useCategoriasDeReporte();
+  const consulta = useEvolucionRentabilidad(meses, parte);
 
   return (
     <section
@@ -47,10 +49,19 @@ export function EvolucionDeRentabilidad() {
           <h2 id="titulo-mes-a-mes" className="font-serif text-2xl">
             Ganancia mes a mes
           </h2>
-          <p className="text-sm text-ink-soft">Todo lo vendido, sin los filtros de abajo.</p>
+          <p className="text-sm text-ink-soft">No usa los filtros de abajo.</p>
         </div>
-        <div className="w-52">
-          <CampoSeleccion etiqueta="Mostrar" value={meses} onChange={(e) => setMeses(Number(e.target.value))}>
+        <div className="flex flex-wrap gap-3 *:w-52">
+          <CampoSeleccion etiqueta="Ver" value={parte} onChange={(e) => setParte(e.target.value)}>
+            <option value="">Todo</option>
+            {categorias.data?.map((categoria) => (
+              <option key={categoria.id} value={categoria.id}>
+                {categoria.nombre}
+              </option>
+            ))}
+            <option value="tortas">Tortas personalizadas</option>
+          </CampoSeleccion>
+          <CampoSeleccion etiqueta="Período" value={meses} onChange={(e) => setMeses(Number(e.target.value))}>
             {PERIODOS.map((periodo) => (
               <option key={periodo.meses} value={periodo.meses}>
                 {periodo.etiqueta}
@@ -66,8 +77,8 @@ export function EvolucionDeRentabilidad() {
           mensajes={comoErrorDeApi(consulta.error).mensajes}
           alReintentar={() => void consulta.refetch()}
         />
-      ) : consulta.data.total.vendido === 0 && consulta.data.total.comprasInsumos === 0 ? (
-        <EstadoVacio titulo="Todavía no hay datos" texto="No hubo ventas ni compras de insumos en el período." />
+      ) : consulta.data.total.vendido === 0 && !consulta.data.total.comprasInsumos ? (
+        <EstadoVacio titulo="Todavía no hay datos" texto="No hubo movimientos en el período elegido." />
       ) : (
         <Contenido evolucion={consulta.data} />
       )}
@@ -77,14 +88,18 @@ export function EvolucionDeRentabilidad() {
 
 function Contenido({ evolucion }: { evolucion: EvolucionRentabilidad }) {
   const { total, meses, avisoTortas } = evolucion;
+  const conCompras = total.comprasInsumos !== null;
+  const columnas = ["Vendido", "Costo", "Ganancia", "Margen", ...(conCompras ? ["Compras de insumos"] : [])];
   return (
     <>
-      <dl className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <dl className={`grid gap-3 sm:grid-cols-2 ${conCompras ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
         <Indicador etiqueta="Vendido" valor={formatearPrecio(total.vendido)} />
         <Indicador etiqueta="Costo de lo vendido" valor={formatearPrecio(total.costo)} />
         <Indicador etiqueta="Ganancia" valor={formatearPrecio(total.ganancia)} />
         <Indicador etiqueta="Margen" valor={porcentaje(total.margen)} />
-        <Indicador etiqueta="Compras de insumos" valor={formatearPrecio(total.comprasInsumos)} />
+        {total.comprasInsumos !== null && (
+          <Indicador etiqueta="Compras de insumos" valor={formatearPrecio(total.comprasInsumos)} />
+        )}
       </dl>
 
       <ul aria-label="Referencias del gráfico" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -94,10 +109,12 @@ function Contenido({ evolucion }: { evolucion: EvolucionRentabilidad }) {
             {serie.texto}
           </li>
         ))}
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="w-4 border-t-2 border-dashed" style={{ borderColor: COLOR.compras }} />
-          Compras de insumos
-        </li>
+        {conCompras && (
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="w-4 border-t-2 border-dashed" style={{ borderColor: COLOR.compras }} />
+            Compras de insumos
+          </li>
+        )}
       </ul>
       <div className="h-80 w-full">
         <ResponsiveContainer width="100%" height="100%">
@@ -110,7 +127,9 @@ function Contenido({ evolucion }: { evolucion: EvolucionRentabilidad }) {
             <Bar dataKey="costo" stackId="mes" fill={COLOR.costo} stroke="var(--color-card)" maxBarSize={48} />
             <Bar dataKey="ganancia" stackId="mes" fill={COLOR.ganancia} stroke="var(--color-card)" maxBarSize={48} />
             <Bar dataKey="sinCosto" stackId="mes" fill={COLOR.sinCosto} stroke="var(--color-card)" maxBarSize={48} />
-            <Line dataKey="comprasInsumos" stroke={COLOR.compras} strokeWidth={2} strokeDasharray="6 4" dot={{ r: 3 }} />
+            {conCompras && (
+              <Line dataKey="comprasInsumos" stroke={COLOR.compras} strokeWidth={2} strokeDasharray="6 4" dot={{ r: 3 }} />
+            )}
           </ComposedChart>
         </ResponsiveContainer>
       </div>
@@ -122,7 +141,7 @@ function Contenido({ evolucion }: { evolucion: EvolucionRentabilidad }) {
             <thead className="text-ink-soft">
               <tr>
                 <th className="py-2 pr-3 font-semibold">Mes</th>
-                {["Vendido", "Costo", "Ganancia", "Margen", "Compras de insumos"].map((titulo) => (
+                {columnas.map((titulo) => (
                   <th key={titulo} className="py-2 pl-3 text-right font-semibold">
                     {titulo}
                   </th>
@@ -137,7 +156,9 @@ function Contenido({ evolucion }: { evolucion: EvolucionRentabilidad }) {
                   <td className="py-2 pl-3 text-right">{formatearPrecio(mes.costo)}</td>
                   <td className="py-2 pl-3 text-right">{formatearPrecio(mes.ganancia)}</td>
                   <td className="py-2 pl-3 text-right">{porcentaje(mes.margen)}</td>
-                  <td className="py-2 pl-3 text-right">{formatearPrecio(mes.comprasInsumos)}</td>
+                  {mes.comprasInsumos !== null && (
+                    <td className="py-2 pl-3 text-right">{formatearPrecio(mes.comprasInsumos)}</td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -147,8 +168,8 @@ function Contenido({ evolucion }: { evolucion: EvolucionRentabilidad }) {
 
       <ul className="flex flex-col gap-1 text-sm text-ink-soft">
         <li>
-          La ganancia es lo vendido menos lo que costó elaborarlo (insumos, mano de obra e indirectos). Las
-          compras de insumos se muestran aparte: lo comprado puede usarse en otro mes.
+          La ganancia es lo vendido menos lo que costó elaborarlo.
+          {conCompras && " Las compras de insumos se muestran aparte: lo comprado puede usarse en otro mes."}
         </li>
         {total.sinCosto > 0 && (
           <li className="text-amber-text">
@@ -173,7 +194,7 @@ export function DetalleDelMes({ active, payload }: { active?: boolean; payload?:
       <p>
         Ganancia: {formatearPrecio(mes.ganancia)} ({porcentaje(mes.margen)})
       </p>
-      <p>Compras de insumos: {formatearPrecio(mes.comprasInsumos)}</p>
+      {mes.comprasInsumos !== null && <p>Compras de insumos: {formatearPrecio(mes.comprasInsumos)}</p>}
     </div>
   );
 }

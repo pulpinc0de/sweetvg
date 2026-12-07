@@ -51,9 +51,11 @@ export function useVentasDelInicio() {
   });
 }
 
-/** La ganancia mes a mes de los últimos `meses` meses. */
-export function useEvolucionRentabilidad(meses: number) {
-  return useQuery(consultarReporte<EvolucionRentabilidad>("rentabilidad/mensual", { meses: String(meses) }));
+/** La ganancia mes a mes: todo, una categoría o las tortas (`parte`). */
+export function useEvolucionRentabilidad(meses: number, parte: string) {
+  return useQuery(
+    consultarReporte<EvolucionRentabilidad>("rentabilidad/mensual", { meses: String(meses), parte }),
+  );
 }
 
 export function useReporteVentas(filtros: FiltrosReporteVentas) {

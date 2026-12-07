@@ -327,7 +327,8 @@ export interface ResultadoDelPeriodo {
   costo: number;
   ganancia: number;
   margen: number | null;
-  comprasInsumos: number;
+  /** Nulo al ver solo una parte: las compras no se pueden repartir. */
+  comprasInsumos: number | null;
 }
 
 export interface MesDeRentabilidad extends ResultadoDelPeriodo {

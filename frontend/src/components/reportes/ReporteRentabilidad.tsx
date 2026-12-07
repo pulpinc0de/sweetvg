@@ -211,7 +211,7 @@ function ContenidoDelReporte({ reporte }: { reporte: Reporte }) {
         )}
       </section>
 
-      {reporte.categorias.some((c) => c.ganancia !== null) && <GananciaPorCategoria reporte={reporte} />}
+      <GananciaPorCategoria reporte={reporte} />
       {reporte.categorias.length > 0 && <TablaDeCategorias reporte={reporte} />}
       {reporte.productos.length > 0 && <TablaDeProductos productos={reporte.productos} />}
       {reporte.tortas && <LineaDeTortas tortas={reporte.tortas} />}
@@ -222,23 +222,22 @@ function ContenidoDelReporte({ reporte }: { reporte: Reporte }) {
   );
 }
 
+/** Para comparar: cada categoría y, aparte, las tortas personalizadas. */
 function GananciaPorCategoria({ reporte }: { reporte: Reporte }) {
+  const partes = [
+    ...reporte.categorias.map((c) => ({ clave: c.categoriaId, etiqueta: c.nombre, ganancia: c.ganancia })),
+    { clave: "tortas", etiqueta: "Tortas personalizadas", ganancia: reporte.tortas?.ganancia ?? null },
+  ];
+  const barras = partes.flatMap(({ clave, etiqueta, ganancia }) =>
+    ganancia === null ? [] : [{ clave, etiqueta, valor: ganancia, texto: formatearPrecio(ganancia) }],
+  );
+  if (barras.length === 0) return null;
   return (
     <section aria-labelledby="titulo-ganancia-categoria" className="flex flex-col gap-3">
       <h2 id="titulo-ganancia-categoria" className="font-serif text-2xl">
         Ganancia por categoría
       </h2>
-      <BarrasHorizontales
-        nombre="Ganancia por categoría"
-        barras={reporte.categorias
-          .filter((c) => c.ganancia !== null)
-          .map((c) => ({
-            clave: c.categoriaId,
-            etiqueta: c.nombre,
-            valor: c.ganancia as number,
-            texto: formatearPrecio(c.ganancia as number),
-          }))}
-      />
+      <BarrasHorizontales nombre="Ganancia por categoría" barras={barras} />
     </section>
   );
 }
@@ -361,7 +360,7 @@ function LineaDeTortas({ tortas }: { tortas: NonNullable<Reporte["tortas"]> }) {
       <h2 id="titulo-tortas" className="font-serif text-2xl">
         Tortas personalizadas
       </h2>
-      <p className="text-sm text-amber-text">{tortas.leyenda}</p>
+      <p className="text-sm text-ink-soft">{tortas.leyenda}</p>
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Indicador etiqueta="Tortas entregadas" valor={String(tortas.unidades)} />
         <Indicador etiqueta="Ingresos" valor={formatearPrecio(tortas.ingresos)} />

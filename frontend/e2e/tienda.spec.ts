@@ -20,7 +20,7 @@ test.describe("tienda online", () => {
     await expect(page.getByRole("searchbox", { name: "Buscar un producto" })).toBeVisible();
 
     await menu.getByRole("link", { name: "Más vendidos" }).click();
-    await expect(page.getByRole("heading", { name: "Lo que más eligen" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Tortas más vendidas" })).toBeVisible();
 
     await menu.getByRole("link", { name: "Nosotros" }).click();
     await expect(page.getByRole("heading", { name: "SweetVG, hecho con amor" })).toBeVisible();

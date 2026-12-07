@@ -271,6 +271,8 @@ export class ReporteRentabilidadService {
     ];
     const porProducto: HojaExcel = {
       nombre: 'Por producto',
+      titulo: 'Reporte de rentabilidad · Por producto',
+      lineas: lineasDeFiltros(reporte.filtros),
       columnas: [
         { titulo: 'Categoría', ancho: 22 },
         { titulo: 'Producto', ancho: 28 },
@@ -301,6 +303,8 @@ export class ReporteRentabilidadService {
     };
     const porCategoria: HojaExcel = {
       nombre: 'Por categoría',
+      titulo: 'Reporte de rentabilidad · Por categoría',
+      lineas: lineasDeFiltros(reporte.filtros),
       columnas: [{ titulo: 'Categoría', ancho: 26 }, ...columnasRentabilidad],
       filas: [
         ...reporte.categorias.map((c) => [c.nombre, ...valores(c)]),
@@ -311,6 +315,8 @@ export class ReporteRentabilidadService {
     if (reporte.senasRetenidas) {
       hojas.push({
         nombre: 'Señas retenidas',
+        titulo: 'Reporte de rentabilidad · Señas retenidas',
+        lineas: lineasDeFiltros(reporte.filtros),
         columnas: [
           { titulo: 'Pedido', ancho: 16 },
           { titulo: 'Cliente', ancho: 28 },

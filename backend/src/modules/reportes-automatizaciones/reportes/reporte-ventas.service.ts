@@ -157,6 +157,7 @@ export class ReporteVentasService {
     const { filtros, resumen } = reporte;
     const resumenHoja: HojaExcel = {
       nombre: 'Resumen',
+      titulo: 'Reporte de ventas · Resumen',
       columnas: [
         { titulo: 'Concepto', ancho: 40 },
         { titulo: 'Valor', ancho: 22 },
@@ -192,6 +193,8 @@ export class ReporteVentasService {
     };
     const detalleHoja: HojaExcel = {
       nombre: 'Detalle',
+      titulo: 'Reporte de ventas · Detalle',
+      lineas: lineasDeFiltros(filtros),
       columnas: [
         { titulo: 'Fecha', ancho: 12 },
         { titulo: 'Hora', ancho: 8 },

@@ -37,6 +37,13 @@ export interface RespuestaCatalogo {
 export interface RespuestaMasVendidos {
   /** Los precios y la disponibilidad solo se informan a quien ingresó con su cuenta. */
   conPrecios: boolean;
-  /** Los productos que más compra la gente, del primero al último. Vacío si todavía no hay ventas. */
+  /** Las tortas que más compra la gente, de la primera a la última; las que no se vendieron van al final. */
+  productos: ProductoCatalogo[];
+}
+
+export interface RespuestaFavoritos {
+  /** Siempre `true`: solo lo ve un cliente con sesión. */
+  conPrecios: boolean;
+  /** Lo que más compró el cliente y, para completar, productos de la categoría que más compra. Vacío si todavía no compró. */
   productos: ProductoCatalogo[];
 }

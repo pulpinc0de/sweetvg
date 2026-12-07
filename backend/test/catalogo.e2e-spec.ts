@@ -309,8 +309,12 @@ describe('Catálogo público (e2e)', () => {
         .findOneByOrFail({ nombre: `${PREFIJO} Con stock` });
       const anulada = await dataSource
         .getRepository(Producto)
+        .findOneByOrFail({ nombre: `${PREFIJO} Sin stock` });
+      const caja = await dataSource
+        .getRepository(Producto)
         .findOneByOrFail({ nombre: `${PREFIJO} Caja` });
       await venderDe(masComprado, 900000);
+      await venderDe(caja, 2);
       await venderDe(anulada, 990000, EstadoVenta.Anulada);
 
       const { body } = await http()
@@ -324,15 +328,28 @@ describe('Catálogo público (e2e)', () => {
         disponible: null,
       });
       expect(body.productos[0].presentaciones[0].precio).toBeNull();
-      expect(
-        body.productos.some((p: { id: string }) => p.id === anulada.id),
-      ).toBe(false);
+      // La venta anulada (990000 unidades) no cuenta: el segundo es la caja, que sí se vendió.
+      expect(body.productos[1].id).toBe(caja.id);
+      expect(body.productos[1].id).not.toBe(anulada.id);
 
       const conSesion = await http()
         .get('/api/catalogo/mas-vendidos')
         .set({ Authorization: `Bearer ${tokenCliente}` })
         .expect(200);
       expect(conSesion.body.productos[0].presentaciones[0].precio).toBe(3000);
+    });
+
+    it('"Tus favoritos" es solo para clientes con sesión y muestra lo que más compraron', async () => {
+      await http().get('/api/catalogo/favoritos').expect(401);
+
+      const { body } = await http()
+        .get('/api/catalogo/favoritos')
+        .set({ Authorization: `Bearer ${tokenCliente}` })
+        .expect(200);
+
+      expect(body.conPrecios).toBe(true);
+      expect(body.productos[0]).toMatchObject({ nombre: `${PREFIJO} Con stock` });
+      expect(body.productos[0].presentaciones[0].precio).toBe(3000);
     });
   });
 });

@@ -3,12 +3,14 @@ import { AlmacenamientoService } from '../../../integraciones/almacenamiento/alm
 import { Producto } from '../../inventario-catalogo/productos/entities/producto.entity';
 import { ProductosService } from '../../inventario-catalogo/productos/productos.service';
 import { StockVidrieraService } from '../../inventario-catalogo/stock-vidriera/stock-vidriera.service';
+import { CarritoService } from '../carrito/carrito.service';
 import { VentasService } from '../../punto-venta/ventas/ventas.service';
 import type { ConsultarCatalogoDto } from './dto/consultar-catalogo.dto';
 import type {
   CategoriaCatalogo,
   ProductoCatalogo,
   RespuestaCatalogo,
+  RespuestaFavoritos,
   RespuestaMasVendidos,
 } from './dto/respuesta-catalogo.dto';
 
@@ -21,6 +23,10 @@ function normalizar(texto: string): string {
 export const DIAS_DE_MAS_VENDIDOS = 90;
 /** Cuántos productos se muestran como los más vendidos. */
 export const CANTIDAD_DE_MAS_VENDIDOS = 4;
+/** Cuántos productos se muestran en "Tus favoritos". */
+export const CANTIDAD_DE_FAVORITOS = 4;
+/** Las categorías cuyo nombre lleva esto (Tortas, Mini tortas…) son las de los más vendidos. */
+const CATEGORIA_DE_TORTAS = 'torta';
 const MILISEGUNDOS_POR_DIA = 24 * 60 * 60 * 1000;
 
 @Injectable()
@@ -32,6 +38,7 @@ export class CatalogoPublicoService {
     private readonly stockVidriera: StockVidrieraService,
     private readonly almacenamiento: AlmacenamientoService,
     private readonly ventas: VentasService,
+    private readonly carrito: CarritoService,
   ) {}
 
   /**
@@ -105,8 +112,9 @@ export class CatalogoPublicoService {
   }
 
   /**
-   * Los productos de la vidriera que más compró la gente en los últimos 90 días (mostrador y
-   * tienda online, sin ventas anuladas). Solo entran los productos que hoy se venden.
+   * Las tortas de la vidriera que más compró la gente en los últimos 90 días (mostrador y tienda
+   * online, sin ventas anuladas). Solo entran las que hoy se venden. Si hay menos de las que se
+   * muestran, se completa con las tortas que todavía no se vendieron: la lista no queda vacía.
    */
   async masVendidos(conPrecios = true): Promise<RespuestaMasVendidos> {
     const desde = new Date(
@@ -116,13 +124,66 @@ export class CatalogoPublicoService {
       this.ventas.productosMasVendidos(desde),
       this.productos.listarActivosDeVidriera(),
     ]);
-    const enVenta = new Map(productos.map((p) => [p.id, p]));
-    const elegidos = ranking
+    const tortas = productos.filter((p) =>
+      normalizar(p.categoria.nombre).includes(CATEGORIA_DE_TORTAS),
+    );
+    const enVenta = new Map(tortas.map((p) => [p.id, p]));
+    const vendidas = ranking
       .map((fila) => enVenta.get(fila.productoId))
-      .filter((producto): producto is Producto => producto !== undefined)
-      .slice(0, CANTIDAD_DE_MAS_VENDIDOS);
-    const unidades = await this.stockVidriera.unidadesDisponibles(elegidos);
+      .filter((producto): producto is Producto => producto !== undefined);
+    const sinVender = tortas.filter((p) => !vendidas.includes(p));
+    return {
+      conPrecios,
+      productos: await this.presentar(
+        [...vendidas, ...sinVender].slice(0, CANTIDAD_DE_MAS_VENDIDOS),
+        conPrecios,
+      ),
+    };
+  }
 
+  /**
+   * "Tus favoritos": lo que más compró el cliente (que hoy se vende) y, si faltan, productos de la
+   * categoría de la que más compra. Un cliente que todavía no compró no tiene favoritos.
+   */
+  async favoritos(usuarioId: string): Promise<RespuestaFavoritos> {
+    const cliente = await this.carrito.clienteActivo(usuarioId);
+    const [compradas, porCategoria, productos] = await Promise.all([
+      this.ventas.unidadesPorProductoDeClientes([cliente.id]),
+      this.ventas.unidadesPorCategoriaDeClientes([cliente.id]),
+      this.productos.listarActivosDeVidriera(),
+    ]);
+    const enVenta = new Map(productos.map((p) => [p.id, p]));
+    const elegidos = compradas
+      .map((fila) => enVenta.get(fila.productoId))
+      .filter((producto): producto is Producto => producto !== undefined);
+
+    const favorita = [...porCategoria].sort(
+      (a, b) => b.unidades - a.unidades,
+    )[0];
+    if (favorita) {
+      for (const producto of productos) {
+        if (
+          producto.categoria.id === favorita.categoriaId &&
+          !elegidos.includes(producto)
+        ) {
+          elegidos.push(producto);
+        }
+      }
+    }
+    return {
+      conPrecios: true,
+      productos: await this.presentar(
+        elegidos.slice(0, CANTIDAD_DE_FAVORITOS),
+        true,
+      ),
+    };
+  }
+
+  private async presentar(
+    elegidos: Producto[],
+    conPrecios: boolean,
+  ): Promise<ProductoCatalogo[]> {
+    const unidades = await this.stockVidriera.unidadesDisponibles(elegidos);
     const armados = elegidos.map((producto) =>
       this.armarProducto(producto, unidades.get(producto.id) ?? 0, conPrecios),
     );
@@ -131,7 +192,7 @@ export class CatalogoPublicoService {
         producto.imagenes = await this.direcciones(producto.imagenes);
       }),
     );
-    return { conPrecios, productos: armados };
+    return armados;
   }
 
   /** Si una imagen no se puede firmar, se omite: el catálogo se sigue viendo. */

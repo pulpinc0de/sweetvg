@@ -1,6 +1,7 @@
 import type { AlmacenamientoService } from '../../../integraciones/almacenamiento/almacenamiento.service';
 import type { ProductosService } from '../../inventario-catalogo/productos/productos.service';
 import type { StockVidrieraService } from '../../inventario-catalogo/stock-vidriera/stock-vidriera.service';
+import type { CarritoService } from '../carrito/carrito.service';
 import type { VentasService } from '../../punto-venta/ventas/ventas.service';
 import { CatalogoPublicoController } from './catalogo-publico.controller';
 import { CatalogoPublicoService } from './catalogo-publico.service';
@@ -38,6 +39,19 @@ describe('CatalogoPublicoController', () => {
   );
 });
 
+describe('CatalogoPublicoController: favoritos', () => {
+  it('trae los favoritos del cliente que ingresó', async () => {
+    const favoritos = jest.fn().mockResolvedValue({ productos: [] });
+    const controlador = new CatalogoPublicoController({
+      favoritos,
+    } as unknown as CatalogoPublicoService);
+
+    await controlador.favoritos({ id: 'u1' } as never);
+
+    expect(favoritos).toHaveBeenCalledWith('u1');
+  });
+});
+
 describe('Imágenes del catálogo', () => {
   it('firma las subidas, deja las del sitio y omite las que fallan', async () => {
     const servicio = new CatalogoPublicoService(
@@ -62,6 +76,7 @@ describe('Imágenes del catálogo', () => {
             : Promise.resolve(`https://x.test/${ruta}`),
       } as unknown as AlmacenamientoService,
       {} as unknown as VentasService,
+      {} as unknown as CarritoService,
     );
 
     const respuesta = await servicio.consultar({});

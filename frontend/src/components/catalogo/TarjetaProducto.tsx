@@ -19,10 +19,13 @@ const IMAGEN_POR_DEFECTO = "/catalogo/sin-imagen.svg";
 export function TarjetaProducto({
   producto,
   puedeComprar = false,
+  horizontal = false,
 }: {
   producto: ProductoCatalogo;
   /** Solo un cliente con sesión ve el botón de agregar al carrito. */
   puedeComprar?: boolean;
+  /** Foto a la izquierda y datos a la derecha: una card más ancha y menos alta (por ejemplo, "Tus favoritos"). */
+  horizontal?: boolean;
 }) {
   const imagen = producto.imagenes[0] ?? IMAGEN_POR_DEFECTO;
   const [elegida, setElegida] = useState(0);
@@ -30,8 +33,13 @@ export function TarjetaProducto({
 
   return (
     <article className="h-full">
-      <Card className="h-full gap-0 overflow-hidden py-0 transition-shadow duration-300 hover:shadow-lg">
-        <div className="relative aspect-[4/3] bg-secondary">
+      <Card
+        className={cn(
+          "h-full gap-0 overflow-hidden py-0 transition-shadow duration-300 hover:shadow-lg",
+          horizontal && "flex-row",
+        )}
+      >
+        <div className={cn("relative bg-secondary", horizontal ? "w-2/5 shrink-0" : "aspect-[4/3]")}>
           <Image
             src={imagen}
             alt={`Imagen ilustrativa: ${producto.nombre}`}
@@ -49,17 +57,19 @@ export function TarjetaProducto({
           )}
         </div>
 
-        <div className="flex flex-1 flex-col gap-3 p-4">
+        <div className={cn("flex flex-1 flex-col p-4", horizontal ? "gap-2" : "gap-3")}>
           <div className="flex flex-col gap-1">
             {producto.categoria && (
               <p className="text-xs font-semibold tracking-wide text-terracotta-text">{producto.categoria}</p>
             )}
             <h3 className="font-serif text-xl">{producto.nombre}</h3>
-            {producto.descripcion && <p className="text-sm text-ink-soft">{producto.descripcion}</p>}
+            {producto.descripcion && (
+              <p className={cn("text-sm text-ink-soft", horizontal && "line-clamp-2")}>{producto.descripcion}</p>
+            )}
           </div>
 
           {presentacion && (
-            <div className="mt-auto flex flex-col gap-3">
+            <div className={cn("mt-auto flex flex-col", horizontal ? "gap-2" : "gap-3")}>
               <div
                 role="radiogroup"
                 aria-label={`Presentación de ${producto.nombre}`}
@@ -85,7 +95,7 @@ export function TarjetaProducto({
                 ))}
               </div>
 
-              <div className="flex items-end justify-between gap-3 border-t border-border pt-3">
+              <div className={cn("flex items-end justify-between gap-3 border-t border-border", horizontal ? "pt-2" : "pt-3")}>
                 {/* Sin sesión el servidor no informa el precio. */}
                 {presentacion.precio !== null && (
                   <div className="flex flex-col">

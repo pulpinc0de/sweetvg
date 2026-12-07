@@ -30,10 +30,10 @@ export function TusFavoritos() {
         </h3>
         <p className="text-ink-soft">Hay de lo que más te gusta. ¡Mirá lo que tenemos hoy!</p>
       </header>
-      <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <ul className="grid gap-4 lg:grid-cols-2">
         {productos.map((producto) => (
           <li key={producto.id}>
-            <TarjetaProducto producto={producto} puedeComprar />
+            <TarjetaProducto producto={producto} puedeComprar horizontal />
           </li>
         ))}
       </ul>

@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderConProveedores } from "@/test/utilidades";
+import { elegirRetiro, renderConProveedores } from "@/test/utilidades";
 import type { OpcionesPedidoPresencial } from "@/types/pedidos-presenciales";
 import { FormularioPedidoPresencial } from "./FormularioPedidoPresencial";
 
@@ -94,8 +94,7 @@ function simularApi(
 }
 
 async function completarRetiroYCobro() {
-  await userEvent.click(await screen.findByRole("button", { name: /, 6 de noviembre de 2026/ }));
-  await userEvent.click(screen.getByRole("button", { name: "08:30 hs" }));
+  await elegirRetiro("2026-11-06", "08:30");
   await userEvent.click(screen.getByRole("radio", { name: "Efectivo" }));
   await userEvent.type(screen.getByLabelText(/^Dinero recibido/), "30.000");
 }
@@ -183,7 +182,11 @@ describe("FormularioPedidoPresencial", () => {
     });
     renderConProveedores(<FormularioPedidoPresencial cliente={cliente} opciones={opciones} alRegistrar={vi.fn()} />);
 
-    await userEvent.click(await screen.findByRole("button", { name: /, 6 de noviembre de 2026/ }));
+    await userEvent.click(await screen.findByLabelText("Día y hora de retiro"));
+    const selector = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(selector).getByRole("button", { name: (accesible) => accesible.includes(" 6 de noviembre de 2026") }),
+    );
     expect(await screen.findByText(/ya tiene 8 pedidos/)).toBeInTheDocument();
   });
 });

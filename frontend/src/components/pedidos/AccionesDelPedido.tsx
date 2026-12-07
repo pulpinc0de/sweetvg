@@ -1,8 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
-import { CalendarioDeRetiro } from "@/components/compras/CalendarioDeRetiro";
-import { SelectorDeHora } from "@/components/compras/SelectorDeHora";
+import { CampoRetiro } from "@/components/compras/CampoRetiro";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoAreaDeTexto, CampoTexto } from "@/components/ui/Campo";
@@ -299,28 +298,16 @@ function SelectorDeRetiro({
   if (horarios.isError) {
     return <EstadoError mensajes={comoErrorDeApi(horarios.error).mensajes} alReintentar={() => void horarios.refetch()} />;
   }
-  const dia = horarios.data.dias.find((d) => d.fecha === fecha);
   return (
-    <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
-      <CalendarioDeRetiro
-        etiqueta="Día de retiro"
-        dias={horarios.data.dias}
-        hoy={horarios.data.hoy}
-        valor={fecha}
-        deshabilitado={deshabilitado}
-        error={errores.fecha}
-        alElegir={(elegida) => alCambiar(elegida, "")}
-      />
-      <SelectorDeHora
-        etiqueta="Hora de retiro"
-        horas={dia?.horas ?? []}
-        horasPasadas={dia?.horasPasadas ?? []}
-        valor={hora}
-        sinDia={fecha === ""}
-        deshabilitado={deshabilitado}
-        error={errores.hora}
-        alElegir={(elegida) => alCambiar(fecha, elegida)}
-      />
-    </div>
+    <CampoRetiro
+      etiqueta="Día y hora de retiro"
+      dias={horarios.data.dias}
+      hoy={horarios.data.hoy}
+      fecha={fecha}
+      hora={hora}
+      deshabilitado={deshabilitado}
+      error={errores.fecha ?? errores.hora}
+      alCambiar={alCambiar}
+    />
   );
 }

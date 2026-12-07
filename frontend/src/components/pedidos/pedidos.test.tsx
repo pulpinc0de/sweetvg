@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DialogoDeCobro } from "@/components/pedidos-presenciales/DialogoDeCobro";
 import { FormularioPedidoPresencial } from "@/components/pedidos-presenciales/FormularioPedidoPresencial";
 import { NuevoPedidoPresencial } from "@/components/pedidos-presenciales/NuevoPedidoPresencial";
-import { cuerpoEnviado, falla, renderConProveedores, simularApi, sinResponder } from "@/test/utilidades";
+import { cuerpoEnviado, elegirRetiro, falla, renderConProveedores, simularApi, sinResponder } from "@/test/utilidades";
 import { AccionesDelPedido } from "./AccionesDelPedido";
 import { AgendaDePedidos } from "./AgendaDePedidos";
 import { AgendaDeProduccion } from "./AgendaDeProduccion";
@@ -44,7 +44,6 @@ const horarios = {
   aclaracion: "Los días tachados no se pueden elegir.",
   dias: [{ fecha: "2026-12-10", horas: ["08:00", "09:00"], horasPasadas: [] }],
 };
-const DIA = /, 10 de diciembre de 2026/;
 
 describe("tonos de las insignias", () => {
   it("distingue lo pendiente, lo terminado y lo que está en curso", () => {
@@ -330,8 +329,7 @@ describe("modificar y cancelar un pedido: casos particulares", () => {
     await tocar("Cancelar");
     await tocar("Modificar pedido");
 
-    await tocar(DIA);
-    await tocar("09:00 hs");
+    await elegirRetiro("2026-12-10", "09:00");
     await escribir(/^Temática y decoración/, "Flores");
     await escribir(/^Dedicatoria/, "Felicidades");
     await escribir(/^Notas de producción/, "Sin nueces");
@@ -438,6 +436,7 @@ describe("modificar y cancelar un pedido: casos particulares", () => {
       />,
     );
     await tocar("Modificar pedido");
+    await userEvent.click(await screen.findByLabelText("Día y hora de retiro"));
 
     expect(await screen.findByText("Ya no quedan horarios disponibles para este día.")).toBeInTheDocument();
   });
@@ -629,8 +628,7 @@ describe("pedido presencial", () => {
     return llamadas;
   };
   const retiroYCobro = async (medio = "Transferencia") => {
-    await tocar(DIA);
-    await tocar("08:00 hs");
+    await elegirRetiro("2026-12-10", "08:00");
     await userEvent.click(screen.getByRole("radio", { name: medio }));
   };
   const cobrar = async () => {

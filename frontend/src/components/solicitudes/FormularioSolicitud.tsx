@@ -1,8 +1,7 @@
 "use client";
 
 import { type FormEvent, useMemo, useState } from "react";
-import { CalendarioDeRetiro } from "@/components/compras/CalendarioDeRetiro";
-import { SelectorDeHora } from "@/components/compras/SelectorDeHora";
+import { CampoRetiro } from "@/components/compras/CampoRetiro";
 import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { CampoCasilla, CampoTexto } from "@/components/ui/Campo";
@@ -200,7 +199,6 @@ function Formulario({
 
   const cubiertaElegida = opciones.cubiertas.find((c) => c.valor === cubierta);
   const dias = horarios.data?.dias ?? [];
-  const diaElegido = dias.find((dia) => dia.fecha === fecha);
 
   return (
     <form
@@ -421,35 +419,21 @@ function Formulario({
               alReintentar={() => void horarios.refetch()}
             />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
-              <CalendarioDeRetiro
-                etiqueta="Día de retiro"
-                dias={dias}
-                hoy={horarios.data.hoy}
-                aclaracion={horarios.data.aclaracion}
-                valor={fecha}
-                deshabilitado={enCurso}
-                error={errorDe("fecha")}
-                alElegir={(elegida) => {
-                  compra.reset();
-                  setFecha(elegida);
-                  setHora("");
-                }}
-              />
-              <SelectorDeHora
-                etiqueta="Hora de retiro"
-                horas={diaElegido?.horas ?? []}
-                horasPasadas={diaElegido?.horasPasadas ?? []}
-                valor={hora}
-                sinDia={fecha === ""}
-                deshabilitado={enCurso}
-                error={errorDe("hora")}
-                alElegir={(elegida) => {
-                  compra.reset();
-                  setHora(elegida);
-                }}
-              />
-            </div>
+            <CampoRetiro
+              etiqueta="Día y hora de retiro"
+              dias={dias}
+              hoy={horarios.data.hoy}
+              aclaracion={horarios.data.aclaracion}
+              fecha={fecha}
+              hora={hora}
+              deshabilitado={enCurso}
+              error={errorDe("fecha") ?? errorDe("hora")}
+              alCambiar={(nuevaFecha, nuevaHora) => {
+                compra.reset();
+                setFecha(nuevaFecha);
+                setHora(nuevaHora);
+              }}
+            />
           )}
         </section>
       </div>

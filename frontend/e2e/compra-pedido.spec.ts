@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { avisos, campo, confirmar } from "./ayudas";
+import { avisos, campo, confirmar, elegirPrimerRetiro } from "./ayudas";
 import { borrarDatosDePrueba, CLAVE, crearCuenta } from "./datos";
 
 /**
@@ -18,22 +18,6 @@ async function ingresarComoCliente(page: Page) {
   await campo(page, /^Contraseña/).fill(CLAVE);
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
   await expect(page.getByText("Hola, Sofia")).toBeVisible();
-}
-
-/** Elige el primer día y la primera hora que ofrece el calendario. */
-async function elegirPrimerRetiro(page: Page) {
-  const dia = page
-    .getByRole("group", { name: "Día de retiro" })
-    // Los casilleros de día se llaman "lunes, 2 de noviembre de 2026"; las flechas de mes no.
-    .getByRole("button", { name: /, \d+ de \w+ de \d{4}/, disabled: false })
-    .first();
-  await expect(dia).toBeVisible();
-  await dia.click();
-  await page
-    .getByRole("group", { name: "Hora de retiro" })
-    .locator("button:enabled")
-    .first()
-    .click();
 }
 
 /** Elige la cubierta, la forma y el primer piso. El peso se puede dejar sin elegir. */

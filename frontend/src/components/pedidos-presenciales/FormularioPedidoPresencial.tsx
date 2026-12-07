@@ -1,8 +1,7 @@
 "use client";
 
 import { type FormEvent, useMemo, useState } from "react";
-import { CalendarioDeRetiro } from "@/components/compras/CalendarioDeRetiro";
-import { SelectorDeHora } from "@/components/compras/SelectorDeHora";
+import { CampoRetiro } from "@/components/compras/CampoRetiro";
 import { type BorradorDePiso, nuevoPiso, PISO_VACIO, PisoDeTorta } from "@/components/solicitudes/PisoDeTorta";
 import { erroresDeLaForma, FormaDeLaTorta } from "@/components/solicitudes/FormaDeLaTorta";
 import { SeccionMesaDulce } from "@/components/solicitudes/SeccionMesaDulce";
@@ -169,7 +168,6 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
   }
 
   const dias = horarios.data?.dias ?? [];
-  const diaElegido = dias.find((dia) => dia.fecha === fecha);
   const listoParaCobrar = presupuesto !== undefined && fecha !== "" && hora !== "" && cobro.medioPago !== "";
 
   return (
@@ -360,32 +358,21 @@ export function FormularioPedidoPresencial({ cliente, opciones, alRegistrar }: P
           ) : horarios.isError ? (
             <EstadoError mensajes={comoErrorDeApi(horarios.error).mensajes} alReintentar={() => void horarios.refetch()} />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
-              <CalendarioDeRetiro
-                etiqueta="Día de retiro"
-                dias={dias}
-                hoy={horarios.data.hoy}
-                aclaracion={horarios.data.aclaracion}
-                valor={fecha}
-                deshabilitado={enCurso}
-                error={errorDe("fecha")}
-                alElegir={(elegida) => {
-                  registrar.reset();
-                  setFecha(elegida);
-                  setHora("");
-                }}
-              />
-              <SelectorDeHora
-                etiqueta="Hora de retiro"
-                horas={diaElegido?.horas ?? []}
-                horasPasadas={diaElegido?.horasPasadas ?? []}
-                valor={hora}
-                sinDia={fecha === ""}
-                deshabilitado={enCurso}
-                error={errorDe("hora")}
-                alElegir={cambiar(setHora)}
-              />
-            </div>
+            <CampoRetiro
+              etiqueta="Día y hora de retiro"
+              dias={dias}
+              hoy={horarios.data.hoy}
+              aclaracion={horarios.data.aclaracion}
+              fecha={fecha}
+              hora={hora}
+              deshabilitado={enCurso}
+              error={errorDe("fecha") ?? errorDe("hora")}
+              alCambiar={(nuevaFecha, nuevaHora) => {
+                registrar.reset();
+                setFecha(nuevaFecha);
+                setHora(nuevaHora);
+              }}
+            />
           )}
           {capacidad.data?.alerta && capacidad.data.mensaje && <Alerta tono="info">{capacidad.data.mensaje}</Alerta>}
         </section>

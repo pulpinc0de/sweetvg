@@ -1,5 +1,5 @@
 import { type Browser, type Page, expect, test } from "@playwright/test";
-import { avisos, campo, confirmar, visible } from "./ayudas";
+import { avisos, campo, confirmar, elegirPrimerRetiro, visible } from "./ayudas";
 import { agregarStockDePrueba, borrarDatosDePrueba, CLAVE, crearCuenta } from "./datos";
 import { correosPara, pagarUltimaOrden } from "./servidor";
 
@@ -41,17 +41,6 @@ async function ingresarAlPanel(page: Page, email: string) {
   await campo(page, /^Contraseña/).fill(CLAVE);
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
   await page.waitForURL(/\/panel$/);
-}
-
-/** Elige el primer día y la primera hora que ofrece el calendario. */
-async function elegirPrimerRetiro(page: Page) {
-  const dia = page
-    .getByRole("group", { name: "Día de retiro" })
-    .getByRole("button", { name: /, \d+ de \w+ de \d{4}/, disabled: false })
-    .first();
-  await expect(dia).toBeVisible();
-  await dia.click();
-  await page.getByRole("group", { name: "Hora de retiro" }).locator("button:enabled").first().click();
 }
 
 /**

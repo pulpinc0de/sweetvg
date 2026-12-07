@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  elegirRetiro,
   errorDelServidor,
   renderConProveedores,
   simularRespuestas,
@@ -103,135 +104,60 @@ async function confirmarPago() {
   return dialogo;
 }
 
-/** El casillero de un día de noviembre de 2026 en el calendario. */
-const casillero = (dia: number) =>
-  screen.getByRole("button", {
-    name: new RegExp(`, ${dia} de noviembre de 2026`),
-  });
+const CAMPO = "Día y hora de retiro";
 
-async function elegirDia(dia: number) {
-  await userEvent.click(
-    await screen.findByRole("button", {
-      name: new RegExp(`, ${dia} de noviembre de 2026`),
-    }),
-  );
-}
-
-/** El botón de una hora de retiro. */
-const botonDeHora = (hora: string) => screen.getByRole("button", { name: `${hora} hs` });
-
-async function elegir(dia: number, hora: string) {
-  await elegirDia(dia);
-  await userEvent.click(botonDeHora(hora));
-}
+/** Elige el día (de noviembre de 2026) y la hora de retiro en el selector. */
+const elegir = (dia: number, hora: string) => elegirRetiro(`2026-11-${String(dia).padStart(2, "0")}`, hora);
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("RetiroYPago", () => {
-  it("muestra la carga y después un calendario donde solo se pueden elegir los días que ofrece el servidor", async () => {
+  it("muestra la carga y después el selector de día y hora, sin nada elegido", async () => {
     simular(horarios);
     dibujar();
 
     expect(screen.getByRole("status")).toHaveTextContent("Cargando los horarios");
-    await screen.findByRole("group", { name: "Día de retiro" });
+    const campo = await screen.findByLabelText(CAMPO);
 
-    expect(screen.getByText("noviembre de 2026")).toBeInTheDocument();
-    expect(casillero(2)).toBeEnabled();
-    expect(casillero(3)).toBeEnabled();
-    // Los días anteriores (pasados) y los que el servidor no ofrece quedan bloqueados.
-    expect(casillero(1)).toBeDisabled();
-    expect(casillero(4)).toBeDisabled();
-    expect(casillero(30)).toBeDisabled();
+    expect(campo).toHaveTextContent("dd/mm/aaaa hh:mm");
     expect(screen.getByText(/no hacemos envíos/)).toBeInTheDocument();
   });
 
-  it("hoy se marca y se puede elegir mientras queden horas, sin tacharlo", async () => {
+  it("solo ofrece los días del servidor y las horas de cada día, y las pasadas de hoy van bloqueadas", async () => {
     simular(horarios);
     dibujar();
-    await screen.findByRole("group", { name: "Día de retiro" });
+    await userEvent.click(await screen.findByLabelText(CAMPO));
+    const selector = await screen.findByRole("dialog");
+    const dia = (texto: string) =>
+      within(selector).getByRole("button", { name: (accesible) => accesible.includes(` ${texto} de noviembre de 2026`) });
 
-    expect(casillero(2)).toBeEnabled();
-    expect(casillero(2)).toHaveAccessibleName(/\(hoy\)/);
-    expect(casillero(2)).not.toHaveClass("line-through");
-    expect(casillero(4)).toHaveClass("line-through");
+    expect(dia("2")).toBeEnabled();
+    expect(dia("3")).toBeEnabled();
+    expect(dia("1")).toBeDisabled();
+    expect(dia("4")).toBeDisabled();
+
+    await userEvent.click(dia("2"));
+    // Hoy a las 08:00 ya pasó: se ve bloqueada; quedan las 08:30 y las 16:00.
+    expect(within(selector).getByRole("button", { name: "08 horas" })).toBeEnabled();
+    expect(within(selector).getByRole("button", { name: "16 horas" })).toBeEnabled();
+    await userEvent.click(within(selector).getByRole("button", { name: "08 horas" }));
+    expect(within(selector).getByRole("button", { name: "00 minutos, ya pasó" })).toBeDisabled();
+    expect(within(selector).getByRole("button", { name: "30 minutos" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("si hoy ya cerró, hoy sigue marcado (no tachado) pero no se puede elegir", async () => {
-    simular({
-      status: 200,
-      cuerpo: {
-        hoy: "2026-11-02",
-        dias: [
-          { fecha: "2026-11-02", horas: [], horasPasadas: ["08:00", "16:00"] },
-          { fecha: "2026-11-03", horas: ["09:00"], horasPasadas: [] },
-        ],
-      },
-    });
-    dibujar();
-    await screen.findByRole("group", { name: "Día de retiro" });
-
-    expect(casillero(2)).toBeDisabled();
-    expect(casillero(2)).toHaveAccessibleName(/ya no quedan horarios/);
-    expect(casillero(2)).not.toHaveClass("line-through");
-    expect(casillero(3)).toBeEnabled();
-  });
-
-  it("el calendario empieza el lunes y ubica el día 1 en su columna", async () => {
+  it("cambiar de día borra la hora elegida", async () => {
     simular(horarios);
     dibujar();
-    await screen.findByRole("group", { name: "Día de retiro" });
+    await elegir(2, "16:00");
+    expect(screen.getByLabelText(CAMPO)).toHaveTextContent("02/11/2026 16:00");
 
-    // Noviembre de 2026 empieza en domingo: seis huecos y recién ahí el día 1.
-    const celdas = screen
-      .getByRole("group", { name: "Día de retiro" })
-      .querySelectorAll(".grid > *");
-    expect(celdas[7 + 6]).toHaveTextContent("1");
-    expect(screen.getByTitle("lunes")).toHaveTextContent("Lun");
-  });
+    await userEvent.click(screen.getByLabelText(CAMPO));
+    const selector = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(selector).getByRole("button", { name: (accesible) => accesible.includes(" 3 de noviembre de 2026") }),
+    );
 
-  it("elegir un día lo marca y lo muestra escrito", async () => {
-    simular(horarios);
-    dibujar();
-
-    await elegirDia(3);
-
-    expect(casillero(3)).toHaveAttribute("aria-pressed", "true");
-    expect(casillero(2)).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText("martes, 3 de noviembre de 2026")).toBeInTheDocument();
-  });
-
-  it("la hora se elige después del día, y muestra las horas de ese día", async () => {
-    simular(horarios);
-    dibujar();
-    await screen.findByRole("group", { name: "Día de retiro" });
-    expect(screen.getByText("Primero elegí un día.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /hs$/ })).not.toBeInTheDocument();
-
-    await elegirDia(2);
-
-    expect(botonDeHora("08:30")).toBeEnabled();
-    expect(botonDeHora("16:00")).toBeEnabled();
-    expect(screen.queryByRole("button", { name: "09:00 hs" })).not.toBeInTheDocument();
-
-    // Cambiar de día borra la hora elegida.
-    await userEvent.click(botonDeHora("16:00"));
-    expect(botonDeHora("16:00")).toHaveAttribute("aria-pressed", "true");
-    await elegirDia(3);
-    expect(botonDeHora("09:00")).toHaveAttribute("aria-pressed", "false");
-  });
-
-  it("las horas de hoy que ya pasaron se ven, pero bloqueadas y tachadas", async () => {
-    simular(horarios);
-    dibujar();
-    await elegirDia(2);
-
-    const pasada = screen.getByRole("button", { name: "08:00 hs, ya pasó" });
-    expect(pasada).toBeDisabled();
-    expect(pasada).toHaveClass("line-through");
-    // Aparece primero, en su lugar del día.
-    expect(screen.getAllByRole("button", { name: /hs/ })[0]).toBe(pasada);
-    // No se puede elegir ni tocándola.
-    await userEvent.click(pasada);
+    expect(screen.getByLabelText(CAMPO)).toHaveTextContent("03/11/2026 --:--");
     expect(screen.getByRole("button", { name: "Proceder al pago" })).toBeDisabled();
   });
 
@@ -243,10 +169,14 @@ describe("RetiroYPago", () => {
     });
     expect(boton).toBeDisabled();
 
-    await elegirDia(2);
+    await userEvent.click(screen.getByLabelText(CAMPO));
+    const selector = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(selector).getByRole("button", { name: (accesible) => accesible.includes(" 2 de noviembre de 2026") }),
+    );
     expect(boton).toBeDisabled();
 
-    await userEvent.click(botonDeHora("08:30"));
+    await userEvent.click(within(selector).getByRole("button", { name: "16 horas" }));
     expect(boton).toBeEnabled();
   });
 
@@ -271,8 +201,7 @@ describe("RetiroYPago", () => {
     // Mientras va a MercadoPago no se puede tocar nada más.
     expect(within(dialogo).getByRole("button", { name: "Yendo a MercadoPago…" })).toBeDisabled();
     expect(within(dialogo).getByRole("button", { name: "Volver" })).toBeDisabled();
-    expect(casillero(2)).toBeDisabled();
-    expect(casillero(3)).toBeDisabled();
+    expect(screen.getByLabelText(CAMPO)).toBeDisabled();
   });
 
   it('si vuelve de MercadoPago con "atrás" sin pagar, puede seguir: nada queda trabado', async () => {
@@ -287,8 +216,8 @@ describe("RetiroYPago", () => {
 
     // La confirmación se cierra y queda lo que había elegido, listo para volver a intentar.
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(casillero(2)).toBeEnabled();
-    expect(botonDeHora("08:30")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText(CAMPO)).toBeEnabled();
+    expect(screen.getByLabelText(CAMPO)).toHaveTextContent("02/11/2026 08:30");
     await userEvent.click(screen.getByRole("button", { name: "Proceder al pago" }));
     const otraVez = await screen.findByRole("dialog", { name: "¿Confirmar compra?" });
     expect(within(otraVez).getByRole("button", { name: "Volver" })).toBeEnabled();
@@ -401,7 +330,7 @@ describe("RetiroYPago", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos conectarnos.");
     await userEvent.click(screen.getByRole("button", { name: "Intentar de nuevo" }));
 
-    expect(await screen.findByRole("group", { name: "Día de retiro" })).toBeInTheDocument();
+    expect(await screen.findByLabelText(CAMPO)).toBeInTheDocument();
     expect(simulado).toHaveBeenCalledTimes(2);
   });
 

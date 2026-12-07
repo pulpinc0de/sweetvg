@@ -6,11 +6,10 @@ import { ContenidoDelCarrito } from "@/components/carrito/CarritoLateral";
 import { SelectorCantidad } from "@/components/carrito/SelectorCantidad";
 import { CatalogoTienda } from "@/components/catalogo/CatalogoTienda";
 import { TarjetaProducto } from "@/components/catalogo/TarjetaProducto";
-import { CalendarioDeRetiro } from "@/components/compras/CalendarioDeRetiro";
 import { ResultadoCompra, ResultadoCompraPorRuta } from "@/components/compras/ResultadoCompra";
 import { RetiroYPago } from "@/components/compras/RetiroYPago";
 import type { ImagenSubida } from "@/types/solicitudes";
-import { cuerpoEnviado, falla, renderConProveedores, simularApi, sinResponder } from "@/test/utilidades";
+import { cuerpoEnviado, elegirRetiro, falla, renderConProveedores, simularApi, sinResponder } from "@/test/utilidades";
 import { DetalleDePedido, DetalleDePedidoPorRuta } from "./DetalleDePedido";
 import { FormularioSolicitud } from "./FormularioSolicitud";
 import { ImagenesDeReferencia } from "./ImagenesDeReferencia";
@@ -41,7 +40,6 @@ async function reintentar(llamadas: ReturnType<typeof simularApi>) {
   await waitFor(() => expect(llamadas.mock.calls.length).toBeGreaterThan(antes));
 }
 
-const DIA = /, 10 de diciembre de 2026/;
 const horarios = {
   hoy: "2026-12-01",
   aclaracion: "Los días tachados no se pueden elegir.",
@@ -105,8 +103,7 @@ describe("carrito: casos particulares", () => {
     simularApi(rutas({ "POST compras": { ventaId: "v1", numeroVenta: 7, urlPago: "#pago" } }));
     renderConProveedores(<RetiroYPago carrito={carrito} hayAvisos={false} />);
 
-    await tocar(DIA);
-    await tocar("09:00 hs");
+    await elegirRetiro("2026-12-10", "09:00");
     await tocar("Proceder al pago");
     await tocar("Confirmar e ir a pagar");
 
@@ -147,25 +144,6 @@ describe("catálogo: casos particulares", () => {
     render(<TarjetaProducto producto={producto as never} />);
 
     expect(screen.getByRole("img")).toHaveAttribute("src", "/catalogo/sin-imagen.svg");
-  });
-});
-
-describe("calendario de retiro: casos particulares", () => {
-  it("sin días con lugar abre en el mes de hoy y se puede pasar al siguiente", async () => {
-    render(
-      <CalendarioDeRetiro
-        etiqueta="Día"
-        hoy="2026-12-30"
-        dias={[{ fecha: "2027-01-02", horas: [], horasPasadas: [] }]}
-        valor=""
-        alElegir={vi.fn()}
-      />,
-    );
-    expect(screen.getByText("diciembre de 2026")).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: "Mes siguiente" }));
-
-    expect(screen.getByText("enero de 2027")).toBeInTheDocument();
   });
 });
 
@@ -454,8 +432,7 @@ describe("compra de un pedido: casos particulares", () => {
     await userEvent.click(pagar);
   };
   const retiro = async () => {
-    await tocar(DIA);
-    await tocar("09:00 hs");
+    await elegirRetiro("2026-12-10", "09:00");
   };
 
   it("compra una mesa dulce y va a pagar con el navegador", async () => {

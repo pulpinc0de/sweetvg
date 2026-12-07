@@ -13,8 +13,7 @@ import { useCuponDeLaCompra, useHorariosDeRetiro, useIniciarCompra } from "@/hoo
 import { comoErrorDeApi } from "@/lib/errores";
 import { formatearFechaLarga, formatearPrecio } from "@/lib/formatos";
 import type { Carrito } from "@/types/carrito";
-import { CalendarioDeRetiro } from "./CalendarioDeRetiro";
-import { SelectorDeHora } from "./SelectorDeHora";
+import { CampoRetiro } from "./CampoRetiro";
 
 interface Props {
   /** El carrito como lo devolvió el servidor, para el resumen de la confirmación. */
@@ -70,7 +69,6 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
     );
   }
 
-  const diaElegido = dias.find((dia) => dia.fecha === fecha);
   const error = iniciar.error ? comoErrorDeApi(iniciar.error) : null;
   const yendoAPagar = iniciar.isPending || iniciar.isSuccess;
   // El cupón se ofrece solo si el servidor dice que descuenta algo en este carrito.
@@ -109,34 +107,20 @@ export function RetiroYPago({ carrito, hayAvisos, alRedirigir = irA }: Props) {
         </p>
       </div>
 
-      <div className="grid gap-4 @lg:grid-cols-2 @lg:items-start">
-        <CalendarioDeRetiro
-          etiqueta="Día de retiro"
-          dias={dias}
-          hoy={hoy}
-          valor={fecha}
-          deshabilitado={yendoAPagar}
-          error={error?.errores.fecha?.[0]}
-          alElegir={(elegida) => {
-            iniciar.reset();
-            setFecha(elegida);
-            setHora("");
-          }}
-        />
-        <SelectorDeHora
-          etiqueta="Hora de retiro"
-          horas={diaElegido?.horas ?? []}
-          horasPasadas={diaElegido?.horasPasadas ?? []}
-          valor={hora}
-          sinDia={fecha === ""}
-          deshabilitado={yendoAPagar}
-          error={error?.errores.hora?.[0]}
-          alElegir={(elegida) => {
-            iniciar.reset();
-            setHora(elegida);
-          }}
-        />
-      </div>
+      <CampoRetiro
+        etiqueta="Día y hora de retiro"
+        dias={dias}
+        hoy={hoy}
+        fecha={fecha}
+        hora={hora}
+        deshabilitado={yendoAPagar}
+        error={error?.errores.fecha?.[0] ?? error?.errores.hora?.[0]}
+        alCambiar={(nuevaFecha, nuevaHora) => {
+          iniciar.reset();
+          setFecha(nuevaFecha);
+          setHora(nuevaHora);
+        }}
+      />
 
       {datosCupon && datosCupon.cupon && (
         <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">

@@ -227,6 +227,7 @@ Debajo, los avisos de cancelaciones, insumos de pedidos y stock bajo, solo cuand
 - Los productos elaborados tienen receta con **escalas**; las cantidades de insumos no crecen en proporción lineal, así que cada escala tiene su propia lista de insumos.
 - Las cajas y los packs se **componen de otros productos** del catálogo.
 - El costo se calcula con el precio vigente de los insumos (el del último lote ingresado), la mano de obra (horas de la receta × valor por hora) y los indirectos. El precio base sale del costo más el margen. El precio de venta parte del precio base y **el Administrador puede editarlo**; también puede actualizar todos los precios (o los de una categoría) por un porcentaje, con vista previa y redondeo configurable.
+- En rentabilidad, el costo de una torta personalizada suma los **insumos que consumió** (al precio de su lote), la mano de obra y el monto fijo de la cubierta (es un gasto aparte de las recetas); no lleva gastos indirectos.
 - Todo cambio de costo o de precio queda en el **historial de precios**. Los pedidos y ventas ya registrados conservan el precio con el que se hicieron.
 
 **Inventario:**
@@ -541,7 +542,7 @@ Resuelta el 19/11/2026: **retiro de compras online**, que el Empleado o el Admin
 
 Resueltas el 12, 13 y 14/11/2026 (detalle en `documentacion-sistema/cambios-documentacion.md`): alta, modificación y baja de insumos; opciones de torta (sabores y rellenos administrables, sin precio); estimación de costo en pedidos presenciales (igual que la online); descuento por código de la campaña (no había código; **reabierta el 25/11/2026** por la corrección de MI-03: ahora hay cupón); duplicados de clientes (teléfono obligatorio y único, aviso de homónimos); plazos de cancelación configurables.
 
-**Mejoras futuras** (fuera de la entrega): receta por kilo de sabores, rellenos y cubiertas (costo completo de las tortas); unificar dos fichas de la misma persona; roles de base de datos de mínimo privilegio.
+**Mejoras futuras** (fuera de la entrega): unificar dos fichas de la misma persona; roles de base de datos de mínimo privilegio.
 
 ## Fuera de alcance
 

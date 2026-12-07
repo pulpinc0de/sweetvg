@@ -192,6 +192,7 @@ describe('CatalogoPublicoService', () => {
     const compra = (productoId: string, unidades: number) => ({
       clienteId: 'cl1',
       productoId,
+      producto: productoId,
       unidades,
     });
 

@@ -43,6 +43,7 @@ const VARIABLES_CUPON = [
 export const VARIABLES_INACTIVOS = [
   'nombre_cliente',
   'categoria_favorita',
+  'productos_favoritos',
   ...VARIABLES_CUPON,
 ];
 export const VARIABLES_SIN_COMPRAS = ['nombre_cliente', ...VARIABLES_CUPON];
@@ -235,6 +236,28 @@ export function variablesDesconocidas(
   return [...new Set(usadas.filter((v) => !permitidas.includes(v)))];
 }
 
+/** Cuántos productos favoritos nombra el correo como máximo. */
+export const MAXIMO_DE_PRODUCTOS_FAVORITOS = 3;
+
+/** "Torta Oreo", "Torta Oreo y Rogel", "Torta Oreo, Rogel y Chocotorta". */
+export function listaEnCastellano(nombres: string[]): string {
+  if (nombres.length <= 1) return nombres[0] ?? '';
+  return `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`;
+}
+
+/** Los productos que más compró cada cliente, del primero al último (las filas ya vienen de más a menos). */
+export function productosPreferidos(
+  filas: { clienteId: string; producto: string }[],
+): Map<string, string[]> {
+  const porCliente = new Map<string, string[]>();
+  for (const { clienteId, producto } of filas) {
+    const nombres = porCliente.get(clienteId) ?? [];
+    if (nombres.length < MAXIMO_DE_PRODUCTOS_FAVORITOS) nombres.push(producto);
+    porCliente.set(clienteId, nombres);
+  }
+  return porCliente;
+}
+
 const escaparHtml = (texto: string): string =>
   texto
     .replace(/&/g, '&amp;')
@@ -251,6 +274,8 @@ export function armarCorreo(datos: {
   tipo: TipoMensajeCampana;
   nombre: string;
   categoriaFavorita: string | null;
+  /** Los productos que más compró el cliente, del primero al último (se nombran hasta 3). */
+  productosFavoritos?: string[];
   cupon: CuponDelCorreo;
   urlTienda: string;
 }): { asunto: string; texto: string; html: string } {
@@ -259,6 +284,15 @@ export function armarCorreo(datos: {
     .replace(
       /\{categoria_favorita\}/g,
       datos.categoriaFavorita?.toLowerCase() ?? CATEGORIA_POR_DEFECTO,
+    )
+    .replace(
+      /\{productos_favoritos\}/g,
+      listaEnCastellano(
+        (datos.productosFavoritos ?? []).slice(
+          0,
+          MAXIMO_DE_PRODUCTOS_FAVORITOS,
+        ),
+      ) || CATEGORIA_POR_DEFECTO,
     )
     .replace(/\{codigo_cupon\}/g, datos.cupon.codigo)
     .replace(/\{porcentaje_cupon\}/g, textoPorcentaje(datos.cupon.porcentaje))

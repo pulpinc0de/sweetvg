@@ -32,7 +32,7 @@ const campana = (datos: object = {}) => ({
   diasSeguimiento: 30,
   diaEjecucion: 1,
   horaEjecucion: '09:00:00',
-  plantillaCorreo: 'Hola {nombre_cliente}',
+  plantillaCorreo: 'Hola {nombre_cliente}, te gustan {productos_favoritos}',
   plantillaCorreoSinCompras: 'Bienvenida {nombre_cliente}',
   comprasClienteFrecuente: 3,
   diasRecordatorioCupon: 5,
@@ -116,6 +116,16 @@ describe('CampanaReactivacionService', () => {
           unidades: 2,
         },
       ]),
+      unidadesPorProductoDeClientes: jest
+        .fn()
+        .mockResolvedValue([
+          {
+            clienteId: 'ocasional',
+            productoId: 'p1',
+            producto: 'Torta Oreo',
+            unidades: 2,
+          },
+        ]),
       comprasPorCliente: jest.fn().mockResolvedValue(
         new Map([
           ['frecuente', 2],
@@ -330,6 +340,12 @@ describe('CampanaReactivacionService', () => {
         fallidos: [],
         mensaje: expect.stringContaining('3 clientes'),
       });
+      // Al cliente que compró se le nombra lo que más compró.
+      expect(
+        correo.enviar.mock.calls.map(([c]) => (c as { texto: string }).texto),
+      ).toEqual(
+        expect.arrayContaining([expect.stringContaining('Torta Oreo')]),
+      );
       const porcentajes = contactos.save.mock.calls.map(
         ([c]) => c as unknown as { segmento: string; porcentajeCupon: number },
       );

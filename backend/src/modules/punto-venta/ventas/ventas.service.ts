@@ -88,6 +88,8 @@ export interface UnidadesPorProducto {
 
 export interface UnidadesPorProductoDeCliente extends UnidadesPorProducto {
   clienteId: string;
+  /** El nombre del producto. */
+  producto: string;
 }
 
 export interface UnidadesPorCategoria {
@@ -511,8 +513,9 @@ export class VentasService {
   }
 
   /**
-   * Para los productos favoritos: cuántas unidades compró cada cliente de cada producto, de más
-   * a menos (mostrador y compras online pagadas, sin ventas anuladas).
+   * Para los productos favoritos: cuántas unidades compró cada cliente de cada producto que hoy
+   * se vende en la vidriera, de más a menos (mostrador y compras online pagadas, sin ventas
+   * anuladas).
    */
   async unidadesPorProductoDeClientes(
     clienteIds: string[],
@@ -521,18 +524,24 @@ export class VentasService {
     const filas = await this.ventas
       .createQueryBuilder('venta')
       .innerJoin('venta.detalles', 'detalle')
+      .innerJoin('detalle.producto', 'producto')
       .select('venta.clienteId', 'clienteId')
       .addSelect('detalle.productoId', 'productoId')
+      .addSelect('producto.nombre', 'producto')
       .addSelect('SUM(detalle.cantidad)', 'unidades')
       .where('venta.clienteId IN (:...clienteIds)', { clienteIds })
       .andWhere(COMPRAS_VALIDAS)
+      .andWhere('producto.activo = true')
+      .andWhere('producto.vendeEnVidriera = true')
       .groupBy('venta.clienteId')
       .addGroupBy('detalle.productoId')
+      .addGroupBy('producto.nombre')
       .orderBy('SUM(detalle.cantidad)', 'DESC')
       .addOrderBy('MAX(venta.fechaHora)', 'DESC')
       .getRawMany<{
         clienteId: string;
         productoId: string;
+        producto: string;
         unidades: string;
       }>();
     return filas.map((f) => ({ ...f, unidades: Number(f.unidades) }));

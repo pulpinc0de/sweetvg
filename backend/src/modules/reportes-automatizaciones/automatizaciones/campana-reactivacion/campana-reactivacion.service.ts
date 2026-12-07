@@ -27,6 +27,7 @@ import { PedidosService } from '../../../pedidos-produccion/pedidos/pedidos.serv
 import { VentasService } from '../../../punto-venta/ventas/ventas.service';
 import {
   armarCorreo,
+  productosPreferidos,
   type CategoriaElegida,
   categoriasFavoritas,
   elegirDestinatarios,
@@ -260,6 +261,7 @@ export class CampanaReactivacionService implements OnModuleInit {
       tipo: datos.tipo,
       nombre: 'María',
       categoriaFavorita: inactivo ? 'Tortas' : null,
+      productosFavoritos: inactivo ? ['Torta Oreo', 'Chocotorta'] : [],
       cupon: {
         codigo: 'K7Q2MX9P',
         porcentaje: inactivo ? 15 : 10,
@@ -440,6 +442,9 @@ export class CampanaReactivacionService implements OnModuleInit {
         ...(await this.ventas.unidadesPorCategoriaDeClientes(ids)),
         ...(await this.pedidos.unidadesPorCategoriaDeClientes(ids)),
       ]);
+      const preferidos = productosPreferidos(
+        await this.ventas.unidadesPorProductoDeClientes(ids),
+      );
       const reglas = await this.reglasDe(campana.id);
       const entregados = await this.porcentajesEntregados();
       const ejecucion = await this.ejecuciones.save(
@@ -477,6 +482,7 @@ export class CampanaReactivacionService implements OnModuleInit {
           tipo,
           nombre: cliente.persona.nombre,
           categoriaFavorita: favoritas.get(cliente.id)?.nombre ?? null,
+          productosFavoritos: preferidos.get(cliente.id) ?? [],
           cupon: {
             codigo,
             porcentaje,

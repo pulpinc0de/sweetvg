@@ -7,6 +7,7 @@ import { InvitacionTortas } from "./InvitacionTortas";
 import { MasVendidosCarrusel } from "./MasVendidosCarrusel";
 import { MuestraDeVidriera } from "./MuestraDeVidriera";
 import { PortadaInicio } from "./PortadaInicio";
+import { PreguntasFrecuentes } from "./PreguntasFrecuentes";
 import { SobreNosotros } from "./SobreNosotros";
 
 // Quién tiene la sesión se cambia en cada prueba.
@@ -184,5 +185,19 @@ describe("SobreNosotros", () => {
     expect(screen.getByRole("heading", { name: "SweetVG, hecho con amor", level: 2 })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /pasteleros/ })).toBeInTheDocument();
     expect(document.getElementById("nosotros")).not.toBeNull();
+  });
+});
+
+describe("PreguntasFrecuentes", () => {
+  it("es la última sección de la portada y cada pregunta se abre para ver su respuesta", async () => {
+    render(<PreguntasFrecuentes />);
+
+    expect(screen.getByRole("heading", { name: "Preguntas frecuentes", level: 2 })).toBeInTheDocument();
+    expect(document.getElementById("preguntas-frecuentes")).not.toBeNull();
+
+    const pregunta = screen.getByText("¿Hacen envíos a domicilio?");
+    expect(pregunta.closest("details")).not.toHaveAttribute("open");
+    await userEvent.click(pregunta);
+    expect(pregunta.closest("details")).toHaveAttribute("open");
   });
 });

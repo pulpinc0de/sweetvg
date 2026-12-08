@@ -99,11 +99,16 @@ describe("encabezado de la tienda", () => {
       "Más vendidos",
       "Vidriera",
       "Nosotros",
+      "Preguntas frecuentes",
     ]);
     expect(within(secciones).getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
     // Más vendidos y Nosotros son secciones de la portada; solo la vidriera es otra pantalla.
     expect(within(secciones).getByRole("link", { name: "Más vendidos" })).toHaveAttribute("href", "/#mas-vendidos");
     expect(within(secciones).getByRole("link", { name: "Nosotros" })).toHaveAttribute("href", "/#nosotros");
+    expect(within(secciones).getByRole("link", { name: "Preguntas frecuentes" })).toHaveAttribute(
+      "href",
+      "/#preguntas-frecuentes",
+    );
     expect(within(secciones).getByRole("link", { name: "Vidriera" })).toHaveAttribute("href", "/vidriera");
     expect(within(secciones).queryByRole("link", { name: "Tortas" })).not.toBeInTheDocument();
   });

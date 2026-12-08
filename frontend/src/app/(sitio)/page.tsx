@@ -4,6 +4,7 @@ import { InvitacionFinal } from "@/components/sitio/InvitacionFinal";
 import { MasVendidosCarrusel } from "@/components/sitio/MasVendidosCarrusel";
 import { MuestraDeVidriera } from "@/components/sitio/MuestraDeVidriera";
 import { PortadaInicio } from "@/components/sitio/PortadaInicio";
+import { PreguntasFrecuentes } from "@/components/sitio/PreguntasFrecuentes";
 import { SobreNosotros } from "@/components/sitio/SobreNosotros";
 
 export const metadata: Metadata = {
@@ -21,6 +22,7 @@ export default function InicioDeLaTienda() {
       <MuestraDeVidriera />
       <InvitacionFinal />
       <SobreNosotros />
+      <PreguntasFrecuentes />
     </>
   );
 }

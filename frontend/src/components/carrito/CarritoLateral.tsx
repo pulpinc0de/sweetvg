@@ -4,6 +4,7 @@ import { Trash2 } from "lucide-react";
 import Image from "next/image";
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
 import { SelectorCantidad } from "@/components/carrito/SelectorCantidad";
+import { NumberTicker } from "@/components/motion/number-ticker";
 import { RetiroYPago } from "@/components/compras/RetiroYPago";
 import { Boton } from "@/components/ui/Boton";
 import { Dialogo } from "@/components/ui/Dialogo";
@@ -87,10 +88,10 @@ export function ContenidoDelCarrito({ alSeguirMirando }: { alSeguirMirando: () =
         <span className="text-lg font-semibold">
           Total
           <span className="ml-2 text-sm font-normal text-ink-soft">
-            ({carrito.cantidadTotal} {carrito.cantidadTotal === 1 ? "unidad" : "unidades"})
+            (<NumberTicker valor={carrito.cantidadTotal} /> {carrito.cantidadTotal === 1 ? "unidad" : "unidades"})
           </span>
         </span>
-        <span className="font-serif text-3xl">{formatearPrecio(carrito.total)}</span>
+        <NumberTicker valor={carrito.total} formatear={formatearPrecio} className="font-serif text-3xl" />
       </p>
 
       {hayAvisos && (
@@ -168,7 +169,7 @@ function FilaItem({ item, alPedirSacar }: { item: ItemCarrito; alPedirSacar: (it
             minimo={0}
             deshabilitado={ocupado}
           />
-          <span className="font-semibold whitespace-nowrap">{formatearPrecio(item.subtotal)}</span>
+          <NumberTicker valor={item.subtotal} formatear={formatearPrecio} className="font-semibold whitespace-nowrap" />
         </div>
       </div>
     </li>

@@ -388,7 +388,8 @@ describe('Compra online (e2e)', () => {
         expect(dia.fecha).toMatch(/^\d{4}-\d{2}-\d{2}$/);
         expect(new Date(`${dia.fecha}T12:00:00Z`).getUTCDay()).not.toBe(0);
         for (const hora of dia.horas) {
-          expect(hora).toMatch(/^([01]\d|2[0-3]):(00|30)$/);
+          // De 5 en 5 minutos.
+          expect(hora).toMatch(/^([01]\d|2[0-3]):[0-5][05]$/);
           const [h] = hora.split(':').map(Number);
           // Mañana (8 a 12) o tarde (16 a 20); nunca el mediodía ni la noche.
           expect((h >= 8 && h < 12) || (h >= 16 && h < 20)).toBe(true);

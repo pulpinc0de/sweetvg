@@ -17,7 +17,31 @@ test.describe("tienda online", () => {
     const menu = page.getByRole("navigation", { name: "Secciones de la tienda" });
     await menu.getByRole("link", { name: "Vidriera" }).click();
     await expect(page.getByRole("heading", { name: "Nuestra vidriera" })).toBeVisible();
-    await expect(page.getByRole("searchbox", { name: "Buscar un producto" })).toBeVisible();
+    // Busca un producto: quedan solo los que coinciden.
+    const buscador = page.getByRole("searchbox", { name: "Buscar un producto" });
+    const productos = page.getByRole("article");
+    await buscador.fill("rogel");
+    await expect(productos.filter({ hasNotText: /rogel/i })).toHaveCount(0);
+    await expect(productos.first()).toContainText("Torta Rogel");
+
+    // Si no hay coincidencias lo explica y deja quitar los filtros.
+    await buscador.fill("producto que no existe");
+    await expect(page.getByText("No encontramos productos")).toBeVisible();
+    await expect(productos).toHaveCount(0);
+    await page.getByRole("button", { name: "Quitar filtros" }).click();
+    await expect(buscador).toHaveValue("");
+
+    // Filtra por categoría: se ve solo la elegida, y con "Todas" vuelven las demás.
+    const filtro = page.getByRole("group", { name: "Filtrar por categoría" });
+    const tortas = page.getByRole("region", { name: "Tortas", exact: true });
+    const cajas = page.getByRole("region", { name: "Cajas dulces" });
+    await expect(cajas).toBeVisible();
+    await filtro.getByRole("button", { name: "Tortas", exact: true }).click();
+    await expect(filtro.getByRole("button", { name: "Tortas", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(tortas).toBeVisible();
+    await expect(cajas).toHaveCount(0);
+    await filtro.getByRole("button", { name: "Todas" }).click();
+    await expect(cajas).toBeVisible();
 
     // Más vendidos y Nosotros son secciones de la portada: el menú vuelve a ella y baja hasta la sección.
     await menu.getByRole("link", { name: "Más vendidos" }).click();

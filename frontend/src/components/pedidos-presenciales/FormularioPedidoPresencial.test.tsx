@@ -182,11 +182,9 @@ describe("FormularioPedidoPresencial", () => {
     });
     renderConProveedores(<FormularioPedidoPresencial cliente={cliente} opciones={opciones} alRegistrar={vi.fn()} />);
 
-    await userEvent.click(await screen.findByLabelText("Día y hora de retiro"));
+    await userEvent.click(await screen.findByRole("group", { name: "Día y hora de retiro" }));
     const selector = await screen.findByRole("dialog");
-    await userEvent.click(
-      within(selector).getByRole("button", { name: (accesible) => accesible.includes(" 6 de noviembre de 2026") }),
-    );
+    await userEvent.click(within(selector).getByRole("gridcell", { name: "6" }));
     expect(await screen.findByText(/ya tiene 8 pedidos/)).toBeInTheDocument();
   });
 });

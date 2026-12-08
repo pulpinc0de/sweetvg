@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BotonDescarga } from "@/components/ui/BotonDescarga";
 import { Boton } from "@/components/ui/Boton";
 import { CampoSeleccion } from "@/components/ui/Campo";
 import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
@@ -15,7 +16,7 @@ import type {
   Rentabilidad,
   ReporteRentabilidad as Reporte,
 } from "@/types/reportes";
-import { ENLACE_DESCARGA, FiltroDeCategoria, Indicador, mesEnCurso } from "./comunes";
+import { FiltroDeCategoria, Indicador, mesEnCurso } from "./comunes";
 import { EvolucionDeRentabilidad } from "./EvolucionDeRentabilidad";
 import { BarrasHorizontales } from "./graficos";
 
@@ -100,16 +101,8 @@ export function ReporteRentabilidad() {
           </Boton>
           {consulta.data?.hayVentas && (
             <>
-              <a href={rutaDeArchivo("rentabilidad", { ...aplicados }, "pdf")} download className={ENLACE_DESCARGA}>
-                Descargar PDF
-              </a>
-              <a
-                href={rutaDeArchivo("rentabilidad", { ...aplicados }, "excel")}
-                download
-                className={ENLACE_DESCARGA}
-              >
-                Descargar Excel
-              </a>
+              <BotonDescarga href={rutaDeArchivo("rentabilidad", { ...aplicados }, "pdf")}>Descargar PDF</BotonDescarga>
+              <BotonDescarga href={rutaDeArchivo("rentabilidad", { ...aplicados }, "excel")}>Descargar Excel</BotonDescarga>
             </>
           )}
         </div>

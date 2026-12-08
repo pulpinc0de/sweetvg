@@ -60,14 +60,10 @@ export async function enOtraSesion(browser: Browser, baseURL: string | undefined
 
 /** Elige el primer día y la primera hora que ofrece el selector de retiro. */
 export async function elegirPrimerRetiro(page: Page) {
-  await campo(page, /^Día y hora de retiro/).click();
-  const selector = page.locator('[data-slot="popover-content"]');
-  // Los días se llaman "lunes, 2 de noviembre de 2026"; las flechas de mes no.
-  const dia = selector.getByRole("button", { name: /\d+ de \w+ de \d{4}/, disabled: false }).first();
-  await expect(dia).toBeVisible();
-  await dia.click();
-  // Al tocar la primera hora, el selector elige su primer minuto libre.
-  await selector.getByRole("group", { name: "Horas" }).locator("button:enabled").first().click();
+  await page.getByRole("group", { name: "Día y hora de retiro" }).filter({ visible: true }).click();
+  const selector = page.getByRole("dialog", { name: "Día y hora de retiro" });
+  // Al tocar un día queda elegido su primer horario libre.
+  await selector.locator("button.MuiPickerDay-root:not(.Mui-disabled)").first().click();
   await selector.getByRole("button", { name: "Listo" }).click();
   await expect(selector).toBeHidden();
 }

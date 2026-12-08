@@ -380,6 +380,7 @@ function Formulario({
           {conTorta && (
             <CampoTexto
               etiqueta="Dedicatoria"
+              className="rounded-md"
               value={dedicatoria}
               maxLength={150}
               disabled={enCurso}

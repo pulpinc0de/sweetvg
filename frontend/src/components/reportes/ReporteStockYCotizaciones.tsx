@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { formatearCantidad } from "@/components/insumos/cantidades";
+import { BotonDescarga } from "@/components/ui/BotonDescarga";
 import { Boton } from "@/components/ui/Boton";
 import { CampoSeleccion } from "@/components/ui/Campo";
 import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
@@ -122,16 +123,8 @@ function PanelDeStock() {
         </div>
         {consulta.data && consulta.data.insumos.length > 0 && (
           <div className="flex flex-wrap gap-3">
-            <a href={rutaDeArchivo("stock-insumos", { ...filtros }, "pdf")} download className={ENLACE_DESCARGA}>
-              Descargar PDF
-            </a>
-            <a
-              href={rutaDeArchivo("stock-insumos", { ...filtros }, "excel")}
-              download
-              className={ENLACE_DESCARGA}
-            >
-              Descargar Excel
-            </a>
+            <BotonDescarga href={rutaDeArchivo("stock-insumos", { ...filtros }, "pdf")}>Descargar PDF</BotonDescarga>
+            <BotonDescarga href={rutaDeArchivo("stock-insumos", { ...filtros }, "excel")}>Descargar Excel</BotonDescarga>
           </div>
         )}
       </div>
@@ -312,20 +305,8 @@ function HistorialDeCotizaciones() {
           </Boton>
           {consulta.data && consulta.data.solicitudes.length > 0 && (
             <>
-              <a
-                href={rutaDeArchivo("solicitudes-cotizacion", { ...aplicados }, "pdf")}
-                download
-                className={ENLACE_DESCARGA}
-              >
-                Descargar PDF
-              </a>
-              <a
-                href={rutaDeArchivo("solicitudes-cotizacion", { ...aplicados }, "excel")}
-                download
-                className={ENLACE_DESCARGA}
-              >
-                Descargar Excel
-              </a>
+              <BotonDescarga href={rutaDeArchivo("solicitudes-cotizacion", { ...aplicados }, "pdf")}>Descargar PDF</BotonDescarga>
+              <BotonDescarga href={rutaDeArchivo("solicitudes-cotizacion", { ...aplicados }, "excel")}>Descargar Excel</BotonDescarga>
             </>
           )}
         </div>

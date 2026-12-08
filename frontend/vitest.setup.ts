@@ -27,3 +27,17 @@ if (typeof globalThis.ResizeObserver === "undefined") {
     disconnect() {}
   };
 }
+
+// jsdom no sabe de pantallas: se responde como una computadora de escritorio (mouse y ventana ancha),
+// que es lo que mira el selector de fecha y hora de Material UI para elegir cómo mostrarse.
+if (typeof window !== "undefined" && !window.matchMedia) {
+  window.matchMedia = (consulta: string) =>
+    ({
+      matches: /pointer: fine|min-width/.test(consulta),
+      media: consulta,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    }) as unknown as MediaQueryList;
+}

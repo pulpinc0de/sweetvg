@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Alerta } from "@/components/ui/Alerta";
+import { BotonDescarga } from "@/components/ui/BotonDescarga";
 import { Boton } from "@/components/ui/Boton";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { Cargando, EstadoError } from "@/components/ui/Estados";
@@ -100,13 +101,7 @@ function CajaCerrada({ cierre, recienCerrada }: { cierre: CierreRegistrado; reci
       </Alerta>
       <Resumen resumen={cierre} />
       <div>
-        <a
-          href={rutaDelPdfDelCierre(cierre.id)}
-          download
-          className="inline-flex min-h-11 items-center justify-center rounded-4xl border border-input bg-card px-5 py-2 text-sm font-semibold hover:bg-secondary"
-        >
-          Descargar comprobante (PDF)
-        </a>
+        <BotonDescarga href={rutaDelPdfDelCierre(cierre.id)}>Descargar comprobante (PDF)</BotonDescarga>
       </div>
     </>
   );

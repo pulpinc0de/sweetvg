@@ -9,7 +9,7 @@ import {
 export const DIAS_A_OFRECER = 14;
 
 /** Las horas de retiro se ofrecen cada tanto, dentro de cada tramo de atención. */
-export const MINUTOS_POR_FRANJA = 30;
+export const MINUTOS_POR_FRANJA = 5;
 
 interface Tramo {
   diaSemana: number;

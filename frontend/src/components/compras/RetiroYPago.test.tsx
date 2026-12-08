@@ -117,51 +117,45 @@ describe("RetiroYPago", () => {
     dibujar();
 
     expect(screen.getByRole("status")).toHaveTextContent("Cargando los horarios");
-    const campo = await screen.findByLabelText(CAMPO);
+    const campo = await screen.findByRole("group", { name: CAMPO });
 
-    expect(campo).toHaveTextContent("dd/mm/aaaa hh:mm");
+    expect(campo).not.toHaveTextContent("2026");
     expect(screen.getByText(/no hacemos envíos/)).toBeInTheDocument();
   });
 
-  it("solo ofrece los días del servidor y las horas de cada día, y las pasadas de hoy van bloqueadas", async () => {
+  it("solo ofrece los días del servidor y las horas libres de cada día", async () => {
     simular(horarios);
     dibujar();
-    await userEvent.click(await screen.findByLabelText(CAMPO));
+    await userEvent.click(await screen.findByRole("group", { name: CAMPO }));
     const selector = await screen.findByRole("dialog");
-    const dia = (texto: string) =>
-      within(selector).getByRole("button", { name: (accesible) => accesible.includes(` ${texto} de noviembre de 2026`) });
+    const dia = (numero: number) => within(selector).getByRole("gridcell", { name: String(numero) });
 
-    expect(dia("2")).toBeEnabled();
-    expect(dia("3")).toBeEnabled();
-    expect(dia("1")).toBeDisabled();
-    expect(dia("4")).toBeDisabled();
+    expect(dia(2)).toBeEnabled();
+    expect(dia(3)).toBeEnabled();
+    expect(dia(1)).toBeDisabled();
+    expect(dia(4)).toBeDisabled();
 
-    await userEvent.click(dia("2"));
-    // Hoy a las 08:00 ya pasó: se ve bloqueada; quedan las 08:30 y las 16:00.
-    expect(within(selector).getByRole("button", { name: "08 horas" })).toBeEnabled();
-    expect(within(selector).getByRole("button", { name: "16 horas" })).toBeEnabled();
-    await userEvent.click(within(selector).getByRole("button", { name: "08 horas" }));
-    expect(within(selector).getByRole("button", { name: "00 minutos, ya pasó" })).toBeDisabled();
-    expect(within(selector).getByRole("button", { name: "30 minutos" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(dia(2));
+    // Hoy a las 08:00 ya pasó: quedan las 08:30 y las 16:00.
+    await userEvent.click(within(selector).getByRole("option", { name: "8 horas" }));
+    expect(within(selector).queryByRole("option", { name: "0 minutos" })).not.toBeInTheDocument();
+    expect(within(selector).getByRole("option", { name: "30 minutos" })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("cambiar de día borra la hora elegida", async () => {
+  it("al cambiar de día toma un horario que ese día tenga", async () => {
     simular(horarios);
     dibujar();
     await elegir(2, "16:00");
-    expect(screen.getByLabelText(CAMPO)).toHaveTextContent("02/11/2026 16:00");
+    expect(screen.getByRole("group", { name: CAMPO })).toHaveTextContent("02/11/2026 16:00");
 
-    await userEvent.click(screen.getByLabelText(CAMPO));
+    await userEvent.click(screen.getByRole("group", { name: CAMPO }));
     const selector = await screen.findByRole("dialog");
-    await userEvent.click(
-      within(selector).getByRole("button", { name: (accesible) => accesible.includes(" 3 de noviembre de 2026") }),
-    );
+    await userEvent.click(within(selector).getByRole("gridcell", { name: "3" }));
 
-    expect(screen.getByLabelText(CAMPO)).toHaveTextContent("03/11/2026 --:--");
-    expect(screen.getByRole("button", { name: "Proceder al pago" })).toBeDisabled();
+    expect(screen.getByRole("group", { name: CAMPO })).toHaveTextContent("03/11/2026 09:00");
   });
 
-  it('"Proceder al pago" espera a que se elijan el día y la hora', async () => {
+  it('"Proceder al pago" espera a que se elija el retiro', async () => {
     simular(horarios);
     dibujar();
     const boton = await screen.findByRole("button", {
@@ -169,14 +163,10 @@ describe("RetiroYPago", () => {
     });
     expect(boton).toBeDisabled();
 
-    await userEvent.click(screen.getByLabelText(CAMPO));
+    await userEvent.click(screen.getByRole("group", { name: CAMPO }));
     const selector = await screen.findByRole("dialog");
-    await userEvent.click(
-      within(selector).getByRole("button", { name: (accesible) => accesible.includes(" 2 de noviembre de 2026") }),
-    );
-    expect(boton).toBeDisabled();
+    await userEvent.click(within(selector).getByRole("gridcell", { name: "2" }));
 
-    await userEvent.click(within(selector).getByRole("button", { name: "16 horas" }));
     expect(boton).toBeEnabled();
   });
 
@@ -201,7 +191,7 @@ describe("RetiroYPago", () => {
     // Mientras va a MercadoPago no se puede tocar nada más.
     expect(within(dialogo).getByRole("button", { name: "Yendo a MercadoPago…" })).toBeDisabled();
     expect(within(dialogo).getByRole("button", { name: "Volver" })).toBeDisabled();
-    expect(screen.getByLabelText(CAMPO)).toBeDisabled();
+    expect(screen.getByRole("group", { name: CAMPO }).querySelector("input")).toBeDisabled();
   });
 
   it('si vuelve de MercadoPago con "atrás" sin pagar, puede seguir: nada queda trabado', async () => {
@@ -216,8 +206,8 @@ describe("RetiroYPago", () => {
 
     // La confirmación se cierra y queda lo que había elegido, listo para volver a intentar.
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByLabelText(CAMPO)).toBeEnabled();
-    expect(screen.getByLabelText(CAMPO)).toHaveTextContent("02/11/2026 08:30");
+    expect(screen.getByRole("group", { name: CAMPO }).querySelector("input")).toBeEnabled();
+    expect(screen.getByRole("group", { name: CAMPO })).toHaveTextContent("02/11/2026 08:30");
     await userEvent.click(screen.getByRole("button", { name: "Proceder al pago" }));
     const otraVez = await screen.findByRole("dialog", { name: "¿Confirmar compra?" });
     expect(within(otraVez).getByRole("button", { name: "Volver" })).toBeEnabled();
@@ -330,7 +320,7 @@ describe("RetiroYPago", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos conectarnos.");
     await userEvent.click(screen.getByRole("button", { name: "Intentar de nuevo" }));
 
-    expect(await screen.findByLabelText(CAMPO)).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: CAMPO })).toBeInTheDocument();
     expect(simulado).toHaveBeenCalledTimes(2);
   });
 

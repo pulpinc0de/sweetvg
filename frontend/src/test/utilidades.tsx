@@ -132,18 +132,18 @@ export async function borrarFecha(etiqueta: Etiqueta) {
  * Elige el día y la hora de retiro (`AAAA-MM-DD` y `HH:mm`) en un `CampoRetiro`, como lo hace una
  * persona: abre el selector, pasa de mes si hace falta, toca el día, la hora y los minutos, y lo cierra.
  */
-export async function elegirRetiro(fecha: string, hora: string, etiqueta: Etiqueta = "Día y hora de retiro") {
+export async function elegirRetiro(fecha: string, hora: string, etiqueta = "Día y hora de retiro") {
   const [anio, mes, dia] = fecha.split("-").map(Number);
-  const [horas, minutos] = hora.split(":");
-  await userEvent.click(await screen.findByLabelText(etiqueta));
-  const selector = await screen.findByRole("dialog");
-  const nombre = format(new Date(anio, mes - 1, dia), "d 'de' MMMM 'de' yyyy", { locale: es });
-  const botonDelDia = () => within(selector).queryByRole("button", { name: (accesible) => accesible.includes(` ${nombre}`) });
-  for (let intento = 0; intento < 12 && !botonDelDia(); intento++) {
-    await userEvent.click(within(selector).getByRole("button", { name: "Ir al mes siguiente" }));
+  const [horas, minutos] = hora.split(":").map(Number);
+  await userEvent.click(await screen.findByRole("group", { name: etiqueta }));
+  const selector = await screen.findByRole("dialog", { name: etiqueta });
+  const titulo = format(new Date(anio, mes - 1, 1), "MMMM yyyy", { locale: es });
+  const calendario = () => within(selector).queryByRole("grid", { name: titulo });
+  for (let intento = 0; intento < 12 && !calendario(); intento++) {
+    await userEvent.click(within(selector).getByRole("button", { name: "Mes siguiente" }));
   }
-  await userEvent.click(botonDelDia()!);
-  await userEvent.click(within(selector).getByRole("button", { name: (accesible) => accesible.startsWith(`${horas} horas`) }));
-  await userEvent.click(within(selector).getByRole("button", { name: (accesible) => accesible.startsWith(`${minutos} minutos`) }));
+  await userEvent.click(within(calendario()!).getByRole("gridcell", { name: String(dia) }));
+  await userEvent.click(within(selector).getByRole("option", { name: `${horas} horas` }));
+  await userEvent.click(within(selector).getByRole("option", { name: `${minutos} minutos` }));
   await userEvent.click(within(selector).getByRole("button", { name: "Listo" }));
 }

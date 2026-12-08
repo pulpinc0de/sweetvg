@@ -40,7 +40,7 @@ test.describe("pedido tomado en el local", () => {
 
     // 2. Arma la torta; el precio, la seña y el saldo los calcula el servidor.
     await page.getByRole("radio", { name: /Crema/ }).check();
-    await page.locator("label").filter({ hasText: /^Redonda$/ }).click();
+    await campo(page, /^Forma de la torta/).selectOption("Redonda");
     await campo(page, /^Peso del piso 1/).selectOption("2");
     await campo(page, /^Sabor del bizcochuelo del piso 1/).selectOption("Chocolate");
     await campo(page, /^Relleno del piso 1/).selectOption({ label: "Dulce de leche" });

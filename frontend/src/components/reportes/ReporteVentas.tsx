@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { BotonDescarga } from "@/components/ui/BotonDescarga";
 import { Boton } from "@/components/ui/Boton";
 import { CampoSeleccion } from "@/components/ui/Campo";
 import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
@@ -11,7 +12,7 @@ import { comoErrorDeApi } from "@/lib/errores";
 import { formatearFecha, formatearPrecio } from "@/lib/formatos";
 import type { ClienteResumen } from "@/types/clientes";
 import type { FiltrosReporteVentas, ProductoVendido, ReporteVentas as Reporte } from "@/types/reportes";
-import { ENLACE_DESCARGA, FiltroDeCategoria, FiltroDeCliente, Indicador, mesEnCurso } from "./comunes";
+import { FiltroDeCategoria, FiltroDeCliente, Indicador, mesEnCurso } from "./comunes";
 import { BarrasHorizontales, Largo } from "./graficos";
 
 /** Reporte de Ventas por Período: filtros, indicadores, gráfico y detalle con corte de control. */
@@ -82,12 +83,8 @@ export function ReporteVentas() {
           </Boton>
           {consulta.data && consulta.data.resumen.cantidad > 0 && (
             <>
-              <a href={rutaDeExportacion(aplicados, "pdf")} download className={ENLACE_DESCARGA}>
-                Descargar PDF
-              </a>
-              <a href={rutaDeExportacion(aplicados, "excel")} download className={ENLACE_DESCARGA}>
-                Descargar Excel
-              </a>
+              <BotonDescarga href={rutaDeExportacion(aplicados, "pdf")}>Descargar PDF</BotonDescarga>
+              <BotonDescarga href={rutaDeExportacion(aplicados, "excel")}>Descargar Excel</BotonDescarga>
             </>
           )}
         </div>

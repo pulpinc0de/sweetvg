@@ -23,7 +23,7 @@ async function ingresarComoCliente(page: Page) {
 /** Elige la cubierta, la forma y el primer piso. El peso se puede dejar sin elegir. */
 async function armarPrimerPiso(page: Page, peso?: string) {
   await page.getByRole("radio", { name: /Crema/ }).check();
-  await page.locator("label").filter({ hasText: /^Redonda$/ }).click();
+  await campo(page, /^Forma de la torta/).selectOption("Redonda");
   if (peso) await campo(page, /^Peso del piso 1/).selectOption(peso);
   await campo(page, /^Sabor del bizcochuelo del piso 1/).selectOption("Chocolate");
   await campo(page, /^Relleno del piso 1/).selectOption({ label: "Dulce de leche" });

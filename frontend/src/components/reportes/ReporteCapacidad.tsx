@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { BotonDescarga } from "@/components/ui/BotonDescarga";
 import { Boton } from "@/components/ui/Boton";
 import { CampoCasilla, CampoSeleccion } from "@/components/ui/Campo";
 import { Cargando, EstadoError, EstadoVacio } from "@/components/ui/Estados";
@@ -15,7 +16,7 @@ import type {
   NivelCapacidad,
   ReporteCapacidad as Reporte,
 } from "@/types/reportes";
-import { ENLACE_DESCARGA, FiltroDeCliente, Indicador } from "./comunes";
+import { FiltroDeCliente, Indicador } from "./comunes";
 import { BarrasHorizontales } from "./graficos";
 
 const OPCIONES_DE_ESTADO: { valor: EstadoActivoDelReporte; etiqueta: string }[] = [
@@ -129,13 +130,7 @@ export function ReporteCapacidad() {
         )}
         {consulta.data && consulta.data.pedidos.length > 0 && (
           <div>
-            <a
-              href={rutaDeArchivo("pedidos-capacidad", { ...filtros }, "pdf")}
-              download
-              className={ENLACE_DESCARGA}
-            >
-              Descargar PDF
-            </a>
+            <BotonDescarga href={rutaDeArchivo("pedidos-capacidad", { ...filtros }, "pdf")}>Descargar PDF</BotonDescarga>
           </div>
         )}
       </div>

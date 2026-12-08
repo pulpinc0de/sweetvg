@@ -1,7 +1,19 @@
 "use client";
 
-import { type ReactNode, useId } from "react";
+import Image from "next/image";
+import type { ReactNode } from "react";
+import { CampoSeleccion } from "@/components/ui/Campo";
 import type { OpcionDeLista } from "@/types/solicitudes";
+
+/** La foto del bizcochuelo que sale de cada molde (en `public/`). */
+const FOTOS: Record<string, string> = {
+  Redonda: "/molde-redondo.jpg",
+  Cuadrada: "/molde-cuadrado.jpg",
+  Ovalada: "/molde-ovalado.jpg",
+  Corazon: "/molde-corazon.jpg",
+  Mariposa: "/molde-mariposa.jpg",
+  Estrella: "/molde-estrella.jpg",
+};
 
 /** El dibujo de cada forma, en un cuadro de 48 × 48. Las formas que no están acá usan el de "Otra". */
 const DIBUJOS: Record<string, ReactNode> = {
@@ -52,7 +64,6 @@ export function FiguraDeForma({ forma, className }: { forma: string; className?:
 }
 
 interface Props {
-  /** Texto del grupo, por ejemplo "Forma del piso 1". */
   etiqueta: string;
   formas: OpcionDeLista[];
   valor: string;
@@ -61,57 +72,54 @@ interface Props {
   alElegir: (forma: string) => void;
 }
 
-/** Las formas del piso como tarjetas con su figura, para ver de un vistazo qué se está eligiendo. */
+/** Las formas en un desplegable y, al lado, una tarjeta chica con el molde elegido. */
 export function SelectorDeForma({ etiqueta, formas, valor, error, deshabilitado, alElegir }: Props) {
-  const id = useId();
+  const elegida = formas.find((forma) => forma.valor === valor);
 
   return (
-    <fieldset
-      className="flex flex-col gap-1.5"
-      aria-describedby={error ? `${id}-error` : undefined}
-      disabled={deshabilitado}
-    >
-      <legend className="mb-1.5 text-sm font-semibold">
-        {etiqueta}
-        <span aria-hidden="true" className="text-terracotta">
-          {" "}
-          *
-        </span>
-      </legend>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-        {formas.map((forma) => {
-          const elegida = valor === forma.valor;
-          return (
-            <label
-              key={forma.valor}
-              className={`flex cursor-pointer flex-col items-center gap-1 rounded-2xl border p-2 text-center text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-terracotta ${
-                elegida
-                  ? "border-rosado bg-rosado-claro font-semibold text-ink"
-                  : error
-                    ? "border-error bg-card text-ink"
-                    : "border-input bg-card text-ink"
-              }`}
-            >
-              <input
-                type="radio"
-                name={`${id}-forma`}
-                value={forma.valor}
-                checked={elegida}
-                required
-                className="sr-only"
-                onChange={() => alElegir(forma.valor)}
-              />
-              <FiguraDeForma forma={forma.valor} className="size-10" />
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+      <div className="flex-1">
+        <CampoSeleccion
+          etiqueta={etiqueta}
+          ayuda="Todos los pisos llevan la misma forma."
+          required
+          value={valor}
+          error={error}
+          disabled={deshabilitado}
+          className="rounded-md!"
+          onChange={(e) => alElegir(e.target.value)}
+        >
+          <option value="">Elegí la forma</option>
+          {formas.map((forma) => (
+            <option key={forma.valor} value={forma.valor}>
               {forma.etiqueta}
-            </label>
-          );
-        })}
+            </option>
+          ))}
+        </CampoSeleccion>
       </div>
-      {error && (
-        <p id={`${id}-error`} role="alert" className="text-sm font-medium text-error">
-          {error}
-        </p>
+      {/* "Otra" no tiene molde que mostrar: se describe con palabras. */}
+      {elegida && valor !== "Otra" && (
+        <figure
+          key={valor}
+          className="aparece w-36 shrink-0 self-center overflow-hidden rounded-md border border-border bg-card shadow-sm sm:self-start"
+        >
+          {FOTOS[valor] ? (
+            <Image
+              src={FOTOS[valor]}
+              alt={`Bizcochuelo del molde: ${elegida.etiqueta}`}
+              width={480}
+              height={480}
+              sizes="144px"
+              className="aspect-square w-full object-cover"
+            />
+          ) : (
+            <div className="flex aspect-square items-center justify-center bg-muted">
+              <FiguraDeForma forma={valor} className="size-20 text-ink-soft" />
+            </div>
+          )}
+          <figcaption className="px-2 py-1 text-center text-sm font-semibold">{elegida.etiqueta}</figcaption>
+        </figure>
       )}
-    </fieldset>
+    </div>
   );
 }

@@ -15,7 +15,7 @@ import { useSesion } from "@/hooks/useSesion";
 import { RUTAS } from "@/lib/rutas";
 import { esDelPanel } from "@/types/auth";
 
-const ENLACE = cn(buttonVariants({ variant: "ghost" }), "h-auto gap-2 px-4 py-2 font-semibold text-terracotta-text hover:bg-card/70");
+const ENLACE = cn(buttonVariants({ variant: "ghost" }), "group h-auto gap-2 px-4 py-2 font-semibold text-terracotta-text hover:bg-transparent");
 
 const SECCIONES = [
   { href: "/", texto: "Inicio" },
@@ -37,8 +37,8 @@ function ListaDeSecciones({ ruta }: { ruta: string }) {
                 href={href}
                 aria-current={actual ? "page" : undefined}
                 className={cn(
-                  "group inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold transition-colors",
-                  actual ? "bg-card text-terracotta-text shadow-sm" : "text-ink hover:bg-card/70",
+                  "group inline-flex min-h-10 items-center rounded-md px-4 text-sm font-semibold",
+                  actual ? "text-terracotta-text" : "text-ink",
                 )}
               >
                 <MetisText groupHover>{texto}</MetisText>
@@ -92,13 +92,13 @@ export function EncabezadoTienda() {
               </span>
               {esDelPanel(perfil.rol) && (
                 <Link href={RUTAS.panel.inicio} className={ENLACE}>
-                  Ir al panel
+                  <MetisText groupHover>Ir al panel</MetisText>
                 </Link>
               )}
               {esCliente && (
                 <button type="button" onClick={abrirCarrito} aria-haspopup="dialog" className={ENLACE}>
                   <ShoppingCart aria-hidden="true" className="size-5" />
-                  Carrito
+                  <MetisText groupHover>Carrito</MetisText>
                   {unidades > 0 && (
                     <span
                       aria-label={`${unidades} ${unidades === 1 ? "unidad" : "unidades"} en el carrito`}
@@ -113,7 +113,7 @@ export function EncabezadoTienda() {
                 // Mis pedidos, el historial, la contraseña y el cierre de sesión están en Mi perfil.
                 <Link href="/cuenta" className={ENLACE}>
                   <UserRound aria-hidden="true" className="size-5" />
-                  Mi perfil
+                  <MetisText groupHover>Mi perfil</MetisText>
                 </Link>
               ) : (
                 <BotonCerrarSesion variante="texto" />
@@ -122,7 +122,7 @@ export function EncabezadoTienda() {
           ) : (
             <>
               <Link href={RUTAS.tienda.ingresar} className={ENLACE}>
-                Ingresar
+                <MetisText groupHover>Ingresar</MetisText>
               </Link>
               <Link
                 href={RUTAS.tienda.registro}

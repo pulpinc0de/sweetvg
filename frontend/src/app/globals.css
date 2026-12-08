@@ -450,7 +450,8 @@ body {
   .metis-text:hover::after,
   .metis-text:focus-visible::after,
   .group:hover .metis-text--group::after,
-  .group:focus-visible .metis-text--group::after {
+  .group:focus-visible .metis-text--group::after,
+  [aria-current="page"] .metis-text::after {
     transform-origin: 0% 50%;
     transform: scale3d(1, 1, 1);
   }

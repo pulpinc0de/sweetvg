@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { NumberTicker } from "@/components/motion/number-ticker";
 
 const BOTON =
   "inline-flex size-11 items-center justify-center rounded-full border border-input bg-card text-xl font-semibold text-ink hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50";
@@ -49,22 +50,31 @@ export function SelectorCantidad({
       >
         −
       </button>
-      <input
-        type="text"
-        inputMode="numeric"
-        aria-label={`Cantidad de ${etiqueta}`}
-        className="min-h-11 w-14 rounded-xl border border-input bg-card px-2 text-center text-ink disabled:bg-muted disabled:opacity-70"
-        value={escrito ?? String(valor)}
-        disabled={deshabilitado}
-        onChange={(evento) => setEscrito(evento.target.value.replace(/\D/g, "").slice(0, 3))}
-        onBlur={confirmarEscrito}
-        onKeyDown={(evento) => {
-          if (evento.key === "Enter") {
-            evento.preventDefault();
-            confirmarEscrito();
-          }
-        }}
-      />
+      <span className="relative inline-flex">
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label={`Cantidad de ${etiqueta}`}
+          // Sin foco, el número lo dibuja el contador de encima; al escribir, se ve el campo.
+          className="peer min-h-11 w-14 rounded-xl border border-input bg-card px-2 text-center text-transparent caret-ink focus:text-ink disabled:bg-muted disabled:opacity-70"
+          value={escrito ?? String(valor)}
+          disabled={deshabilitado}
+          onChange={(evento) => setEscrito(evento.target.value.replace(/\D/g, "").slice(0, 3))}
+          onBlur={confirmarEscrito}
+          onKeyDown={(evento) => {
+            if (evento.key === "Enter") {
+              evento.preventDefault();
+              confirmarEscrito();
+            }
+          }}
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center text-ink peer-focus:hidden"
+        >
+          <NumberTicker valor={valor} />
+        </span>
+      </span>
       <button
         type="button"
         className={BOTON}

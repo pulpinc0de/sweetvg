@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import MetisText from "@/components/animata/text/metis-text";
+import { NumberTicker } from "@/components/motion/number-ticker";
 import { BotonCerrarSesion } from "@/components/auth/BotonCerrarSesion";
 import { buttonVariants } from "@/components/primitivos/button";
 import { Logo } from "@/components/ui/Logo";
@@ -22,12 +23,13 @@ const SECCIONES = [
   { href: "/#mas-vendidos", texto: "Más vendidos" },
   { href: "/vidriera", texto: "Vidriera" },
   { href: "/#nosotros", texto: "Nosotros" },
+  { href: "/#preguntas-frecuentes", texto: "Preguntas frecuentes" },
 ] as const;
 
 /** Las secciones de la tienda. `ruta` es la que se está viendo, para resaltarla. */
 function ListaDeSecciones({ ruta }: { ruta: string }) {
   return (
-    <nav aria-label="Secciones de la tienda" className="order-3 flex w-full justify-center lg:order-2 lg:w-auto">
+    <nav aria-label="Secciones de la tienda" className="order-3 flex w-full justify-center xl:order-2 xl:w-auto">
       <ul className="flex flex-wrap items-center justify-center gap-1">
         {SECCIONES.map(({ href, texto }) => {
           const actual = href === "/" ? ruta === "/" : ruta.startsWith(href);
@@ -79,12 +81,12 @@ export function EncabezadoTienda() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-beige">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 lg:flex-nowrap">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 xl:flex-nowrap">
         <span className="order-1">
           <Logo />
         </span>
         <Secciones />
-        <nav aria-label="Cuenta" className="order-2 flex items-center gap-1 lg:order-3">
+        <nav aria-label="Cuenta" className="order-2 flex items-center gap-1 xl:order-3">
           {sesion.isPending ? null : perfil ? (
             <>
               <span className="mr-2 hidden text-sm text-ink-soft md:inline">
@@ -104,7 +106,7 @@ export function EncabezadoTienda() {
                       aria-label={`${unidades} ${unidades === 1 ? "unidad" : "unidades"} en el carrito`}
                       className="inline-block min-w-6 rounded-full bg-terracotta px-1.5 py-0.5 text-center text-xs font-bold text-white"
                     >
-                      {unidades}
+                      <NumberTicker valor={unidades} />
                     </span>
                   )}
                 </button>

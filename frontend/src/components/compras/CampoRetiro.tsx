@@ -34,11 +34,11 @@ const TEMA = createTheme({
 
 const TEXTOS = { ...esES.components.MuiLocalizationProvider.defaultProps.localeText, okButtonLabel: "Listo" };
 
-/** El mayor paso que alcanza para ofrecer todos los minutos del servidor (hoy, de 30 en 30). */
-function pasoDeMinutos(dias: DiaDeRetiro[]): number {
-  const divisor = (a: number, b: number): number => (b === 0 ? a : divisor(b, a % b));
-  return dias.flatMap((dia) => dia.horas).reduce((paso, hora) => divisor(paso, Number(hora.slice(3))), 30);
-}
+/** Los minutos van de 5 en 5, como los horarios que ofrece el servidor. */
+const PASOS = { hours: 1, minutes: 5 };
+
+/** Calendario y horario lado a lado también en tabletas y pantallas táctiles; solo el teléfono usa pestañas. */
+const LADO_A_LADO = "@media (min-width: 640px)";
 
 interface Props {
   etiqueta: string;
@@ -127,7 +127,8 @@ export function CampoRetiro({
                 : !horasDe(momento).includes(momento.format("HH:mm"))
             }
             skipDisabled
-            timeSteps={{ hours: 1, minutes: pasoDeMinutos(dias) }}
+            timeSteps={PASOS}
+            desktopModeMediaQuery={LADO_A_LADO}
             viewRenderers={{
               hours: renderMultiSectionDigitalClockTimeView,
               minutes: renderMultiSectionDigitalClockTimeView,

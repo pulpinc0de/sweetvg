@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Funnel, FunnelChart, LabelList, ResponsiveContainer, Tooltip } from "recharts";
 import { Alerta } from "@/components/ui/Alerta";
+import { BotonDescarga } from "@/components/ui/BotonDescarga";
 import { Boton } from "@/components/ui/Boton";
 import { CampoSeleccion } from "@/components/ui/Campo";
 import { CampoFechaHora } from "@/components/ui/CampoFechaHora";
@@ -104,20 +105,8 @@ export function ReporteCampana() {
           </Boton>
           {consulta.data && consulta.data.resumen.contactados > 0 && (
             <>
-              <a
-                href={rutaDeArchivo("campana-reactivacion", { ...aplicados }, "pdf")}
-                download
-                className={ENLACE_DESCARGA}
-              >
-                Descargar PDF
-              </a>
-              <a
-                href={rutaDeArchivo("campana-reactivacion", { ...aplicados }, "excel")}
-                download
-                className={ENLACE_DESCARGA}
-              >
-                Descargar Excel
-              </a>
+              <BotonDescarga href={rutaDeArchivo("campana-reactivacion", { ...aplicados }, "pdf")}>Descargar PDF</BotonDescarga>
+              <BotonDescarga href={rutaDeArchivo("campana-reactivacion", { ...aplicados }, "excel")}>Descargar Excel</BotonDescarga>
             </>
           )}
         </div>

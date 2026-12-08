@@ -1,11 +1,10 @@
 "use client";
 
 import { useId } from "react";
+import { StarRating } from "@/components/motion/star-rating";
 
 const MAXIMO = 5;
-const VALORES = Array.from({ length: MAXIMO }, (_, i) => i + 1);
 
-const describir = (valor: number) => `${valor} de ${MAXIMO} estrellas`;
 
 interface SelectorProps {
   etiqueta: string;
@@ -31,30 +30,14 @@ export function SelectorDeEstrellas({ etiqueta, valor, alCambiar, error, deshabi
       disabled={deshabilitado}
     >
       <legend className="mb-1.5 text-sm font-semibold">{etiqueta}</legend>
-      <div className="flex gap-1">
-        {VALORES.map((estrella) => {
-          const encendida = valor !== null && estrella <= valor;
-          return (
-            <label
-              key={estrella}
-              className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-3xl leading-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-terracotta"
-            >
-              <input
-                type="radio"
-                name={id}
-                value={estrella}
-                checked={valor === estrella}
-                onChange={() => alCambiar(estrella)}
-                aria-label={describir(estrella)}
-                className="sr-only"
-              />
-              <span aria-hidden="true" className={encendida ? "text-terracotta" : "text-input"}>
-                ★
-              </span>
-            </label>
-          );
-        })}
-      </div>
+      <StarRating
+        etiqueta={etiqueta}
+        describirPor={error ? `${id}-error` : undefined}
+        max={MAXIMO}
+        value={valor ?? 0}
+        onValueChange={alCambiar}
+        size={28}
+      />
       {error && (
         <p id={`${id}-error`} role="alert" className="text-sm font-medium text-error">
           {error}

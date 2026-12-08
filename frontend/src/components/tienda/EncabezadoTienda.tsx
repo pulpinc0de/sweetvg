@@ -4,6 +4,7 @@ import { ShoppingCart, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
+import MetisText from "@/components/animata/text/metis-text";
 import { BotonCerrarSesion } from "@/components/auth/BotonCerrarSesion";
 import { buttonVariants } from "@/components/primitivos/button";
 import { Logo } from "@/components/ui/Logo";
@@ -36,11 +37,11 @@ function ListaDeSecciones({ ruta }: { ruta: string }) {
                 href={href}
                 aria-current={actual ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold transition-colors",
+                  "group inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold transition-colors",
                   actual ? "bg-card text-terracotta-text shadow-sm" : "text-ink hover:bg-card/70",
                 )}
               >
-                {texto}
+                <MetisText groupHover>{texto}</MetisText>
               </Link>
             </li>
           );

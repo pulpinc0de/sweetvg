@@ -1,0 +1,464 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --color-ink: #4a2f22;
+  --color-ink-soft: #6a4e40;
+  --color-terracotta: #b5532f;
+  --color-terracotta-dark: #9c4a2a;
+  --color-terracotta-text: #8a3b1e;
+  --color-butter: #f9e8c4;
+  --color-amber-text: #7a4b00;
+  --color-error: #a3261b;
+  --color-error-bg: #fdecea;
+  --color-ok: #2f6b3a;
+  --color-ok-bg: #e8f4ea;
+  /* Paleta de SweetVG para el rediseño: beige protagonista, terracota de apoyo, oliva en detalles. */
+  --color-beige: #ebe8c9;
+  --color-beige-claro: #f7f5e8;
+  --color-oliva: #809658;
+  --color-oliva-claro: #e3e9cf;
+  --color-bosque: #103523;
+  /* Rosa de la paleta: opción seleccionada (el rojo se asocia a errores). */
+  --color-rosado: #c89083;
+  --color-rosado-claro: #f4e1da;
+  /* El degradé de la portada: el mismo rosado, tirando a blanco. */
+  --color-rosado-palido: #fbf1ed;
+  /* El mismo rosa, más profundo, para texto grande sobre beige (alcanza el contraste). */
+  --color-rosado-fuerte: #b0695a;
+  /* Fondo oscuro de las secciones destacadas de la portada (café noir). */
+  --color-cafe-noir: #3b3015;
+  /* Azul de los enlaces del ingreso: la paleta no tenía uno, así que es un azul apagado que va con la tierra. */
+  --color-azul: #2f5d8a;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-crimson), serif;
+  --font-serif: var(--font-crimson), serif;
+  --font-destacada: var(--font-aboreto), serif;
+  --font-manuscrita: var(--font-arizonia), cursive;
+}
+
+/* Variables que usan los componentes de shadcn (src/components/primitivos). */
+:root {
+  --radius: 0.75rem;
+  --background: #f7f5e8;
+  --foreground: #4a2f22;
+  --card: #fffdf6;
+  --card-foreground: #4a2f22;
+  --popover: #fffdf6;
+  --popover-foreground: #4a2f22;
+  --primary: #b5532f;
+  --primary-foreground: #ffffff;
+  --secondary: #ebe8c9;
+  --secondary-foreground: #4a2f22;
+  --muted: #f1eed7;
+  --muted-foreground: #6a4e40;
+  --accent: #e3e9cf;
+  --accent-foreground: #103523;
+  --destructive: #a3261b;
+  --border: #d9d3b0;
+  --input: #cfc8a0;
+  --ring: #b5532f;
+}
+
+@layer base {
+  /* El borde por defecto toma el color de la paleta en vez del color del texto. */
+  *,
+  ::after,
+  ::before {
+    border-color: var(--color-border);
+  }
+
+  /* Los títulos van en seminegrita, como el de la portada. */
+  h1,
+  h2,
+  h3 {
+    font-weight: 600;
+  }
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  /* Crimson Text es de letra baja: se agranda el dibujo para que se lea bien, sin mover el diseño. */
+  font-size-adjust: 0.47;
+}
+
+/* Aboreto (toda en mayúsculas) y la manuscrita no necesitan ese ajuste. */
+.font-destacada,
+.font-manuscrita {
+  font-size-adjust: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-terracotta);
+  outline-offset: 2px;
+}
+
+/* El fondo detrás de un diálogo modal. */
+dialog::backdrop {
+  background: rgb(74 47 34 / 0.45);
+}
+
+/*
+ * Movimiento de la tienda. Todo es decorativo y se apaga si la persona pidió "reducir
+ * movimiento" en su sistema: en ese caso las cosas aparecen quietas, como siempre.
+ */
+@layer components {
+  /* Un destello que cruza el botón cada tanto. */
+  .brillo {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .brillo:disabled::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Los enlaces a secciones de la portada se deslizan en lugar de saltar. */
+  html {
+    scroll-behavior: smooth;
+  }
+  @keyframes brillo {
+    0% {
+      transform: translateX(-160%) skewX(-20deg);
+    }
+    45%,
+    100% {
+      transform: translateX(340%) skewX(-20deg);
+    }
+  }
+  @keyframes aparece {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes retira-degrade {
+    from {
+      transform: scaleX(2.6);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  .brillo::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 45%;
+    background: linear-gradient(105deg, transparent, rgb(255 255 255 / 0.5), transparent);
+    transform: translateX(-160%) skewX(-20deg);
+    animation: brillo 3.8s ease-in-out 1.2s infinite;
+    pointer-events: none;
+  }
+
+  /* Letras, texto y botones de la portada entran de a uno. */
+  .aparece {
+    animation: aparece 0.7s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+    animation-delay: var(--retraso, 0s);
+  }
+
+  /* El degradé de la portada cubre la foto al cargar y se va retirando hasta su lugar. */
+  .portada-degrade {
+    transform-origin: left center;
+    animation: retira-degrade 1.9s cubic-bezier(0.22, 0.8, 0.3, 1) 0.15s both;
+  }
+
+  /* Al hacer scroll, cada bloque se muestra al entrar en pantalla (donde el navegador lo permite). */
+  @supports (animation-timeline: view()) {
+    .revelar {
+      animation: aparece linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+
+/*
+ * Transiciones de todo el sistema: nada cambia de golpe. Las pantallas entran suavemente, los
+ * enlaces y botones cambian de color con un fundido, los diálogos aparecen con un leve ascenso y
+ * las tarjetas 3D siguen al mouse. Se vive dentro de `@layer` para que cualquier clase de una
+ * pantalla pueda reemplazarlas, y todo se apaga con "reducir movimiento".
+ */
+@layer components {
+  .tarjeta-3d {
+    position: relative;
+    border-radius: var(--radius-3xl, 1.5rem);
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transform-style: preserve-3d;
+    transition:
+      transform 0.45s cubic-bezier(0.22, 0.8, 0.3, 1),
+      box-shadow 0.45s ease;
+    will-change: transform;
+  }
+  .tarjeta-3d[data-activa="true"] {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale3d(1.035, 1.035, 1.035);
+    box-shadow: 0 28px 44px -14px rgb(0 0 0 / 0.55);
+    transition:
+      transform 0.12s ease-out,
+      box-shadow 0.3s ease;
+  }
+  .tarjeta-3d-brillo {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgb(255 255 255 / 0.32), transparent 55%);
+    transition: opacity 0.3s ease;
+  }
+  .tarjeta-3d[data-activa="true"] .tarjeta-3d-brillo {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes pagina-entra {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  @keyframes dialogo-entra {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.97);
+    }
+  }
+  @keyframes fondo-entra {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes crece {
+    from {
+      transform: scaleY(0);
+    }
+  }
+
+  @keyframes se-extiende {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @layer components {
+    /* Las barras acostadas de los reportes crecen desde la izquierda. */
+    .se-extiende {
+      transform-origin: left;
+      animation: se-extiende 0.8s cubic-bezier(0.22, 0.8, 0.3, 1) backwards;
+    }
+    /* Las barras del inicio del panel suben desde la base. */
+    .crece {
+      transform-origin: bottom;
+      animation: crece 0.8s cubic-bezier(0.22, 0.8, 0.3, 1) 0.35s backwards;
+    }
+    /* Cada pantalla nueva entra con un fundido y un leve ascenso (sin quedar con transformación después). */
+    .pagina-entra {
+      animation: pagina-entra 0.5s cubic-bezier(0.22, 0.8, 0.3, 1) backwards;
+    }
+    dialog[open] {
+      animation: dialogo-entra 0.28s cubic-bezier(0.22, 0.8, 0.3, 1);
+    }
+    dialog[open]::backdrop {
+      animation: fondo-entra 0.28s ease-out;
+    }
+  }
+
+  @layer base {
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [role="button"],
+    [role="radio"],
+    [role="tab"] {
+      transition-property: color, background-color, border-color, box-shadow, opacity, transform, text-decoration-color;
+      transition-duration: 0.2s;
+      transition-timing-function: ease;
+    }
+    tbody tr {
+      transition: background-color 0.15s ease;
+    }
+  }
+}
+
+/*
+ * El formulario de ingreso, registro y recuperación: panel beige, todo en marrón, campos de una
+ * sola línea (sin recuadro ni texto de ejemplo) y esquinas rectas. Va sin `@layer` a propósito:
+ * tiene que ganarle a las clases propias de cada campo y botón.
+ */
+.formulario-auth {
+  background: var(--color-beige);
+  color: var(--color-ink);
+}
+.formulario-auth label {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--color-ink-soft);
+}
+.formulario-auth input:not([type="checkbox"]):not([type="radio"]) {
+  min-height: 2.5rem;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 55%, transparent);
+  border-radius: 0;
+  background: transparent;
+  padding-inline: 0;
+  box-shadow: none;
+}
+.formulario-auth .relative > input {
+  padding-right: 5rem;
+}
+/* Al escribir, solo se oscurece la línea: sin contorno naranja ni recuadro. */
+.formulario-auth input:not([type="checkbox"]):not([type="radio"]):focus,
+.formulario-auth input:not([type="checkbox"]):not([type="radio"]):focus-visible {
+  outline: none;
+  background: transparent;
+  border-bottom-color: var(--color-ink);
+  box-shadow: none;
+}
+.formulario-auth input[aria-invalid="true"],
+.formulario-auth input[aria-invalid="true"]:focus-visible {
+  border-bottom-color: var(--color-error);
+  box-shadow: none;
+}
+/* Lo que completa el navegador (correos guardados) conserva el fondo beige del formulario. */
+.formulario-auth input:-webkit-autofill,
+.formulario-auth input:-webkit-autofill:hover,
+.formulario-auth input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 100px var(--color-beige) inset;
+  -webkit-text-fill-color: var(--color-ink);
+  caret-color: var(--color-ink);
+  transition: background-color 9999s ease-out;
+}
+.formulario-auth input::placeholder {
+  color: transparent;
+}
+.formulario-auth button {
+  border-radius: 0.125rem;
+}
+.formulario-auth button[type="submit"] {
+  min-height: 2.5rem;
+  background: var(--color-ink);
+  color: var(--color-beige);
+}
+.formulario-auth button[type="submit"]:hover:not(:disabled) {
+  background: var(--color-rosado);
+  color: var(--color-ink);
+}
+
+/* El efecto aurora: el degradé es más ancho que el texto y se desliza de un lado a otro. */
+.aurora-texto {
+  display: inline-block;
+  background-size: 200% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes aurora {
+    0%,
+    100% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+  }
+  .aurora-texto {
+    animation: aurora 10s ease-in-out infinite;
+  }
+}
+
+/* El fondo ancho de pantalla de algunas pantallas no debe sumar una barra horizontal. */
+body {
+  overflow-x: clip;
+}
+
+/*
+ * Pantallas de la cuenta del cliente sobre fondo marrón: el texto suelto va en beige y todo lo que
+ * es una tarjeta o un recuadro (con fondo claro, o solo con borde) vuelve a ser claro con texto
+ * marrón. Está en `@layer components` para que las clases de color de cada elemento sigan mandando.
+ */
+@layer components {
+  .fondo-cafe {
+    color: var(--color-beige);
+  }
+  .fondo-cafe
+    :is(
+      [class*="bg-card"],
+      [class*="bg-muted"],
+      [class*="bg-secondary"],
+      [class*="bg-error-bg"],
+      [class*="bg-ok-bg"],
+      [class*="bg-butter"],
+      dialog
+    ),
+  .fondo-cafe [class*="border-border"]:not([class*="bg-"]):not([class*="border-t"]):not([class*="border-b"]) {
+    color: var(--color-ink);
+  }
+  .fondo-cafe [class*="border-border"]:not([class*="bg-"]):not([class*="border-t"]):not([class*="border-b"]) {
+    background: var(--color-card);
+  }
+}
+
+/* Subrayado del menú de la tienda (animata.design, text/metis-text). */
+@layer components {
+  .metis-text::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 100%;
+    width: 100%;
+    height: 1px;
+    background: currentcolor;
+    pointer-events: none;
+    transform-origin: 100% 50%;
+    transform: scale3d(0, 1, 1);
+    transition: transform 0.3s;
+  }
+
+  .metis-text:hover::after,
+  .metis-text:focus-visible::after,
+  .group:hover .metis-text--group::after,
+  .group:focus-visible .metis-text--group::after,
+  [aria-current="page"] .metis-text::after {
+    transform-origin: 0% 50%;
+    transform: scale3d(1, 1, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .metis-text::after {
+      transition: none;
+    }
+  }
+}

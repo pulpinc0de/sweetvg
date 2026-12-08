@@ -1,0 +1,38 @@
+# Dependencias
+node_modules/
+
+# Compilados y pruebas
+dist/
+coverage/
+*.tsbuildinfo
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+
+# Variables de entorno 
+.env
+.env.*
+!.env.example
+
+# Registros
+*.log
+
+# Editores y sistema operativo
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+
+# Herramientas locales
+backend/vista-previa-correos/
+.obsidian/
+
+# Documentación del trabajo final (se guarda en Drive, no en el repositorio)
+documentacion/
+documentacion-sistema/
+diagramas/
+explicacion-base-de-datos.md
